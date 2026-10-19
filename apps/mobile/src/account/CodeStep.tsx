@@ -1,6 +1,6 @@
 import { OTP_LENGTH, otpStartResponseSchema, type OtpStartResponse } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiError, type ApiResponse } from '../api/client';
 import { Button, OTPInput } from '../components';
@@ -24,8 +24,11 @@ export function CodeStep({
   resend: () => Promise<ApiResponse>;
   confirm: (challengeId: string, code: string) => Promise<void>;
   describe?: (error: ApiError) => string | undefined;
-  /** Explicit confirm button instead of auto-submit on the last digit. */
-  submit?: { label: string; variant?: ButtonProps['variant'] };
+  /**
+   * Explicit confirm button instead of auto-submit on the last digit. With `layout`, the caller places the code field
+   * and the button itself (ACC-09: the button sits in the pinned footer, N-ACC-14).
+   */
+  submit?: { label: string; variant?: ButtonProps['variant']; layout?: (field: ReactNode, button: ReactNode) => ReactNode };
 }) {
   const [challenge, setChallenge] = useState(initial);
   const [code, setCode] = useState('');
@@ -96,19 +99,16 @@ export function CodeStep({
     />
   );
   if (!submit) return input;
+  const button = (
+    <Button variant={submit.variant ?? 'primary'} size="lg" fullWidth loading={busy} disabled={code.length !== OTP_LENGTH} onPress={() => send(code)}>
+      {submit.label}
+    </Button>
+  );
+  if (submit.layout) return <>{submit.layout(input, button)}</>;
   return (
     <View style={styles.stack}>
       {input}
-      <Button
-        variant={submit.variant ?? 'primary'}
-        size="lg"
-        fullWidth
-        loading={busy}
-        disabled={code.length !== OTP_LENGTH}
-        onPress={() => send(code)}
-      >
-        {submit.label}
-      </Button>
+      {button}
     </View>
   );
 }

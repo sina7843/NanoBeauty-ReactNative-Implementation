@@ -1,4 +1,6 @@
 import { typography } from '@nano/design-tokens';
+import { useNavigation, useRoute } from 'expo-router';
+import { t } from '../i18n';
 import type { Colors } from '../theme/ThemeProvider';
 
 /**
@@ -15,3 +17,29 @@ export function stackHeader(colors: Colors) {
     headerShadowVisible: false,
   } as const;
 }
+
+/**
+ * iOS back label passed by the screen that pushed this one (`back` search param, e.g. TRT-06 "12D HIFU", CAR-01 /
+ * SUP-03 "Visit"; N-TRT-1). Plain short text only; anything else falls back to the system label.
+ */
+export const backTitleParam = (back: string | string[] | undefined): string | undefined =>
+  typeof back === 'string' && back.length > 0 && back.length <= 40 && !/[\n<>]/.test(back) ? back : undefined;
+
+/**
+ * True on the first screen of a nested (modal) stack, where iOS shows no back button: the screen then draws its own
+ * board back button (PAY-01 "Review", PAY-09 "Wallet"; N-PAY-1).
+ */
+export function useIsStackRoot(): boolean {
+  const navigation = useNavigation();
+  const route = useRoute();
+  return navigation.getState()?.routes[0]?.key === route.key;
+}
+
+const TAB_TITLES = { home: 'tab.home', treatments: 'tab.treatments', visits: 'tab.visits', wallet: 'tab.wallet' } as const;
+
+/**
+ * N-TRT-1: the (tabs) entry's title is the focused tab's name, so a screen pushed from a tab reads "Home" /
+ * "Treatments" / "Visits" / "Wallet" as its iOS back label instead of the route name. `focused` is
+ * getFocusedRouteNameFromRoute (undefined before the first tab change = the initial tab, Home).
+ */
+export const tabsBackTitle = (focused: string | undefined): string => t(TAB_TITLES[(focused ?? 'home') as keyof typeof TAB_TITLES] ?? 'tab.home');

@@ -1,5 +1,5 @@
 import { preferencesSchema, type Preferences } from '@nano/contracts';
-import { space } from '@nano/design-tokens';
+import { radius, space } from '@nano/design-tokens';
 import { useQueryClient } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -8,7 +8,10 @@ import { usePreferences } from '../../account/queries';
 import { useAuth } from '../../auth/AuthProvider';
 import { SignInGate } from '../../auth/SignInGate';
 import { Banner, Button, Screen, Skeleton, Switch, Text } from '../../components';
+import { quietHoursLabel } from '../../content/clinic';
 import { t } from '../../i18n';
+import { useSettings } from '../../settings/useSettings';
+import { useTheme } from '../../theme/ThemeProvider';
 import { getNotificationPermission, type PermissionState } from '../../platform/notifications';
 
 /**
@@ -32,6 +35,8 @@ function Settings() {
   const { session } = useAuth();
   const queryClient = useQueryClient();
   const prefs = usePreferences();
+  const { colors } = useTheme();
+  const bootstrap = useSettings().data?.data;
   const [os, setOs] = useState<PermissionState | null>(null);
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -93,19 +98,27 @@ function Settings() {
           {t('ntf.saveError')}
         </Banner>
       ) : null}
-      <View style={styles.group}>
-        <Switch label={t('ntf.booking')} detail={t('ntf.bookingSub')} value locked />
-        <Switch label={t('ntf.reminders')} detail={t('ntf.remindersSub')} value={p.reminders} disabled={saving} onValueChange={(v) => change({ reminders: v })} />
-        <Switch label={t('ntf.aftercare')} detail={t('ntf.aftercareSub')} value={p.aftercare} disabled={saving} onValueChange={(v) => change({ aftercare: v })} />
-        <Switch label={t('ntf.offers')} detail={t('ntf.offersSub')} value={p.marketing} disabled={saving} onValueChange={(v) => change({ marketing: v })} />
+      {/* ACC-03: the four switches share one surface card (radius 14, line border, 16 pt sides), divided like a ListGroup. */}
+      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+        {[
+          <Switch key="booking" label={t('ntf.booking')} detail={t('ntf.bookingSub')} value locked />,
+          <Switch key="reminders" label={t('ntf.reminders')} detail={t('ntf.remindersSub')} value={p.reminders} disabled={saving} onValueChange={(v) => change({ reminders: v })} />,
+          <Switch key="aftercare" label={t('ntf.aftercare')} detail={t('ntf.aftercareSub')} value={p.aftercare} disabled={saving} onValueChange={(v) => change({ aftercare: v })} />,
+          <Switch key="offers" label={t('ntf.offers')} detail={t('ntf.offersSub')} value={p.marketing} disabled={saving} onValueChange={(v) => change({ marketing: v })} />,
+        ].map((row, i) => (
+          <View key={i} style={i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line } : undefined}>
+            {row}
+          </View>
+        ))}
       </View>
+      {/* Quiet hours are the clinic's setting (DECISIONS 2026-10-07), not a fixed sentence. */}
       <Text variant="caption" tone="inkMuted">
-        {t('ntf.quiet')}
+        {bootstrap?.settings.quietHours ? quietHoursLabel(bootstrap.settings.quietHours, bootstrap.clinic.timezone) : t('ntf.quiet')}
       </Text>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  group: { gap: space['2'] },
+  card: { borderRadius: radius.md, borderWidth: 1, paddingHorizontal: space['4'] },
 });

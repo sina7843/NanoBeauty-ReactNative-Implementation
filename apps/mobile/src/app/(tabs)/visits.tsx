@@ -20,10 +20,13 @@ export default function Visits() {
       tabbed
       title={t('tab.visits')}
       trailing={<IconButton icon="user-circle" label={t('nav.account')} variant="tonal" onPress={() => router.push('/account')} />}
+      // Book only once signed in (VIS-01 guest has none); the label is the short "Book" (HOM-02, TRT-01).
       fab={
-        <Button icon="calendar-plus" onPress={() => router.push('/book/service')}>
-          {t('home.book')}
-        </Button>
+        status === 'signedIn' ? (
+          <Button icon="calendar-plus" onPress={() => router.push('/book/service')}>
+            {t('home.bookShort')}
+          </Button>
+        ) : undefined
       }
     >
       {status === 'guest' ? (
@@ -32,7 +35,6 @@ export default function Visits() {
           title={t('vis.guest.title')}
           actions={
             <Button
-              variant="secondary"
               fullWidth
               onPress={() => {
                 setReturnTo('/visits');
@@ -175,7 +177,9 @@ function Lists({ data, zone, note }: { data: VisitsResponse; zone: string; note:
           </ListGroup>
         ))
       ) : (
-        <EmptyState icon="clock-counter-clockwise" title={t('vis.past')} />
+        <EmptyState icon="clock-counter-clockwise" title={t('vis.pastEmpty.title')}>
+          {t('vis.pastEmpty.body')}
+        </EmptyState>
       )}
     </>
   );

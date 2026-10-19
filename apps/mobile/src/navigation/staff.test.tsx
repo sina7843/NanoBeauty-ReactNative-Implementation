@@ -112,6 +112,8 @@ describe('staff access (D34, STF-01, STF-14)', () => {
     scriptApi({ 'GET /v1/me/preferences': () => ({ status: 200, body: { bookingMessages: true, reminders: true, aftercare: true, marketing: false } }), 'GET /v1/me/inbox': () => ({ status: 200, body: { items: [], unread: 0 } }) });
     renderRouter(APP_DIR, { initialUrl: '/account' });
     expect(await screen.findByText('Staff workspace')).toBeTruthy();
+    // N-ACC-18: the row's value is "Staff" (ACC-01), not the role names.
+    expect(screen.getByText('Staff')).toBeTruthy();
   });
 
   it('an Editor sees Content only; the Owner also sees approvals, team and audit', async () => {

@@ -6,6 +6,7 @@ import { ContentGate } from '../../content/ContentGate';
 import { imageFor } from '../../content/images';
 import { useCatalog } from '../../content/queries';
 import { t } from '../../i18n';
+import { backTitleParam } from '../../navigation/headerOptions';
 import { OLD_LINK_HREF } from '../../navigation/routes';
 import { useSettings } from '../../settings/useSettings';
 
@@ -15,12 +16,13 @@ const shortName = (name: string) => /\(([^)]+)\)/.exec(name)?.[1] ?? name.split(
 /** TRT-06 — only with the professional's written consent on file (C5); otherwise the link is treated as old. */
 export default function ProfessionalProfile() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, back } = useLocalSearchParams<{ id: string; back?: string }>();
   const catalog = useCatalog();
   const mode = useSettings().data?.data.settings.bookingMode ?? 'handoff';
   return (
     <>
-      <Stack.Screen options={{ title: '' }} />
+      {/* TRT-06 back label: the treatment it was opened from (N-TRT-1). */}
+      <Stack.Screen options={{ title: '', headerBackTitle: backTitleParam(back) }} />
       <ContentGate query={catalog} skeleton={<Screen topInset={false}><Skeleton lines={3} /></Screen>}>
         {(data) => {
           const pro = data.professionals.find((p) => p.id === id);

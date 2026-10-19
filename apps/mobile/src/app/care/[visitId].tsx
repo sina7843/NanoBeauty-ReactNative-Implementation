@@ -7,18 +7,20 @@ import { VisitGate } from '../../booking/VisitGate';
 import { careProgress } from '../../booking/visits';
 import { useCatalog } from '../../content/queries';
 import { t } from '../../i18n';
+import { backTitleParam } from '../../navigation/headerOptions';
 import { clinicDay } from '../../i18n/format';
 import { useSettings } from '../../settings/useSettings';
 
 /** `/care/[visitId]` — CAR-01. The treatment's clinic-approved care steps, for this visit; no invented advice. */
 export default function Care() {
-  const { visitId } = useLocalSearchParams<{ visitId: string }>();
+  const { visitId, back } = useLocalSearchParams<{ visitId: string; back?: string }>();
   const services = useCatalog().data?.data.services;
   const zone = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
   const [now] = useState(() => Date.now());
   return (
     <>
-      <Stack.Screen options={{ title: '' }} />
+      {/* CAR-01 back label: "Visit" from the visit, "Home" from Home (N-TRT-1). */}
+      <Stack.Screen options={{ title: '', headerBackTitle: backTitleParam(back) }} />
       <VisitGate id={visitId}>
         {(visit) => {
           const service = services?.find((s) => s.id === visit.serviceId);

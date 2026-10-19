@@ -106,7 +106,7 @@ function Hub() {
       {isStaff(me?.permissions) ? (
         // Only when the server session carries a staff permission (D34); customers never see it.
         <ListGroup footer={t('acc.staffFooter')}>
-          <ListRow icon="user-gear" title={t('acc.staff')} value={me?.roles.join(' + ')} onPress={() => router.push('/staff')} />
+          <ListRow icon="user-gear" title={t('acc.staff')} value={t('acc.staffValue')} onPress={() => router.push('/staff')} />
         </ListGroup>
       ) : null}
       <ListGroup>

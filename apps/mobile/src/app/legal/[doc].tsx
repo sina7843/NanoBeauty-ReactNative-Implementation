@@ -33,11 +33,12 @@ export default function LegalDoc() {
               {p.sections.map((s, i) => (
                 <View key={i} style={styles.section}>
                   {s.heading ? (
-                    <Text variant="headline" accessibilityRole="header">
+                    // ACC-11: section headings are title-md (serif display), the text is body.
+                    <Text variant="titleMd" accessibilityRole="header">
                       {s.heading}
                     </Text>
                   ) : null}
-                  <Text variant="bodyLg">{s.body}</Text>
+                  <Text variant="body">{s.body}</Text>
                 </View>
               ))}
             </>
@@ -49,6 +50,7 @@ export default function LegalDoc() {
 }
 
 const styles = StyleSheet.create({
-  meta: { flexDirection: 'row', alignItems: 'center', gap: space['2'], flexWrap: 'wrap' },
+  // Version caption and Sample badge spread apart (ACC-11).
+  meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space['2'], flexWrap: 'wrap' },
   section: { gap: space['2'] },
 });

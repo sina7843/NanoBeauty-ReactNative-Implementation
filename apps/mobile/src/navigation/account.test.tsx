@@ -2,7 +2,8 @@ import type { DeletionPreview, InboxResponse } from '@nano/contracts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { router as appRouter } from 'expo-router';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { join } from 'node:path';
 
 jest.mock('expo-application', () => ({ nativeApplicationVersion: '1.0.0', applicationId: 'com.nanobeauty.app.dev' }));
@@ -269,5 +270,20 @@ describe('account deletion (ACC-08…10)', () => {
     scriptApi();
     renderRouter(APP_DIR, { initialUrl: '/account/delete' });
     expect(await screen.findByText('Sign in to continue')).toBeTruthy();
+  });
+
+  it('N-ACC-14/15: ACC-08 and ACC-09 actions are in the footer, and Back on ACC-09 returns to ACC-08', async () => {
+    scriptApi({
+      'GET /v1/me/deletion/preview': () => ({ status: 200, body: preview }),
+      'POST /v1/me/deletion/start': () => ({ status: 200, body: challenge('(604) •••-••23') }),
+    });
+    const router = renderRouter(APP_DIR, { initialUrl: '/account/privacy' });
+    fireEvent.press(await screen.findByText('Delete my account'));
+    await waitFor(() => expect(router.getPathname()).toBe('/account/delete'));
+    fireEvent.press(await screen.findByRole('button', { name: 'Continue to delete' }));
+    expect(await screen.findByRole('button', { name: 'Keep my account' })).toBeTruthy();
+    await act(async () => appRouter.back());
+    expect(await screen.findByRole('button', { name: 'Continue to delete' })).toBeTruthy();
+    expect(router.getPathname()).toBe('/account/delete');
   });
 });

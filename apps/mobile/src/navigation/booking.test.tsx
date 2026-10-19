@@ -6,6 +6,7 @@ import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testi
 import { join } from 'node:path';
 import { basket } from '../booking/basket';
 import { goToNext, setReturnTo } from '../auth/flow';
+import { clinicDate } from '../i18n/format';
 
 jest.mock('expo-application', () => ({ nativeApplicationVersion: '1.0.0', applicationId: 'com.nanobeauty.app.dev' }));
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn(async () => ({ type: 'dismiss' })) }));
@@ -148,7 +149,8 @@ describe('Fresha hand-off (BOOK 15, 16) on the real screens', () => {
     });
 
     const router = renderRouter(APP_DIR, { initialUrl: '/book/service?service=svc_hifu' });
-    expect(await screen.findByText('1 treatment · 60 min')).toBeTruthy();
+    // N-BKG-6: one line picked → no basket yet, the hint and browse link instead.
+    expect((await screen.findByRole('checkbox', { name: /^12D HIFU/ })).props.accessibilityState).toMatchObject({ checked: true });
     fireEvent.press(screen.getByRole('button', { name: 'Continue in Fresha' }));
     await waitFor(() => expect(router.getPathname()).toBe('/book/how-it-works'));
     expect(screen.getByText('Assumption: depends on Fresha sharing bookings')).toBeTruthy();
@@ -402,5 +404,147 @@ describe('Ask us after sign-in (BV-4)', () => {
     await waitFor(() => expect(router.getPathname()).toBe('/support/ask'));
     expect(await screen.findByDisplayValue('Is laser OK for tanned skin?')).toBeTruthy();
     expect(calls.some((c) => c.key.startsWith('POST /v1/support'))).toBe(false);
+  });
+});
+
+describe('NANO-13 phase 3a: booking and visits (hand-off mode)', () => {
+  it('NG-BV-1: Change in Fresha for a treatment that is no longer live adds nothing and lands on the picker', async () => {
+    await signIn();
+    const gone = visit({ serviceId: 'svc_gone' });
+    scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits({ upcoming: [gone] }) }) });
+    const router = renderRouter(APP_DIR, { initialUrl: `/visits/${gone.id}` });
+    fireEvent.press(await screen.findByRole('button', { name: 'Change in Fresha' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/book/service'));
+    expect(basket.get()).toEqual([]);
+    expect(calls.some((c) => c.key === 'POST /v1/bookings/handoffs')).toBe(false);
+  });
+
+  it('NG-BV-1: a laser visit goes to BKG-10 first', async () => {
+    await signIn();
+    const laser = visit({ serviceId: 'svc_laser', serviceName: 'Laser Hair Removal' });
+    scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits({ upcoming: [laser] }) }) });
+    const router = renderRouter(APP_DIR, { initialUrl: `/visits/${laser.id}` });
+    fireEvent.press(await screen.findByRole('button', { name: 'Change in Fresha' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/book/areas'));
+    expect(router.getSearchParams()).toMatchObject({ service: 'svc_laser' });
+  });
+
+  it('NG-BV-1: a 409 from the hand-off says the treatment isn’t bookable, not "Something went wrong"', async () => {
+    await signIn();
+    basket.ensure('svc_hifu');
+    scriptApi({ 'POST /v1/bookings/handoffs': () => ({ status: 409, body: envelope('conflict') }) });
+    renderRouter(APP_DIR, { initialUrl: '/book/fresha' });
+    fireEvent.press(await screen.findByRole('button', { name: 'Continue to Fresha' }));
+    expect(await screen.findByText('A treatment isn’t bookable right now')).toBeTruthy();
+    expect(screen.queryByText('Something went wrong')).toBeNull();
+    expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
+  });
+
+  it('NG-BV-3: VIS-06 for an early visit has no late heading or deposit outcome; a late one still has', async () => {
+    await signIn();
+    const early = visit({ startsAt: inDays(5) });
+    scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits({ upcoming: [early] }) }) });
+    const first = renderRouter(APP_DIR, { initialUrl: `/visits/${early.id}/late-change` });
+    expect(await screen.findByText('Ask the clinic about your visit')).toBeTruthy();
+    expect(screen.queryByText(/less than 48 hours/)).toBeNull();
+    expect(screen.queryByText('If you cancel now')).toBeNull();
+    first.unmount();
+    const late = visit({ startsAt: new Date(Date.now() + 2 * 3_600_000).toISOString() });
+    scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits({ upcoming: [late] }) }) });
+    renderRouter(APP_DIR, { initialUrl: `/visits/${late.id}/late-change` });
+    expect(await screen.findByText('Your visit is less than 48 hours away')).toBeTruthy();
+  });
+
+  it('NG-BV-4: BKG-01 and BKG-10 show step 1 of 5, Service', async () => {
+    await signIn();
+    scriptApi({});
+    const first = renderRouter(APP_DIR, { initialUrl: '/book/service' });
+    expect(await screen.findByText('Step 1 of 5')).toBeTruthy();
+    expect(screen.getByLabelText('Step 1 of 5: Service')).toBeTruthy();
+    first.unmount();
+    renderRouter(APP_DIR, { initialUrl: '/book/areas?service=svc_laser' });
+    expect(await screen.findByLabelText('Step 1 of 5: Service')).toBeTruthy();
+  });
+
+  it('N-BKG-6 / N-BKG-7: one pick shows hint + browse link; two show the compact basket; a search with no match says so', async () => {
+    await signIn();
+    scriptApi({});
+    renderRouter(APP_DIR, { initialUrl: '/book/service?service=svc_hifu' });
+    expect(await screen.findByText('Pick one or more. We’ll fit them into one visit.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Browse all treatments' })).toBeTruthy();
+    expect(screen.queryByTestId('basket-total')).toBeNull();
+    fireEvent.press(screen.getByRole('checkbox', { name: /^Laser Hair Removal/ }));
+    expect(await screen.findByTestId('basket-total')).toBeTruthy();
+    expect(screen.queryByText('Pick one or more. We’ll fit them into one visit.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove 12D HIFU' })).toBeNull();
+    // Untick both, then search for something that isn't there.
+    fireEvent.press(screen.getByRole('checkbox', { name: /^Laser Hair Removal/ }));
+    fireEvent.press(screen.getByRole('checkbox', { name: /^12D HIFU/ }));
+    fireEvent.changeText(screen.getByPlaceholderText('Search treatments'), 'zzz');
+    expect(await screen.findByText('No treatments match “zzz”')).toBeTruthy();
+  });
+
+  it('NG-BV-6 / N-BKG-2: guests get a primary Sign in and no Book; signed in, the button reads "Book"', async () => {
+    scriptApi({});
+    const first = renderRouter(APP_DIR, { initialUrl: '/visits' });
+    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Book' })).toBeNull();
+    first.unmount();
+    await signIn();
+    scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits() }) });
+    renderRouter(APP_DIR, { initialUrl: '/visits' });
+    expect(await screen.findByRole('button', { name: 'Book' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Book appointment' })).toBeNull();
+  });
+
+  it('N-BKG-5: an empty Past tab reads "No past visits"', async () => {
+    await signIn();
+    scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits({ past: [] }) }) });
+    renderRouter(APP_DIR, { initialUrl: '/visits' });
+    fireEvent.press(await screen.findByRole('tab', { name: 'Past' }));
+    expect(await screen.findByText('No past visits')).toBeTruthy();
+  });
+});
+
+describe('NANO-13 phase 3a: signed-in Home (HOM-02 / HOM-03)', () => {
+  it('N-ENT-2/3/4: Messages bell, the care reminder for the next visit and Your value', async () => {
+    await signIn();
+    const pkg = {
+      id: '3b5c3e1a-4d2f-4a6b-9c8d-7e6f5a4b3c2d',
+      kind: 'package',
+      label: 'Laser package',
+      source: 'purchase',
+      status: 'active',
+      balanceCents: null,
+      sessions: { total: 6, used: 3, remaining: 3 },
+      expiresAt: null,
+      last4: null,
+      role: 'owner',
+      gift: null,
+    };
+    scriptApi({
+      'GET /v1/visits': () => ({ status: 200, body: visits() }),
+      'GET /v1/me/inbox': () => ({ status: 200, body: { unread: 1, items: [] } }),
+      'GET /v1/wallet': () => ({ status: 200, body: { instruments: [pkg], asOf: new Date().toISOString() } }),
+    });
+    const router = renderRouter(APP_DIR, { initialUrl: '/home' });
+    expect(await screen.findByRole('button', { name: 'Messages' })).toBeTruthy();
+    expect(await screen.findByText('Your value')).toBeTruthy();
+    expect(screen.getByText('3 left')).toBeTruthy();
+    fireEvent.press(await screen.findByRole('button', { name: 'Before your visit: 1 step' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/care/a1111111-1111-4111-8111-111111111111'));
+  });
+
+  it('NG-FE-1: no upcoming visit → Last visit with Book again and no floating Book', async () => {
+    await signIn();
+    const past = visit({ id: 'b2222222-2222-4222-8222-222222222222', ref: 'NB-19877', startsAt: inDays(-30), status: 'completed' });
+    scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits({ upcoming: [], past: [past] }) }) });
+    const router = renderRouter(APP_DIR, { initialUrl: '/home' });
+    expect(await screen.findByText('Last visit')).toBeTruthy();
+    expect(screen.getByText(`12D HIFU, ${clinicDate(past.startsAt, 'America/Vancouver')}`)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Book' })).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Book again' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/book/how-it-works'));
+    await waitFor(() => expect(basket.get()).toEqual([{ serviceId: 'svc_hifu' }]));
   });
 });

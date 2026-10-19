@@ -1,8 +1,10 @@
 import { deletionStatusSchema, otpStartResponseSchema, type DeletionPreview, type OtpStartResponse } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
 import { Stack, useRouter } from 'expo-router';
+import { usePreventRemove } from 'expo-router/react-navigation';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { CodeStep } from '../../account/CodeStep';
 import { forgetDeletionToken, loadDeletionToken, saveDeletionToken, useDeletionPreview, useDeletionStatus } from '../../account/queries';
 import { useAuth } from '../../auth/AuthProvider';
@@ -13,6 +15,7 @@ import { clinicDate, money } from '../../i18n/format';
 import { analytics } from '../../lib/analytics';
 import { useIsOnline } from '../../lib/network';
 import { useSettings } from '../../settings/useSettings';
+import { useTheme } from '../../theme/ThemeProvider';
 
 /**
  * `/account/delete` — ACC-08 explanation → ACC-09 identity check → ACC-10 requested / completed (AUTH 06, PRIV 04).
@@ -25,17 +28,20 @@ export default function DeleteAccount() {
   }, []);
   return (
     <>
-      <Stack.Screen options={{ title: t('del.title') }} />
-      <Screen topInset={false}>
-        {token === undefined ? null : token ? (
-          <Status token={token} />
-        ) : (
-          <SignInGate>
-            <Flow onRequested={setToken} />
-          </SignInGate>
-        )}
-      </Screen>
+      <Stack.Screen options={{ title: t('del.title'), headerBackTitle: t('back.privacy') }} />
+      {token === undefined ? null : token ? <Status token={token} /> : <Gate onRequested={setToken} />}
     </>
+  );
+}
+
+function Gate({ onRequested }: { onRequested: (token: string) => void }) {
+  const { status } = useAuth();
+  return status === 'signedIn' ? (
+    <Flow onRequested={onRequested} />
+  ) : (
+    <Screen topInset={false}>
+      <SignInGate>{null}</SignInGate>
+    </Screen>
   );
 }
 
@@ -47,6 +53,13 @@ function Flow({ onRequested }: { onRequested: (token: string) => void }) {
   const [challenge, setChallenge] = useState<OtpStartResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  // N-ACC-15: ACC-09 is a step of this route, so Back (header, swipe, Android) returns to the explanation (ACC-08).
+  usePreventRemove(!!challenge, () => setChallenge(null));
+  // "Keep my account" leaves the flow once the code step has closed (so the guard above doesn't catch it).
+  useEffect(() => {
+    if (leaving && !challenge) router.back();
+  }, [leaving, challenge, router]);
 
   async function start() {
     setBusy(true);
@@ -62,14 +75,7 @@ function Flow({ onRequested }: { onRequested: (token: string) => void }) {
 
   if (challenge) {
     return (
-      <>
-        <Text variant="titleLg" accessibilityRole="header">
-          {t('del.confirmHeading')}
-        </Text>
-        <Text variant="body" tone="inkMuted">
-          {t('del.confirmBody', { sentTo: challenge.sentTo })}
-        </Text>
-        <CodeStep
+      <CodeStep
           initial={challenge}
           resend={() => session.authed('/v1/me/deletion/start', { method: 'POST', body: {} })}
           confirm={async (challengeId, code) => {
@@ -82,42 +88,77 @@ function Flow({ onRequested }: { onRequested: (token: string) => void }) {
             onRequested(status.token);
           }}
           describe={(e) => (e.code === 'conflict' ? t('del.lastOwner') : undefined)}
-          submit={{ label: t('del.confirm'), variant: 'destructive' }}
+          submit={{
+            label: t('del.confirm'),
+            variant: 'destructive',
+            // ACC-09: the code in the content, "Delete my account" + "Keep my account" in the pinned footer (N-ACC-14).
+            layout: (field, button) => (
+              <Screen
+                topInset={false}
+                footer={
+                  <View style={styles.footer}>
+                    {button}
+                    <Button
+                      variant="tertiary"
+                      fullWidth
+                      onPress={() => {
+                        setChallenge(null);
+                        setLeaving(true);
+                      }}
+                    >
+                      {t('del.keep')}
+                    </Button>
+                  </View>
+                }
+              >
+                <Text variant="titleLg" accessibilityRole="header">
+                  {t('del.confirmHeading')}
+                </Text>
+                <Text variant="body" tone="inkMuted">
+                  {t('del.confirmBody', { sentTo: challenge.sentTo })}
+                </Text>
+                {field}
+              </Screen>
+            ),
+          }}
         />
-        <Button variant="tertiary" fullWidth onPress={() => router.back()}>
-          {t('del.keep')}
-        </Button>
-      </>
     );
   }
 
   if (!preview.data) {
-    return preview.isError ? (
-      <Banner tone="danger" title={t('error.title')} action={<Button variant="secondary" size="sm" onPress={() => preview.refetch()}>{t('error.retry')}</Button>}>
-        {t('error.body')}
-      </Banner>
-    ) : (
-      <Skeleton lines={4} media={false} />
+    return (
+      <Screen topInset={false}>
+        {preview.isError ? (
+          <Banner tone="danger" title={t('error.title')} action={<Button variant="secondary" size="sm" onPress={() => preview.refetch()}>{t('error.retry')}</Button>}>
+            {t('error.body')}
+          </Banner>
+        ) : (
+          <Skeleton lines={4} media={false} />
+        )}
+      </Screen>
     );
   }
   return (
-    <>
+    // ACC-08: "Talk to the clinic first" (secondary) stays in the content; the destructive "Continue to delete" is the
+    // large action in the pinned footer (N-ACC-14).
+    <Screen
+      topInset={false}
+      footer={
+        <Button variant="destructive" size="lg" fullWidth loading={busy} disabled={online === false} onPress={start}>
+          {t('del.continue')}
+        </Button>
+      }
+    >
       <Explain preview={preview.data} />
       {failed ? (
         <Banner tone="danger" title={t('error.title')}>
           {t('error.body')}
         </Banner>
       ) : null}
-      {/* ACC-08: "Talk to the clinic first" is secondary; the destructive "Continue to delete" is the large footer action. */}
-      <View style={styles.actions}>
-        <Button variant="secondary" icon="chat-circle-text" fullWidth onPress={() => router.push({ pathname: '/support/contact', params: { topic: t('del.title') } })}>
-          {t('del.talk')}
-        </Button>
-        <Button variant="destructive" size="lg" fullWidth loading={busy} disabled={online === false} onPress={start}>
-          {t('del.continue')}
-        </Button>
-      </View>
-    </>
+      <Button variant="secondary" icon="chat-circle-text" fullWidth onPress={() => router.push({ pathname: '/support/contact', params: { topic: t('del.title') } })}>
+        {t('del.talk')}
+      </Button>
+    </Screen>
   );
 }
 
@@ -171,6 +212,7 @@ function Explain({ preview }: { preview: DeletionPreview }) {
 /** ACC-10 (requested, completed) — and cancelled, if the person signed back in and kept the account. */
 function Status({ token }: { token: string }) {
   const router = useRouter();
+  const { colors } = useTheme();
   const status = useDeletionStatus(token);
   const days = useSettings().data?.data.settings.deletionGraceDays ?? 30;
   const s = status.data;
@@ -179,41 +221,43 @@ function Status({ token }: { token: string }) {
     if (finished || status.isError) await forgetDeletionToken();
     router.dismissTo('/home');
   };
-  if (!s) {
-    return status.isError ? (
-      <AsyncStatus state="failed" title={t('error.title')} actions={<Button fullWidth onPress={done}>{t('del.done')}</Button>}>
+  const action = (
+    <Button variant="secondary" fullWidth onPress={done}>
+      {t('del.done')}
+    </Button>
+  );
+  const body = !s ? (
+    status.isError ? (
+      <AsyncStatus state="failed" title={t('error.title')} actions={action}>
         {t('error.body')}
       </AsyncStatus>
     ) : (
       <Skeleton lines={3} media={false} />
-    );
-  }
-  const action = (
-    <Button size="lg" fullWidth onPress={done}>
-      {t('del.done')}
-    </Button>
-  );
-  if (s.status === 'completed') {
-    return (
-      <AsyncStatus state="success" title={t('del.completedTitle')} reference={s.reference} actions={action}>
-        {t('del.completedBody')}
-      </AsyncStatus>
-    );
-  }
-  if (s.status === 'cancelled') {
-    return (
-      <AsyncStatus state="success" title={t('del.cancelledTitle')} reference={s.reference} actions={action}>
-        {t('del.cancelledBody')}
-      </AsyncStatus>
-    );
-  }
-  return (
+    )
+  ) : s.status === 'completed' ? (
+    <AsyncStatus state="success" title={t('del.completedTitle')} reference={s.reference} actions={action}>
+      {t('del.completedBody')}
+    </AsyncStatus>
+  ) : s.status === 'cancelled' ? (
+    <AsyncStatus state="success" title={t('del.cancelledTitle')} reference={s.reference} actions={action}>
+      {t('del.cancelledBody')}
+    </AsyncStatus>
+  ) : (
     <AsyncStatus state="timeout" title={t('del.requestedTitle')} reference={s.reference} actions={action}>
       {t('del.requestedBody', { days })}
     </AsyncStatus>
   );
+  // ACC-10: a full-screen status, centred, with only "Done" (secondary); no header or back gesture to the signed-out
+  // screens behind it (N-ACC-15).
+  return (
+    <>
+      <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
+      <SafeAreaView style={[styles.status, { backgroundColor: colors.bg }]}>{body}</SafeAreaView>
+    </>
+  );
 }
 
 const styles = StyleSheet.create({
-  actions: { gap: space['2'] },
+  footer: { gap: space['1'] },
+  status: { flex: 1, justifyContent: 'center', paddingHorizontal: space['5'] },
 });

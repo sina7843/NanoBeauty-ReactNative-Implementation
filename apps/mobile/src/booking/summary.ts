@@ -6,6 +6,9 @@ import type { BasketItem } from './basket';
 /** The clinic's visit limit (BOOK 17); Fresha has the final say on what fits. */
 export const MAX_VISIT_MINUTES = 180;
 
+/** BookingStepper names (design-system default steps); BKG-01 and BKG-10 are step 1 "Service". */
+export const bookingSteps = () => [t('bkg.step.service'), t('bkg.step.professional'), t('bkg.step.time'), t('bkg.step.details'), t('bkg.step.review')];
+
 export function priceLabel(price: Price, consultationCAD: number | null): string {
   switch (price.kind) {
     case 'from':
@@ -23,6 +26,10 @@ export function priceLabel(price: Price, consultationCAD: number | null): string
       return money(price.amount ?? 0);
   }
 }
+
+/** A treatment that can enter the basket: in the catalogue and live (NG-BV-1). Hidden or archived → undefined. */
+export const bookableService = (catalog: Pick<Catalog, 'services'> | undefined, serviceId: string | null | undefined): Service | undefined =>
+  serviceId ? catalog?.services.find((s) => s.id === serviceId && s.status === 'live') : undefined;
 
 export interface BasketLine {
   key: string;

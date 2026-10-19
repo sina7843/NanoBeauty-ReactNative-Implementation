@@ -19,7 +19,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export default function DataRequest() {
   return (
     <>
-      <Stack.Screen options={{ title: t('dr.title') }} />
+      <Stack.Screen options={{ title: t('dr.title'), headerBackTitle: t('back.privacy') }} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <SignInGate>
           <Form />

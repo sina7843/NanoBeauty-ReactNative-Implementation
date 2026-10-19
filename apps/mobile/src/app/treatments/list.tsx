@@ -43,7 +43,7 @@ export default function TreatmentList() {
 
   return (
     <>
-      <Stack.Screen options={{ title }} />
+      <Stack.Screen options={{ title, headerBackTitle: t('tab.treatments') }} />
       <Screen
         topInset={false}
         fab={

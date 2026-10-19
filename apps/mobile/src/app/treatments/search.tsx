@@ -33,7 +33,7 @@ export default function Search() {
         </Button>
       </View>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <ContentGate query={catalog}>
+        <ContentGate query={catalog} inline>
           {(data) => {
             if (!deferred.trim()) return null;
             const { results, alias, didYouMean, groups } = searchCatalog(data, deferred);

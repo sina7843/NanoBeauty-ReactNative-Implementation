@@ -1,7 +1,7 @@
 import { radius, space } from '@nano/design-tokens';
 import { Stack, useRouter } from 'expo-router';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
-import { Button, Icon, ListGroup, ListRow, Screen, SearchField, Skeleton, Text, UrgentLine } from '../../components';
+import { Button, Icon, ListGroup, ListRow, SampleBadge, Screen, SearchField, Skeleton, Text, UrgentLine } from '../../components';
 import { ContentGate } from '../../content/ContentGate';
 import { directionsUrl, hoursLabel } from '../../content/clinic';
 import { useSupportHub } from '../../content/queries';
@@ -66,7 +66,13 @@ export default function SupportHub() {
               <ListRow icon="car" title={t('sup.parking')} subtitle={clinic.parking ?? t('sup.parkingPending')} chevron={false} />
             </ListGroup>
             <View style={[styles.contact, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-              <Text variant="headline">{t('sup.contact')}</Text>
+              <View style={styles.inline}>
+                <Text variant="headline" style={styles.flex}>
+                  {t('sup.contact')}
+                </Text>
+                {/* D-QA-06: sample clinic phone / hours carry the Sample badge (NG-X-2). */}
+                {settings?.settings.sample ? <SampleBadge /> : null}
+              </View>
               <View style={styles.inline}>
                 <Icon name="map-pin" size={16} tone="inkMuted" />
                 <Text variant="body" style={styles.flex}>

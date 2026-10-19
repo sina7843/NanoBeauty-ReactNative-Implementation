@@ -1,10 +1,10 @@
 import { radius, space } from '@nano/design-tokens';
 import { Redirect, Stack, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { BookingStepper, Button, GiftCard, Screen, Text, TextField } from '../../../components';
 import { t } from '../../../i18n';
-import { customGiftCents, GIFT_STEPS, giftDraft, useGiftDraft } from '../../../payments/giftDraft';
+import { customGiftCents, defaultGiftCents, GIFT_STEPS, giftDraft, typedGiftDollars, useGiftDraft } from '../../../payments/giftDraft';
 import { useSettings } from '../../../settings/useSettings';
 import { useTheme } from '../../../theme/ThemeProvider';
 
@@ -17,22 +17,32 @@ export default function GiftValue() {
   const presets = gift?.presetsCAD ?? [];
   const [custom, setCustom] = useState(() => (draft.amountCents && !presets.includes(draft.amountCents / 100) ? String(draft.amountCents / 100) : ''));
   const [error, setError] = useState<string>();
+  // WAL-08 preset: a fresh draft starts on the default preset (the one WAL-13 previewed), so Continue is ready.
+  useEffect(() => {
+    const start = defaultGiftCents(presets);
+    if (giftDraft.get().amountCents === null && !custom.trim() && start !== null) giftDraft.set({ amountCents: start });
+    // Only on arrival: clearing a typed amount later leaves nothing chosen (WP-12).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presets.length]);
   if (!draft.design) return <Redirect href="/wallet/gift/design" />;
   const [min, max] = gift?.customRangeCAD ?? [25, 500];
   const typed = custom.trim() ? customGiftCents(custom, min, max) : null;
+  const rangeError = t('gift.customError', { min, max });
 
   const next = () => {
     if (custom.trim()) {
       if (typed === null) {
-        setError(t('gift.customError', { min, max }));
+        setError(rangeError);
         return;
       }
       giftDraft.set({ amountCents: typed });
     }
     router.push('/wallet/gift/recipient');
   };
-  // WP-12: the amount is the preset picked or the typed one; a cleared field leaves nothing chosen.
-  const amountCents = custom.trim() ? typed : draft.amountCents;
+  // WP-12: the amount is the preset picked or the typed one; a cleared field leaves nothing chosen. The preview shows
+  // what is typed even out of range (WAL-08 error: $600 with the error), never $0 for a number.
+  const typedDollars = custom.trim() ? typedGiftDollars(custom) : null;
+  const amountCents = custom.trim() ? (typedDollars === null ? null : Math.round(typedDollars * 100)) : draft.amountCents;
 
   return (
     <>
@@ -76,7 +86,10 @@ export default function GiftValue() {
               setCustom(v);
               // A typed amount replaces the preset; clearing it leaves nothing chosen (no hidden old amount).
               giftDraft.set({ amountCents: null });
-              if (error) setError(undefined);
+              // Live check (WAL-08 error): above the range or not a whole number can't be fixed by typing more;
+              // below the minimum is only flagged on Continue, while more digits may still come.
+              const dollars = v.trim() ? typedGiftDollars(v) : null;
+              setError(v.trim() && (dollars === null || !Number.isInteger(dollars) || dollars > max) ? rangeError : undefined);
             }}
             error={error}
             helper={t('gift.noExpiry')}

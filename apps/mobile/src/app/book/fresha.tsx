@@ -8,7 +8,9 @@ import { useAuth } from '../../auth/AuthProvider';
 import { SignInGate } from '../../auth/SignInGate';
 import { Badge, Banner, Button, ListGroup, ListRow, Screen, Text } from '../../components';
 import type { Cached } from '../../content/cache';
-import { useBasket } from '../../booking/basket';
+import { ApiError } from '../../api/client';
+import { basket, useBasket } from '../../booking/basket';
+import { summarize } from '../../booking/summary';
 import { savePendingHandoff } from '../../booking/pendingHandoff';
 import { openAndWaitForReturn } from '../../platform/browser';
 import { newIdempotencyKey } from '../../booking/visits';
@@ -45,23 +47,39 @@ function Handoff() {
   const online = useIsOnline();
   const { session } = useAuth();
   const items = useBasket();
-  const catalog = useCatalog().data?.data;
+  const catalogQuery = useCatalog();
+  const catalog = catalogQuery.data?.data;
   const phone = useSettings().data?.data.clinic.phone ?? null;
   // One key per visit to this screen: a double tap or a retry after a lost response reuses the same hand-off.
   const [idempotencyKey] = useState(newIdempotencyKey);
   const [busy, setBusy] = useState(false);
   // BV-5: when Visits already knows the clinic has no Fresha link, say so up front instead of after a tap.
   const knownUrl = useQueryClient().getQueryData<Cached<VisitsResponse>>(['visits'])?.data.freshaUrl;
-  const [problem, setProblem] = useState<'failed' | 'notConfigured' | null>(knownUrl === null ? 'notConfigured' : null);
+  const [problem, setProblem] = useState<'failed' | 'notConfigured' | 'removed' | null>(knownUrl === null ? 'notConfigured' : null);
   const names = items.map((i) => catalog?.services.find((s) => s.id === i.serviceId)?.name).filter(Boolean).join(', ');
 
+  /** NG-BV-1: only live lines are posted; anything else leaves the basket. Laser without areas goes to BKG-10 first. */
+  function bookable() {
+    if (!catalog) return items;
+    const { lines, needsAreas } = summarize(items, catalog, null);
+    const live = lines.map((l) => l.key);
+    basket.keepOnly(live);
+    if (needsAreas) {
+      router.push({ pathname: '/book/areas', params: { service: needsAreas.id } });
+      return null;
+    }
+    return items.filter((i) => live.includes(i.serviceId));
+  }
+
   async function go() {
+    const posted = bookable();
+    if (!posted) return;
     setBusy(true);
     setProblem(null);
     try {
       const res = await session.authed('/v1/bookings/handoffs', {
         method: 'POST',
-        body: { items: items.map((i) => (i.areas ? { serviceId: i.serviceId, areas: i.areas } : { serviceId: i.serviceId })), idempotencyKey },
+        body: { items: posted.map((i) => (i.areas ? { serviceId: i.serviceId, areas: i.areas } : { serviceId: i.serviceId })), idempotencyKey },
       });
       const handoff = handoffResponseSchema.parse(res.body);
       if (!handoff.url) {
@@ -73,7 +91,14 @@ function Handoff() {
       analytics.track('handoff_opened', { service_ids: items.map((i) => i.serviceId).join(','), first_time: false });
       await openAndWaitForReturn(handoff.url);
       router.replace({ pathname: '/book/fresha-return', params: { handoff: handoff.id } });
-    } catch {
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'conflict') {
+        // A treatment stopped being bookable since the catalogue loaded: take it out and say so (never a generic error).
+        const fresh = (await catalogQuery.refetch()).data?.data;
+        if (fresh) basket.keepOnly(fresh.services.filter((s) => s.status === 'live').map((s) => s.id));
+        setProblem('removed');
+        return;
+      }
       setProblem('failed'); // nothing was opened; the same key makes a retry safe
     } finally {
       setBusy(false);
@@ -111,6 +136,11 @@ function Handoff() {
       {problem === 'notConfigured' ? (
         <Banner tone="info" title={t('fresha.title')}>
           {t('fresha.notConfigured')}
+        </Banner>
+      ) : null}
+      {problem === 'removed' ? (
+        <Banner tone="warning" title={t('fresha.removed.title')}>
+          {t('fresha.removed.body')}
         </Banner>
       ) : null}
       {problem === 'failed' ? (

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Screen, SupportContext } from '../../components';
 import { hoursLabel, isOpenNow } from '../../content/clinic';
 import { t } from '../../i18n';
+import { backTitleParam } from '../../navigation/headerOptions';
 import { useSettings } from '../../settings/useSettings';
 
 /**
@@ -11,7 +12,7 @@ import { useSettings } from '../../settings/useSettings';
  */
 export default function SupportContact() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ reference?: string; topic?: string }>();
+  const params = useLocalSearchParams<{ reference?: string; topic?: string; back?: string }>();
   // Display only; accept reference-shaped values so a link can't inject arbitrary text.
   const reference = /^[A-Z0-9-]{4,24}$/.test(params.reference ?? '') ? params.reference : undefined;
   const topic = params.topic && params.topic.length <= 60 ? params.topic : undefined;
@@ -22,7 +23,7 @@ export default function SupportContact() {
   const reply = settings?.clinic.supportReplyTime;
   return (
     <>
-      <Stack.Screen options={{ title: t('sup.contactTitle') }} />
+      <Stack.Screen options={{ title: t('sup.contactTitle'), headerBackTitle: backTitleParam(params.back) }} />
       <Screen topInset={false}>
         <SupportContext
           topic={topic ?? t('support.generalTopic')}
@@ -32,6 +33,7 @@ export default function SupportContact() {
           phone={settings?.clinic.phone ?? null}
           open={open}
           onAsk={() => router.push('/support/ask')}
+          sample={!!settings?.settings.sample}
         />
       </Screen>
     </>

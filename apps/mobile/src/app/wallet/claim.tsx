@@ -90,6 +90,7 @@ function ClaimForm() {
       phone={settings?.clinic.phone ?? null}
       open={settings ? isOpenNow(settings.settings.clinicHours ?? null, settings.clinic.timezone, now) : null}
       onAsk={() => router.push('/support/ask')}
+      sample={!!settings?.settings.sample}
     />
   );
 

@@ -24,7 +24,7 @@ export default function OfferTerms() {
           </Button>
         }
       >
-        <ContentGate query={query}>
+        <ContentGate query={query} inline>
           {(data) => (
             <View style={styles.list}>
               {data.offer.sample ? <Badge tone="sample">{t('offer.termsSample')}</Badge> : null}

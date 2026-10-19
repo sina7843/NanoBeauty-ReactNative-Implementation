@@ -9,7 +9,10 @@ import { ThemeProvider } from '../theme/ThemeProvider';
 import { ConsentRow } from './Auth';
 import { Badge, SampleBadge } from './Badge';
 import { Banner } from './Banner';
-import { AreaPicker, ServiceBasket } from './Booking';
+import { ContentGate } from '../content/ContentGate';
+import { Text } from '../theme/Text';
+import { AppointmentPass, AreaPicker, ServiceBasket } from './Booking';
+import { Screen } from './Chrome';
 import { Button, IconButton, TextLink } from './Button';
 import { OfferCard, SupportContext, timeLeft } from './Discovery';
 import { Chip, Switch, TextField } from './Field';
@@ -462,5 +465,43 @@ describe('staff design-system components (NG-DS-18)', () => {
     expect(screen.getByText('When it runs')).toBeTruthy();
     expect(screen.getByText('Times are Pacific Time (PT), the clinic’s time zone')).toBeTruthy();
     expect(screen.getByText('Overlaps 3 booked visits')).toBeTruthy();
+  });
+});
+
+describe('NANO-13 phase 3a', () => {
+  it('NG-FE-2: the compact pass opens the visit', () => {
+    const onPress = jest.fn();
+    renderThemed(<AppointmentPass compact service="12D HIFU" date="Thu 16 Oct" time="2:30 pm" status="confirmed" onPress={onPress} />);
+    fireEvent.press(screen.getByRole('button', { name: /12D HIFU/ }));
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('NG-X-2: SupportContext shows the Sample badge only for sample clinic contact', () => {
+    const { unmount } = renderThemed(<SupportContext topic="this visit" hours="Tue to Sat" phone="(604) 555-0100" sample />);
+    expect(screen.getByText('Sample')).toBeTruthy();
+    unmount();
+    renderThemed(<SupportContext topic="this visit" hours="Tue to Sat" phone="(604) 555-0100" />);
+    expect(screen.queryByText('Sample')).toBeNull();
+  });
+
+  it('NG-FE-3: a saved-copy banner sits inside the child Screen’s column (20 pt gutter)', () => {
+    const query = { data: { source: 'cache', data: 1, savedAt: new Date().toISOString() } } as unknown as Parameters<typeof ContentGate<number>>[0]['query'];
+    renderThemed(
+      <ContentGate query={query}>
+        {() => (
+          <Screen topInset={false}>
+            <Text>Child</Text>
+          </Screen>
+        )}
+      </ContentGate>,
+    );
+    // Walk up from the banner title: it must have the Screen column (maxWidth contentMax) as an ancestor.
+    let node = screen.getByText('You’re offline').parent;
+    let inColumn = false;
+    while (node) {
+      if (StyleSheet.flatten(node.props.style)?.maxWidth) inColumn = true;
+      node = node.parent;
+    }
+    expect(inColumn).toBe(true);
   });
 });

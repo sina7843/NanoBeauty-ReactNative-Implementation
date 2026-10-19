@@ -15,7 +15,7 @@ export default function SupportArticle() {
   const [helped, setHelped] = useState(false);
   return (
     <>
-      <Stack.Screen options={{ title: '' }} />
+      <Stack.Screen options={{ title: '', headerBackTitle: t('back.help') }} />
       <Screen topInset={false}>
         <ContentGate query={query} skeleton={<Skeleton lines={4} media={false} />}>
           {(a) => (

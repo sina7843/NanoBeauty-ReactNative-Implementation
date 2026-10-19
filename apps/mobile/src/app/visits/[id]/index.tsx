@@ -61,6 +61,7 @@ function Actions({ visit, data, offline }: { visit: Visit; data: VisitsResponse;
         fullWidth
         iconAfter="arrow-square-out"
         disabled={offline}
+        // NG-BV-1: BKG-12 adds the treatment only while it is live (and sends laser to BKG-10 first).
         onPress={() => router.push(visit.serviceId ? { pathname: '/book/how-it-works', params: { service: visit.serviceId } } : '/book/how-it-works')}
       >
         {t('visit.changeFresha')}
@@ -127,17 +128,17 @@ function Detail({ visit, data, offline }: { visit: Visit; data: VisitsResponse; 
             icon="calendar-check"
             title={t('visit.care')}
             subtitle={t('visit.careSub', { count: careBeforeCount(service.care) })}
-            onPress={() => router.push(`/care/${visit.id}` as Href)}
+            onPress={() => router.push({ pathname: '/care/[visitId]', params: { visitId: visit.id, back: t('visit.title') } })}
           />
         ) : null}
         {visit.status === 'completed' && service?.care.length ? (
-          <ListRow icon="first-aid-kit" title={t('visit.aftercare')} subtitle={t('visit.aftercareSub')} onPress={() => router.push(`/care/${visit.id}` as Href)} />
+          <ListRow icon="first-aid-kit" title={t('visit.aftercare')} subtitle={t('visit.aftercareSub')} onPress={() => router.push({ pathname: '/care/[visitId]', params: { visitId: visit.id, back: t('visit.title') } })} />
         ) : null}
         <ListRow
           icon="question"
           title={t('visit.help')}
           subtitle={t('visit.helpSub', { ref: visit.ref })}
-          onPress={() => router.push({ pathname: '/support/contact', params: { reference: visit.ref, topic: t('visit.topic') } })}
+          onPress={() => router.push({ pathname: '/support/contact', params: { reference: visit.ref, topic: t('visit.topic'), back: t('visit.title') } })}
         />
       </ListGroup>
     </>

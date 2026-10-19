@@ -1,7 +1,10 @@
 import { attemptSchema, type Attempt } from '@nano/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { space } from '@nano/design-tokens';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { SignInGate } from '../../auth/SignInGate';
@@ -13,6 +16,7 @@ import { giftDraft } from '../../payments/giftDraft';
 import { clearPendingPayment } from '../../payments/pendingPayment';
 import { haptics } from '../../platform/haptics';
 import { centsExact, useOrder } from '../../payments/queries';
+import { useTheme } from '../../theme/ThemeProvider';
 
 const POLL_MS = 2000;
 /** After this the screen says "still checking" (PAY-08) — never "failed" or "paid" on a guess. */
@@ -22,13 +26,30 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** `/pay/status` — PAY-04 waiting, PAY-05 paid, PAY-06 declined, PAY-07 cancelled, PAY-08 still checking. */
 export default function PayStatus() {
   const { attempt, order } = useLocalSearchParams<{ attempt?: string; order?: string }>();
+  const { status } = useAuth();
   return (
     <>
-      <Stack.Screen options={{ title: t('pay.title'), headerBackVisible: false, gestureEnabled: false }} />
-      <Screen topInset={false}>
-        <SignInGate>{attempt && order && UUID.test(attempt) && UUID.test(order) ? <Status attemptId={attempt} orderId={order} /> : <Redirect href={OLD_LINK_HREF} />}</SignInGate>
-      </Screen>
+      {/* PAY-04…08: no top bar (status-bar spacer only), no back gesture; actions pinned at the bottom (N-PAY-3). */}
+      <Stack.Screen options={{ title: t('pay.title'), headerShown: false, gestureEnabled: false }} />
+      {status !== 'signedIn' ? (
+        <Screen>
+          <SignInGate>{null}</SignInGate>
+        </Screen>
+      ) : attempt && order && UUID.test(attempt) && UUID.test(order) ? (
+        <Status attemptId={attempt} orderId={order} />
+      ) : (
+        <Redirect href={OLD_LINK_HREF} />
+      )}
     </>
+  );
+}
+
+/** A result (PAY-05…08): content starts 96 pt down, actions in the pinned footer. */
+function Result({ children, actions }: { children: ReactNode; actions: ReactNode }) {
+  return (
+    <Screen footer={<View style={styles.actions}>{actions}</View>}>
+      <View style={styles.result}>{children}</View>
+    </Screen>
   );
 }
 
@@ -36,6 +57,7 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
   const router = useRouter();
   const queryClient = useQueryClient();
   const { session } = useAuth();
+  const { colors } = useTheme();
   const order = useOrder(orderId).data;
   const [since] = useState(() => Date.now());
   const [now, setNow] = useState(since);
@@ -88,10 +110,7 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
 
   if (a?.status === 'succeeded') {
     return (
-      <AsyncStatus
-        state="success"
-        title={t('pay.paid.title')}
-        reference={a.reference}
+      <Result
         actions={
           <>
             <Button size="lg" fullWidth onPress={() => router.dismissTo('/wallet')}>
@@ -103,16 +122,15 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
           </>
         }
       >
-        {order ? t('pay.paid.body', { amount: centsExact(order.amountCents), method: a.methodLabel ?? t(`pay.method.${a.method}`) }) : undefined}
-      </AsyncStatus>
+        <AsyncStatus state="success" title={t('pay.paid.title')} reference={a.reference}>
+          {order ? t('pay.paid.body', { amount: centsExact(order.amountCents), method: a.methodLabel ?? t(`pay.method.${a.method}`) }) : undefined}
+        </AsyncStatus>
+      </Result>
     );
   }
   if (a?.status === 'declined') {
     return (
-      <AsyncStatus
-        state="failed"
-        title={t('pay.declined.title')}
-        reference={a.reference}
+      <Result
         actions={
           <>
             <Button size="lg" fullWidth onPress={chooseMethod}>
@@ -122,23 +140,30 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
           </>
         }
       >
-        {t('pay.declined.body')}
-      </AsyncStatus>
+        <AsyncStatus state="failed" title={t('pay.declined.title')} reference={a.reference}>
+          {t('pay.declined.body')}
+        </AsyncStatus>
+      </Result>
     );
   }
   if (a?.status === 'cancelled') {
     return (
-      <AsyncStatus state="failed" title={t('pay.cancelled.title')} actions={<Button size="lg" fullWidth onPress={chooseMethod}>{t('pay.cancelled.choose')}</Button>}>
-        {t('pay.cancelled.body')}
-      </AsyncStatus>
+      <Result
+        actions={
+          <Button size="lg" fullWidth onPress={chooseMethod}>
+            {t('pay.cancelled.choose')}
+          </Button>
+        }
+      >
+        <AsyncStatus state="failed" title={t('pay.cancelled.title')}>
+          {t('pay.cancelled.body')}
+        </AsyncStatus>
+      </Result>
     );
   }
   if (now - since >= CHECKING_AFTER_MS || status.isError) {
     return (
-      <AsyncStatus
-        state="timeout"
-        title={t('pay.checking.title')}
-        reference={a?.reference}
+      <Result
         actions={
           <>
             <Button size="lg" icon="arrow-clockwise" fullWidth loading={status.isFetching} onPress={() => status.refetch()}>
@@ -162,15 +187,26 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
           </>
         }
       >
-        {t('pay.checking.body')}
-      </AsyncStatus>
+        <AsyncStatus state="timeout" title={t('pay.checking.title')} reference={a?.reference}>
+          {t('pay.checking.body')}
+        </AsyncStatus>
+      </Result>
     );
   }
   // A card that needs the bank's check (3-D Secure) waits here while the person finishes it (PAY-02 verify).
   const verifying = a?.status === 'requires_action' && a.method === 'card';
+  // PAY-04: vertically centred, no actions.
   return (
-    <AsyncStatus state="pending" title={verifying ? t('pay.verify.title') : t('pay.waiting.title')}>
-      {verifying ? t('pay.verify.body') : t('pay.waiting.body')}
-    </AsyncStatus>
+    <SafeAreaView style={[styles.pending, { backgroundColor: colors.bg }]}>
+      <AsyncStatus state="pending" title={verifying ? t('pay.verify.title') : t('pay.waiting.title')}>
+        {verifying ? t('pay.verify.body') : t('pay.waiting.body')}
+      </AsyncStatus>
+    </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  result: { paddingTop: 96 },
+  actions: { gap: space['1'] },
+  pending: { flex: 1, justifyContent: 'center', paddingHorizontal: space['5'] },
+});

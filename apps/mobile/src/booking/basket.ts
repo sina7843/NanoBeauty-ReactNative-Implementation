@@ -30,6 +30,10 @@ export const basket = {
   setAreas(serviceId: string, areas: BasketItem['areas']) {
     set([...items.filter((i) => i.serviceId !== serviceId), { serviceId, areas }]);
   },
+  /** Drops every line whose treatment isn't in `ids` (no longer bookable, NG-BV-1). */
+  keepOnly(ids: string[]) {
+    if (items.some((i) => !ids.includes(i.serviceId))) set(items.filter((i) => ids.includes(i.serviceId)));
+  },
   clear: () => set([]),
 };
 

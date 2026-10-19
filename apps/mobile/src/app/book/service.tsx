@@ -3,9 +3,10 @@ import { radius, space } from '@nano/design-tokens';
 import { Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Badge, Button, Icon, Screen, SearchField, ServiceBasket, Skeleton, Text } from '../../components';
+import { Badge, BookingStepper, Button, Icon, Screen, SearchField, ServiceBasket, Skeleton, Text } from '../../components';
+import { FocusPressable } from '../../components/press';
 import { basket, useBasket } from '../../booking/basket';
-import { MAX_VISIT_MINUTES, priceLabel, summarize } from '../../booking/summary';
+import { bookableService, bookingSteps, MAX_VISIT_MINUTES, priceLabel, summarize } from '../../booking/summary';
 import { ContentGate } from '../../content/ContentGate';
 import { useCatalog } from '../../content/queries';
 import { t } from '../../i18n';
@@ -28,11 +29,14 @@ export default function BookService() {
   const [query, setQuery] = useState('');
   const mode = settings?.bookingMode ?? 'handoff';
 
+  // NG-BV-1: a link to a treatment that isn't live (hidden, archived) leaves the basket as it is.
+  const wanted = bookableService(catalog.data?.data, service)?.id;
   useEffect(() => {
-    if (service) basket.ensure(service);
-  }, [service]);
+    if (wanted) basket.ensure(wanted);
+  }, [wanted]);
 
   const summary = catalog.data ? summarize(items, catalog.data.data, consultation) : null;
+  const several = (summary?.lines.length ?? 0) >= 2;
   const next = (): Href =>
     summary?.needsAreas
       ? { pathname: '/book/areas', params: { service: summary.needsAreas.id } }
@@ -72,20 +76,23 @@ export default function BookService() {
           </Button>
         }
       >
+        <BookingStepper steps={bookingSteps()} current={0} />
         <SearchField value={query} onChangeText={setQuery} placeholder={t('bkg.search')} />
-        <Text variant="caption" tone="inkMuted">
-          {t('bkg.pickHint')}
-        </Text>
+        {/* BKG-01 one: the hint and the browse link; several: the compact basket instead (no remove buttons; untick above). */}
+        {several ? null : (
+          <Text variant="caption" tone="inkMuted">
+            {t('bkg.pickHint')}
+          </Text>
+        )}
         <ContentGate query={catalog} skeleton={<Skeleton lines={4} media={false} />}>
-          {(data) => <Picker catalog={data} consultation={consultation} credited={credited} query={query} />}
+          {(data) => <Picker catalog={data} consultation={consultation} credited={credited} query={query} browse={!several} />}
         </ContentGate>
-        {summary?.lines.length ? (
+        {several && summary ? (
           <ServiceBasket
             items={summary.lines.map((l) => ({ key: l.key, name: l.name, detail: l.detail, minutes: l.minutes, priceLabel: l.priceLabel }))}
             totalMinutes={summary.totalMinutes}
             totalLabel={summary.totalLabel}
             maxMinutes={MAX_VISIT_MINUTES}
-            onRemove={(key) => basket.toggle(key)}
           />
         ) : null}
       </Screen>
@@ -93,7 +100,7 @@ export default function BookService() {
   );
 }
 
-function Picker({ catalog, consultation, credited, query }: { catalog: Catalog; consultation: number | null; credited: boolean; query: string }) {
+function Picker({ catalog, consultation, credited, query, browse }: { catalog: Catalog; consultation: number | null; credited: boolean; query: string; browse: boolean }) {
   const router = useRouter();
   const { colors } = useTheme();
   const items = useBasket();
@@ -110,6 +117,12 @@ function Picker({ catalog, consultation, credited, query }: { catalog: Catalog; 
         </Text>
         {live.some((s) => s.sample) ? <Badge tone="sample">{t('bkg.samplePrices')}</Badge> : null}
       </View>
+      {/* N-BKG-7: a search that matches nothing says so instead of leaving an empty box. */}
+      {!live.length && q ? (
+        <Text variant="caption" tone="inkMuted">
+          {t('bkg.noMatch', { q: query.trim() })}
+        </Text>
+      ) : (
       <View style={[styles.box, { backgroundColor: colors.surface, borderColor: colors.line }]}>
         {live.map((s, i) => {
           const on = items.some((it) => it.serviceId === s.id);
@@ -149,9 +162,15 @@ function Picker({ catalog, consultation, credited, query }: { catalog: Catalog; 
           );
         })}
       </View>
-      <Button variant="tertiary" iconAfter="caret-right" onPress={() => router.push('/treatments')}>
-        {t('bkg.browseAll')}
-      </Button>
+      )}
+      {/* BKG-01 one: a plain primary label link (no caret). */}
+      {browse ? (
+        <FocusPressable accessibilityRole="link" hitSlop={12} onPress={() => router.push('/treatments')} style={styles.browse}>
+          <Text variant="label" tone="primary">
+            {t('bkg.browseAll')}
+          </Text>
+        </FocusPressable>
+      ) : null}
     </View>
   );
 }
@@ -162,6 +181,7 @@ const styles = StyleSheet.create({
   group: { gap: space['2'] },
   legend: { flexDirection: 'row', alignItems: 'center', gap: space['2'] },
   box: { borderRadius: radius.md, borderWidth: 1, overflow: 'hidden' },
+  browse: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   check: { width: 26, height: 26, borderRadius: radius.full, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space['3'], minHeight: 64, paddingHorizontal: space['4'], paddingVertical: space['3'] },
 });

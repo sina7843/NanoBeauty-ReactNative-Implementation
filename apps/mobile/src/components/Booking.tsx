@@ -1,6 +1,6 @@
 import type { VisitStatus } from '@nano/contracts';
 import { radius, size as sizes, space } from '@nano/design-tokens';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { money } from '../i18n/format';
 import { Text } from '../theme/Text';
@@ -11,7 +11,7 @@ import { Button, IconButton } from './Button';
 import { SegmentedControl } from './Field';
 import { useColumns } from './grid';
 import { Icon } from './Icon';
-import { FocusPressable } from './press';
+import { FocusPressable, OPACITY_PRESSED_OVERLAY } from './press';
 
 const STATUS: Record<VisitStatus, [Tone, 'status.confirmed' | 'status.pending' | 'status.changed' | 'status.cancelled' | 'status.completed' | 'status.noshow']> = {
   confirmed: ['success', 'status.confirmed'],
@@ -34,18 +34,22 @@ export interface AppointmentPassProps {
   sample?: boolean;
   onAddToCalendar?: () => void;
   onManage?: () => void;
+  /** Compact only: the whole pass opens the visit (HOM-02 offline links the pass to VIS-02). */
+  onPress?: () => void;
 }
 
 /** A visit (DISC 01, BOOK 08, BOOK 11). Calendar uses the system sheet without full calendar permission. */
-export function AppointmentPass({ service, date, time, provider, status, eyebrow = t('pass.next'), compact, sample, onAddToCalendar, onManage }: AppointmentPassProps) {
+export function AppointmentPass({ service, date, time, provider, status, eyebrow = t('pass.next'), compact, sample, onAddToCalendar, onManage, onPress }: AppointmentPassProps) {
   const { colors, elevation } = useTheme();
   const [tone, label] = STATUS[status];
   const active = status !== 'cancelled' && status !== 'completed' && status !== 'noshow';
-  return (
+  const a11yLabel = `${service}, ${date} at ${time}, ${t(label)}`;
+  const linked = !!compact && !!onPress;
+  const card = (
     <View
       style={[styles.pass, { backgroundColor: colors.surface, borderColor: colors.line }, elevation.card]}
-      accessible={!onAddToCalendar && !onManage}
-      accessibilityLabel={`${service}, ${date} at ${time}, ${t(label)}`}
+      accessible={!linked && !onAddToCalendar && !onManage}
+      accessibilityLabel={linked ? undefined : a11yLabel}
     >
       <View style={styles.top}>
         <Text variant="overline" tone="inkMuted" numberOfLines={1} style={styles.eyebrow}>
@@ -94,6 +98,19 @@ export function AppointmentPass({ service, date, time, provider, status, eyebrow
         </>
       )}
     </View>
+  );
+  return linked ? (
+    <FocusPressable accessibilityRole="button" accessibilityLabel={a11yLabel} accessibilityHint={t('pass.openHint')} onPress={onPress} android_ripple={{ color: colors.surfacePressed, foreground: true }} style={styles.linked}>
+      {({ pressed }) => (
+        <>
+          {card}
+          {/* iOS pressed state: the photo-card ink overlay (Android has the ripple). */}
+          {pressed && Platform.OS !== 'android' ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.linked, { backgroundColor: colors.ink, opacity: OPACITY_PRESSED_OVERLAY }]} /> : null}
+        </>
+      )}
+    </FocusPressable>
+  ) : (
+    card
   );
 }
 
@@ -277,6 +294,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   tabular: { fontVariant: ['tabular-nums'] },
   pass: { gap: space['2'], padding: space['5'], borderRadius: radius.lg, borderWidth: 1 },
+  linked: { borderRadius: radius.lg },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space['2'], flexWrap: 'wrap', minHeight: 24 },
   eyebrow: { flexShrink: 1 },
   badges: { flexDirection: 'row', alignItems: 'center', gap: space['2'] },

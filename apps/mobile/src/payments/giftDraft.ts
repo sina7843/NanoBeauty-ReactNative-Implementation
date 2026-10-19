@@ -52,6 +52,18 @@ export function useGiftDraft(): GiftDraft {
   );
 }
 
+/** WAL-13 / WAL-08 starting value: the second preset ($100 on the boards) when there is one, else the first; null without presets. */
+export function defaultGiftCents(presets: readonly number[]): number | null {
+  const v = presets[1] ?? presets[0];
+  return v === undefined ? null : v * 100;
+}
+
+/** WAL-08 preview of what is typed, in range or not ("$600" stays $600 next to its error); null for no number. */
+export function typedGiftDollars(text: string): number | null {
+  const dollars = Number(text.replace(/[$,\s]/g, ''));
+  return text.trim() && Number.isFinite(dollars) && dollars >= 0 ? dollars : null;
+}
+
 /** WAL-08: a typed amount in whole dollars inside the settings range, as cents; anything else is null. */
 export function customGiftCents(text: string, min: number, max: number): number | null {
   const dollars = Number(text.replace(/[$,\s]/g, ''));

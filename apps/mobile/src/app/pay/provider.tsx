@@ -1,25 +1,31 @@
 import { attemptSchema } from '@nano/contracts';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { space } from '@nano/design-tokens';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { SignInGate } from '../../auth/SignInGate';
-import { Banner, Button, Card, Screen, Text } from '../../components';
+import { Banner, Button, ListGroup, ListRow, Sheet, Text } from '../../components';
 import { t } from '../../i18n';
 import { clearPendingPayment, savePendingPayment } from '../../payments/pendingPayment';
 import { openAndWaitForReturn } from '../../platform/browser';
 import { centsExact, useOrder } from '../../payments/queries';
+import { useTheme } from '../../theme/ThemeProvider';
 
-/** `/pay/provider` — PAY-03. Klarna / Affirm run on their own secure page; the result comes from the provider. */
+/**
+ * `/pay/provider` — PAY-03, a sheet over PAY-01 (N-PAY-2). Klarna / Affirm run on their own secure page; the result
+ * comes from the provider.
+ */
 export default function PayProvider() {
   const params = useLocalSearchParams<{ attempt: string; order: string; method: 'klarna' | 'affirm' }>();
   const name = params.method === 'affirm' ? 'Affirm' : 'Klarna';
+  const { colors } = useTheme();
   return (
-    <>
-      <Stack.Screen options={{ title: t('pay.provider.title', { provider: name }) }} />
+    <View style={{ backgroundColor: colors.surfaceRaised }}>
       <SignInGate>
         <Leave {...params} name={name} />
       </SignInGate>
-    </>
+    </View>
   );
 }
 
@@ -53,31 +59,28 @@ function Leave({ attempt, order: orderId, name }: { attempt: string; order: stri
     router.back();
   }
 
+  // PAY-03 order: body, the order and "nothing is charged" rows (no chevrons), the relaunch caption, then the buttons.
   return (
-    <Screen
-      topInset={false}
-      footer={
-        <>
+    <Sheet
+      title={t('pay.provider.title', { provider: name })}
+      actions={
+        <View style={styles.actions}>
           <Button size="lg" fullWidth iconAfter="arrow-square-out" loading={busy} onPress={go}>
             {t('pay.provider.continue', { provider: name })}
           </Button>
           <Button variant="tertiary" fullWidth onPress={other}>
             {t('pay.provider.other')}
           </Button>
-        </>
+        </View>
       }
     >
-      {order ? (
-        <Card>
-          <Text variant="body" strong>
-            {order.title}
-          </Text>
-          <Text variant="amount">{centsExact(order.amountCents)}</Text>
-        </Card>
-      ) : null}
-      <Banner tone="info" title={t('pay.provider.nothing', { provider: name })}>
+      <Text variant="body" tone="inkMuted">
         {t('pay.provider.body', { provider: name })}
-      </Banner>
+      </Text>
+      <ListGroup>
+        {order ? <ListRow icon="package" title={order.detail ? `${order.title} · ${order.detail}` : order.title} value={centsExact(order.amountCents)} chevron={false} /> : null}
+        <ListRow icon="clock" title={t('pay.provider.nothing', { provider: name })} chevron={false} />
+      </ListGroup>
       <Text variant="caption" tone="inkMuted">
         {t('pay.provider.closes')}
       </Text>
@@ -86,6 +89,10 @@ function Leave({ attempt, order: orderId, name }: { attempt: string; order: stri
           {t('error.body')}
         </Banner>
       ) : null}
-    </Screen>
+    </Sheet>
   );
 }
+
+const styles = StyleSheet.create({
+  actions: { gap: space['1'] },
+});

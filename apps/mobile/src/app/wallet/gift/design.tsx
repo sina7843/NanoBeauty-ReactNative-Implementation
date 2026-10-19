@@ -1,7 +1,7 @@
 import { Stack, useRouter } from 'expo-router';
 import { BookingStepper, Button, GiftCard, GiftDesignPicker, Screen, Text } from '../../../components';
 import { t } from '../../../i18n';
-import { designName, GIFT_STEPS, giftDraft, useGiftDraft } from '../../../payments/giftDraft';
+import { defaultGiftCents, designName, GIFT_STEPS, giftDraft, useGiftDraft } from '../../../payments/giftDraft';
 import { useSettings } from '../../../settings/useSettings';
 
 /** `/wallet/gift/design` — WAL-13 (selected, loading; WALT 13). Designs come from settings; guests may start a gift. */
@@ -10,8 +10,8 @@ export default function GiftDesign() {
   const draft = useGiftDraft();
   const gift = useSettings().data?.data.settings.gift;
   const designs = (gift?.designs ?? []).map((key) => ({ key, name: designName(key) }));
-  // The preview shows the chosen face with the value picked so far, or the first preset until one is picked.
-  const previewCents = draft.amountCents ?? (gift?.presetsCAD[0] ?? 0) * 100;
+  // The preview shows the chosen face with the value picked so far, or the preset WAL-08 starts on (N-PAY-9).
+  const previewCents = draft.amountCents ?? defaultGiftCents(gift?.presetsCAD ?? []) ?? 0;
   return (
     <>
       <Stack.Screen options={{ title: t('gift.designTitle'), headerBackTitle: t('wal.title') }} />

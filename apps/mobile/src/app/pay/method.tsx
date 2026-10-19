@@ -10,6 +10,7 @@ import { Banner, Button, Icon, PaymentMethodRow, Screen, Skeleton, Text, WalletP
 import { newIdempotencyKey } from '../../booking/visits';
 import { t } from '../../i18n';
 import { analytics } from '../../lib/analytics';
+import { useIsStackRoot } from '../../navigation/headerOptions';
 import { useIsOnline } from '../../lib/network';
 import { savePendingPayment } from '../../payments/pendingPayment';
 import { presentWalletPay } from '../../payments/provider';
@@ -20,9 +21,23 @@ import { useTheme } from '../../theme/ThemeProvider';
 /** `/pay/method?order=` — PAY-01 (package, gift; none). Methods come from settings AND the provider (PAY 12–14). */
 export default function PayMethod() {
   const { order } = useLocalSearchParams<{ order?: string }>();
+  const router = useRouter();
+  // N-PAY-1: PAY-01 opens the payment modal, where iOS draws no back button; the board's is "Review".
+  const root = useIsStackRoot();
   return (
     <>
-      <Stack.Screen options={{ title: t('pay.title') }} />
+      <Stack.Screen
+        options={{
+          title: t('pay.title'),
+          headerLeft: root
+            ? () => (
+                <Button variant="tertiary" size="sm" icon="caret-left" onPress={() => (router.canGoBack() ? router.back() : router.replace('/wallet'))}>
+                  {t('gift.review')}
+                </Button>
+              )
+            : undefined,
+        }}
+      />
       <SignInGate>
         <Choose orderId={order} />
       </SignInGate>

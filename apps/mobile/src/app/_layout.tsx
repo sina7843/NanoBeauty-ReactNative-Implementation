@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack, type ErrorBoundaryProps } from 'expo-router';
+import { getFocusedRouteNameFromRoute } from 'expo-router/react-navigation';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
@@ -9,7 +10,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Button, EmptyState, ToastProvider } from '../components';
 import { t } from '../i18n';
 import { wireQueryToDevice } from '../lib/network';
-import { stackHeader } from '../navigation/headerOptions';
+import { stackHeader, tabsBackTitle } from '../navigation/headerOptions';
 import { loadBrandFonts } from '../theme/fonts';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
 import { AuthProvider, useAuth } from '../auth/AuthProvider';
@@ -83,7 +84,8 @@ function Navigator() {
         screenOptions={{ ...stackHeader(colors), headerBackButtonDisplayMode: 'default' }}
       >
         <Stack.Screen name="index" options={{ headerShown: false, animation: 'none' }} />
-        <Stack.Screen name="(tabs)" options={{ headerShown: false, animation: 'none' }} />
+        {/* The title is never shown; it is the iOS back label of screens pushed from a tab ("Home", "Visits"…; N-TRT-1). */}
+        <Stack.Screen name="(tabs)" options={({ route }) => ({ headerShown: false, animation: 'none', title: tabsBackTitle(getFocusedRouteNameFromRoute(route)) })} />
         {/* Modal stacks for booking and payment (phase-7 route map). */}
         <Stack.Screen name="book" options={{ headerShown: false, presentation: 'modal' }} />
         <Stack.Screen name="pay" options={{ headerShown: false, presentation: 'modal' }} />

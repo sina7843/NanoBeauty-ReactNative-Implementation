@@ -1,6 +1,8 @@
+import { attemptSchema } from '@nano/contracts';
 import { radius, space } from '@nano/design-tokens';
+import { useQuery } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { SignInGate } from '../../auth/SignInGate';
@@ -11,8 +13,12 @@ import { cardErrors, tokenizeCard, type CardInput } from '../../payments/provide
 import { centsExact, useOrder } from '../../payments/queries';
 import { useTheme } from '../../theme/ThemeProvider';
 
+/** While the bank's check is open the form polls the attempt; after this it hands over to PAY-08 "still checking". */
+const VERIFY_POLL_MS = 2000;
+const VERIFY_MAX_MS = 30_000;
+
 /**
- * `/pay/card` — PAY-02 (filled, empty, error; verify continues on PAY-04). The card is tokenised on the device;
+ * `/pay/card` — PAY-02 (filled, empty, error, verify). The card is tokenised on the device;
  * only the token is sent (PAY 01). Typed details are never stored and leave this screen with it.
  */
 export default function PayCard() {
@@ -38,6 +44,24 @@ function CardForm({ attemptId, orderId }: { attemptId: string; orderId: string }
   const [errors, setErrors] = useState<ReturnType<typeof cardErrors>>({});
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  // N-PAY-4 (PAY-02 verify): the bank's check (3-D Secure) keeps the form, with the "Confirm with your bank" banner
+  // and the Pay button busy, until the provider reports a result; then the status screen shows it.
+  const [verifySince, setVerifySince] = useState<number | null>(null);
+  const toStatus = () => router.replace({ pathname: '/pay/status', params: { attempt: attemptId, order: orderId } });
+  const check = useQuery({
+    queryKey: ['attempt', attemptId, 'verify'],
+    queryFn: async () => attemptSchema.parse((await session.authed(`/v1/payments/attempts/${attemptId}`)).body),
+    enabled: verifySince !== null,
+    refetchInterval: VERIFY_POLL_MS,
+    gcTime: 0,
+  });
+  useEffect(() => {
+    if (verifySince === null) return;
+    if (check.data && check.data.status !== 'requires_action') toStatus();
+    const timer = setTimeout(toStatus, Math.max(0, verifySince + VERIFY_MAX_MS - Date.now()));
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [verifySince, check.data]);
   const set = (k: keyof CardInput) => (v: string) => {
     setCard((c) => ({ ...c, [k]: v }));
     if (errors[k]) setErrors((e) => ({ ...e, [k]: undefined }));
@@ -59,8 +83,10 @@ function CardForm({ attemptId, orderId }: { attemptId: string; orderId: string }
     try {
       // WP-1: the payment is submitted from here on, so a relaunch checks it; leaving this form unpaid saves nothing.
       await savePendingPayment({ attemptId, orderId, startedAt: Date.now() });
-      await session.authed(`/v1/payments/attempts/${attemptId}/confirm`, { method: 'POST', body: { paymentToken: token } });
-      router.replace({ pathname: '/pay/status', params: { attempt: attemptId, order: orderId } });
+      const res = await session.authed(`/v1/payments/attempts/${attemptId}/confirm`, { method: 'POST', body: { paymentToken: token } });
+      const confirmed = attemptSchema.safeParse(res.body);
+      if (confirmed.success && confirmed.data.status === 'requires_action') setVerifySince(Date.now());
+      else toStatus();
     } catch {
       // The provider may still have the payment: the status screen asks it rather than guessing.
       setFailed(true);
@@ -73,7 +99,7 @@ function CardForm({ attemptId, orderId }: { attemptId: string; orderId: string }
     <Screen
       topInset={false}
       footer={
-        <Button size="lg" fullWidth icon="lock" loading={busy} loadingLabel={t('pay.card.paying')} disabled={empty} onPress={pay}>
+        <Button size="lg" fullWidth icon="lock" loading={busy || verifySince !== null} loadingLabel={t('pay.card.paying')} disabled={empty} onPress={pay}>
           {order ? t('pay.card.pay', { amount: centsExact(order.amountCents) }) : t('pay.continue')}
         </Button>
       }
@@ -116,12 +142,18 @@ function CardForm({ attemptId, orderId }: { attemptId: string; orderId: string }
           {t('pay.checking.body')}
         </Banner>
       ) : null}
-      <View style={styles.secure}>
-        <Icon name="lock" size={16} tone="inkMuted" />
-        <Text variant="caption" tone="inkMuted" style={styles.flex}>
-          {t('pay.secure')}
-        </Text>
-      </View>
+      {verifySince !== null ? (
+        <Banner tone="info" title={t('pay.verify.title')}>
+          {t('pay.verify.body')}
+        </Banner>
+      ) : (
+        <View style={styles.secure}>
+          <Icon name="lock" size={16} tone="inkMuted" />
+          <Text variant="caption" tone="inkMuted" style={styles.flex}>
+            {t('pay.secure')}
+          </Text>
+        </View>
+      )}
     </Screen>
   );
 }

@@ -4,7 +4,9 @@ import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Badge, Button, Icon, Screen, Switch, Text, type IconName } from '../../components';
-import { basket } from '../../booking/basket';
+import { basket, useBasket } from '../../booking/basket';
+import { bookableService, summarize } from '../../booking/summary';
+import { useCatalog } from '../../content/queries';
 import { t } from '../../i18n';
 import { useTheme } from '../../theme/ThemeProvider';
 
@@ -20,15 +22,31 @@ export default function HowItWorks() {
   const { service } = useLocalSearchParams<{ service?: string }>();
   const [dismissed, setDismissed] = useState<boolean | null>(null);
   const [dontShow, setDontShow] = useState(false);
+  const catalogQuery = useCatalog();
+  const catalog = catalogQuery.data?.data;
+  const items = useBasket();
+  // NG-BV-1: only a live treatment enters the basket (a hidden one would make Fresha's hand-off fail).
+  const adding = !!catalog && !!bookableService(catalog, service) && !items.some((i) => i.serviceId === service);
 
   useEffect(() => {
-    if (service) basket.ensure(service);
     AsyncStorage.getItem(DISMISSED_KEY)
       .then((v) => setDismissed(v === '1'))
       .catch(() => setDismissed(false));
-  }, [service]);
+  }, []);
+  useEffect(() => {
+    if (adding) basket.ensure(service!);
+    // Lines that stopped being bookable leave the basket.
+    else if (catalog) basket.keepOnly(catalog.services.filter((s) => s.status === 'live').map((s) => s.id));
+  }, [adding, service, catalog]);
 
-  if (dismissed === null) return null;
+  if (dismissed === null || catalogQuery.isPending || adding) return null;
+  // Without a catalogue (offline, no saved copy) the hand-off screen still guards the post.
+  const summary = catalog ? summarize(items, catalog, null) : null;
+  // A treatment was asked for but nothing bookable is left: the picker (BKG-01), never a hand-off that can only fail.
+  // (Open Fresha and a professional's page come here with an empty basket on purpose.)
+  if (summary && (service || items.length) && !summary.lines.length) return <Redirect href="/book/service" />;
+  // A per-area (laser) treatment always goes through BKG-10 first.
+  if (summary?.needsAreas) return <Redirect href={{ pathname: '/book/areas', params: { service: summary.needsAreas.id } }} />;
   if (dismissed) return <Redirect href="/book/fresha" />;
 
   const next = async () => {

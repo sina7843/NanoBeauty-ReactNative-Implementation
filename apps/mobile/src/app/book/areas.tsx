@@ -3,8 +3,9 @@ import { space } from '@nano/design-tokens';
 import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AreaPicker, Badge, Button, Screen, Skeleton, Text } from '../../components';
+import { AreaPicker, Badge, BookingStepper, Button, Screen, Skeleton, Text } from '../../components';
 import { basket } from '../../booking/basket';
+import { bookingSteps } from '../../booking/summary';
 import { ContentGate } from '../../content/ContentGate';
 import { useCatalog } from '../../content/queries';
 import { t } from '../../i18n';
@@ -17,7 +18,8 @@ export default function ChooseAreas() {
   const catalog = useCatalog();
   return (
     <>
-      <Stack.Screen options={{ title: t('bkg.title') }} />
+      {/* iOS back label "Service" (BKG-10 TopBar back-label; N-TRT-1). */}
+      <Stack.Screen options={{ title: t('bkg.title'), headerBackTitle: t('bkg.step.service') }} />
       <ContentGate query={catalog} skeleton={<Skeleton lines={4} media={false} />}>
         {(data) => {
           const svc = data.services.find((s) => s.id === service && s.status === 'live' && s.perArea && s.areas);
@@ -53,6 +55,7 @@ function Areas({ service }: { service: Service }) {
         </Button>
       }
     >
+      <BookingStepper steps={bookingSteps()} current={0} />
       <View style={styles.title}>
         <Text variant="titleMd" accessibilityRole="header" style={styles.flex}>
           {service.name}

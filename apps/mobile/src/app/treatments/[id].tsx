@@ -37,7 +37,7 @@ export default function TreatmentDetail() {
   const catalog = useCatalog();
   return (
     <>
-      <Stack.Screen options={{ title: '' }} />
+      <Stack.Screen options={{ title: '', headerBackTitle: t('tab.treatments') }} />
       <ContentGate query={catalog} skeleton={<Screen topInset={false}><Skeleton lines={4} /></Screen>}>
         {(data) => {
           const service = data.services.find((s) => s.id === id);
@@ -176,7 +176,7 @@ function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
                 icon="user-circle"
                 title={t('trt.performedBy')}
                 subtitle={p.name}
-                onPress={() => router.push({ pathname: '/professionals/[id]', params: { id: p.id } })}
+                onPress={() => router.push({ pathname: '/professionals/[id]', params: { id: p.id, back: service.name } })}
               />
             ))
           : performers.length ? (
@@ -184,7 +184,7 @@ function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
                 icon="user-circle"
                 title={t('trt.performedBy')}
                 subtitle={performers.map((p) => p.name).join(', ')}
-                onPress={withProfile[0] ? () => router.push({ pathname: '/professionals/[id]', params: { id: withProfile[0]!.id } }) : undefined}
+                onPress={withProfile[0] ? () => router.push({ pathname: '/professionals/[id]', params: { id: withProfile[0]!.id, back: service.name } }) : undefined}
               />
             ) : null}
       </ListGroup>

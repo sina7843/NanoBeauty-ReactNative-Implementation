@@ -5,7 +5,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { setReturnTo } from '../../auth/flow';
 import { Banner, Button, CreditRow, EmptyState, IconButton, ListGroup, ListRow, Screen, Skeleton, Text } from '../../components';
 import { t } from '../../i18n';
-import { clinicDate, clinicDateLong, clinicTime } from '../../i18n/format';
+import { clinicDateLong, savedAtLabel } from '../../i18n/format';
 import { InstrumentRow, shown } from '../../payments/InstrumentView';
 import { useWallet } from '../../payments/queries';
 import { useSettings } from '../../settings/useSettings';
@@ -15,7 +15,8 @@ export default function Wallet() {
   const router = useRouter();
   const { status } = useAuth();
   return (
-    <Screen tabbed title={t('wal.title')} trailing={status === 'signedIn' ? <IconButton icon="user-circle" label={t('nav.account')} variant="tonal" onPress={() => router.push('/account')} /> : undefined}>
+    // Account is in the header in every state, guest included (WAL-01 guest), as on the other tabs.
+    <Screen tabbed title={t('wal.title')} trailing={<IconButton icon="user-circle" label={t('nav.account')} variant="tonal" onPress={() => router.push('/account')} />}>
       {status === 'guest' ? (
         <EmptyState
           icon="wallet"
@@ -87,10 +88,11 @@ function SignedIn() {
     <>
       {source === 'cache' ? (
         <Banner tone="offline" title={t('wal.offline')}>
-          {t('wal.asOf', { time: `${clinicDate(savedAt, zone)}, ${clinicTime(savedAt, zone)}` })}
+          {t('wal.asOf', { time: savedAtLabel(savedAt, zone) })}
         </Banner>
       ) : null}
-      {others.some((i) => i.status === 'reconciling') ? (
+      {/* WAL-01 reconciling: the CreditRow carries the note; the banner explains a "Checking" row only when no credit row does. */}
+      {others.some((i) => i.status === 'reconciling') && !credits.some((i) => i.status === 'reconciling' || i.balanceCents === null) ? (
         <Banner tone="info" title={t('wal.reconciling')}>
           {t('wal.reconcilingNote')}
         </Banner>
@@ -118,7 +120,8 @@ function SignedIn() {
         </EmptyState>
       )}
       {sent.length ? <ListGroup header={t('wal.sentGifts')}>{sent.map((i) => <InstrumentRow key={i.id} instrument={i} zone={zone} onOpen={open} />)}</ListGroup> : null}
-      {!owned.length ? <ListGroup>{history}</ListGroup> : null}
+      {/* WAL-01 empty: just the empty state and the two buttons; receipts stay reachable while sent gifts have them. */}
+      {!owned.length && sent.length ? <ListGroup>{history}</ListGroup> : null}
       {actions}
       {owned.length ? (
         <Pressable accessibilityRole="link" hitSlop={12} onPress={() => router.push('/wallet/help')} style={styles.link}>

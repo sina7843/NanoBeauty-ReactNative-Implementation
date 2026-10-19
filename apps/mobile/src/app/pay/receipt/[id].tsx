@@ -7,6 +7,7 @@ import { Badge, Banner, Button, Card, ListGroup, ListRow, Logo, Screen, Skeleton
 import { useTheme } from '../../../theme/ThemeProvider';
 import { t } from '../../../i18n';
 import { clinicDateTime } from '../../../i18n/format';
+import { useIsStackRoot } from '../../../navigation/headerOptions';
 import { OLD_LINK_HREF } from '../../../navigation/routes';
 import { centsExact, useReceipt } from '../../../payments/queries';
 import { useSettings } from '../../../settings/useSettings';
@@ -14,9 +15,23 @@ import { useSettings } from '../../../settings/useSettings';
 /** `/pay/receipt/[id]` — PAY-09 (PAY 08, PAY 09): itemised, method, reference, and every refund with its status. */
 export default function ReceiptScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  // N-PAY-1: opened from the Wallet, PAY-09 is the payment modal's first screen (no iOS back); its back is "Wallet".
+  const root = useIsStackRoot();
   return (
     <>
-      <Stack.Screen options={{ title: t('rcpt.title') }} />
+      <Stack.Screen
+        options={{
+          title: t('rcpt.title'),
+          headerLeft: root
+            ? () => (
+                <Button variant="tertiary" size="sm" icon="caret-left" onPress={() => (router.canGoBack() ? router.back() : router.replace('/wallet'))}>
+                  {t('wal.title')}
+                </Button>
+              )
+            : undefined,
+        }}
+      />
       <Screen topInset={false}>
         <SignInGate>
           <Receipt orderId={id} />

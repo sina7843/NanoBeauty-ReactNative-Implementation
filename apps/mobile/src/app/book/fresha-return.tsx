@@ -92,6 +92,7 @@ function Check({ id }: { id: string }) {
       response={settings?.clinic.supportReplyTime ? t('sup.replies', { time: settings.clinic.supportReplyTime }) : undefined}
       phone={settings?.clinic.phone ?? null}
       onAsk={() => router.push('/support/ask')}
+      sample={!!settings?.settings.sample}
     />
   );
 

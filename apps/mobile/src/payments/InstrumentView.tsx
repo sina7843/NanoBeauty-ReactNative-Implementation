@@ -6,7 +6,7 @@ import { SignInGate } from '../auth/SignInGate';
 import { Pressable, StyleSheet } from 'react-native';
 import { Banner, Button, ListGroup, ListRow, Skeleton, Text, type GiftCardStatus, type IconName } from '../components';
 import { t } from '../i18n';
-import { clinicDateLong, clinicTime } from '../i18n/format';
+import { clinicDate, clinicDateLong, clinicTime } from '../i18n/format';
 import { OLD_LINK_HREF } from '../navigation/routes';
 import { cents, centsExact, useInstrument } from './queries';
 
@@ -19,12 +19,14 @@ export function InstrumentRow({ instrument: i, zone, onOpen: open }: { instrumen
         ? t('wal.ended')
         : i.kind === 'package' && i.sessions
           ? t('wal.sessionsLeft', { remaining: i.sessions.remaining, total: i.sessions.total })
-          : i.balanceCents !== null
-            ? cents(i.balanceCents)
-            : // A buyer sees the value they bought, never the recipient's balance (NG-WP-12).
-              i.role === 'sender' && i.gift?.amountCents != null
-              ? cents(i.gift.amountCents)
-              : undefined;
+          : i.kind === 'membership' && i.status === 'active'
+            ? t('walletui.active')
+            : i.balanceCents !== null
+              ? cents(i.balanceCents)
+              : // A buyer sees the value they bought, never the recipient's balance (NG-WP-12).
+                i.role === 'sender' && i.gift?.amountCents != null
+                ? cents(i.gift.amountCents)
+                : undefined;
   const subtitle =
     i.role === 'sender' && i.gift
       ? sentGiftLine(i, zone)
@@ -127,18 +129,24 @@ function Load({ id, children }: { id: string | undefined; children: (detail: Ins
 const lineValue = (l: LedgerLine) =>
   l.amountCents !== null ? `${l.amountCents > 0 ? '+' : '−'}${centsExact(Math.abs(l.amountCents))}` : `${l.sessions! > 0 ? '+' : '−'}${Math.abs(l.sessions!)}`;
 
-/** Ledger lines with references (WALT 08); the balance above them is the server's sum of these. */
-export function LedgerLines({ lines, zone, header = t('wal.historyTitle'), icon }: { lines: LedgerLine[]; zone: string; header?: string; icon?: IconName }) {
+const lineSign = (l: LedgerLine) => (l.amountCents ?? l.sessions ?? 0);
+
+/**
+ * Ledger lines with references (WALT 08); the balance above them is the server's sum of these. WAL-02/04: plus / minus
+ * icon by sign, "12 Sep · NB-19877" (year only outside this year). `sessions` (WAL-03 "Used"): newest-first lines read
+ * "Session 3", "Session 2"… counted from the oldest, with the date and no value.
+ */
+export function LedgerLines({ lines, zone, header = t('wal.historyTitle'), icon, sessions }: { lines: LedgerLine[]; zone: string; header?: string; icon?: IconName; sessions?: boolean }) {
   if (!lines.length) return null;
   return (
     <ListGroup header={header}>
       {lines.map((l, i) => (
         <ListRow
           key={`${l.createdAt}-${i}`}
-          icon={icon}
-          title={l.label}
-          subtitle={[clinicDateLong(l.createdAt, zone), l.reference].filter(Boolean).join(' · ')}
-          value={lineValue(l)}
+          icon={icon ?? (lineSign(l) > 0 ? 'plus' : 'minus')}
+          title={sessions ? t('pkg.session', { n: lines.length - i }) : l.label}
+          subtitle={sessions ? clinicDate(l.createdAt, zone) : [clinicDate(l.createdAt, zone), l.reference].filter(Boolean).join(' · ')}
+          value={sessions ? undefined : lineValue(l)}
           chevron={false}
         />
       ))}

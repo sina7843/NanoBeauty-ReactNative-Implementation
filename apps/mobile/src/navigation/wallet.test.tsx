@@ -435,3 +435,87 @@ describe('balance help (WAL-12)', () => {
     expect(body).toMatchObject({ instrumentId: pkg.id, expected: 'I thought I had 4 left' });
   });
 });
+
+describe('NANO-13 Wallet board states (N-PAY-5…9)', () => {
+  const membership: Instrument = { ...pkg, id: '6b5c3e1a-4d2f-4a6b-9c8d-7e6f5a4b3c2d', kind: 'membership', label: 'Gold', source: 'legacy', sessions: null, expiresAt: null };
+
+  it('N-PAY-6: a guest still has the Account button', async () => {
+    scriptApi();
+    const router = renderRouter(APP_DIR, { initialUrl: '/wallet' });
+    fireEvent.press(await screen.findByRole('button', { name: 'Account' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/account'));
+  });
+
+  it('N-PAY-5: an active membership reads "Active"', async () => {
+    await signIn();
+    scriptApi({ 'GET /v1/wallet': () => ({ status: 200, body: { instruments: [membership], asOf: '2026-10-06T17:00:00.000Z' } }) });
+    renderRouter(APP_DIR, { initialUrl: '/wallet' });
+    expect(await screen.findByText('Active')).toBeTruthy();
+    expect(screen.getByText('From the old app')).toBeTruthy();
+  });
+
+  it('N-PAY-7: empty shows no history row; a reconciling credit carries the note without an extra banner', async () => {
+    await signIn();
+    scriptApi({ 'GET /v1/wallet': () => ({ status: 200, body: { instruments: [], asOf: '2026-10-06T17:00:00.000Z' } }) });
+    const first = renderRouter(APP_DIR, { initialUrl: '/wallet' });
+    expect(await screen.findByText('Nothing here yet')).toBeTruthy();
+    expect(screen.queryByText('Receipts and history')).toBeNull();
+    first.unmount();
+    const checking = { ...pkg, status: 'reconciling' as const, sessions: null };
+    const checkingCredit = { ...credit, status: 'reconciling' as const, balanceCents: null };
+    scriptApi({ 'GET /v1/wallet': () => ({ status: 200, body: { instruments: [checkingCredit, checking], asOf: '2026-10-06T17:00:00.000Z' } }) });
+    renderRouter(APP_DIR, { initialUrl: '/wallet' });
+    expect(await screen.findByText('Receipts and history')).toBeTruthy();
+    expect(screen.queryByText('We’re checking this balance with the clinic’s records. It’ll show here once confirmed.')).toBeNull();
+  });
+
+  it('N-PAY-8: WAL-03 used sessions read "Session n" with the date and no value', async () => {
+    await signIn();
+    const redeem = (createdAt: string) => ({ kind: 'redeem' as const, label: 'Used at your visit', amountCents: null, sessions: -1, reference: 'NB-19877', createdAt });
+    scriptApi({
+      [`GET /v1/wallet/instruments/${pkg.id}`]: () => ({
+        status: 200,
+        body: { instrument: pkg, lines: [redeem('2026-08-28T18:00:00.000Z'), redeem('2026-07-24T18:00:00.000Z'), { kind: 'purchase', label: 'Package bought', amountCents: null, sessions: 6, reference: 'NB-O-1', createdAt: '2026-06-01T18:00:00.000Z' }], terms: [] },
+      }),
+    });
+    renderRouter(APP_DIR, { initialUrl: `/wallet/packages/${pkg.id}` });
+    expect(await screen.findByText('Session 2')).toBeTruthy();
+    expect(screen.getByText('Session 1')).toBeTruthy();
+    expect(screen.queryByText('−1')).toBeNull();
+  });
+
+  it('N-PAY-9: WAL-08 starts on $100; a typed $600 previews $600 with the error and Continue off', async () => {
+    giftDraft.set({ design: 'love' });
+    renderRouter(APP_DIR, { initialUrl: '/wallet/gift/value' });
+    expect((await screen.findByRole('radio', { name: '$100' })).props.accessibilityState).toMatchObject({ checked: true });
+    expect(giftDraft.get().amountCents).toBe(10000);
+    fireEvent.changeText(screen.getByLabelText('Or choose an amount'), '600');
+    expect(screen.getByText('Choose an amount from $25 to $500')).toBeTruthy();
+    expect(screen.getByText('$600')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Continue' }).props.accessibilityState).toMatchObject({ disabled: true });
+  });
+});
+
+describe('NANO-13 payment layout (N-PAY-3, N-PAY-4)', () => {
+  it('N-PAY-4: a bank check keeps the card form with "Confirm with your bank", then the result shows on its own screen', async () => {
+    await signIn();
+    let verified = false;
+    scriptApi({
+      [`POST /v1/payments/attempts/${ATTEMPT_ID}/confirm`]: () => ({ status: 200, body: attempt('requires_action') }),
+      [`GET /v1/payments/attempts/${ATTEMPT_ID}`]: () => ({ status: 200, body: attempt(verified ? 'succeeded' : 'requires_action') }),
+    });
+    const router = renderRouter(APP_DIR, { initialUrl: `/pay/card?attempt=${ATTEMPT_ID}&order=${ORDER_ID}` });
+    fireEvent.changeText(await screen.findByLabelText('Card number'), '4000 0000 0000 3220');
+    fireEvent.changeText(screen.getByLabelText('Expiry'), '12/29');
+    fireEvent.changeText(screen.getByLabelText('Security code'), '123');
+    fireEvent.changeText(screen.getByLabelText('Postal code'), 'V3L 5H1');
+    fireEvent.press(screen.getByRole('button', { name: 'Pay $1,200.00' }));
+    expect(await screen.findByText('Confirm with your bank')).toBeTruthy();
+    expect(router.getPathname()).toBe('/pay/card');
+    verified = true;
+    await waitFor(() => expect(router.getPathname()).toBe('/pay/status'), { timeout: 8000 });
+    expect(await screen.findByText('Payment received')).toBeTruthy();
+    // N-PAY-3: the result's actions are in the pinned footer, not inside the status block.
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
+  });
+});

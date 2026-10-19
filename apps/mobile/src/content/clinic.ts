@@ -1,5 +1,7 @@
 import type { SettingsBootstrap } from '@nano/contracts';
 import { Platform } from 'react-native';
+import { t } from '../i18n';
+import { timeZoneLabel } from '../i18n/format';
 
 type Hours = NonNullable<SettingsBootstrap['settings']['clinicHours']>;
 
@@ -29,12 +31,20 @@ export function isOpenNow(hours: Hours | null, timeZone: string, now: number): b
 }
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const hhmm = (v: string) => {
+/** "21:00" → "9 pm", "08:30" → "8:30 am" (house style). */
+export const hhmm = (v: string) => {
   const [h = 0, m = 0] = v.split(':').map(Number);
   const suffix = h >= 12 ? 'pm' : 'am';
   const hour = h % 12 || 12;
   return m ? `${hour}:${String(m).padStart(2, '0')} ${suffix}` : `${hour} ${suffix}`;
 };
+
+const ZONE_NAMES: Record<string, string> = { 'America/Vancouver': 'Pacific Time' };
+
+/** ACC-03: "No messages between 9 pm and 8 am Pacific Time." from the clinic's quiet hours and zone (N-ACC-13). */
+export function quietHoursLabel(quiet: { start: string; end: string }, timeZone: string): string {
+  return t('ntf.quietHours', { from: hhmm(quiet.start), to: hhmm(quiet.end), zone: ZONE_NAMES[timeZone] ?? timeZoneLabel(timeZone) });
+}
 
 /** "Mon 10 am–6 pm · Tue 10 am–6 pm" from the published weekly hours; `null` when none are published. */
 export function hoursLabel(hours: Hours | null): string | null {

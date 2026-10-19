@@ -7,7 +7,7 @@ import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { AsyncStatus, Banner, Button, ListGroup, ListRow, SegmentedControl, SupportContext, Text, TextField } from '../../../components';
 import { VisitGate } from '../../../booking/VisitGate';
-import { newIdempotencyKey, outcomeText } from '../../../booking/visits';
+import { isLate, newIdempotencyKey, outcomeText } from '../../../booking/visits';
 import { hoursLabel } from '../../../content/clinic';
 import { t } from '../../../i18n';
 import { useIsOnline } from '../../../lib/network';
@@ -37,15 +37,30 @@ function Late({ visit, data, offline }: { visit: Visit; data: VisitsResponse; of
   const settings = bootstrap?.settings;
   const hours = settings?.freeChangeHours ?? 48;
   const upcoming = data.upcoming.some((v) => v.id === visit.id);
+  const [now] = useState(() => Date.now());
+  // NG-BV-3: only a visit inside the free-change window is told it is late and what it would lose. An early visit
+  // (VIS-02 "Within 48 hours? Ask the clinic") can still change in Fresha at no charge, or ask here.
+  const late = isLate(visit, hours, now);
   return (
     <>
       <Text variant="titleLg" accessibilityRole="header">
-        {t('late.heading', { hours })}
+        {late ? t('late.heading', { hours }) : t('late.early.heading')}
       </Text>
       <Text variant="body" tone="inkMuted">
-        {t('late.body')}
+        {late ? t('late.body') : t('late.early.body', { hours })}
       </Text>
-      {settings ? (
+      {!late && upcoming ? (
+        <Button
+          variant="secondary"
+          fullWidth
+          iconAfter="arrow-square-out"
+          disabled={offline}
+          onPress={() => router.push(visit.serviceId ? { pathname: '/book/how-it-works', params: { service: visit.serviceId } } : '/book/how-it-works')}
+        >
+          {t('visit.changeFresha')}
+        </Button>
+      ) : null}
+      {late && settings ? (
         <ListGroup>
           <ListRow icon="calendar-x" title={t('late.ifCancel')} subtitle={outcomeText(settings.lateCancelOutcome, visit.depositCAD)} chevron={false} />
           <ListRow icon="warning-circle" title={t('late.ifMiss')} subtitle={outcomeText(settings.noShowOutcome, visit.depositCAD)} chevron={false} />
@@ -58,6 +73,7 @@ function Late({ visit, data, offline }: { visit: Visit; data: VisitsResponse; of
         response={bootstrap?.clinic.supportReplyTime ? t('sup.replies', { time: bootstrap.clinic.supportReplyTime }) : undefined}
         phone={bootstrap?.clinic.phone ?? null}
         onAsk={() => router.push('/support/ask')}
+        sample={!!settings?.sample}
       />
       {sent ? (
         <AsyncStatus

@@ -14,6 +14,9 @@ export default function PayLayout() {
   if (settings.isPending) return null;
   if (!isReachable(pathname, mode)) return <Redirect href={OLD_LINK_HREF} />;
   return (
-    <Stack screenOptions={stackHeader(colors)} />
+    <Stack screenOptions={stackHeader(colors)}>
+      {/* PAY-03 is a sheet over the method list (N-PAY-2): native form sheet sized to its content, with a grabber. */}
+      <Stack.Screen name="provider" options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: true, headerShown: false }} />
+    </Stack>
   );
 }

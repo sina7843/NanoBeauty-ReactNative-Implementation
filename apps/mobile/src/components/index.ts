@@ -5,7 +5,7 @@ export { AppointmentPass, AreaPicker, BookingStepper, ServiceBasket, type Area, 
 export { Button, IconButton, TextLink } from './Button';
 export { Card, ListGroup, ListRow } from './Card';
 export { CareTimeline, FAQBlock, OfferCard, RatingSummary, SearchField, ServiceCard, SupportContext, UrgentLine } from './Discovery';
-export { NotBuiltYet, Screen, TabBar, TABS } from './Chrome';
+export { InScreenContext, NotBuiltYet, Screen, ScreenNoticeContext, TabBar, TABS } from './Chrome';
 export { Chip, SegmentedControl, Switch, TextField, type TextFieldProps } from './Field';
 export { GIFT_TONES, GiftDesignPicker, type GiftDesignOption } from './Gift';
 export { PaymentMethodRow, WalletPayButton } from './Payment';

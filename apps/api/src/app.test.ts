@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from './app';
 import { loadConfig } from './config';
 import { openDb, type Db } from './db';
-import { applyDevSampleClinic } from './devSample';
+import { applyDevSampleClinic, revertDevSampleClinic } from './devSample';
 import { createDevIntegrations } from './integrations';
 import { migrate } from './migrate';
 
@@ -192,6 +192,24 @@ describe('development sample clinic (D-QA-06)', () => {
     expect(await applyDevSampleClinic(db)).toBe(false); // already there
     await db.query(`UPDATE app_settings SET clinic = jsonb_set(clinic, '{phone}', '"(604) 123-4567"') WHERE id = 1`);
     await applyDevSampleClinic(db);
+    expect(settingsBootstrapSchema.parse((await app.inject('/v1/settings')).json()).clinic.phone).toBe('(604) 123-4567');
+  });
+
+  it('NG-X-2: dev sample clinic values are removed when the switch is off; the clinic’s own values stay', async () => {
+    const { app, db } = await setup();
+    close = () => app.close();
+    await db.query(`UPDATE app_settings SET clinic = clinic - 'phone', settings = settings - 'clinicHours' WHERE id = 1`);
+    await applyDevSampleClinic(db);
+    expect(await revertDevSampleClinic(db)).toBe(true);
+    const boot = settingsBootstrapSchema.parse((await app.inject('/v1/settings')).json());
+    expect(boot.clinic.phone).toBeNull();
+    expect(boot.settings.clinicHours).toBeNull();
+    expect(await revertDevSampleClinic(db)).toBe(false); // nothing left to take out
+
+    // A phone the clinic set after the sample run is kept.
+    await applyDevSampleClinic(db);
+    await db.query(`UPDATE app_settings SET clinic = jsonb_set(clinic, '{phone}', '"(604) 123-4567"') WHERE id = 1`);
+    await revertDevSampleClinic(db);
     expect(settingsBootstrapSchema.parse((await app.inject('/v1/settings')).json()).clinic.phone).toBe('(604) 123-4567');
   });
 });

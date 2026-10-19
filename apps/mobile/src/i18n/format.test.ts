@@ -1,5 +1,5 @@
 import { t } from './index';
-import { clinicDate, clinicDateLong, clinicDateTime, clinicDay, clinicTime, money, moneyExact, timeZoneLabel } from './format';
+import { clinicDate, clinicDateLong, clinicDateTime, clinicDay, clinicTime, money, savedAtLabel, moneyExact, timeZoneLabel } from './format';
 
 describe('formatting', () => {
   it('formats CAD without cents for whole dollars (D-QA-11)', () => {
@@ -42,5 +42,13 @@ describe('clinic dates (BV-3)', () => {
   });
   it('receipts show the year with the time', () => {
     expect(clinicDateTime('2026-10-12T17:14:00Z', zone, true)).toBe('12 Oct 2026, 10:14 am PT');
+  });
+});
+
+describe('savedAtLabel (HOM-02 / WAL-01 offline, N-PAY-7)', () => {
+  it('says "today" for a copy saved today in the clinic zone, else the date (summer instants, D-N13-01)', () => {
+    const now = Date.parse('2026-07-14T20:00:00.000Z'); // 1 pm PT
+    expect(savedAtLabel('2026-07-14T16:41:00.000Z', 'America/Vancouver', now)).toBe('today, 9:41 am');
+    expect(savedAtLabel('2026-07-12T16:41:00.000Z', 'America/Vancouver', now)).toBe('12 Jul, 9:41 am');
   });
 });

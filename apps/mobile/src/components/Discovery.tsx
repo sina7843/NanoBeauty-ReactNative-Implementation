@@ -8,7 +8,7 @@ import { clinicDateTime } from '../i18n/format';
 import { Text } from '../theme/Text';
 import { useReducedMotion } from '../theme/motion';
 import { useTheme } from '../theme/ThemeProvider';
-import { Badge } from './Badge';
+import { Badge, SampleBadge } from './Badge';
 import { Banner } from './Banner';
 import { Button, IconButton, TextLink } from './Button';
 import { Card } from './Card';
@@ -289,6 +289,7 @@ export function SupportContext({
   phone,
   open,
   onAsk,
+  sample,
 }: {
   topic: string;
   reference?: string;
@@ -300,14 +301,19 @@ export function SupportContext({
   open?: boolean | null;
   /** Opens the in-app question form (/support/ask). Shown as the fallback when there is no phone. */
   onAsk?: () => void;
+  /** D-QA-06: the clinic's phone / hours are sample values (`settings.sample`) → Sample badge (NG-X-2). */
+  sample?: boolean;
 }) {
   const { colors } = useTheme();
   const digits = phone?.replace(/[^\d+]/g, '');
   return (
     <View style={[styles.support, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-      <Text variant="overline" tone="inkMuted">
-        {t('support.helpWith', { topic })}
-      </Text>
+      <View style={styles.supportTop}>
+        <Text variant="overline" tone="inkMuted" style={styles.flex}>
+          {t('support.helpWith', { topic })}
+        </Text>
+        {sample ? <SampleBadge /> : null}
+      </View>
       {reference ? (
         // A real chip View: RN ignores radius and padding on nested Text (NG-DS-14).
         <View style={styles.refRow} accessible accessibilityLabel={t('support.yourReference', { reference })}>
@@ -440,6 +446,7 @@ const styles = StyleSheet.create({
   careLine: { position: 'absolute', left: 11, top: 26, bottom: 2, width: 2 },
   careDot: { width: 24, height: 24, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   support: { gap: space['3'], padding: space['4'], borderRadius: radius.lg, borderWidth: 1 },
+  supportTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space['2'] },
   supportAsk: { gap: space['2'] },
   // `.nb-ref.nb-mono`: tabular, spaced, semibold brand face on a muted chip (never a system monospace font, D-QA-02).
   ref: { fontFamily: 'Sora-SemiBold', fontVariant: ['tabular-nums'], letterSpacing: 0.6 },

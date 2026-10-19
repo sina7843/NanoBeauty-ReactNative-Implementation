@@ -21,7 +21,7 @@ export default function OfferScreen() {
   const serverNow = useServerNow(query.data?.data.serverTime, query.data?.savedAt);
   return (
     <>
-      <Stack.Screen options={{ title: '' }} />
+      <Stack.Screen options={{ title: '', headerBackTitle: t('tab.home') }} />
       <ContentGate query={query} skeleton={<Screen topInset={false}><Skeleton lines={3} /></Screen>}>
         {(data) => {
           const state = effectiveState(data.offer, serverNow);

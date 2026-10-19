@@ -58,6 +58,12 @@ function yearSuffix(iso: string, timeZone: string, now: number): string {
   return year === current ? '' : ` ${year}`;
 }
 
+/** "today, 9:41 am" / "16 Oct, 9:41 am": when an offline copy was saved (HOM-02, WAL-01 offline). */
+export function savedAtLabel(iso: string, timeZone: string, now: number = Date.now()): string {
+  const day = clinicDate(iso, timeZone, now) === clinicDate(new Date(now).toISOString(), timeZone, now) ? t('home.today') : clinicDate(iso, timeZone, now);
+  return `${day}, ${clinicTime(iso, timeZone)}`;
+}
+
 /** "31 Oct, 11:59 pm PT" — expiries are always absolute with timezone (README content rules). `withYear` for receipts ("12 Oct 2026, 10:14 am PT"). */
 export function clinicDateTime(iso: string, timeZone: string, withYear = false): string {
   return `${withYear ? clinicDateLong(iso, timeZone) : clinicDate(iso, timeZone)}, ${clinicTime(iso, timeZone)} ${timeZoneLabel(timeZone)}`;

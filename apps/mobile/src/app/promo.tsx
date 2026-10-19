@@ -73,7 +73,7 @@ export default function PromoCode() {
   const cta = campaign.data?.data.offer.state === 'live' ? campaign.data.data.offer.cta : null;
   return (
     <>
-      <Stack.Screen options={{ title: t('promo.title') }} />
+      <Stack.Screen options={{ title: t('promo.title'), headerBackTitle: t('back.offer') }} />
       <Screen topInset={false}>
         <Text variant="body" tone="inkMuted">
           {t('promo.intro')}

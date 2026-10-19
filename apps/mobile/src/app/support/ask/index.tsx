@@ -74,7 +74,7 @@ export default function AskUs() {
 
   return (
     <>
-      <Stack.Screen options={{ title: t('ask.title') }} />
+      <Stack.Screen options={{ title: t('ask.title'), headerBackTitle: t('back.help') }} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Screen
           topInset={false}

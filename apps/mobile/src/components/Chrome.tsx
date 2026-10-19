@@ -1,6 +1,6 @@
 import { radius, size as sizes, space } from '@nano/design-tokens';
 import type { BottomTabBarProps } from 'expo-router/tabs';
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t, type StringKey } from '../i18n';
@@ -71,6 +71,14 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
 }
 
 /**
+ * NG-FE-3: a notice (offline / saved-copy banner) handed down by a wrapper that sits above the screen's own `Screen`
+ * (ContentGate); Screen shows it as the first block inside its gutter. `InScreenContext` tells such a wrapper that it
+ * is already inside a Screen's column, so it renders the notice in place instead.
+ */
+export const ScreenNoticeContext = createContext<ReactNode>(null);
+export const InScreenContext = createContext(false);
+
+/**
  * Top-level (tab) screen scaffold: serif large title, up to two trailing actions, gutter `space-5`,
  * centred `contentMax` column, content scrolls (never the pinned action), safe areas respected.
  * Pushed screens use the native Stack header instead (chevron+label on iOS, arrow + predictive back on Android).
@@ -100,8 +108,10 @@ export function Screen({
 }) {
   const { colors, elevation } = useTheme();
   const insets = useSafeAreaInsets();
+  const notice = useContext(ScreenNoticeContext);
   const body = (
     <View style={styles.column}>
+      {notice}
       {title || trailing ? (
         <View style={styles.header}>
           {title ? (
@@ -114,7 +124,9 @@ export function Screen({
           {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
         </View>
       ) : null}
-      {children}
+      <InScreenContext.Provider value>
+        <ScreenNoticeContext.Provider value={null}>{children}</ScreenNoticeContext.Provider>
+      </InScreenContext.Provider>
     </View>
   );
   return (

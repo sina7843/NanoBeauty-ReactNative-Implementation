@@ -62,7 +62,7 @@ function Detail({ instrument: i, lines, terms }: Parameters<Parameters<typeof In
         </Banner>
       ) : null}
       {/* WP-5: only sessions actually used, never the purchase line. */}
-      <LedgerLines lines={lines.filter((l) => l.kind === 'redeem')} zone={zone} header={t('pkg.used')} icon="check-circle" />
+      <LedgerLines lines={lines.filter((l) => l.kind === 'redeem')} zone={zone} header={t('pkg.used')} icon="check-circle" sessions />
       <Terms terms={terms} label={t('pkg.terms')} />
       <HelpLink onPress={() => router.push({ pathname: '/wallet/help', params: { id: i.id } })}>{t('wal.problem')}</HelpLink>
     </Screen>

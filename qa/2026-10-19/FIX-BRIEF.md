@@ -837,7 +837,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Visits FAB reads 'Book appointment' instead of 'Book'** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** VIS-01
 - **Design:** canvas/VIS-01.dc.html, renders/light/VIS-01.webp
 - **Expected:** Floating Button icon=calendar-plus labelled 'Book' (same as HOM-02 and TRT-01).
@@ -850,7 +850,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **'Your value' list (packages, gift cards) missing on signed-in Home** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** HOM-02
 - **Design:** canvas/HOM-02.dc.html, renders/light/HOM-02.webp
 - **Expected:** ListGroup header 'Your value' with ListRow icon=package 'Laser package' subtitle 'Underarm, 6 sessions' value '3 left' -> WAL-03, ListRow icon=gift 'Gift card' value '$95' -> WAL-04 (DISC 11: 'relevant value' follows the next appointment).
@@ -863,7 +863,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **'Before your visit: N steps' care reminder row missing** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** HOM-02
 - **Design:** canvas/HOM-02.dc.html, renders/light/HOM-02.webp
 - **Expected:** Tinted row (surface-tint bg, on-tint text, radius 14, padding 12/16, gap 12): Icon calendar-check 20, body semibold 'Before your visit: 2 steps', Icon caret-right 20; opens CAR-01 for the next visit.
@@ -876,7 +876,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Messages bell (with unread dot) missing from signed-in Home header** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** HOM-02, HOM-03
 - **Design:** canvas/HOM-02.dc.html, canvas/HOM-03.dc.html, renders/light/HOM-02.webp, renders/light/HOM-03.webp
 - **Expected:** Header right group (gap 4): IconButton icon=bell label 'Messages' -> ACC-04 (badge dot when unread, HOM-02 shows badge, HOM-03 none), then IconButton user-circle 'Account' variant tonal -> ACC-01.
@@ -889,7 +889,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Payment modal's first screen has no Back/Close** · Medium · Round 3 (new) · confidence: Likely
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** PAY-01, PAY-09
 - **Design:** canvas/PAY-01.dc.html, canvas/PAY-09.dc.html
 - **Expected:** PAY-01 TopBar with back label "Review"; PAY-09 TopBar with back label "Wallet" (PAY-09 opened from WAL-04/WAL-06 is the first screen of the pay modal).
@@ -903,7 +903,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Klarna/Affirm hand-off is a full screen, not the designed sheet** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** PAY-03
 - **Design:** canvas/PAY-03.dc.html, renders/light/PAY-03.webp
 - **Expected:** Sheet titled "Paying with Klarna" over the scrim: body text first ("Klarna opens in a secure window…"), then a ListGroup with ListRow icon=package title="SQT Bio-Microneedling · 4 sessions" value="$1,200.00" and ListRow icon=clock "Nothing is charged until Klarna approves" (no chevrons), caption "If the app closes during payment…", buttons "Continue to Klarna" (lg, icon-after arrow-square-out) and tertiary "Choose another method".
@@ -916,7 +916,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **iOS back labels don't match the boards** · Medium · Round 3 (new) · confidence: Likely
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** ACC-01, ACC-07, ACC-08, BKG-10, CAR-01, OFR-01, OFR-03, OFR-04, SUP-02, SUP-03, TRT-02, TRT-05, TRT-06
 - **Design:** canvas/TRT-02, TRT-05, TRT-06, OFR-01, OFR-03, SUP-02, SUP-03, SUP-04, CAR-01 TopBar back-label
 - **Expected:** Back labels: TRT-02 'Treatments', TRT-05/TRT-07 'Treatments', TRT-06 '12D HIFU', OFR-01/OFR-04 'Home', OFR-03 'Offer', SUP-02 'Help', SUP-03 'Visit', SUP-04 'Help', CAR-01 'Visit'.
@@ -930,7 +930,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **A hidden treatment in the basket breaks every hand-off** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** VIS-02, VIS-05, BKG-08
 - **Design:** canvas/VIS-02.dc.html, canvas/VIS-05.dc.html, canvas/BKG-08.dc.html, canvas/BKG-10.dc.html, canvas/BKG-12.dc.html
 - **Expected:** A treatment that is no longer live never enters the basket from VIS-02 'Change in Fresha' or VIS-05 'Book another time'; BKG-08 posts only live basket lines, and a per-area (laser) service always goes through BKG-10 'Choose your areas' before BKG-08. If nothing bookable is left, the person lands on BKG-01 'Book' with the picker (never a generic 'Something went wrong').
@@ -944,7 +944,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Early visits are told they are inside 48 hours** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** VIS-06
 - **Design:** canvas/VIS-06.dc.html (late), canvas/VIS-02.dc.html (early footer link)
 - **Expected:** VIS-06 'Change your visit' says 'Your visit is less than 48 hours away' with the outcome rows ('If you cancel now' / 'If you miss the visit') ONLY for a visit inside the free-change window. An early visit (reached from VIS-02 'Within 48 hours? Ask the clinic') must not be told it is late or that it loses its deposit.
@@ -958,7 +958,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **No "Step 1 of 5" stepper** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** BKG-01, BKG-10
 - **Design:** canvas/BKG-01.dc.html, canvas/BKG-10.dc.html (BookingStepper current=0)
 - **Expected:** BKG-01 and BKG-10 show BookingStepper current 0: overline 'Step 1 of 5', headline 'Service', 5-segment track (DS default steps 'Service', 'Professional', 'Time', 'Details', 'Review').
@@ -972,7 +972,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Guest Visits: Sign in is secondary and Book shows** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** VIS-01 guest
 - **Design:** canvas/VIS-01.dc.html (state=guest)
 - **Expected:** VIS-01 guest: EmptyState icon calendar-blank 'Your visits live here' / 'Sign in with your mobile number to see and manage your visits.' then a full-width PRIMARY Button 'Sign in'; no floating Book button for guests (Book only when signed in).
@@ -986,7 +986,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **"Last visit" card missing** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** HOM-03
 - **Design:** canvas/HOM-03.dc.html (mode=handoff, mode=inapp)
 - **Expected:** HOM-03 (returning, no upcoming visit): under 'Welcome back, Maria' a card with overline 'Last visit', headline '{service}, {d Mon}' (e.g. 'Laser Hair Removal, 28 Aug'), body 'Next session usually due in 4 to 6 weeks.' (only when a rebook interval exists), and full-width Button icon calendar-plus 'Book again' - handoff: icon-after arrow-square-out, goes to BKG-12 (how-it-works); inapp: goes to BKG-03. Then the OfferCard. No floating Book button on this board.
@@ -1000,7 +1000,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Compact pass can't be tapped** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** HOM-02 offline
 - **Design:** canvas/HOM-02.dc.html (state=offline)
 - **Expected:** HOM-02 offline: the compact AppointmentPass (no meta/actions) is itself a link to VIS-02 (`<a href="VIS-02.dc.html">` wraps the pass).
@@ -1014,7 +1014,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Offline and error banners sit outside the screen gutter** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** OFR-01/04, TRT-05/06/07
 - **Design:** canvas/OFR-01.dc.html, canvas/OFR-04.dc.html, canvas/TRT-05.dc.html, canvas/TRT-06.dc.html, canvas/TRT-07.dc.html (offline/error states; screen padding 0 20px)
 - **Expected:** Offline ('You’re offline', 'Showing the copy saved on this phone…') and error banners sit inside the screen content column, inside the 20 px gutter, as the first block under the header (OFR-01/04, TRT-05/06/07).
@@ -1028,7 +1028,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Sample clinic phone and hours show no Sample badge** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** SUP-01/03, BKG-09, VIS-06
 - **Design:** canvas/SUP-03.dc.html (state=closed/open), canvas/SUP-01.dc.html, canvas/BKG-09.dc.html (state=notyet), canvas/VIS-06.dc.html
 - **Expected:** D-QA-06: every sample value carries the Sample badge. When settings.sample is true, the made-up clinic phone '(604) 555-0100' and weekly hours shown on SUP-01 ('Contact the clinic'), SUP-03 SupportContext, BKG-09 (notyet) and VIS-06 must show a Sample badge; values written by devSample must not survive after DEV_SAMPLE_CLINIC is turned off.
@@ -1042,7 +1042,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Notification switches aren't grouped in a surface card; quiet-hours caption is hard-coded** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** ACC-03
 - **Design:** canvas/ACC-03.dc.html, renders/light/ACC-03.webp
 - **Expected:** The four Switch rows sit in one card (surface background, 1px line border, radius 14, horizontal padding 16). Caption 'No messages between 9 pm and 8 am Pacific Time.' reflects the clinic's quiet hours.
@@ -1055,7 +1055,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Deletion CTAs scroll with the content instead of sitting in the pinned footer** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** ACC-08, ACC-09
 - **Design:** canvas/ACC-08.dc.html, canvas/ACC-09.dc.html
 - **Expected:** ACC-08: 'Talk to the clinic first' (secondary) in the content; destructive lg 'Continue to delete' in the bottom bar. ACC-09: destructive 'Delete my account' + tertiary 'Keep my account' in the bottom bar.
@@ -1068,7 +1068,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Deletion steps share one route: header Back on ACC-09 skips ACC-08, and ACC-10 still shows a header with Back** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** ACC-09, ACC-10
 - **Design:** canvas/ACC-09.dc.html, canvas/ACC-10.dc.html
 - **Expected:** ACC-09 'Back' returns to ACC-08. ACC-10 is a full-screen status with only 'Done' (secondary).
@@ -1081,7 +1081,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Policy typography and meta row differ** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** ACC-11
 - **Design:** canvas/ACC-11.dc.html, renders/light/ACC-11.webp
 - **Expected:** Section headings 'title-md' (serif display ink), body 'body'. The version caption and Sample badge are spread apart (justify space-between).
@@ -1094,7 +1094,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Staff workspace row value shows role names** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** ACC-01
 - **Design:** canvas/ACC-01.dc.html
 - **Expected:** Value 'Staff'.
@@ -1107,7 +1107,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Past visit has no Receipt row; Aftercare hidden on missed** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** VIS-07
 - **Design:** canvas/VIS-07.dc.html, renders/light/VIS-07.webp, renders/light/VIS-07__state=missed.webp
 - **Expected:** ListGroup: Aftercare (first-aid-kit) → CAR-01, 'Receipt' (receipt, value '$70.00') → PAY-09, Get help — in both completed and missed states.
@@ -1120,7 +1120,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Empty Past tab is a bare 'Past' EmptyState** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** VIS-01
 - **Design:** canvas/VIS-01.dc.html (state=past)
 - **Expected:** No board state; should read as a real empty state (e.g. title 'No past visits' with a short body), consistent with the Upcoming empty state.
@@ -1133,7 +1133,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Service picker shows the caption, basket and browse link in every state** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** BKG-01
 - **Design:** canvas/BKG-01.dc.html, renders/light/BKG-01.webp, renders/light/BKG-01__state=several.webp
 - **Expected:** state=one: caption 'Pick one or more…', no basket, text link 'Browse all treatments' below the list; state=several: no caption, compact ServiceBasket (compact = no remove buttons per ServiceBasket README), no browse link.
@@ -1146,7 +1146,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Search with no match leaves an empty bordered box** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** BKG-01
 - **Design:** canvas/BKG-01.dc.html
 - **Expected:** Some feedback when 'Search treatments' matches nothing (no board state; e.g. a caption 'No treatments match “{q}”').
@@ -1159,7 +1159,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Visit cancelled has no refund rows and no deviation row for it** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** VIS-05
 - **Design:** canvas/VIS-05.dc.html, renders/light/VIS-05.webp
 - **Expected:** ListGroup under the status: 'Refund of $50.00 · To Visa •••• 4242 · up to 5 business days · Processing' and 'Refund receipt' → PAY-09.
@@ -1172,7 +1172,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **In-app mode pass eyebrow reads 'Next appointment' instead of 'Next visit'** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** HOM-02
 - **Design:** canvas/HOM-02.dc.html (mode=inapp), renders/light/HOM-02__mode=inapp.webp
 - **Expected:** AppointmentPass eyebrow 'Next visit' when mode=inapp ('Booked in Fresha' in handoff).
@@ -1186,7 +1186,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Status screens show a header and inline actions** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** PAY-04, PAY-05, PAY-06, PAY-07, PAY-08
 - **Design:** canvas/PAY-04..08.dc.html
 - **Expected:** No top bar (status-bar spacer only); AsyncStatus in the body; actions in a bottom footer (Continue + tertiary View receipt, etc.).
@@ -1199,7 +1199,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Bank-verification state is not shown on the card form** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** PAY-02
 - **Design:** canvas/PAY-02.dc.html (state=verify), renders/light/PAY-02__state=verify.webp
 - **Expected:** PAY-02 verify: card form stays, info Banner "Confirm with your bank" replaces the secure note and the Pay button shows loading "Paying…".
@@ -1212,7 +1212,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Membership row has no "Active" value; package row subtitle lacks the detail** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** WAL-01
 - **Design:** canvas/WAL-01.dc.html (member=yes), renders/light/WAL-01__member=yes.webp
 - **Expected:** Membership ListRow value "Active"; package row subtitle "Underarm · use by 28 Feb 2027".
@@ -1225,7 +1225,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Guest Wallet has no Account button** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** WAL-01
 - **Design:** canvas/WAL-01.dc.html (state=guest), renders/light/WAL-01__state=guest.webp
 - **Expected:** Header row: "Wallet" + IconButton user-circle "Account" (tonal) in every state including guest.
@@ -1238,7 +1238,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Small state differences on Wallet** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** WAL-01
 - **Design:** canvas/WAL-01.dc.html (state=empty/reconciling/offline)
 - **Expected:** empty: EmptyState + the two buttons only. reconciling: the note sits inside the CreditRow; no extra banner. offline: "Balances as of today, 9:41 am."
@@ -1251,7 +1251,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Ledger rows lack plus/minus icons and use another subtitle format** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** WAL-02, WAL-03, WAL-04
 - **Design:** canvas/WAL-02.dc.html, canvas/WAL-03.dc.html, canvas/WAL-04.dc.html (role=mine)
 - **Expected:** WAL-02/04 history rows have icon minus/plus, subtitle "Laser Hair Removal · 28 Aug" / "12 Sep · NB-19877". WAL-03 'Used' rows: "Session 3", subtitle "28 Aug with Anna", no value.
@@ -1264,7 +1264,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **No value is preselected and the preview shows $0** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed
 - **Screens:** WAL-08
 - **Design:** canvas/WAL-08.dc.html (state=preset/error)
 - **Expected:** Preset state: $100 tile selected and the GiftCard preview shows $100; error state preview shows the typed $600 with the error and Continue disabled.

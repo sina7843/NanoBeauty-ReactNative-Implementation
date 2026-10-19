@@ -2,6 +2,8 @@
 
 NANO-00 (foundation), NANO-01 (design system, navigation, entry) NANO-02 (sign-in, sessions, consents, account match, permissions) NANO-03 (home, treatments, offers, promo codes, support, legal), NANO-04 (Fresha hand-off booking, visits, change requests), NANO-05 (account, preferences, inbox, privacy, export and deletion requests), NANO-06 (payments, wallet, gift cards, packages, ledger, counter-redemption API) NANO-07 (staff workspace core and content governance) NANO-08 (staff selling, operations, settings and reports) NANO-09 (notifications, analytics, telemetry, deep links; in-app booking gate kept closed) NANO-10 (release-candidate hardening; see `docs/release/readiness.md`) and NANO-11 (release configuration, web gift/deletion pages, store kit; see `docs/store/README.md`) are implemented. No cloud build has been run (no Expo/EAS or store accounts in this environment). Routes that later prompts build show a visibly-marked "Not built yet" placeholder (Sample badge).
 
+QA fix passes: NANO-12 (round 1, `qa/2026-10-10`) is done; NANO-13 (rounds 2 and 3, `qa/2026-10-19`) has every FIX-BRIEF item worked and committed per phase, with the full test run and the 100 % design-conformance gate still to do. Brand fonts (Fraunces, Sora) are bundled and required (D-QA-02). Sample data for local QA: `npm run mock:load`.
+
 ## Build targets
 - Android QA: installable APK — EAS profile `qa` (also `development` dev-client APK)
 - Android store: AAB — EAS profiles `testflight` (internal track) / `production`
@@ -12,7 +14,7 @@ NANO-00 (foundation), NANO-01 (design system, navigation, entry) NANO-02 (sign-i
 ## Current architecture status
 - Monorepo: npm workspaces — `apps/mobile`, `apps/api`, `packages/contracts`, `packages/design-tokens`
 - Mobile: Expo SDK 57, React Native 0.86, Expo Router (src/app), TanStack Query, expo-secure-store, NetInfo, Jest (jest-expo + RNTL 13)
-- Design system: tokens (light/dark, OS appearance), optional owner fonts with system fallback, Phosphor icons, 25+ native components, dev showcase at `/dev`
+- Design system: tokens (light/dark, OS appearance), brand fonts bundled (Fraunces, Sora; no fallback, D-QA-02), Phosphor icons, 25+ native components, dev showcase at `/dev`
 - Navigation: Option B tabs (Home, Treatments, Visits, Wallet) + Book action + profile button; `book/` and `pay/` modal stacks; D33 booking-mode route gating; unknown/old links → Home with "Link not found"
 - Entry: ENT-01 native + in-app splash, ENT-02 update required and ENT-03 maintenance as root-level gates from `/v1/settings → app`, ENT-04 notification primer (once)
 - Platform boundaries: haptics roles, calendar (iOS write-only sheet / Android insert intent), OTP autofill props, notification permission

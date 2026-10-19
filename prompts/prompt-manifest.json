@@ -65,5 +65,17 @@
       "id": "11",
       "file": "11-eas-release-apk-ios-store.md"
     }
+  ],
+  "qa_prompts": [
+    {
+      "id": "12",
+      "file": "12-qa-fix-pass.md",
+      "handover": "qa/2026-10-10"
+    },
+    {
+      "id": "13",
+      "file": "13-qa-round-3-fix-pass.md",
+      "handover": "qa/2026-10-19"
+    }
   ]
 }

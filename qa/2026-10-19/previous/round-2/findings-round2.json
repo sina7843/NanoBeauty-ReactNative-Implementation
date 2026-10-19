@@ -1,0 +1,909 @@
+{
+ "verification": [
+  [
+   "Design-system layer and fonts",
+   25,
+   6,
+   0,
+   2,
+   "F-1 (native header titles still system font), D-QA-02 (stale font docs), ISSUE-2 shared (gift grid), DS-6 (upcoming offers not dimmed), DS-12 (ApprovalItem spacing, diff panel, strike), DS-16 (consent tag shape); regressions: gift grid (ISSUE-2), PackageBalance badge alignment (DS-10)"
+  ],
+  [
+   "Sign-in, home, treatments, offers",
+   18,
+   0,
+   0,
+   0,
+   "FE-1 lacks the requested relaunch test (code is correct)"
+  ],
+  [
+   "Booking, visits, care, support",
+   19,
+   1,
+   0,
+   0,
+   "ISSUE-3 (open/closed banner inside the card; sample values unbadged)"
+  ],
+  [
+   "Wallet, payments, account, notifications",
+   33,
+   5,
+   0,
+   0,
+   "ISSUE-2 (gift grid), WP-10 (icons), WP-18 (financing copy), WP-29 (NTF-02/07/10), API-8 kept as deviation"
+  ],
+  [
+   "Staff workspace",
+   22,
+   3,
+   1,
+   1,
+   "ST-22 (STF-30/media copy and tone), ST-24 (audit names from id slugs), DS-12 (STF-03 header badge); not fixed: ST-25 (blocked, no API); regression: ST-3 server check breaks Editor import submit"
+  ],
+  [
+   "API, web pages, docs",
+   20,
+   2,
+   0,
+   0,
+   "API-5 (code not required), WEB-4 (web pages still off the boards), WP-29 copy; docs: D-QA-02/06/09 only partly followed"
+  ]
+ ],
+ "regressions": [
+  [
+   "NG-DS-1",
+   "High",
+   "WAL-13",
+   "Gift design grid stretches the last tile",
+   "Gift.tsx:84 gives each cell width 31.5% and flexGrow 1, so with the 4 seeded designs the 4th face fills the whole row and is about 3x taller. Design: fixed 3-column grid (.nb-gdp). Confirmed on the phone (Samsung S21 FE, 19 Oct): with \"With love\" selected, its tile fills the row and is about 3x taller than the others.",
+   "apps/mobile/src/components/Gift.tsx:84"
+  ],
+  [
+   "NG-ST-1",
+   "Medium",
+   "STF-41/42",
+   "Editor import submit fails completely",
+   "The ST-3 completeness check in openApproval now throws 409 for any imported service without a duration, inside the import transaction, so nothing is imported. deviations.md:93 says such rows stay drafts.",
+   "apps/api/src/staff/routes.ts:344-348, 1080-1082"
+  ],
+  [
+   "NG-DS-3",
+   "Medium",
+   "WAL-03",
+   "PackageBalance badges sit next to the label instead of the right edge",
+   "pkg alignItems flex-start and the top row has no full width, so Sample / Expiring soon badges hug \"PACKAGE\".",
+   "apps/mobile/src/components/Wallet.tsx:17, 281-282"
+  ]
+ ],
+ "areas": [
+  {
+   "area": "Cross-cutting",
+   "items": [
+    [
+     "NG-X-1",
+     "Medium",
+     "Gate",
+     "An API test depends on the Vancouver winter offset",
+     "wallet.test.ts:502 expects \"Thu 24 Dec, 9:00 am\"; node:22 (tz 2026c, BC on permanent UTC-7) gives 10:00 am. npm run check fails on the project's own Docker base, and the API-2/3/4 assertions after it never run there. Breaks the team's own rule D-N12-C9.",
+     "apps/api/src/wallet/wallet.test.ts:493-502"
+    ],
+    [
+     "NG-DS-2",
+     "Medium",
+     "All pushed screens",
+     "Native header titles and back labels use the system font",
+     "headerTitleStyle only sets a colour in every layout; TopBar title should be Sora-SemiBold 18/24 (D-QA-02: brand fonts everywhere).",
+     "apps/mobile/src/app/_layout.tsx:82-88 · book/_layout.tsx:21 · pay/_layout.tsx:21 · dev/_layout.tsx:16"
+    ],
+    [
+     "NG-X-2",
+     "Medium",
+     "SUP-01/03, BKG-09, VIS-06",
+     "Sample clinic phone and hours show no Sample badge",
+     "D-QA-06 requires sample values to carry the Sample badge. settings.sample is true but SupportContext and the help screens never read it. Values written by devSample stay after the switch is turned off.",
+     "apps/mobile/src/components/Discovery.tsx:266-330 · app/support/*.tsx · apps/api/src/devSample.ts"
+    ],
+    [
+     "NG-FE-4",
+     "Medium",
+     "TRT, OFR, Home",
+     "Prices show cents (\"$250.00\")",
+     "Boards and the DS money() show \"From $250\"; format.ts uses default fraction digits. The design-system README says \"$1,250.00\": owner decision needed.",
+     "apps/mobile/src/i18n/format.ts:4"
+    ],
+    [
+     "NG-DS-5",
+     "Medium",
+     "All small buttons",
+     "Small buttons use weight 500 instead of 600",
+     "Button size sm uses the label variant (Sora-Medium); .nb-btn is 600 at every size.",
+     "apps/mobile/src/components/Button.tsx:157"
+    ],
+    [
+     "NG-DS-17",
+     "Low",
+     "Various",
+     "Icon set incomplete (58 of 98 design icons)",
+     "Missing include copy, gear, link, tag, eye-slash, qr-code, pause, stop, arrow-up/down; screens fall back to near icons.",
+     "apps/mobile/src/components/Icon.tsx"
+    ],
+    [
+     "NG-DS-18",
+     "Medium",
+     "STF-03/06/16/22/23/29/31/32/36/37",
+     "Design-system components not built",
+     "EditConflict, FormSection, ImagePicker, SettingRow, ReorderList, SimpleTextEditor, StatTile, QueueItem, DateTimeRange, MediaTile: staff screens render flat rows and fields instead.",
+     "apps/mobile/src/components/ (missing)"
+    ],
+    [
+     "NG-DS-8",
+     "Low",
+     "OfferCard, MemberStatus",
+     "Text-link touch targets are 40 dp, not 48",
+     "minHeight 24 + hitSlop 8; the comment claims 48.",
+     "Discovery.tsx:133-134, 394 · Wallet.tsx:268, 295"
+    ],
+    [
+     "NG-DS-14",
+     "Low",
+     "SUP-03, AUT-03",
+     "Nested-text chips lose their shape",
+     "SupportContext reference and ConsentRow tag are nested Text with radius and padding, which RN ignores: square highlights padded with spaces.",
+     "Discovery.tsx:296, 421 · Auth.tsx:148-152"
+    ],
+    [
+     "NG-DS-9",
+     "Low",
+     "—",
+     "focusRing token unused; literals remain",
+     "No keyboard/switch focus ring; TRT-01 tile press uses opacity 0.85; GiftCard ring uses #FBF8F4 instead of onBrand.",
+     "theme/local.ts:15 · (tabs)/treatments.tsx:60 · Wallet.tsx:287"
+    ],
+    [
+     "NG-DS-other",
+     "Low",
+     "Various",
+     "Smaller component drifts",
+     "AreaPicker / TRT-01 odd last tile grows; OfferCard/ServiceCard body spacing; AppointmentPass when-gap 8 (12); MemberStatus tier ink; ServiceBasket total inside the box; ConsentRow/OTP links as buttons, error without icon; AsyncStatus spinner size, reference style, no alert role; GiftCard hides its footer from screen readers; RatingSummary/CareTimeline/FAQ spacing.",
+     "components/Booking.tsx, Discovery.tsx, Wallet.tsx, Auth.tsx, Status.tsx"
+    ]
+   ]
+  },
+  {
+   "area": "Sign-in, home, treatments, offers",
+   "items": [
+    [
+     "NG-FE-1",
+     "Medium",
+     "HOM-03",
+     "\"Last visit\" card missing",
+     "Returning Home with no upcoming visit shows nothing; the board has the Last visit card with Book again (and no FAB). Not covered by a deviation.",
+     "app/(tabs)/home.tsx:44-50, 192-193"
+    ],
+    [
+     "NG-FE-2",
+     "Medium",
+     "HOM-02 offline",
+     "Compact pass can't be tapped",
+     "Compact mode drops Manage and the container has no onPress; the board links the pass to VIS-02.",
+     "components/Booking.tsx:45, 64"
+    ],
+    [
+     "NG-FE-3",
+     "Medium",
+     "OFR-01/04, TRT-05/06/07",
+     "Offline and error banners sit outside the screen gutter",
+     "ContentGate renders them as siblings above the child's Screen, flush to the edges.",
+     "content/ContentGate.tsx:26-52"
+    ],
+    [
+     "NG-FE-6",
+     "Low",
+     "TRT, OFR",
+     "iOS back labels likely \"(tabs)\" or \"Back\"",
+     "Detail screens set title '' and no headerBackTitle; boards show Treatments / Home / Offer. Check on iOS.",
+     "app/_layout.tsx:92 · treatments/[id].tsx:40 · offers/[id]/index.tsx:24"
+    ],
+    [
+     "NG-FE-7",
+     "Low",
+     "TRT-02",
+     "Treatment list has no tab bar",
+     "/treatments/list is a root stack screen; the board shows the TabBar.",
+     "app/_layout.tsx:92"
+    ],
+    [
+     "NG-FE-8",
+     "Low",
+     "TRT-05",
+     "Empty bordered box when a treatment has no detail rows",
+     "ListGroup always renders.",
+     "app/treatments/[id].tsx:156-187"
+    ],
+    [
+     "NG-FE-9",
+     "Low",
+     "TRT-05",
+     "Promo price state can't be built and isn't documented",
+     "No promo kind or was field in the price contract, though the file header claims it is covered.",
+     "packages/contracts/src/content.ts:9"
+    ],
+    [
+     "NG-FE-10",
+     "Low",
+     "AUT-02",
+     "\"Use a different number\" leaves two phone screens",
+     "router.replace pushes a second AUT-01; Close needs two taps.",
+     "app/auth/code.tsx:103"
+    ],
+    [
+     "NG-FE-11",
+     "Low",
+     "AUT-03/04",
+     "Each onboarding step may navigate twice",
+     "OnboardingGate replaces on me.next change and goToNext replaces again.",
+     "auth/OnboardingGate.tsx:15-20 · auth/flow.ts:37"
+    ],
+    [
+     "NG-FE-14",
+     "Low",
+     "AUT-02",
+     "Opening the code screen without a challenge says \"Too many code attempts\"",
+     "Missing challengeId is treated as the limited state.",
+     "app/auth/code.tsx:22"
+    ],
+    [
+     "NG-FE-15",
+     "Low",
+     "AUT-01/02",
+     "Server errors show as \"No connection\"",
+     "Any other ApiError maps to the network banner (truth-first).",
+     "app/auth/code.tsx:69 · auth/flow.ts:56"
+    ],
+    [
+     "NG-FE-16",
+     "Low",
+     "ENT-01",
+     "Dark status-bar icons on the plum splash in light mode",
+     "Root StatusBar follows the theme over the plum entry screen.",
+     "app/_layout.tsx:107 · app/index.tsx:62"
+    ],
+    [
+     "NG-FE-17",
+     "Low",
+     "AUT-05..07",
+     "Retry after a failed decision reloads the match",
+     "Instead of retrying the decision.",
+     "app/auth/match.tsx:66, 77"
+    ],
+    [
+     "NG-FE-18",
+     "Low",
+     "AUT-02, OFR-01/02/03",
+     "Text links render as tertiary buttons",
+     "Boards use .nb-textlink (caption 600, underlined); OfferCard already does it right.",
+     "code.tsx:103 · Auth.tsx:99, 163 · offers/[id]/index.tsx:121 · terms.tsx:39 · promo.tsx:118"
+    ],
+    [
+     "NG-FE-other",
+     "Low",
+     "AUT-07/08, OFR-01/03/04, TRT-05/07, HOM-02, Main",
+     "Smaller screen drifts",
+     "AUT-08 shows a native header; AUT-07 not centred; OFR-03 CTA inside the banner; OFR-01 caption/badge/hero ratios/upcoming copy; OFR-04 no current-offer card when expiring on device; TRT-05 PriceTag size, hero ratio, areas row, consultation tone, FAQ open, repeated performer rows; TRT-07 archived banner tone and similar header; HOM-02 offline banner order; Main oldlink dismiss X; screen gaps; deviations.md ENT-02 market:// row outdated.",
+     "see reviewer notes"
+    ]
+   ]
+  },
+  {
+   "area": "Booking, visits, care, support",
+   "items": [
+    [
+     "NG-BV-1",
+     "Medium",
+     "VIS-02, VIS-05, BKG-08",
+     "A hidden treatment in the basket breaks every hand-off",
+     "\"Change in Fresha\" and \"Book another time\" add the visit's service without checking it is live; summarize hides it but go() posts it, the API answers 409 and BKG-08 shows a generic error.",
+     "app/visits/[id]/index.tsx:64 · cancelled.tsx:35 · book/fresha.tsx:64 · booking/summary.ts:45"
+    ],
+    [
+     "NG-BV-3",
+     "Medium",
+     "VIS-06",
+     "Early visits are told they are inside 48 hours",
+     "The late-change screen always shows the late heading and credit outcome, even when cancelling is free.",
+     "app/visits/[id]/late-change.tsx:89-99"
+    ],
+    [
+     "NG-BV-4",
+     "Low",
+     "BKG-01, BKG-10",
+     "No \"Step 1 of 5\" stepper",
+     "Renders show BookingStepper; only BKG-08 has a deviation row.",
+     "app/book/service.tsx:75 · areas.tsx:56"
+    ],
+    [
+     "NG-BV-5",
+     "Low",
+     "BKG-12, BKG-08",
+     "No Back/Close when the booking modal opens on these screens",
+     "New BV-5 entry points push straight in; the first screen of the modal has no header back. Check on device.",
+     "booking/NotSynced.tsx:25 · how-it-works.tsx:32"
+    ],
+    [
+     "NG-BV-6",
+     "Low",
+     "VIS-01 guest",
+     "Guest Visits: Sign in is secondary and Book shows",
+     "Board: primary Sign in, no Book.",
+     "app/(tabs)/visits.tsx:23-35"
+    ],
+    [
+     "NG-BV-7",
+     "Low",
+     "VIS-01 not synced",
+     "Upcoming/Past control hidden",
+     "NotSynced replaces the lists that hold the control.",
+     "app/(tabs)/visits.tsx:67"
+    ],
+    [
+     "NG-BV-8",
+     "Low",
+     "VIS-01 offline",
+     "Saved copy not checked against the clock",
+     "Banner shows only a time for copies up to 7 days old; past visits can still show as Next appointment.",
+     "app/(tabs)/visits.tsx:64, 111"
+    ],
+    [
+     "NG-BV-9",
+     "Low",
+     "BKG-09, VIS-05",
+     "Status-screen buttons inline instead of a fixed footer",
+     "Board: bottom bar, no top bar; VIS-05 shows a header title.",
+     "book/fresha-return.tsx:104-158 · visits/[id]/cancelled.tsx:17, 32-42"
+    ],
+    [
+     "NG-BV-10",
+     "Low",
+     "BKG-09",
+     "\"Not visible\" leaves the basket and stale Visits; copy can read \"at . \"",
+     "Go to Visits doesn't clear the basket or refresh; null checkAgainAt breaks the sentence.",
+     "book/fresha-return.tsx:62-68, 124, 129"
+    ],
+    [
+     "NG-BV-11",
+     "Low",
+     "SUP-03",
+     "Open/closed banner inside the card; empty weekly hours claim \"closed\"",
+     "Board puts the banner below the card.",
+     "components/Discovery.tsx:325-329 · content/clinic.ts:24-29"
+    ],
+    [
+     "NG-BV-12",
+     "Low",
+     "SUP-03/04/05, VIS-06, BKG-09",
+     "Ask fallback drops the visit/booking reference",
+     "Plain /support/ask; SUP-05 Done always lands on SUP-01.",
+     "support/contact.tsx:34 · late-change.tsx:60 · fresha-return.tsx:89 · ask/sent.tsx:171"
+    ],
+    [
+     "NG-BV-13",
+     "Low",
+     "SUP-01",
+     "No contact route when reply time and phone are missing",
+     "Same dead end as Issue 3, outside D-QA-03's SUP-03 scope.",
+     "app/support/index.tsx:80, 118"
+    ],
+    [
+     "NG-BV-14",
+     "Low",
+     "BKG-08",
+     "Not-configured banner repeats the heading and says \"Call the clinic\" with no Call button",
+     "",
+     "app/book/fresha.tsx:92, 112"
+    ],
+    [
+     "NG-BV-18",
+     "Low",
+     "VIS-01",
+     "Past visits still \"confirmed\" look missed",
+     "calendar-x icon with \"Confirmed\"; the board has Done or Missed only.",
+     "app/(tabs)/visits.tsx:102, 105"
+    ],
+    [
+     "NG-BV-other",
+     "Low",
+     "BKG-01, BKG-10, VIS-02/06, SUP-04",
+     "Smaller drifts",
+     "BKG-01 legend/badge/subtitle; AreaPicker \"(maximum)\" too early; \"1 steps\"/\"0 steps\"; VIS-06 icon and body tone; VIS-02 title adds detail; SUP-04 heading/intro styles; sample visit time depends on tz data (fixture).",
+     "see reviewer notes"
+    ]
+   ]
+  },
+  {
+   "area": "Wallet, payments, account, notifications",
+   "items": [
+    [
+     "NG-WP-2",
+     "Medium",
+     "WAL-01, WAL-04",
+     "A voided gift without refund is labelled \"Refunded\" to the buyer",
+     "Any voided status returns 'refunded'; staff can void without refunding. The buyer also gets no notice of the void (truth-first).",
+     "payments/InstrumentView.tsx:82 · apps/api/src/wallet/routes.ts:1118-1131"
+    ],
+    [
+     "NG-WP-3",
+     "Medium",
+     "PAY-03",
+     "Interrupted Klarna/Affirm or 3-D Secure payments are never checked on relaunch",
+     "Those attempts stay requires_action; launch resume drops everything except processing, contradicting the PAY-03 promise.",
+     "payments/pendingPayment.ts:204-206"
+    ],
+    [
+     "NG-WP-4",
+     "Medium",
+     "NTF-10",
+     "Support-reply push opens the inbox list and shows the full staff reply on the lock screen",
+     "The message id is only injected for the in-app inbox; the push body is \"Reference … {staff message}\".",
+     "apps/api/src/notifications/dispatch.ts:97 · templates.ts:86-87 · account/routes.ts:249"
+    ],
+    [
+     "NG-WP-5",
+     "Medium",
+     "NTF-07",
+     "Gift text has no sender or amount",
+     "Data is {name, code, link} only; board: \"Leila sent you a $100 gift card\".",
+     "apps/api/src/wallet/routes.ts:454"
+    ],
+    [
+     "NG-WP-6",
+     "Low",
+     "NTF-02, NTF-05, NTF-09, NTF-11, NTF-12, NTF-01",
+     "Notification copy still off the boards",
+     "NTF-02 title/free-change line; NTF-09 repeats the label; NTF-05 double \"for\" and $50 vs $50.00; NTF-12 no change type; NTF-01 no professional; NTF-11 lacks \"Inside 48 hours\".",
+     "apps/api/src/notifications/templates.ts"
+    ],
+    [
+     "NG-WP-8",
+     "Low",
+     "WAL-10",
+     "Review repeats \"To\"",
+     "Row title \"To\" plus subtitle \"To Sara · …\"; summary rows use title/subtitle instead of label/value.",
+     "app/wallet/gift/review.tsx:78-84 · en.ts:343"
+    ],
+    [
+     "NG-WP-9",
+     "Low",
+     "WAL-04 mine",
+     "Gift recipient sees the buyer's purchase line and order reference",
+     "Live: Maria's card shows Leila's NB-O-… order line.",
+     "apps/api/src/wallet/routes.ts:759-763"
+    ],
+    [
+     "NG-WP-10",
+     "Low",
+     "WAL-06",
+     "History icons not per item type",
+     "All purchases use receipt; board uses gift/package.",
+     "app/wallet/history.tsx:64"
+    ],
+    [
+     "NG-WP-11",
+     "Low",
+     "WAL-01, WAL-04, WAL-09",
+     "Gift send-time formats inconsistent, no weekday, app vs notifications differ",
+     "\"Sends 18 Oct 2026, 10 am\" vs \"18 Oct, 10 am PT\" vs server \"10:00 am\"; board \"Wed 24 Dec, 9:00 am PT\".",
+     "payments/InstrumentView.tsx:211 · gift-cards/[id].tsx:132 · i18n/format.ts:18"
+    ],
+    [
+     "NG-WP-12",
+     "Low",
+     "WAL-01",
+     "After desk use of an unclaimed gift, the buyer sees the spend",
+     "The sender's balance is hidden only once claimed_at is set.",
+     "apps/api/src/wallet/routes.ts:161"
+    ],
+    [
+     "NG-WP-14",
+     "Low",
+     "WAL-12",
+     "Wallet load error shows a skeleton forever",
+     "No retry banner; heading style and sent body differ.",
+     "app/wallet/help.tsx:72-88"
+    ],
+    [
+     "NG-WP-other",
+     "Low",
+     "WAL-04/07/08/11/12, PAY-01/02/09, ACC-02/04/05/06",
+     "Smaller drifts",
+     "WAL-04 Resend icon and help target; WAL-07/12 option rows; PAY-01/02 summary styles, method label, none-state button; PAY-09 \"Share\" label; ACC-02 field order and note; ACC-06 grouping; WAL-08 back title; ACC-05 no AppointmentPass or actions, no weekday; ACC-04 relative times; WAL-11 buttons per state; WP-18 financing copy.",
+     "see reviewer notes"
+    ]
+   ]
+  },
+  {
+   "area": "Staff workspace",
+   "items": [
+    [
+     "NG-ST-2",
+     "Medium",
+     "STF-17, STF-18",
+     "Wrong text from i18n key collisions",
+     "en.ts overrides en.ops.ts: STF-18 shows the literal \"To {name} · {phone}\", STF-17 shows customer copy. Pre-existing.",
+     "apps/mobile/src/i18n/en.ts:5, 331, 343"
+    ],
+    [
+     "NG-ST-3",
+     "Medium",
+     "STF-06, STF-20",
+     "A mistyped date silently keeps the old date",
+     "The ST-4 fix was applied to Push only; Save/Publish stay enabled.",
+     "app/staff/campaigns/[id]/index.tsx:120-121 · promo-codes/[id].tsx:60-61"
+    ],
+    [
+     "NG-ST-4",
+     "Medium",
+     "STF-03/06",
+     "Network failure on save shows \"Offline: read only\" while online",
+     "problemOf maps network errors to offline; the savefailed banner never shows.",
+     "staff/api.ts:60 · staff/EditorChrome.tsx:41-45"
+    ],
+    [
+     "NG-ST-5",
+     "Medium",
+     "STF-17/31/32",
+     "Settings 400s hide the server reason",
+     "Falls to \"Couldn't save… edits kept on this phone\", which is also untrue.",
+     "staff/SettingsChrome.tsx:176-179"
+    ],
+    [
+     "NG-ST-6",
+     "Medium",
+     "STF-03/06/16",
+     "Publish/Submit stay disabled after fixing missing fields until Save draft",
+     "Both use the last saved server missing list.",
+     "staff/EditorChrome.tsx:56-60, 112, 118"
+    ],
+    [
+     "NG-ST-7",
+     "Medium",
+     "STF-06",
+     "Pause/Resume/End throw away unsaved edits",
+     "action() posts base.version and replaces the form.",
+     "staff/useEntityEditor.ts:142-146"
+    ],
+    [
+     "NG-ST-8",
+     "Medium",
+     "STF-06",
+     "Campaign header shows the wrong lifecycle state",
+     "Paused reads \"Not bookable\"; scheduled and ended read \"Live\".",
+     "staff/EntityEditScreen.tsx:73"
+    ],
+    [
+     "NG-ST-9",
+     "Medium",
+     "STF-23",
+     "Today counts cancelled visits and shows raw statuses",
+     "No status filter; status printed raw.",
+     "apps/api/src/staff/ops.ts:180-183 · app/staff/today.tsx:26"
+    ],
+    [
+     "NG-ST-10",
+     "Medium",
+     "STF-25",
+     "Promises a receipt by text that never goes out",
+     "Notifications are push-only and unclaimed gifts send nothing (truth-first).",
+     "i18n/en.ops.ts:189"
+    ],
+    [
+     "NG-ST-11",
+     "Medium",
+     "STF-29",
+     "Older open questions can vanish",
+     "App loads status=all and filters locally; the server returns only the newest 100.",
+     "app/staff/inbox/index.tsx:19-20 · ops.ts:366"
+    ],
+    [
+     "NG-ST-12",
+     "Medium",
+     "STF-35, TAB-06",
+     "Push has no When control; empty date sends now but says \"Scheduled\"",
+     "Opens is free text; scheduled messages cancel in one tap.",
+     "app/staff/push.tsx:39-40, 78-80, 100-107"
+    ],
+    [
+     "NG-ST-13",
+     "Medium",
+     "STF-13/36/41",
+     "Server refusal sentences dropped",
+     "Media upload, import and invite errors show generic hints instead of the server message.",
+     "media.tsx:43-61 · import/index.tsx:37-38 · team/index.tsx:37-38"
+    ],
+    [
+     "NG-ST-14",
+     "Medium",
+     "STF-12",
+     "Audit change lines show raw values",
+     "\"PriceCents: 90000 → 80000\", raw JSON, \"State: live → live\", no verb, no strike.",
+     "app/staff/audit.tsx:51 · staff/readable.ts:2-5"
+    ],
+    [
+     "NG-ST-15",
+     "Medium",
+     "STF-11",
+     "Searching by code never shows the customer",
+     "API returns customer null for a code; no Phone/Reference choice.",
+     "apps/api/src/wallet/routes.ts:899-903 · staff/ValueFinder.tsx:48"
+    ],
+    [
+     "NG-ST-16",
+     "Medium",
+     "STF-34",
+     "Owner Save publishes Home immediately",
+     "Board: Save draft + Publish with confirm, intro, empty state.",
+     "app/staff/home-layout.tsx:33, 91-95"
+    ],
+    [
+     "NG-ST-17",
+     "Medium",
+     "STF-16, TAB-03",
+     "No price-vs-regular check",
+     "No saving line or error; the server publishes a price above regular.",
+     "app/staff/packages/[id].tsx:54-61 · entities.ts:123-131"
+    ],
+    [
+     "NG-ST-18",
+     "Medium",
+     "STF-17",
+     "Gift presets and designs are raw comma text",
+     "Any design key is accepted, so a typo puts an unknown face on WAL-13; blank refund window saves 0.",
+     "app/staff/gift-cards/settings.tsx:30-40"
+    ],
+    [
+     "NG-ST-19",
+     "Medium",
+     "STF-20",
+     "\"Works on\" is a raw kind:value field",
+     "Board: Eligible items section.",
+     "app/staff/promo-codes/[id].tsx:58-59"
+    ],
+    [
+     "NG-ST-20",
+     "Medium",
+     "STF-28",
+     "Match is never disabled",
+     "Partial state should disable Match; no per-field table.",
+     "app/staff/customers/[id]/match.tsx:58, 68"
+    ],
+    [
+     "NG-ST-21",
+     "Medium",
+     "STF-03/06/16/42",
+     "Phone action buttons stack after the whole form",
+     "Save/Publish passed as aside instead of a fixed footer.",
+     "staff/StaffScreen.tsx:56-61"
+    ],
+    [
+     "NG-ST-22",
+     "Medium",
+     "STF-06/07, TAB-02",
+     "No Placement section; templates don't prefill; preview ignores unsaved edits",
+     "",
+     "app/staff/campaigns/[id]/index.tsx:108-114 · preview.tsx:13-16"
+    ],
+    [
+     "NG-ST-23",
+     "Medium",
+     "STF-25",
+     "Redeem flow states missing",
+     "No \"not enough\" state; done lacks reference and Next client.",
+     "staff/ValueFinder.tsx:58, 89-97, 148"
+    ],
+    [
+     "NG-ST-24",
+     "Medium",
+     "STF-10/18/24/26/27/31/33/37/39, TAB-04",
+     "Other state and copy gaps",
+     "STF-18 no GiftCard face; STF-24 done not audited; STF-31 overlap notice in green banner; STF-26/27 match cases not surfaced; STF-10 no contact group; STF-33 ISO history; STF-37 wrong periods, no StatTiles; STF-39 affects never filled; TAB-04 services performed missing.",
+     "see reviewer notes"
+    ],
+    [
+     "NG-ST-26",
+     "Medium",
+     "STF-34/36/38/40/42",
+     "Skeleton forever on load error",
+     "",
+     "home-layout.tsx:51 · media.tsx:62 · services/[id]/faq.tsx:21-27 · team/[id].tsx:29 · import/review.tsx:43"
+    ],
+    [
+     "NG-ST-25-open",
+     "Medium",
+     "STF-38",
+     "ST-25 still open: no Resend invite / Give access again",
+     "Blocked on missing API endpoints; not raised as an owner question.",
+     "app/staff/team/[id].tsx:56"
+    ],
+    [
+     "NG-ST-other",
+     "Low",
+     "Various",
+     "Smaller drifts",
+     "Whole-number fields snap; no plurals (\"1 things missing\"); UTC dates via iso.slice; STF-01 tiles vs role variants; New creates a server draft on tap; STF-04 no read-only notice; badge tones; STF-14 title; list copy; Saved stamp in device zone; ST-22 STF-30 and media copy/tone; ST-24 names from id slugs; STF-03 header badge.",
+     "see reviewer notes"
+    ]
+   ]
+  },
+  {
+   "area": "API and web pages",
+   "items": [
+    [
+     "NG-API-1",
+     "High",
+     "STF-25",
+     "Desk redemption of an unclaimed gift needs no code",
+     "POST /v1/staff/redemptions takes only instrumentId; Front desk can list every unclaimed gift id via GET /v1/staff/gifts. Live: $10 redeemed from an unclaimed gift with no code. D-N12-A1 says redeem \"by its code\".",
+     "apps/api/src/wallet/routes.ts:924-931, 1056"
+    ],
+    [
+     "NG-API-2",
+     "Medium",
+     "STF-24, NTF-03",
+     "Customer told \"Your change was approved\" when nothing was approved",
+     "In hand-off mode done maps to the approved notice, and done is allowed straight from submitted/in_progress/call_needed (incl. cancel requests settled by phone).",
+     "apps/api/src/visits/routes.ts:30-52, 383"
+    ],
+    [
+     "NG-API-4",
+     "Low",
+     "—",
+     "Customer writes the onboarding gate misses",
+     "Data requests, devices, analytics consent and wallet help return 200 before consents.",
+     "apps/api/src/account/routes.ts · wallet/routes.ts:828"
+    ],
+    [
+     "NG-API-5",
+     "Low",
+     "STF-25",
+     "gift.orderId and the gift message reach staff",
+     "\"sender\" means anyone not the holder, so staff redemption responses include the buyer's order id.",
+     "apps/api/src/wallet/routes.ts:153, 178"
+    ],
+    [
+     "NG-API-7",
+     "Low",
+     "WEB-01..04",
+     "Web pages still differ from the boards",
+     "Text wordmark instead of the logo; Georgia/system fonts instead of Fraunces/Sora; gift face ignores the design colour (D-QA-05); WEB-03/04 content and copy; [Legal to confirm.] without a Sample badge. Not in deviations.md.",
+     "apps/api/src/web/*"
+    ],
+    [
+     "NG-API-8",
+     "Low",
+     "STF-25",
+     "Staff can redeem a gift sent to them",
+     "Only the buyer is blocked.",
+     "apps/api/src/wallet/routes.ts:929"
+    ],
+    [
+     "NG-API-9",
+     "Low",
+     "—",
+     "400 vs 409 for business refusals",
+     "card:false and past sendAt return 400; D-N12-C1 lists them as 409.",
+     "apps/api/src/staff/ops.ts"
+    ],
+    [
+     "NG-API-10",
+     "Low",
+     "STF-05/06",
+     "Template can duplicate this year's campaign",
+     "Before the source campaign starts, the template returns the same dates.",
+     "apps/api/src/staff/entities.ts:684-693"
+    ],
+    [
+     "NG-API-11",
+     "Low",
+     "—",
+     "Contract drift",
+     "?platform= and appliesTo offer:<id> aren't described in packages/contracts.",
+     "packages/contracts/src/content.ts:112"
+    ]
+   ]
+  },
+  {
+   "area": "Docs and decisions",
+   "items": [
+    [
+     "NG-DOC-1",
+     "Medium",
+     "Handover",
+     "Missing handover records",
+     "prompts/12-qa-fix-pass.md never added to the repo; no final per-ID status table or open-questions list (commit message only); ST-25 and the API-8 assumption not raised to the owner; IMPLEMENTATION_STATUS.md / PROJECT_STATUS.md untouched; no evidence of the required Android run.",
+     "repo root"
+    ],
+    [
+     "NG-DOC-2",
+     "Medium",
+     "D-QA-02",
+     "Stale \"optional fonts / system fallback\" text",
+     "docs/development.md:95-97, README_START_HERE_FA.md:13-15, IMPLEMENTATION_STATUS.md:15, PROJECT_STATUS.md:22, REQUIREMENTS_TRACEABILITY.md:23; DECISIONS.md:18 not marked superseded.",
+     "docs + root md"
+    ],
+    [
+     "NG-DOC-3",
+     "Low",
+     "D-QA-09",
+     "Outdated deviation rows remain",
+     "deviations.md:37, 51, 52, 59, 70 describe things that have since shipped.",
+     "docs/deviations.md"
+    ],
+    [
+     "NG-DOC-5",
+     "Low",
+     "D-QA-06",
+     "No in-repo mock data path",
+     "Wallet and staff test data come from a script outside the repo; docs give only an SQL Owner grant.",
+     "docs/development.md:128 · docs/docker.md"
+    ],
+    [
+     "NG-DOC-6",
+     "Low",
+     "—",
+     "Decision tables broken by blank lines",
+     "Repo DECISIONS.md after G4 and E7; qa DECISIONS.md before D1 and F1, plus an empty row.",
+     "DECISIONS.md · qa/2026-10-10/DECISIONS.md"
+    ],
+    [
+     "NG-DOC-7",
+     "Low",
+     "—",
+     "Wrong tz version in docs",
+     "docker.md and D-N12-C9 say Node 24.13 ships tz 2025c; it reports 2025b. C9 covers only the mobile test.",
+     "docs/docker.md"
+    ],
+    [
+     "NG-DOC-9",
+     "Low",
+     "FIX-BRIEF",
+     "Statuses not fully honest",
+     "\"fixed as documented deviation\" isn't an allowed status; WEB-4 and WP-29 ticked fixed but partial; several fixes rest on new deviations not mentioned in the status line.",
+     "qa/2026-10-10/FIX-BRIEF.md"
+    ]
+   ]
+  }
+ ],
+ "decisions": [
+  [
+   "Prices: cents or not",
+   "Boards show \"From $250\"; the design-system README says \"$1,250.00\". The app shows cents everywhere today (NG-FE-4)."
+  ],
+  [
+   "Promo codes (API-8)",
+   "The team kept codes check-only (used at the clinic, not applied to app purchases). Confirm, or send the clinic's discount rules."
+  ],
+  [
+   "British Columbia time",
+   "New time-zone data keeps BC on UTC-7 from November 2026. The app follows the data; sample visits and tests assume the old winter time. Confirm the app should follow the official data (it should) so fixtures and tests are updated."
+  ],
+  [
+   "ST-25 team endpoints",
+   "Resend invite and Give access again still need API endpoints. Confirm they are in scope for the next pass."
+  ]
+ ],
+ "questions": [
+  [
+   "Customer profile photo",
+   "Not in the designs or the requirements, so it is not a code bug. ACC-01 shows an initials circle (\"MC\") and ACC-02 Profile has only first name, last name, mobile and email; the app matches both. Requirements PRIV 03 (data minimisation) only allow data needed for booking, and the app's photo storage exists only for staff media (STF-36). Adding a profile photo is a new feature: it needs an updated ACC-01/ACC-02 board, a requirement, and storage, deletion and consent rules (a face photo is personal data). Owner to decide whether it is in scope."
+  ],
+  [
+   "Profile opens slowly (to measure)",
+   "Reported on the phone in Expo Go. The server answers the Account and Profile calls in 5-25 ms and the screen waits only for the already-loaded account, so this is likely Expo Go's development mode. To be measured on a release-like build before it is treated as a bug."
+  ]
+ ],
+ "evidence": {
+  "id": "NG-DS-1",
+  "w": 360,
+  "h": 793,
+  "b64": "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Db/Janz26OnNFGIzyMhxIM5O4jcSe7vWxri81OrLvS1Trb1rOaUFrGy7YfGNpwdvxjcD6FW7lNDPcKialjdFDI8vbGf+Od5H2ZytplzDXwSmMmWGlNK3fuOWuaHH/DjuVt5NV4qnhNvZGSItMQ39CakOl712QipG1UpjMTGuk2GjaIyTu+pfNHc6+zXCorqWJjKasa8yU8rxIyaJziC0jOSM5GRvHFV8LbraptRT0MbWkGnhMbie6dtzsj1lWnEmKbX5ckzRF725t62S0ZucT6S1vnn28xU0s+Y9obwOALh9RO9al6udZeLhLX3KUy1Ex3uIwABwAHcA6Fpsc5j2vjcWvaQ5rhxBHArbvNVHXXWqqoYzFHNIXtYcdrn7PryqzVemybcbtJERUWEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBcv1R9IK7znuC6guX6o+kFd5z3BdXsjzZ6fzDU2zwR1RZ4FEPAovQuYKwaG+fh5p/uVfVg0N8/DzT/ctfavJr6SyYPmU9XRERF5F2hERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAXL9UfSCu857guoFcv1R9IK7znuC6vZHmz0/mGptngjqizwKIeBRehcwVg0N8/DzT/cq+rBob5+Hmn+5a+1eTX0lkwfMp6uiIiLyLtCIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAiIgIiICIiAVy/VH0grvOe4LqC5fqj6QV3nPcF1eyPNnp/MNTbPBHVFngUQ8Ci9C5grBob5+Hmn+5V9WDQ3z8PNP9y19q8mvpLJg+ZT1dEREXkXaEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEREBcv1R9IK7znuC6guX6o+kFd5z3BdXsjzZ6fzDU23wR1RZ4FEPAovQuYKwaG+fh5p/uVfVg0N8/DzT/ctfavJr6SyYPmU9XRERF5F2hERAREQEREBERAREQEREBERAREQEREBERAREQEREBERAREQEX3HG6TOyNw4k7gP8r7/0o/8A8rvQ34lTYYmguOGgk9AGVk5B4GX7LP5nAH0Lx00hGyDst71u4LGnAZeTYOMzf8NJXuzB4V/3f6rCiXGXYjPCb0sIQQlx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"
+ }
+}

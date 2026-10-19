@@ -1,0 +1,322 @@
+NANO BEAUTY QA ROUND 2: gaps after the NANO-12 fix pass
+Code: sina7843/NanoBeauty-ReactNative-Implementation @ abdfedb (13 Oct 2026)
+
+Verification of the 133 NANO-12 items: 137 verified, 17 partial, 1 not fixed, 3 regressions.
+New gaps: 98 (2 High, 45 Medium, 51 Low).
+
+=== REGRESSIONS ===
+NG-DS-1 [High] Gift design grid stretches the last tile (WAL-13)
+  Gift.tsx:84 gives each cell width 31.5% and flexGrow 1, so with the 4 seeded designs the 4th face fills the whole row and is about 3x taller. Design: fixed 3-column grid (.nb-gdp). Confirmed on the phone (Samsung S21 FE, 19 Oct): with "With love" selected, its tile fills the row and is about 3x taller than the others.
+  Code: apps/mobile/src/components/Gift.tsx:84
+NG-ST-1 [Medium] Editor import submit fails completely (STF-41/42)
+  The ST-3 completeness check in openApproval now throws 409 for any imported service without a duration, inside the import transaction, so nothing is imported. deviations.md:93 says such rows stay drafts.
+  Code: apps/api/src/staff/routes.ts:344-348, 1080-1082
+NG-DS-3 [Medium] PackageBalance badges sit next to the label instead of the right edge (WAL-03)
+  pkg alignItems flex-start and the top row has no full width, so Sample / Expiring soon badges hug "PACKAGE".
+  Code: apps/mobile/src/components/Wallet.tsx:17, 281-282
+
+=== CROSS-CUTTING ===
+NG-X-1 [Medium] An API test depends on the Vancouver winter offset (Gate)
+  wallet.test.ts:502 expects "Thu 24 Dec, 9:00 am"; node:22 (tz 2026c, BC on permanent UTC-7) gives 10:00 am. npm run check fails on the project's own Docker base, and the API-2/3/4 assertions after it never run there. Breaks the team's own rule D-N12-C9.
+  Code: apps/api/src/wallet/wallet.test.ts:493-502
+NG-DS-2 [Medium] Native header titles and back labels use the system font (All pushed screens)
+  headerTitleStyle only sets a colour in every layout; TopBar title should be Sora-SemiBold 18/24 (D-QA-02: brand fonts everywhere).
+  Code: apps/mobile/src/app/_layout.tsx:82-88 · book/_layout.tsx:21 · pay/_layout.tsx:21 · dev/_layout.tsx:16
+NG-X-2 [Medium] Sample clinic phone and hours show no Sample badge (SUP-01/03, BKG-09, VIS-06)
+  D-QA-06 requires sample values to carry the Sample badge. settings.sample is true but SupportContext and the help screens never read it. Values written by devSample stay after the switch is turned off.
+  Code: apps/mobile/src/components/Discovery.tsx:266-330 · app/support/*.tsx · apps/api/src/devSample.ts
+NG-FE-4 [Medium] Prices show cents ("$250.00") (TRT, OFR, Home)
+  Boards and the DS money() show "From $250"; format.ts uses default fraction digits. The design-system README says "$1,250.00": owner decision needed.
+  Code: apps/mobile/src/i18n/format.ts:4
+NG-DS-5 [Medium] Small buttons use weight 500 instead of 600 (All small buttons)
+  Button size sm uses the label variant (Sora-Medium); .nb-btn is 600 at every size.
+  Code: apps/mobile/src/components/Button.tsx:157
+NG-DS-18 [Medium] Design-system components not built (STF-03/06/16/22/23/29/31/32/36/37)
+  EditConflict, FormSection, ImagePicker, SettingRow, ReorderList, SimpleTextEditor, StatTile, QueueItem, DateTimeRange, MediaTile: staff screens render flat rows and fields instead.
+  Code: apps/mobile/src/components/ (missing)
+NG-DS-17 [Low] Icon set incomplete (58 of 98 design icons) (Various)
+  Missing include copy, gear, link, tag, eye-slash, qr-code, pause, stop, arrow-up/down; screens fall back to near icons.
+  Code: apps/mobile/src/components/Icon.tsx
+NG-DS-8 [Low] Text-link touch targets are 40 dp, not 48 (OfferCard, MemberStatus)
+  minHeight 24 + hitSlop 8; the comment claims 48.
+  Code: Discovery.tsx:133-134, 394 · Wallet.tsx:268, 295
+NG-DS-14 [Low] Nested-text chips lose their shape (SUP-03, AUT-03)
+  SupportContext reference and ConsentRow tag are nested Text with radius and padding, which RN ignores: square highlights padded with spaces.
+  Code: Discovery.tsx:296, 421 · Auth.tsx:148-152
+NG-DS-9 [Low] focusRing token unused; literals remain (—)
+  No keyboard/switch focus ring; TRT-01 tile press uses opacity 0.85; GiftCard ring uses #FBF8F4 instead of onBrand.
+  Code: theme/local.ts:15 · (tabs)/treatments.tsx:60 · Wallet.tsx:287
+NG-DS-other [Low] Smaller component drifts (Various)
+  AreaPicker / TRT-01 odd last tile grows; OfferCard/ServiceCard body spacing; AppointmentPass when-gap 8 (12); MemberStatus tier ink; ServiceBasket total inside the box; ConsentRow/OTP links as buttons, error without icon; AsyncStatus spinner size, reference style, no alert role; GiftCard hides its footer from screen readers; RatingSummary/CareTimeline/FAQ spacing.
+  Code: components/Booking.tsx, Discovery.tsx, Wallet.tsx, Auth.tsx, Status.tsx
+
+=== SIGN-IN, HOME, TREATMENTS, OFFERS ===
+NG-FE-1 [Medium] "Last visit" card missing (HOM-03)
+  Returning Home with no upcoming visit shows nothing; the board has the Last visit card with Book again (and no FAB). Not covered by a deviation.
+  Code: app/(tabs)/home.tsx:44-50, 192-193
+NG-FE-2 [Medium] Compact pass can't be tapped (HOM-02 offline)
+  Compact mode drops Manage and the container has no onPress; the board links the pass to VIS-02.
+  Code: components/Booking.tsx:45, 64
+NG-FE-3 [Medium] Offline and error banners sit outside the screen gutter (OFR-01/04, TRT-05/06/07)
+  ContentGate renders them as siblings above the child's Screen, flush to the edges.
+  Code: content/ContentGate.tsx:26-52
+NG-FE-6 [Low] iOS back labels likely "(tabs)" or "Back" (TRT, OFR)
+  Detail screens set title '' and no headerBackTitle; boards show Treatments / Home / Offer. Check on iOS.
+  Code: app/_layout.tsx:92 · treatments/[id].tsx:40 · offers/[id]/index.tsx:24
+NG-FE-7 [Low] Treatment list has no tab bar (TRT-02)
+  /treatments/list is a root stack screen; the board shows the TabBar.
+  Code: app/_layout.tsx:92
+NG-FE-8 [Low] Empty bordered box when a treatment has no detail rows (TRT-05)
+  ListGroup always renders.
+  Code: app/treatments/[id].tsx:156-187
+NG-FE-9 [Low] Promo price state can't be built and isn't documented (TRT-05)
+  No promo kind or was field in the price contract, though the file header claims it is covered.
+  Code: packages/contracts/src/content.ts:9
+NG-FE-10 [Low] "Use a different number" leaves two phone screens (AUT-02)
+  router.replace pushes a second AUT-01; Close needs two taps.
+  Code: app/auth/code.tsx:103
+NG-FE-11 [Low] Each onboarding step may navigate twice (AUT-03/04)
+  OnboardingGate replaces on me.next change and goToNext replaces again.
+  Code: auth/OnboardingGate.tsx:15-20 · auth/flow.ts:37
+NG-FE-14 [Low] Opening the code screen without a challenge says "Too many code attempts" (AUT-02)
+  Missing challengeId is treated as the limited state.
+  Code: app/auth/code.tsx:22
+NG-FE-15 [Low] Server errors show as "No connection" (AUT-01/02)
+  Any other ApiError maps to the network banner (truth-first).
+  Code: app/auth/code.tsx:69 · auth/flow.ts:56
+NG-FE-16 [Low] Dark status-bar icons on the plum splash in light mode (ENT-01)
+  Root StatusBar follows the theme over the plum entry screen.
+  Code: app/_layout.tsx:107 · app/index.tsx:62
+NG-FE-17 [Low] Retry after a failed decision reloads the match (AUT-05..07)
+  Instead of retrying the decision.
+  Code: app/auth/match.tsx:66, 77
+NG-FE-18 [Low] Text links render as tertiary buttons (AUT-02, OFR-01/02/03)
+  Boards use .nb-textlink (caption 600, underlined); OfferCard already does it right.
+  Code: code.tsx:103 · Auth.tsx:99, 163 · offers/[id]/index.tsx:121 · terms.tsx:39 · promo.tsx:118
+NG-FE-other [Low] Smaller screen drifts (AUT-07/08, OFR-01/03/04, TRT-05/07, HOM-02, Main)
+  AUT-08 shows a native header; AUT-07 not centred; OFR-03 CTA inside the banner; OFR-01 caption/badge/hero ratios/upcoming copy; OFR-04 no current-offer card when expiring on device; TRT-05 PriceTag size, hero ratio, areas row, consultation tone, FAQ open, repeated performer rows; TRT-07 archived banner tone and similar header; HOM-02 offline banner order; Main oldlink dismiss X; screen gaps; deviations.md ENT-02 market:// row outdated.
+  Code: see reviewer notes
+
+=== BOOKING, VISITS, CARE, SUPPORT ===
+NG-BV-1 [Medium] A hidden treatment in the basket breaks every hand-off (VIS-02, VIS-05, BKG-08)
+  "Change in Fresha" and "Book another time" add the visit's service without checking it is live; summarize hides it but go() posts it, the API answers 409 and BKG-08 shows a generic error.
+  Code: app/visits/[id]/index.tsx:64 · cancelled.tsx:35 · book/fresha.tsx:64 · booking/summary.ts:45
+NG-BV-3 [Medium] Early visits are told they are inside 48 hours (VIS-06)
+  The late-change screen always shows the late heading and credit outcome, even when cancelling is free.
+  Code: app/visits/[id]/late-change.tsx:89-99
+NG-BV-4 [Low] No "Step 1 of 5" stepper (BKG-01, BKG-10)
+  Renders show BookingStepper; only BKG-08 has a deviation row.
+  Code: app/book/service.tsx:75 · areas.tsx:56
+NG-BV-5 [Low] No Back/Close when the booking modal opens on these screens (BKG-12, BKG-08)
+  New BV-5 entry points push straight in; the first screen of the modal has no header back. Check on device.
+  Code: booking/NotSynced.tsx:25 · how-it-works.tsx:32
+NG-BV-6 [Low] Guest Visits: Sign in is secondary and Book shows (VIS-01 guest)
+  Board: primary Sign in, no Book.
+  Code: app/(tabs)/visits.tsx:23-35
+NG-BV-7 [Low] Upcoming/Past control hidden (VIS-01 not synced)
+  NotSynced replaces the lists that hold the control.
+  Code: app/(tabs)/visits.tsx:67
+NG-BV-8 [Low] Saved copy not checked against the clock (VIS-01 offline)
+  Banner shows only a time for copies up to 7 days old; past visits can still show as Next appointment.
+  Code: app/(tabs)/visits.tsx:64, 111
+NG-BV-9 [Low] Status-screen buttons inline instead of a fixed footer (BKG-09, VIS-05)
+  Board: bottom bar, no top bar; VIS-05 shows a header title.
+  Code: book/fresha-return.tsx:104-158 · visits/[id]/cancelled.tsx:17, 32-42
+NG-BV-10 [Low] "Not visible" leaves the basket and stale Visits; copy can read "at . " (BKG-09)
+  Go to Visits doesn't clear the basket or refresh; null checkAgainAt breaks the sentence.
+  Code: book/fresha-return.tsx:62-68, 124, 129
+NG-BV-11 [Low] Open/closed banner inside the card; empty weekly hours claim "closed" (SUP-03)
+  Board puts the banner below the card.
+  Code: components/Discovery.tsx:325-329 · content/clinic.ts:24-29
+NG-BV-12 [Low] Ask fallback drops the visit/booking reference (SUP-03/04/05, VIS-06, BKG-09)
+  Plain /support/ask; SUP-05 Done always lands on SUP-01.
+  Code: support/contact.tsx:34 · late-change.tsx:60 · fresha-return.tsx:89 · ask/sent.tsx:171
+NG-BV-13 [Low] No contact route when reply time and phone are missing (SUP-01)
+  Same dead end as Issue 3, outside D-QA-03's SUP-03 scope.
+  Code: app/support/index.tsx:80, 118
+NG-BV-14 [Low] Not-configured banner repeats the heading and says "Call the clinic" with no Call button (BKG-08)
+  Code: app/book/fresha.tsx:92, 112
+NG-BV-18 [Low] Past visits still "confirmed" look missed (VIS-01)
+  calendar-x icon with "Confirmed"; the board has Done or Missed only.
+  Code: app/(tabs)/visits.tsx:102, 105
+NG-BV-other [Low] Smaller drifts (BKG-01, BKG-10, VIS-02/06, SUP-04)
+  BKG-01 legend/badge/subtitle; AreaPicker "(maximum)" too early; "1 steps"/"0 steps"; VIS-06 icon and body tone; VIS-02 title adds detail; SUP-04 heading/intro styles; sample visit time depends on tz data (fixture).
+  Code: see reviewer notes
+
+=== WALLET, PAYMENTS, ACCOUNT, NOTIFICATIONS ===
+NG-WP-2 [Medium] A voided gift without refund is labelled "Refunded" to the buyer (WAL-01, WAL-04)
+  Any voided status returns 'refunded'; staff can void without refunding. The buyer also gets no notice of the void (truth-first).
+  Code: payments/InstrumentView.tsx:82 · apps/api/src/wallet/routes.ts:1118-1131
+NG-WP-3 [Medium] Interrupted Klarna/Affirm or 3-D Secure payments are never checked on relaunch (PAY-03)
+  Those attempts stay requires_action; launch resume drops everything except processing, contradicting the PAY-03 promise.
+  Code: payments/pendingPayment.ts:204-206
+NG-WP-4 [Medium] Support-reply push opens the inbox list and shows the full staff reply on the lock screen (NTF-10)
+  The message id is only injected for the in-app inbox; the push body is "Reference … {staff message}".
+  Code: apps/api/src/notifications/dispatch.ts:97 · templates.ts:86-87 · account/routes.ts:249
+NG-WP-5 [Medium] Gift text has no sender or amount (NTF-07)
+  Data is {name, code, link} only; board: "Leila sent you a $100 gift card".
+  Code: apps/api/src/wallet/routes.ts:454
+NG-WP-6 [Low] Notification copy still off the boards (NTF-02, NTF-05, NTF-09, NTF-11, NTF-12, NTF-01)
+  NTF-02 title/free-change line; NTF-09 repeats the label; NTF-05 double "for" and $50 vs $50.00; NTF-12 no change type; NTF-01 no professional; NTF-11 lacks "Inside 48 hours".
+  Code: apps/api/src/notifications/templates.ts
+NG-WP-8 [Low] Review repeats "To" (WAL-10)
+  Row title "To" plus subtitle "To Sara · …"; summary rows use title/subtitle instead of label/value.
+  Code: app/wallet/gift/review.tsx:78-84 · en.ts:343
+NG-WP-9 [Low] Gift recipient sees the buyer's purchase line and order reference (WAL-04 mine)
+  Live: Maria's card shows Leila's NB-O-… order line.
+  Code: apps/api/src/wallet/routes.ts:759-763
+NG-WP-10 [Low] History icons not per item type (WAL-06)
+  All purchases use receipt; board uses gift/package.
+  Code: app/wallet/history.tsx:64
+NG-WP-11 [Low] Gift send-time formats inconsistent, no weekday, app vs notifications differ (WAL-01, WAL-04, WAL-09)
+  "Sends 18 Oct 2026, 10 am" vs "18 Oct, 10 am PT" vs server "10:00 am"; board "Wed 24 Dec, 9:00 am PT".
+  Code: payments/InstrumentView.tsx:211 · gift-cards/[id].tsx:132 · i18n/format.ts:18
+NG-WP-12 [Low] After desk use of an unclaimed gift, the buyer sees the spend (WAL-01)
+  The sender's balance is hidden only once claimed_at is set.
+  Code: apps/api/src/wallet/routes.ts:161
+NG-WP-14 [Low] Wallet load error shows a skeleton forever (WAL-12)
+  No retry banner; heading style and sent body differ.
+  Code: app/wallet/help.tsx:72-88
+NG-WP-other [Low] Smaller drifts (WAL-04/07/08/11/12, PAY-01/02/09, ACC-02/04/05/06)
+  WAL-04 Resend icon and help target; WAL-07/12 option rows; PAY-01/02 summary styles, method label, none-state button; PAY-09 "Share" label; ACC-02 field order and note; ACC-06 grouping; WAL-08 back title; ACC-05 no AppointmentPass or actions, no weekday; ACC-04 relative times; WAL-11 buttons per state; WP-18 financing copy.
+  Code: see reviewer notes
+
+=== STAFF WORKSPACE ===
+NG-ST-2 [Medium] Wrong text from i18n key collisions (STF-17, STF-18)
+  en.ts overrides en.ops.ts: STF-18 shows the literal "To {name} · {phone}", STF-17 shows customer copy. Pre-existing.
+  Code: apps/mobile/src/i18n/en.ts:5, 331, 343
+NG-ST-3 [Medium] A mistyped date silently keeps the old date (STF-06, STF-20)
+  The ST-4 fix was applied to Push only; Save/Publish stay enabled.
+  Code: app/staff/campaigns/[id]/index.tsx:120-121 · promo-codes/[id].tsx:60-61
+NG-ST-4 [Medium] Network failure on save shows "Offline: read only" while online (STF-03/06)
+  problemOf maps network errors to offline; the savefailed banner never shows.
+  Code: staff/api.ts:60 · staff/EditorChrome.tsx:41-45
+NG-ST-5 [Medium] Settings 400s hide the server reason (STF-17/31/32)
+  Falls to "Couldn't save… edits kept on this phone", which is also untrue.
+  Code: staff/SettingsChrome.tsx:176-179
+NG-ST-6 [Medium] Publish/Submit stay disabled after fixing missing fields until Save draft (STF-03/06/16)
+  Both use the last saved server missing list.
+  Code: staff/EditorChrome.tsx:56-60, 112, 118
+NG-ST-7 [Medium] Pause/Resume/End throw away unsaved edits (STF-06)
+  action() posts base.version and replaces the form.
+  Code: staff/useEntityEditor.ts:142-146
+NG-ST-8 [Medium] Campaign header shows the wrong lifecycle state (STF-06)
+  Paused reads "Not bookable"; scheduled and ended read "Live".
+  Code: staff/EntityEditScreen.tsx:73
+NG-ST-9 [Medium] Today counts cancelled visits and shows raw statuses (STF-23)
+  No status filter; status printed raw.
+  Code: apps/api/src/staff/ops.ts:180-183 · app/staff/today.tsx:26
+NG-ST-10 [Medium] Promises a receipt by text that never goes out (STF-25)
+  Notifications are push-only and unclaimed gifts send nothing (truth-first).
+  Code: i18n/en.ops.ts:189
+NG-ST-11 [Medium] Older open questions can vanish (STF-29)
+  App loads status=all and filters locally; the server returns only the newest 100.
+  Code: app/staff/inbox/index.tsx:19-20 · ops.ts:366
+NG-ST-12 [Medium] Push has no When control; empty date sends now but says "Scheduled" (STF-35, TAB-06)
+  Opens is free text; scheduled messages cancel in one tap.
+  Code: app/staff/push.tsx:39-40, 78-80, 100-107
+NG-ST-13 [Medium] Server refusal sentences dropped (STF-13/36/41)
+  Media upload, import and invite errors show generic hints instead of the server message.
+  Code: media.tsx:43-61 · import/index.tsx:37-38 · team/index.tsx:37-38
+NG-ST-14 [Medium] Audit change lines show raw values (STF-12)
+  "PriceCents: 90000 → 80000", raw JSON, "State: live → live", no verb, no strike.
+  Code: app/staff/audit.tsx:51 · staff/readable.ts:2-5
+NG-ST-15 [Medium] Searching by code never shows the customer (STF-11)
+  API returns customer null for a code; no Phone/Reference choice.
+  Code: apps/api/src/wallet/routes.ts:899-903 · staff/ValueFinder.tsx:48
+NG-ST-16 [Medium] Owner Save publishes Home immediately (STF-34)
+  Board: Save draft + Publish with confirm, intro, empty state.
+  Code: app/staff/home-layout.tsx:33, 91-95
+NG-ST-17 [Medium] No price-vs-regular check (STF-16, TAB-03)
+  No saving line or error; the server publishes a price above regular.
+  Code: app/staff/packages/[id].tsx:54-61 · entities.ts:123-131
+NG-ST-18 [Medium] Gift presets and designs are raw comma text (STF-17)
+  Any design key is accepted, so a typo puts an unknown face on WAL-13; blank refund window saves 0.
+  Code: app/staff/gift-cards/settings.tsx:30-40
+NG-ST-19 [Medium] "Works on" is a raw kind:value field (STF-20)
+  Board: Eligible items section.
+  Code: app/staff/promo-codes/[id].tsx:58-59
+NG-ST-20 [Medium] Match is never disabled (STF-28)
+  Partial state should disable Match; no per-field table.
+  Code: app/staff/customers/[id]/match.tsx:58, 68
+NG-ST-21 [Medium] Phone action buttons stack after the whole form (STF-03/06/16/42)
+  Save/Publish passed as aside instead of a fixed footer.
+  Code: staff/StaffScreen.tsx:56-61
+NG-ST-22 [Medium] No Placement section; templates don't prefill; preview ignores unsaved edits (STF-06/07, TAB-02)
+  Code: app/staff/campaigns/[id]/index.tsx:108-114 · preview.tsx:13-16
+NG-ST-23 [Medium] Redeem flow states missing (STF-25)
+  No "not enough" state; done lacks reference and Next client.
+  Code: staff/ValueFinder.tsx:58, 89-97, 148
+NG-ST-24 [Medium] Other state and copy gaps (STF-10/18/24/26/27/31/33/37/39, TAB-04)
+  STF-18 no GiftCard face; STF-24 done not audited; STF-31 overlap notice in green banner; STF-26/27 match cases not surfaced; STF-10 no contact group; STF-33 ISO history; STF-37 wrong periods, no StatTiles; STF-39 affects never filled; TAB-04 services performed missing.
+  Code: see reviewer notes
+NG-ST-26 [Medium] Skeleton forever on load error (STF-34/36/38/40/42)
+  Code: home-layout.tsx:51 · media.tsx:62 · services/[id]/faq.tsx:21-27 · team/[id].tsx:29 · import/review.tsx:43
+NG-ST-25-open [Medium] ST-25 still open: no Resend invite / Give access again (STF-38)
+  Blocked on missing API endpoints; not raised as an owner question.
+  Code: app/staff/team/[id].tsx:56
+NG-ST-other [Low] Smaller drifts (Various)
+  Whole-number fields snap; no plurals ("1 things missing"); UTC dates via iso.slice; STF-01 tiles vs role variants; New creates a server draft on tap; STF-04 no read-only notice; badge tones; STF-14 title; list copy; Saved stamp in device zone; ST-22 STF-30 and media copy/tone; ST-24 names from id slugs; STF-03 header badge.
+  Code: see reviewer notes
+
+=== API AND WEB PAGES ===
+NG-API-1 [High] Desk redemption of an unclaimed gift needs no code (STF-25)
+  POST /v1/staff/redemptions takes only instrumentId; Front desk can list every unclaimed gift id via GET /v1/staff/gifts. Live: $10 redeemed from an unclaimed gift with no code. D-N12-A1 says redeem "by its code".
+  Code: apps/api/src/wallet/routes.ts:924-931, 1056
+NG-API-2 [Medium] Customer told "Your change was approved" when nothing was approved (STF-24, NTF-03)
+  In hand-off mode done maps to the approved notice, and done is allowed straight from submitted/in_progress/call_needed (incl. cancel requests settled by phone).
+  Code: apps/api/src/visits/routes.ts:30-52, 383
+NG-API-4 [Low] Customer writes the onboarding gate misses (—)
+  Data requests, devices, analytics consent and wallet help return 200 before consents.
+  Code: apps/api/src/account/routes.ts · wallet/routes.ts:828
+NG-API-5 [Low] gift.orderId and the gift message reach staff (STF-25)
+  "sender" means anyone not the holder, so staff redemption responses include the buyer's order id.
+  Code: apps/api/src/wallet/routes.ts:153, 178
+NG-API-7 [Low] Web pages still differ from the boards (WEB-01..04)
+  Text wordmark instead of the logo; Georgia/system fonts instead of Fraunces/Sora; gift face ignores the design colour (D-QA-05); WEB-03/04 content and copy; [Legal to confirm.] without a Sample badge. Not in deviations.md.
+  Code: apps/api/src/web/*
+NG-API-8 [Low] Staff can redeem a gift sent to them (STF-25)
+  Only the buyer is blocked.
+  Code: apps/api/src/wallet/routes.ts:929
+NG-API-9 [Low] 400 vs 409 for business refusals (—)
+  card:false and past sendAt return 400; D-N12-C1 lists them as 409.
+  Code: apps/api/src/staff/ops.ts
+NG-API-10 [Low] Template can duplicate this year's campaign (STF-05/06)
+  Before the source campaign starts, the template returns the same dates.
+  Code: apps/api/src/staff/entities.ts:684-693
+NG-API-11 [Low] Contract drift (—)
+  ?platform= and appliesTo offer:<id> aren't described in packages/contracts.
+  Code: packages/contracts/src/content.ts:112
+
+=== DOCS AND DECISIONS ===
+NG-DOC-1 [Medium] Missing handover records (Handover)
+  prompts/12-qa-fix-pass.md never added to the repo; no final per-ID status table or open-questions list (commit message only); ST-25 and the API-8 assumption not raised to the owner; IMPLEMENTATION_STATUS.md / PROJECT_STATUS.md untouched; no evidence of the required Android run.
+  Code: repo root
+NG-DOC-2 [Medium] Stale "optional fonts / system fallback" text (D-QA-02)
+  docs/development.md:95-97, README_START_HERE_FA.md:13-15, IMPLEMENTATION_STATUS.md:15, PROJECT_STATUS.md:22, REQUIREMENTS_TRACEABILITY.md:23; DECISIONS.md:18 not marked superseded.
+  Code: docs + root md
+NG-DOC-3 [Low] Outdated deviation rows remain (D-QA-09)
+  deviations.md:37, 51, 52, 59, 70 describe things that have since shipped.
+  Code: docs/deviations.md
+NG-DOC-5 [Low] No in-repo mock data path (D-QA-06)
+  Wallet and staff test data come from a script outside the repo; docs give only an SQL Owner grant.
+  Code: docs/development.md:128 · docs/docker.md
+NG-DOC-6 [Low] Decision tables broken by blank lines (—)
+  Repo DECISIONS.md after G4 and E7; qa DECISIONS.md before D1 and F1, plus an empty row.
+  Code: DECISIONS.md · qa/2026-10-10/DECISIONS.md
+NG-DOC-7 [Low] Wrong tz version in docs (—)
+  docker.md and D-N12-C9 say Node 24.13 ships tz 2025c; it reports 2025b. C9 covers only the mobile test.
+  Code: docs/docker.md
+NG-DOC-9 [Low] Statuses not fully honest (FIX-BRIEF)
+  "fixed as documented deviation" isn't an allowed status; WEB-4 and WP-29 ticked fixed but partial; several fixes rest on new deviations not mentioned in the status line.
+  Code: qa/2026-10-10/FIX-BRIEF.md
+
+=== DECISIONS NEEDED (owner) ===
+- Prices: cents or not: Boards show "From $250"; the design-system README says "$1,250.00". The app shows cents everywhere today (NG-FE-4).
+- Promo codes (API-8): The team kept codes check-only (used at the clinic, not applied to app purchases). Confirm, or send the clinic's discount rules.
+- British Columbia time: New time-zone data keeps BC on UTC-7 from November 2026. The app follows the data; sample visits and tests assume the old winter time. Confirm the app should follow the official data (it should) so fixtures and tests are updated.
+- ST-25 team endpoints: Resend invite and Give access again still need API endpoints. Confirm they are in scope for the next pass.
+
+=== DESIGN AND PRODUCT QUESTIONS (not code bugs) ===
+- Customer profile photo: Not in the designs or the requirements, so it is not a code bug. ACC-01 shows an initials circle ("MC") and ACC-02 Profile has only first name, last name, mobile and email; the app matches both. Requirements PRIV 03 (data minimisation) only allow data needed for booking, and the app's photo storage exists only for staff media (STF-36). Adding a profile photo is a new feature: it needs an updated ACC-01/ACC-02 board, a requirement, and storage, deletion and consent rules (a face photo is personal data). Owner to decide whether it is in scope.
+- Profile opens slowly (to measure): Reported on the phone in Expo Go. The server answers the Account and Profile calls in 5-25 ms and the screen waits only for the already-loaded account, so this is likely Expo Go's development mode. To be measured on a release-like build before it is treated as a bug.

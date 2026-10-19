@@ -1,7 +1,7 @@
 import type { Channel, Settings } from '@nano/contracts';
 import type { Db, Queryable } from '../db';
 import type { Integrations } from '../integrations';
-import { APP_LINK_BASE, DELIVERY, formatWhen, render, type DeliverySpec } from './templates';
+import { APP_LINK_BASE, DELIVERY, relativeDay, renderChannels, visitWhen, type ChannelCopy, type DeliverySpec } from './templates';
 
 const iso = (ms: number) => new Date(ms).toISOString();
 const HOUR = 3600_000;
@@ -65,8 +65,15 @@ async function skipReason(db: Queryable, spec: DeliverySpec, r: Recipient, ctx: 
   return null;
 }
 
-async function send(integrations: Integrations, db: Queryable, channel: Channel, r: Recipient, template: string, msg: { title: string; body: string; href: string | null }) {
-  const data = { title: msg.title, body: msg.body, href: msg.href ?? '', link: msg.href ? `${APP_LINK_BASE}${msg.href}` : '', recipient: r.id };
+async function send(integrations: Integrations, db: Queryable, channel: Channel, r: Recipient, template: string, msg: ChannelCopy) {
+  // Each channel gets its own board copy (N-ACC-1): push title/body, the text, or the email subject/body/button.
+  const base = { href: msg.href ?? '', link: msg.href ? `${APP_LINK_BASE}${msg.href}` : '', recipient: r.id };
+  const data =
+    channel === 'push'
+      ? { ...base, title: msg.push.title, body: msg.push.body }
+      : channel === 'sms'
+        ? { ...base, text: msg.sms, body: msg.sms }
+        : { ...base, subject: msg.email.subject, title: msg.email.subject, body: msg.email.body, cta: msg.email.cta ?? '' };
   if (channel === 'push') {
     const devices = await db.query<{ token: string }>('SELECT token FROM push_devices WHERE customer_id = $1', [r.id]);
     if (!devices.length) return { status: 'skipped' as const, reason: 'no_device' };
@@ -94,7 +101,8 @@ async function send(integrations: Integrations, db: Queryable, channel: Channel,
  */
 async function deliverOne(db: Db, integrations: Integrations, n: Note, ctx: Ctx, now: number) {
   const spec = DELIVERY[n.template];
-  const msg = render(n.template, str(n.data));
+  // The notification id is the inbox message id, so a push opens that message (ACC-05), not the list (NG-WP-4).
+  const msg = renderChannels(n.template, { ...str(n.data), id: n.id });
   if (!spec || !msg) {
     await db.query('UPDATE notifications SET delivered_at = $2 WHERE id = $1', [n.id, iso(now)]);
     return;
@@ -160,11 +168,16 @@ export async function queueReminders(db: Db, now: number): Promise<number> {
   let queued = 0;
   for (const v of visits) {
     const h = hours.find((x) => v.starts_at.getTime() - now <= x * HOUR)!;
-    const when = formatWhen(v.starts_at, ctx.tz);
+    // NTF-02: "tomorrow at 2:30 pm", and when free changes end, if that is still ahead.
+    const at = v.starts_at.getTime();
+    const w = visitWhen(v.starts_at, ctx.tz);
+    const freeEnd = at - ctx.settings.freeChangeHours * HOUR;
+    const free = freeEnd > now ? { freeRel: relativeDay(freeEnd, now, ctx.tz), freeTime: visitWhen(new Date(freeEnd), ctx.tz).time } : {};
+    const data = { visitId: v.id, service: v.service_name, when: w.when, day: w.day, time: w.time, rel: relativeDay(at, now, ctx.tz), ...free };
     const rows = await db.query(
       `INSERT INTO notifications (audience, customer_id, template, data, created_at, dedupe_key) VALUES ('customer', $1, 'NTF-02.reminder', $2, $3, $4)
        ON CONFLICT (dedupe_key) DO NOTHING RETURNING id`,
-      [v.customer_id, JSON.stringify({ visitId: v.id, service: v.service_name, when }), iso(now), `reminder:${v.id}:${h}:${v.starts_at.toISOString()}`],
+      [v.customer_id, JSON.stringify(data), iso(now), `reminder:${v.id}:${h}:${v.starts_at.toISOString()}`],
     );
     queued += rows.length;
   }

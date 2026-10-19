@@ -95,6 +95,20 @@ export function registerContentRoutes(app: FastifyInstance, { now }: { now: () =
         `SELECT id, name, title, bio, photo, profile_consent, sample FROM professionals WHERE NOT hidden AND status = 'live' ORDER BY name`,
       ),
     ]);
+    // TRT-05/TRT-02 price=promo (NG-FE-9): a live offer for everyone whose eligible line names the treatment and is
+    // cheaper than the regular price. Computed per request; the stored price never changes.
+    const t = now();
+    const live = await db.query<{ eligible: { serviceId?: string; was: number; now: number }[]; ends_at: Date }>(
+      `SELECT eligible, ends_at FROM campaigns WHERE published AND NOT paused AND archived_at IS NULL AND audience = 'all' AND starts_at <= $1 AND ends_at > $1 ORDER BY ends_at`,
+      [new Date(t).toISOString()],
+    );
+    const promoFor = (id: unknown) => {
+      for (const c of live) {
+        const e = c.eligible.find((x) => x.serviceId === id && x.now < x.was);
+        if (e) return { kind: 'promo', amount: e.now, was: e.was, endsAt: c.ends_at.toISOString() };
+      }
+      return null;
+    };
     const catalog: Catalog = catalogSchema.parse({
       categories,
       concerns: concerns.map((c) => ({ id: c.id, name: c.name, homeRank: c.home_rank })),
@@ -105,7 +119,7 @@ export function registerContentRoutes(app: FastifyInstance, { now }: { now: () =
         aliases: s.aliases,
         concerns: s.concerns,
         description: s.description,
-        price: s.price,
+        price: promoFor(s.id) ?? s.price,
         durationLabel: s.duration_label,
         durationMin: s.duration_min,
         perArea: s.per_area,

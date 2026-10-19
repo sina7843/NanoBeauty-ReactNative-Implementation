@@ -230,6 +230,51 @@ describe('visit requests (BOOK 18)', () => {
     expect(told.map((n) => n.template)).toEqual(['visit_request_submitted', 'NTF-03.visit_request_approved']);
   });
 
+  it('NG-API-2 / N-ACC-7: the customer hears about a change only when it was made, and only once', async () => {
+    const t = await setup();
+    const maria = await t.signIn(...MARIA);
+    const [first, second] = (await t.visits(maria)).upcoming;
+    t.clock.t += 31_000;
+    const desk = await t.signIn(...OTHER);
+    await t.db.query(`INSERT INTO staff_roles (customer_id, role) SELECT id, 'Front desk' FROM customers WHERE phone_e164 = $1`, [OTHER[1]]);
+    const ask = async (visitId: string, type: string, key: string) => (await t.req('POST', `/v1/visits/${visitId}/requests`, maria, { type, message: 'Please help with this visit', idempotencyKey: key })).json();
+    const go = (id: string, to: string) => t.req('POST', `/v1/staff/requests/${id}/transition`, desk, { to });
+    const told = async () =>
+      (await t.db.query<{ template: string }>("SELECT template FROM notifications WHERE audience = 'customer' AND template NOT IN ('NTF-01.booking_confirmed', 'visit_request_submitted') ORDER BY id")).map((n) => n.template);
+
+    // A cancel settled by phone and closed as done: no "approved"/"moved" notice at all.
+    const byPhone = await ask(first!.id, 'cancel', 'req-key-phone');
+    expect((await go(byPhone.id, 'done')).statusCode).toBe(200);
+    expect(await told()).toEqual([]);
+
+    // Approved, moved in Fresha, then done: the read-back already shows the new time, so one NTF-03 with it.
+    const move = await ask(first!.id, 'change', 'req-key-move');
+    await go(move.id, 'approved');
+    const list = t.dev.freshaBookings.get(MARIA[1])!;
+    list[0] = { ...list[0]!, startsAt: '2026-10-20T10:00:00-07:00' };
+    expect((await go(move.id, 'done')).statusCode).toBe(200);
+    expect(await told()).toEqual(['NTF-03.visit_changed']);
+    const [moved] = await t.db.query<{ data: Record<string, string> }>(`SELECT data FROM notifications WHERE template = 'NTF-03.visit_changed'`);
+    expect(moved!.data).toMatchObject({ whenAt: 'Tue 20 Oct at 10:00 am', deposit: '1' });
+
+    // Done before Fresha shows it: "Your change was made"; the next sync doesn't send a second NTF-03.
+    t.clock.t += 60_000;
+    const again = await ask(first!.id, 'change', 'req-key-again');
+    await go(again.id, 'approved');
+    await go(again.id, 'done');
+    expect(await told()).toEqual(['NTF-03.visit_changed', 'NTF-03.visit_request_approved']);
+    list[0] = { ...list[0]!, startsAt: '2026-10-21T10:00:00-07:00' };
+    t.clock.t += 60_000;
+    await t.visits(maria);
+    expect(await told()).toEqual(['NTF-03.visit_changed', 'NTF-03.visit_request_approved']);
+
+    // A cancel request approved and done: "Your visit was cancelled", not "approved".
+    const cancel = await ask(second!.id, 'cancel', 'req-key-cancel');
+    await go(cancel.id, 'approved');
+    await go(cancel.id, 'done');
+    expect((await told()).at(-1)).toBe('visit_request_cancel_done');
+  });
+
   it('past or cancelled visits cannot take requests; staff never handle their own', async () => {
     const t = await setup();
     const maria = await t.signIn(...MARIA);

@@ -40,7 +40,7 @@ describe('pending payment (relaunch)', () => {
 describe('WP-1 relaunch resumes only processing payments', () => {
   beforeEach(() => AsyncStorage.clear());
   const marker = { attemptId: 'a', orderId: 'o', startedAt: Date.now() - 1000 };
-  it('resumes processing, drops anything else, keeps the marker when the server is unreachable', async () => {
+  it('relaunch resumes processing and requires_action, drops settled, keeps the marker when the server is unreachable', async () => {
     await savePendingPayment(marker);
     expect(await resumablePayment(async () => 'processing')).toEqual(marker);
     expect(
@@ -49,7 +49,9 @@ describe('WP-1 relaunch resumes only processing payments', () => {
       }),
     ).toBeNull();
     expect(await loadPendingPayment()).toEqual(marker);
-    expect(await resumablePayment(async () => 'requires_action')).toBeNull();
+    // NG-WP-3: an interrupted Klarna/Affirm or 3-D Secure attempt is checked again, not dropped.
+    expect(await resumablePayment(async () => 'requires_action')).toEqual(marker);
+    expect(await resumablePayment(async () => 'succeeded')).toBeNull();
     expect(await loadPendingPayment()).toBeNull();
     await savePendingPayment(marker);
     expect(await resumablePayment(async () => null)).toBeNull();
@@ -91,7 +93,13 @@ describe('wallet states (WP-3, WP-6)', () => {
   });
   it('sent gift status and line follow delivery', () => {
     expect(sentGiftStatus(gift('failed'))).toBeUndefined();
-    expect(sentGiftStatus(gift('cancelled'))).toBe('refunded');
+    // NG-WP-2: a voided gift reads "Cancelled" unless the server says the money went back.
+    expect(sentGiftStatus(gift('cancelled'))).toBe('cancelled');
+    const voided = (outcome: 'refunded' | 'cancelled'): Instrument => ({ ...gift('sent'), status: 'voided', gift: { ...gift('sent').gift!, outcome } });
+    expect(sentGiftStatus(voided('cancelled'))).toBe('cancelled');
+    expect(sentGiftStatus(voided('refunded'))).toBe('refunded');
+    expect(sentGiftLine(voided('cancelled'), 'America/Vancouver')).toBe('Cancelled · for Sara');
+    expect(sentGiftLine(voided('refunded'), 'America/Vancouver')).toBe('Refunded to you · for Sara');
     expect(sentGiftStatus(gift('sent', '2026-10-01T00:00:00Z'))).toBe('claimed');
     expect(sentGiftLine(gift('failed'), 'America/Vancouver')).toBe('Couldn’t text Sara');
   });

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 import { useAuth } from '../../../../auth/AuthProvider';
+import { useCatalog } from '../../../../content/queries';
 import { Button, Chip, Dialog, SegmentedControl, Text, TextField, useToast } from '../../../../components';
 import { t } from '../../../../i18n';
 import { useSettings } from '../../../../settings/useSettings';
@@ -25,6 +26,7 @@ export default function CampaignEdit() {
   const editor = useEntityEditor<CampaignDraft>('campaigns', id);
   const settings = useSettings();
   const media = useStaffQuery(['media', 'active'], '/v1/staff/media', z.array(mediaSchema));
+  const catalog = useCatalog();
   const tz = settings.data?.data.clinic.timezone ?? 'America/Vancouver';
   const f = editor.form;
   const s = editor.service;
@@ -130,13 +132,32 @@ export default function CampaignEdit() {
             label={t('cmp.eligible')}
             helper={t('cmp.eligibleHelp')}
             items={f.eligible}
-            onItems={(eligible) => editor.setForm({ eligible })}
+            // Text edits keep each line's treatment link (matched by name).
+            onItems={(eligible) => editor.setForm({ eligible: eligible.map((e) => ({ ...e, serviceId: f.eligible.find((o) => o.title === e.title)?.serviceId })) })}
             split={splitEligible}
             join={joinEligible}
             tidyOnBlur={false}
             multiline
             disabled={ro}
           />
+          {/* NG-FE-9: a line linked to a treatment shows that treatment at the offer price while the offer is live. */}
+          {f.eligible.map((e, i) => (
+            <View key={`${e.title}-${i}`} style={styles.link}>
+              <Text variant="label">{t('cmp.eligibleService', { title: e.title })}</Text>
+              <View style={styles.chips}>
+                <Chip selected={!e.serviceId} onPress={() => !ro && editor.setForm({ eligible: f.eligible.map((x, j) => (j === i ? { ...x, serviceId: undefined } : x)) })}>
+                  {t('cmp.eligibleNoService')}
+                </Chip>
+                {(catalog.data?.data.services ?? [])
+                  .filter((sv) => sv.status === 'live')
+                  .map((sv) => (
+                    <Chip key={sv.id} selected={e.serviceId === sv.id} onPress={() => !ro && editor.setForm({ eligible: f.eligible.map((x, j) => (j === i ? { ...x, serviceId: sv.id } : x)) })}>
+                      {sv.name}
+                    </Chip>
+                  ))}
+              </View>
+            </View>
+          ))}
           <ListTextField key={`t${s?.version}`} label={t('ent.terms')} items={f.terms} onItems={(terms) => editor.setForm({ terms })} split={splitLines} join={(i) => i.join('\n')} multiline disabled={ro} />
           <TextField label={t('cmp.cta')} value={f.cta.label} onChangeText={(v) => editor.setForm({ cta: { ...f.cta, label: v } })} maxLength={60} disabled={ro} />
           <TextField label={t('cmp.ctaHref')} value={f.cta.href} onChangeText={(v) => editor.setForm({ cta: { ...f.cta, href: v } })} autoCapitalize="none" disabled={ro} />
@@ -162,4 +183,5 @@ export default function CampaignEdit() {
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
+  link: { gap: space['2'] },
 });

@@ -179,7 +179,7 @@ const SAMPLE_LEGACY: Record<string, LegacyRecord> = {
 const SAMPLE_FRESHA: Record<string, FreshaVisit[]> = {
   '+16045550123': [
     { ref: 'NB-20418', serviceId: 'svc_hifu', serviceName: '12D HIFU', detail: 'Full face', professional: 'Nazanin (Naz)', startsAt: '2026-10-16T14:30:00-07:00', durationMin: 90, status: 'confirmed', depositCAD: 50 },
-    { ref: 'NB-20533', serviceId: 'svc_laser', serviceName: 'Laser Hair Removal', detail: null, professional: 'Anna', startsAt: '2026-11-13T11:00:00-08:00', durationMin: 20, status: 'pending', depositCAD: null },
+    { ref: 'NB-20533', serviceId: 'svc_laser', serviceName: 'Laser Hair Removal', detail: null, professional: 'Anna', startsAt: '2026-11-13T11:00:00-07:00', durationMin: 20, status: 'pending', depositCAD: null },
     { ref: 'NB-19877', serviceId: 'svc_laser', serviceName: 'Laser Hair Removal', detail: 'Underarms', professional: 'Anna', startsAt: '2026-08-28T11:00:00-07:00', durationMin: 20, status: 'completed', depositCAD: null },
   ],
 };

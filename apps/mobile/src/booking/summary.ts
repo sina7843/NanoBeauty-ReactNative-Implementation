@@ -16,6 +16,9 @@ export function priceLabel(price: Price, consultationCAD: number | null): string
       return `${t('price.from')} ${money(price.amount ?? 0)} / ${price.unit ?? ''}`.trim();
     case 'consultation':
       return consultationCAD === null ? t('price.consultation') : t('trt.consultation', { price: money(consultationCAD) });
+    case 'promo':
+      // TRT-02 list row (NG-FE-9): "$320, was $400".
+      return price.was != null ? t('price.promoLabel', { price: money(price.amount ?? 0), was: money(price.was) }) : money(price.amount ?? 0);
     default:
       return money(price.amount ?? 0);
   }

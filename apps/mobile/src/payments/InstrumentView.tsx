@@ -21,7 +21,10 @@ export function InstrumentRow({ instrument: i, zone, onOpen: open }: { instrumen
           ? t('wal.sessionsLeft', { remaining: i.sessions.remaining, total: i.sessions.total })
           : i.balanceCents !== null
             ? cents(i.balanceCents)
-            : undefined;
+            : // A buyer sees the value they bought, never the recipient's balance (NG-WP-12).
+              i.role === 'sender' && i.gift?.amountCents != null
+              ? cents(i.gift.amountCents)
+              : undefined;
   const subtitle =
     i.role === 'sender' && i.gift
       ? sentGiftLine(i, zone)
@@ -68,7 +71,8 @@ export function packageState(i: Instrument, now: number): 'active' | 'expiring' 
 export function sentGiftLine(i: Instrument, zone: string): string {
   const g = i.gift!;
   const status = sentGiftStatus(i);
-  if (status === 'refunded') return t('wal.giftCancelled', { name: g.recipientName });
+  if (status === 'refunded') return t('wal.giftRefunded', { name: g.recipientName });
+  if (status === 'cancelled') return t('wal.giftCancelled', { name: g.recipientName });
   if (status === 'claimed') return t('wal.giftClaimed', { name: g.recipientName });
   if (status === 'scheduled') return g.sendAt ? t('wal.giftScheduled', { date: `${clinicDateLong(g.sendAt, zone)}, ${clinicTime(g.sendAt, zone)}` }) : t('wal.giftFor', { name: g.recipientName });
   if (g.delivery === 'failed') return t('wal.giftFailed', { name: g.recipientName });
@@ -79,7 +83,8 @@ export function sentGiftLine(i: Instrument, zone: string): string {
 export function sentGiftStatus(i: Instrument): GiftCardStatus | undefined {
   const g = i.gift;
   if (!g) return undefined;
-  if (i.status === 'voided' || g.delivery === 'cancelled') return 'refunded';
+  // NG-WP-2: "Refunded" only when money actually went back to the buyer; otherwise it was just cancelled.
+  if (i.status === 'voided' || g.delivery === 'cancelled') return g.outcome === 'refunded' ? 'refunded' : 'cancelled';
   if (g.claimedAt) return 'claimed';
   if (g.delivery === 'scheduled') return 'scheduled';
   if (g.delivery === 'sent') return 'sent';

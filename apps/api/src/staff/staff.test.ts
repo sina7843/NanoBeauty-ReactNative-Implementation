@@ -1,4 +1,4 @@
-import { catalogSchema, importReviewSchema, otpVerifyResponseSchema, staffServiceSchema, type ServiceDraft } from '@nano/contracts';
+import { catalogSchema, importReviewSchema, otpVerifyResponseSchema, staffServiceSchema, teamMemberSchema, type ServiceDraft } from '@nano/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app';
 import { openDb } from '../db';
@@ -258,7 +258,7 @@ describe('catalogue import (STF-41/42)', () => {
     expect((await t.req('POST', `/v1/staff/imports/${job.id}/publish`, owner)).statusCode).toBe(409);
     await t.req('PUT', `/v1/staff/imports/${job.id}/decisions`, owner, { decisions: { '4': 'skip' } });
     const done = importReviewSchema.parse((await t.req('POST', `/v1/staff/imports/${job.id}/publish`, owner)).json());
-    expect(done.result).toEqual({ created: 3, updated: 1, skipped: 2, waiting: 0 });
+    expect(done.result).toEqual({ created: 3, updated: 1, skipped: 2, waiting: 0, keptAsDraft: [] });
     const c = await t.catalog();
     expect(c.services.find((s) => s.name === 'Filler (lips, 1 ml)')).toMatchObject({ status: 'live', price: { kind: 'fixed', amount: 450 }, durationMin: 30 });
     expect(c.categories.some((x) => x.name === 'Body')).toBe(true); // created on publish, audited
@@ -275,9 +275,25 @@ describe('catalogue import (STF-41/42)', () => {
     expect((await t.req('POST', `/v1/staff/imports/${job.id}/publish`, editor)).statusCode).toBe(403);
     const r = importReviewSchema.parse((await t.req('POST', `/v1/staff/imports/${job.id}/submit`, editor)).json());
     // A row that would need a new category is skipped: only someone who can publish creates categories.
-    expect(r.result).toEqual({ created: 0, updated: 0, skipped: 1, waiting: 1 });
+    expect(r.result).toEqual({ created: 0, updated: 0, skipped: 1, waiting: 1, keptAsDraft: [] });
     expect((await t.catalog()).categories.some((c) => c.name === 'Brand new category')).toBe(false);
     expect((await t.catalog()).services.some((s) => s.name === 'Glow peel')).toBe(false);
+  });
+
+  it('NG-ST-1: Editor import submit keeps incomplete services as drafts and submits the rest', async () => {
+    const t = await setup();
+    const editor = await t.signIn(...EDITOR, 'Editor');
+    const job = (await t.req('POST', '/v1/staff/imports', editor, { filename: 'z.csv', csv: 'Name,Category,Price,Duration\nGlow peel,Laser,$120,30\nQuick zap,Laser,$40,' })).json();
+    const res = await t.req('POST', `/v1/staff/imports/${job.id}/submit`, editor);
+    expect(res.statusCode).toBe(200);
+    const r = importReviewSchema.parse(res.json());
+    expect(r.result).toMatchObject({ waiting: 1, keptAsDraft: [{ name: 'Quick zap', missing: ['Add a duration'] }] });
+    const kept = r.result!.keptAsDraft![0]!.id;
+    const [svc] = await t.db.query<{ status: string; in_review: boolean }>('SELECT status, in_review FROM services WHERE id = $1', [kept]);
+    expect(svc).toEqual({ status: 'draft', in_review: false });
+    const waiting = await t.db.query<{ item_id: string }>(`SELECT item_id FROM approvals WHERE status = 'waiting'`);
+    expect(waiting).toHaveLength(1);
+    expect(waiting[0]!.item_id).not.toBe(kept);
   });
 
   it('an import never overwrites unpublished work or a waiting approval', async () => {
@@ -290,7 +306,7 @@ describe('catalogue import (STF-41/42)', () => {
     const review = importReviewSchema.parse((await t.req('GET', `/v1/staff/imports/${job.id}/review`, owner)).json());
     expect(review.rows[0]).toMatchObject({ kind: 'conflict' });
     const done = importReviewSchema.parse((await t.req('POST', `/v1/staff/imports/${job.id}/publish`, owner)).json());
-    expect(done.result).toEqual({ created: 0, updated: 0, skipped: 1, waiting: 0 });
+    expect(done.result).toEqual({ created: 0, updated: 0, skipped: 1, waiting: 0, keptAsDraft: [] });
     const after = await t.service(owner, 'svc_laser');
     expect(after.draft.description).toBe('Editor rewrite, not reviewed yet');
     expect((await t.catalog()).services.find((s) => s.id === 'svc_laser')!.price).toEqual({ kind: 'perUnit', amount: 50, unit: 'per area' });
@@ -348,5 +364,34 @@ describe('team and audit (STF-12/13/38)', () => {
     const start = (await t.req('POST', '/v1/me/deletion/start', owner)).json();
     const res = await t.req('POST', '/v1/me/deletion', owner, { challengeId: start.challengeId, code: t.dev.otpSink.get(OWNER[1]) });
     expect(res.statusCode).toBe(409);
+  });
+
+  it('NG-ST-25 (D-QA-14): Resend invite and Give access again, Owner only and audited', async () => {
+    const t = await setup();
+    const owner = await t.signIn(...OWNER, 'Owner');
+    const editor = await t.signIn(...EDITOR, 'Editor');
+    const invited = teamMemberSchema.array().parse((await t.req('POST', '/v1/staff/team/invites', owner, { phone: NEWBIE[0], roles: ['Editor'] })).json()).find((m) => m.status === 'invited')!;
+    expect(invited).toMatchObject({ invitedAt: expect.any(String), expiresAt: expect.any(String) });
+    expect((await t.req('POST', `/v1/staff/team/${invited.id}/resend-invite`, editor, {})).statusCode).toBe(403);
+    const sms = t.dev.outbox.length;
+    t.clock.t += 3 * 86_400_000;
+    const owner2 = await t.signIn(...OWNER, 'Owner');
+    const after = teamMemberSchema.array().parse((await t.req('POST', `/v1/staff/team/${invited.id}/resend-invite`, owner2, {})).json());
+    const fresh = after.find((m) => m.status === 'invited')!;
+    expect(fresh.id).not.toBe(invited.id); // the old invite is revoked, a new one made
+    expect(Date.parse(fresh.expiresAt!)).toBe(t.clock.t + 7 * 86_400_000);
+    expect(t.dev.outbox.slice(sms)).toEqual([expect.objectContaining({ to: NEWBIE[1], template: 'staff_invite' })]);
+    expect(await t.db.query(`SELECT 1 FROM staff_invites WHERE revoked_at IS NULL AND accepted_at IS NULL`)).toHaveLength(1);
+    expect((await t.req('POST', `/v1/staff/team/${invited.id}/resend-invite`, owner2, {})).statusCode).toBe(404);
+
+    const [{ id: editorId }] = (await t.db.query<{ id: string }>('SELECT id FROM customers WHERE phone_e164 = $1', [EDITOR[1]])) as [{ id: string }];
+    expect((await t.req('POST', `/v1/staff/team/${editorId}/restore`, owner2, { roles: ['Editor'] })).statusCode).toBe(409); // still has access
+    await t.req('POST', `/v1/staff/team/${editorId}/remove`, owner2);
+    const removed = teamMemberSchema.array().parse((await t.req('GET', '/v1/staff/team', owner2)).json()).find((m) => m.id === editorId)!;
+    expect(removed).toMatchObject({ status: 'removed', removedBy: 'Owner', lastRoles: ['Editor'] });
+    const back = teamMemberSchema.array().parse((await t.req('POST', `/v1/staff/team/${editorId}/restore`, owner2, { roles: ['Editor', 'Front desk'] })).json());
+    expect(back.find((m) => m.id === editorId)).toMatchObject({ status: 'active', roles: ['Editor', 'Front desk'] });
+    const log = (await t.req('GET', '/v1/staff/audit?days=1', owner2)).json();
+    expect(log.map((e: { reason: string }) => e.reason)).toEqual(expect.arrayContaining(['invite resent', 'access given again']));
   });
 });

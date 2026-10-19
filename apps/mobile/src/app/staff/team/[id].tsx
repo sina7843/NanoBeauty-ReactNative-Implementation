@@ -8,6 +8,8 @@ import { z } from 'zod';
 import { useAuth } from '../../../auth/AuthProvider';
 import { Badge, Banner, Button, Dialog, Skeleton, Switch, Text, useToast } from '../../../components';
 import { t } from '../../../i18n';
+import { clinicDate } from '../../../i18n/format';
+import { useSettings } from '../../../settings/useSettings';
 import { useStaffQuery, problemText } from '../../../staff/api';
 import { StaffScreen } from '../../../staff/StaffScreen';
 
@@ -19,6 +21,7 @@ export default function TeamMember() {
   const { session } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useStaffQuery(['team'], '/v1/staff/team', z.array(teamMemberSchema));
+  const zone = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
   const member = q.data?.find((m) => m.id === id);
   const [roles, setRoles] = useState<string[] | null>(null);
   const [confirm, setConfirm] = useState(false);
@@ -28,7 +31,8 @@ export default function TeamMember() {
 
   if (!q.data) return <StaffScreen title={t('team.member')} back={back}>{<Skeleton lines={4} media={false} />}</StaffScreen>;
   if (!member) return <Redirect href="/staff/team" />;
-  const current = roles ?? member.roles;
+  // Removed: "Give access again" starts from the roles they had (NG-ST-25).
+  const current = roles ?? (member.status === 'removed' ? (member.lastRoles ?? []) : member.roles);
 
   async function call(path: string, method: 'POST' | 'PUT', body: object, done: string) {
     setBusy(true);
@@ -52,10 +56,36 @@ export default function TeamMember() {
       <Text variant="body" tone="inkMuted">
         {member.phoneMasked}
       </Text>
-      {member.status !== 'active' ? <Badge tone={member.status === 'invited' ? 'info' : 'neutral'}>{member.status === 'invited' ? t('team.invited') : t('team.removed')}</Badge> : null}
-      {member.status === 'removed' ? <Banner tone="info" title={t('team.removed')}>{`${t('team.removedNote')} ${t('team.followUpBlocked')}`}</Banner> : null}
-      {member.status === 'invited' ? <Banner tone="info" title={t('team.invited')}>{t('team.inviteNote')}</Banner> : null}
-      {member.status === 'active' ? (
+      {member.status !== 'active' ? <Badge tone={member.status === 'invited' ? 'warning' : 'neutral'}>{member.status === 'invited' ? t('team.invited') : t('team.removed')}</Badge> : null}
+      {member.status === 'removed' ? (
+        <Banner tone="info" title={t('team.accessRemoved')}>
+          {member.removedAt
+            ? t(member.removedBy ? 'team.removedOnBy' : 'team.removedOn', { date: clinicDate(member.removedAt, zone), name: member.removedBy ?? '' })
+            : t('team.removedNote')}
+        </Banner>
+      ) : null}
+      {member.status === 'invited' ? (
+        <Banner
+          tone="info"
+          title={t('team.inviteNotAccepted')}
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="paper-plane-tilt"
+              loading={busy}
+              onPress={async () => {
+                if (await call(`/v1/staff/team/${encodeURIComponent(member.id)}/resend-invite`, 'POST', {}, t('team.inviteResent'))) router.replace('/staff/team');
+              }}
+            >
+              {t('team.resendInvite')}
+            </Button>
+          }
+        >
+          {member.invitedAt ? t('team.inviteSent', { date: clinicDate(member.invitedAt, zone) }) : t('team.inviteNote')}
+        </Banner>
+      ) : null}
+      {member.status !== 'invited' ? (
         <>
           <Text variant="label">{t('team.rolesHeader')}</Text>
           <View style={styles.group}>
@@ -69,15 +99,29 @@ export default function TeamMember() {
               />
             ))}
           </View>
-          <Button
-            loading={busy}
-            disabled={!roles || !current.length}
-            onPress={async () => {
-              if (await call(`/v1/staff/team/${member.id}/roles`, 'PUT', { roles: current }, t('team.saveRoles'))) setRoles(null);
-            }}
-          >
-            {t('team.saveRoles')}
-          </Button>
+          {member.status === 'removed' ? (
+            <Button
+              variant="secondary"
+              fullWidth
+              loading={busy}
+              disabled={!current.length}
+              onPress={async () => {
+                if (await call(`/v1/staff/team/${member.id}/restore`, 'POST', { roles: current }, t('team.accessGiven'))) setRoles(null);
+              }}
+            >
+              {t('team.giveAccess')}
+            </Button>
+          ) : (
+            <Button
+              loading={busy}
+              disabled={!roles || !current.length}
+              onPress={async () => {
+                if (await call(`/v1/staff/team/${member.id}/roles`, 'PUT', { roles: current }, t('team.saveRoles'))) setRoles(null);
+              }}
+            >
+              {t('team.saveRoles')}
+            </Button>
+          )}
         </>
       ) : null}
       {problem ? <Banner tone="danger" title={problem} /> : null}

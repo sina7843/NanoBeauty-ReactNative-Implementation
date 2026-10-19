@@ -60,6 +60,11 @@ import { SparkleIcon } from 'phosphor-react-native/src/icons/Sparkle';
 import { EnvelopeSimpleIcon } from 'phosphor-react-native/src/icons/EnvelopeSimple';
 import { ShieldCheckIcon } from 'phosphor-react-native/src/icons/ShieldCheck';
 import { SignOutIcon } from 'phosphor-react-native/src/icons/SignOut';
+import { HandCoinsIcon } from 'phosphor-react-native/src/icons/HandCoins';
+import { PaperPlaneTiltIcon } from 'phosphor-react-native/src/icons/PaperPlaneTilt';
+import { MegaphoneIcon } from 'phosphor-react-native/src/icons/Megaphone';
+import { PlusIcon } from 'phosphor-react-native/src/icons/Plus';
+import { ArrowsDownUpIcon } from 'phosphor-react-native/src/icons/ArrowsDownUp';
 import { useTheme } from '../theme/ThemeProvider';
 
 // Names follow Phosphor (and the handover boards). Add an import + entry when a screen needs a new one.
@@ -122,6 +127,11 @@ const ICONS = {
   'envelope-simple': EnvelopeSimpleIcon,
   'shield-check': ShieldCheckIcon,
   'sign-out': SignOutIcon,
+  'hand-coins': HandCoinsIcon,
+  'paper-plane-tilt': PaperPlaneTiltIcon,
+  megaphone: MegaphoneIcon,
+  plus: PlusIcon,
+  'arrows-down-up': ArrowsDownUpIcon,
 } satisfies Record<string, PhosphorIcon>;
 
 export type IconName = keyof typeof ICONS;

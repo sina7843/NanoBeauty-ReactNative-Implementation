@@ -1,4 +1,4 @@
-import { entitySchema, otpVerifyResponseSchema, type CampaignDraft, type PackageDraft } from '@nano/contracts';
+import { entitySchema, homeLayoutViewSchema, inboxPageSchema, otpVerifyResponseSchema, type CampaignDraft, type PackageDraft } from '@nano/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app';
 import { openDb } from '../db';
@@ -180,6 +180,25 @@ describe('selling items share the draft model (STF-05/07/15/16, D35/D36)', () =>
     expect(Date.parse(d.endsAt)).toBeGreaterThan(Date.parse(d.startsAt));
   });
 
+  it('NG-API-10: a template never returns the source campaign’s own dates', async () => {
+    const t = await opsSetup();
+    const owner = await t.signIn(...OWNER, 'Owner');
+    const [src] = await t.db.query<{ starts_at: Date; ends_at: Date }>(`SELECT starts_at, ends_at FROM campaigns WHERE template = 'halloween' ORDER BY starts_at DESC LIMIT 1`);
+    const plus = (d: Date, years: number) => {
+      const x = new Date(d);
+      x.setUTCFullYear(x.getUTCFullYear() + years);
+      return x.toISOString();
+    };
+    // Today (6 Oct 2026) is before this year's Halloween offer starts: next year's dates, not the same ones.
+    expect(src!.starts_at.getTime()).toBeGreaterThan(t.clock.t);
+    const upcoming = (await t.req('GET', '/v1/staff/campaign-templates/halloween', owner)).json();
+    expect(upcoming).toMatchObject({ startsAt: plus(src!.starts_at, 1), endsAt: plus(src!.ends_at, 1) });
+    // A source from two years ago moves to the first future year.
+    await t.db.query(`UPDATE campaigns SET starts_at = $1, ends_at = $2 WHERE template = 'halloween'`, [plus(src!.starts_at, -2), plus(src!.ends_at, -2)]);
+    const old = (await t.req('GET', '/v1/staff/campaign-templates/halloween', owner)).json();
+    expect(old.startsAt).toBe(plus(src!.starts_at, 0));
+  });
+
   it('ST-5: the campaign list is in date order (soonest first)', async () => {
     const t = await opsSetup();
     const owner = await t.signIn(...OWNER, 'Owner');
@@ -273,7 +292,10 @@ describe('settings change app behaviour without a rebuild (STF-17/31/32/34)', ()
     expect((await t.req('PUT', '/v1/staff/settings/rules', editor, body())).json().error.missingPermission).toBe('rules.manage');
     expect((await t.req('PUT', '/v1/staff/settings/rules', owner, body({ bookingMode: 'inapp' }))).statusCode).toBe(409);
     // ST-12 / D-QA-04: card payments are always on.
-    expect((await t.req('PUT', '/v1/staff/settings/rules', owner, body({ paymentMethods: { ...boot.settings.paymentMethods, card: false } }))).statusCode).toBe(400);
+    // NG-API-9 (D-N12-C1): a business refusal is 409 with the server's sentence.
+    const cardOff = await t.req('PUT', '/v1/staff/settings/rules', owner, body({ paymentMethods: { ...boot.settings.paymentMethods, card: false } }));
+    expect(cardOff.statusCode).toBe(409);
+    expect(cardOff.json().error).toMatchObject({ code: 'conflict', message: 'Card payments are always on.' });
     const res = (await t.req('PUT', '/v1/staff/settings/rules', owner, body({ freeChangeHours: 24 }))).json();
     expect(res.version).toBe(boot.version + 1);
     const after = (await t.req('GET', '/v1/settings')).json();
@@ -301,15 +323,39 @@ describe('settings change app behaviour without a rebuild (STF-17/31/32/34)', ()
     const view = (await t.req('GET', '/v1/staff/home-layout', editor)).json();
     const ids = view.candidates.map((c: { id: string }) => c.id);
     expect(ids.length).toBeGreaterThanOrEqual(2);
-    expect((await t.req('PUT', '/v1/staff/home-layout', editor, { version: view.version, offers: [], ratingLine: false })).statusCode).toBe(403);
     expect((await t.req('PUT', '/v1/staff/home-layout', owner, { version: view.version, offers: [ids[0], ids[1], ids[0]], ratingLine: false })).statusCode).toBe(400);
     expect((await t.req('PUT', '/v1/staff/home-layout', owner, { version: view.version, offers: ['cmp_nope'], ratingLine: false })).statusCode).toBe(409);
-    const saved = (await t.req('PUT', '/v1/staff/home-layout', owner, { version: view.version, offers: [ids[1], ids[0]], ratingLine: true })).json();
-    expect(saved.offers).toEqual([ids[1], ids[0]]);
-    expect(saved.version).toBeGreaterThan(view.version);
-    const home = (await t.req('GET', '/v1/content/home')).json();
-    expect(home.offers.map((o: { id: string }) => o.id)).toEqual([ids[1], ids[0]]);
+    const homeIds = async () => (await t.req('GET', '/v1/content/home')).json().offers.map((o: { id: string }) => o.id);
+    const before = await homeIds();
+    // NG-ST-16: Save draft never goes live by itself.
+    const saved = homeLayoutViewSchema.parse((await t.req('PUT', '/v1/staff/home-layout', owner, { version: view.version, offers: [ids[1], ids[0]], ratingLine: true })).json());
+    expect(saved).toMatchObject({ offers: view.offers, draft: { offers: [ids[1], ids[0]], ratingLine: true }, version: view.version });
+    expect(await homeIds()).toEqual(before);
+    expect((await t.req('GET', '/v1/settings')).json().settings.ratingLine.on).toBe(false);
+    // Only an Owner publishes; then customers see it and the draft is gone.
+    expect((await t.req('POST', '/v1/staff/home-layout/publish', editor, { version: saved.version })).statusCode).toBe(403);
+    const live = homeLayoutViewSchema.parse((await t.req('POST', '/v1/staff/home-layout/publish', owner, { version: saved.version })).json());
+    expect(live).toMatchObject({ offers: [ids[1], ids[0]], draft: null });
+    expect(live.version).toBeGreaterThan(view.version);
+    expect(await homeIds()).toEqual([ids[1], ids[0]]);
     expect((await t.req('GET', '/v1/settings')).json().settings.ratingLine.on).toBe(true);
+    expect((await t.req('POST', '/v1/staff/home-layout/publish', owner, { version: live.version })).statusCode).toBe(409); // nothing to publish
+  });
+
+  it('NG-ST-16: an Editor’s Home layout goes through approval', async () => {
+    const t = await opsSetup();
+    const owner = await t.signIn(...OWNER, 'Owner');
+    const editor = await t.signIn(...EDITOR, 'Editor');
+    const view = homeLayoutViewSchema.parse((await t.req('GET', '/v1/staff/home-layout', editor)).json());
+    const pick = [view.candidates[0]!.id];
+    expect((await t.req('PUT', '/v1/staff/home-layout', editor, { version: view.version, offers: pick, ratingLine: false })).statusCode).toBe(200);
+    const sent = homeLayoutViewSchema.parse((await t.req('POST', '/v1/staff/home-layout/submit', editor, { version: view.version })).json());
+    expect(sent.waitingApprovalId).toBeTruthy();
+    expect((await t.req('GET', '/v1/content/home')).json().offers.map((o: { id: string }) => o.id)).not.toEqual(pick);
+    const [note] = await t.db.query<{ data: Record<string, string> }>(`SELECT data FROM notifications WHERE template = 'NTF-12.approval_needed'`);
+    expect(note!.data).toMatchObject({ approvalId: sent.waitingApprovalId, item: 'Home' });
+    expect((await t.req('POST', `/v1/staff/approvals/${sent.waitingApprovalId}/decide`, owner, { decision: 'approve' })).statusCode).toBe(200);
+    expect((await t.req('GET', '/v1/content/home')).json().offers.map((o: { id: string }) => o.id)).toEqual(pick);
   });
 });
 
@@ -343,6 +389,52 @@ describe('front desk operations (STF-23–30)', () => {
     expect((await t.req('POST', `/v1/staff/requests/${requestId}/transition`, desk, { to: 'done' })).statusCode).toBe(200);
   });
 
+  it('NG-ST-9: Today lists only today’s visits that are still on', async () => {
+    const t = await opsSetup();
+    await t.signIn(...CUSTOMER);
+    const desk = await t.signIn(...DESK, 'Front desk');
+    const [c] = await t.db.query<{ id: string }>('SELECT id FROM customers WHERE phone_e164 = $1', [CUSTOMER[1]]);
+    const add = (ref: string, hoursAhead: number, status: string) =>
+      t.db.query(`INSERT INTO visits (customer_id, external_ref, source, service_name, starts_at, status, synced_at, first_seen_at) VALUES ($1, $2, 'fresha_sync', 'HIFU', $3, $4, $5, $5)`, [
+        c!.id,
+        ref,
+        new Date(t.clock.t + hoursAhead * 3600_000).toISOString(),
+        status,
+        new Date(t.clock.t).toISOString(),
+      ]);
+    // The clock is 10:00 clinic time: +1 h and +2 h are today, +24 h is tomorrow.
+    await add('FR-on', 1, 'confirmed');
+    await add('FR-off', 2, 'cancelled');
+    await add('FR-tomorrow', 24, 'confirmed');
+    const today = (await t.req('GET', '/v1/staff/today', desk)).json();
+    expect(today.visits.map((v: { status: string }) => v.status)).toEqual(['confirmed']);
+  });
+
+  it('NG-ST-11: the inbox is filtered and paged by the server; an old waiting question is never cut off', async () => {
+    const t = await opsSetup();
+    await t.signIn(...CUSTOMER);
+    const desk = await t.signIn(...DESK, 'Front desk');
+    const [c] = await t.db.query<{ id: string }>('SELECT id FROM customers WHERE phone_e164 = $1', [CUSTOMER[1]]);
+    const at = (minutesAgo: number) => new Date(t.clock.t - minutesAgo * 60_000).toISOString();
+    await t.db.query(`INSERT INTO support_questions (reference, customer_id, topic, channel, message, status, idempotency_key, created_at) VALUES ('SUP-OLD', $1, 'Laser', 'app', 'Old one', 'waiting', 'q-old', $2)`, [c!.id, at(100_000)]);
+    await t.db.query(
+      `INSERT INTO support_questions (reference, customer_id, topic, channel, message, status, idempotency_key, created_at)
+       SELECT 'SUP-' || n, $1, 'Facials', 'app', 'Question ' || n, 'new', 'q-' || n, $2::timestamptz - n * interval '1 minute' FROM generate_series(1, 120) AS n`,
+      [c!.id, at(0)],
+    );
+    const page = async (q: string) => inboxPageSchema.parse((await t.req('GET', `/v1/staff/inbox?${q}`, desk)).json());
+    const first = await page('status=new');
+    expect(first.items).toHaveLength(50);
+    expect(first.total).toBe(120);
+    expect(first.next).not.toBeNull();
+    const second = await page(`status=new&before=${encodeURIComponent(first.next!)}`);
+    expect(second.items[0]!.reference).toBe('SUP-51');
+    expect(new Set([...first.items, ...second.items].map((i) => i.id)).size).toBe(100);
+    const waiting = await page('status=waiting');
+    expect(waiting.items.map((i) => i.reference)).toEqual(['SUP-OLD']);
+    expect(waiting.next).toBeNull();
+  });
+
   it('customer search and profile mask the phone and show only real value', async () => {
     const t = await opsSetup();
     const customer = await t.signIn(...CUSTOMER);
@@ -363,7 +455,7 @@ describe('front desk operations (STF-23–30)', () => {
     const customer = await t.signIn(...CUSTOMER);
     const desk = await t.signIn(...DESK, 'Front desk');
     await t.req('POST', '/v1/support/questions', customer, { topic: 'Unwanted hair', channel: 'text', message: 'Is laser OK for tanned skin?', idempotencyKey: 'key-0001' });
-    const [row] = (await t.req('GET', '/v1/staff/inbox', desk)).json();
+    const [row] = (await t.req('GET', '/v1/staff/inbox', desk)).json().items;
     expect(row).toMatchObject({ status: 'new', customer: 'Client' });
     const reply = { message: 'Yes, after a patch test.', channel: 'text', idempotencyKey: 'reply-0001' };
     const thread = (await t.req('POST', `/v1/staff/inbox/${row.id}/replies`, desk, reply)).json();
@@ -398,7 +490,11 @@ describe('push composer and reports (STF-35/37)', () => {
     // ST-4: "Schedule" with no time or a past time is refused, never sent now.
     expect((await t.req('POST', '/v1/staff/push', owner, { ...msg, scheduled: true, idempotencyKey: 'push-0002' })).statusCode).toBe(400);
     const past = new Date(t.clock.t - 3600_000).toISOString();
-    expect((await t.req('POST', '/v1/staff/push', owner, { ...msg, scheduled: true, sendAt: past, idempotencyKey: 'push-0003' })).statusCode).toBe(400);
+    const pastRes = await t.req('POST', '/v1/staff/push', owner, { ...msg, scheduled: true, sendAt: past, idempotencyKey: 'push-0003' });
+    expect(pastRes.statusCode).toBe(409); // NG-API-9: a past time is a business refusal, not malformed input
+    expect(pastRes.json().error).toMatchObject({ code: 'conflict', message: 'Choose a send time in the future.' });
+    const far = new Date(t.clock.t + 120 * 24 * 3600_000).toISOString();
+    expect((await t.req('POST', '/v1/staff/push', owner, { ...msg, scheduled: true, sendAt: far, idempotencyKey: 'push-0004' })).json().error).toMatchObject({ code: 'conflict', message: 'Choose a send time within the next 90 days.' });
     const p =(await t.req('POST', '/v1/staff/push', owner, msg)).json();
     expect(p).toMatchObject({ status: 'scheduled', audienceCount: 1 });
     expect((await t.req('POST', '/v1/staff/push', owner, msg)).json().id).toBe(p.id);

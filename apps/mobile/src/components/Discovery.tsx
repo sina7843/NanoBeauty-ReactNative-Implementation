@@ -54,7 +54,8 @@ export function ServiceCard({ name, category, duration, price, consultation, pho
           </Badge>
         ) : null}
       </View>
-      {price ? <PriceTag {...price} /> : null}
+      {/* List rows show the promo and the struck regular price, not the end date (TRT-02, NG-FE-9). */}
+      {price ? <PriceTag {...price} endsAt={undefined} /> : null}
     </>
   );
   const label = [category, name, duration].filter(Boolean).join(', ');

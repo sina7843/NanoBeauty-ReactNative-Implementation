@@ -69,6 +69,8 @@ export const methodOptionSchema = z.object({
   note: z.string().nullable(),
 });
 export const methodsResponseSchema = z.object({ order: orderSchema, methods: z.array(methodOptionSchema) });
+/** GET /v1/orders/:id/methods: Apple Pay only on iOS, Google Pay only on Android; no platform = all (WP-18, D-N12-A5). */
+export const orderMethodsQuerySchema = z.object({ platform: z.enum(['ios', 'android']).optional() });
 export type MethodOption = z.infer<typeof methodOptionSchema>;
 
 export const attemptStatusSchema = z.enum(['requires_action', 'processing', 'succeeded', 'declined', 'cancelled']);
@@ -151,6 +153,10 @@ export const instrumentSchema = z.object({
       claimedAt: isoTime.nullable(),
       /** The buyer's order (WAL-04 sent → PAY-09 receipt); sent to the buyer only. */
       orderId: z.string().nullable().optional(),
+      /** Buyer and staff: the value bought (the buyer never sees the recipient's balance). */
+      amountCents: cents.nullable().optional(),
+      /** Buyer only, once voided: refunded = money went back to them; cancelled = voided without a refund. */
+      outcome: z.enum(['refunded', 'cancelled']).nullable().optional(),
     })
     .nullable(),
 });
@@ -215,6 +221,8 @@ export const staffRedeemSchema = z
     sessions: z.number().int().positive().max(100).optional(),
     /** Visit or booking reference this was used at. */
     reference: z.string().trim().max(40).optional(),
+    /** Required for an unclaimed gift card: the person at the desk presents its code (D-N12-A1). */
+    code: z.string().trim().max(40).optional(),
     idempotencyKey: z.string().min(8).max(64),
   })
   .refine((v) => (v.amountCents === undefined) !== (v.sessions === undefined), { message: 'Give an amount or sessions, not both' });
@@ -234,6 +242,7 @@ export const staffRefundSchema = z.object({
   idempotencyKey: z.string().min(8).max(64),
 });
 export const lookupResponseSchema = z.object({
-  customer: z.object({ id: z.string(), name: z.string().nullable(), phoneMasked: z.string() }).nullable(),
+  /** holder = whose Wallet it is in; buyer = who bought an unclaimed gift found by its code (STF-11 "Bought by"). */
+  customer: z.object({ id: z.string(), name: z.string().nullable(), phoneMasked: z.string(), relation: z.enum(['holder', 'buyer']).optional() }).nullable(),
   instruments: z.array(instrumentSchema),
 });

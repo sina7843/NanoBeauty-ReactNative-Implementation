@@ -103,6 +103,7 @@ const GIFT_STATUS = {
   sent: ['success', 'giftui.status.sent'],
   claimed: ['success', 'giftui.status.claimed'],
   refunded: ['neutral', 'giftui.status.refunded'],
+  cancelled: ['neutral', 'giftui.status.cancelled'],
   payment: ['warning', 'giftui.status.payment'],
 } as const satisfies Record<string, readonly [Tone, string]>;
 export type GiftCardStatus = keyof typeof GIFT_STATUS;

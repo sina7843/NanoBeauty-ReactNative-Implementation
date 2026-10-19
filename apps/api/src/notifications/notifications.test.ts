@@ -136,6 +136,39 @@ describe('dispatcher (NOTIF 01, 05; delivery state)', () => {
   });
 });
 
+describe('per-channel copy (N-ACC-1, NG-WP-4)', () => {
+  it('text, email and push each carry their own board copy', async () => {
+    const t = await setup();
+    const token = await t.signIn(...CUSTOMER);
+    await t.req('POST', '/v1/me/devices', token, { token: 'ExponentPushToken[abc123]', platform: 'ios' });
+    const id = await t.idOf(CUSTOMER[1]);
+    await t.db.query(`UPDATE customers SET email = 'maria@example.com' WHERE id = $1`, [id]);
+    await notify(t.db, { audience: 'customer', customerId: id, template: 'NTF-03.visit_changed', data: { visitId: 'v1', service: '12D HIFU', when: 'Tue 20 Oct, 10:00 am', whenAt: 'Tue 20 Oct at 10:00 am', day: 'Tue 20 Oct', deposit: '1' }, now: t.clock.t });
+    await dispatchDue(t.db, t.dev.integrations, t.clock.t);
+    expect(t.sent('push')[0]!.data).toMatchObject({ title: 'Your visit moved', body: 'Your visit moved to Tue 20 Oct at 10:00 am. Your deposit carries over.', href: '/visits/v1' });
+    expect(t.sent('sms')[0]!.data.text).toBe('Nano Beauty: your visit moved to Tue 20 Oct, 10:00 am. Your deposit carries over. https://app.nanobeautystar.com/visits/v1');
+    expect(t.sent('email')[0]!.data).toMatchObject({ subject: 'Your visit moved to Tue 20 Oct', cta: 'View your visit', body: 'Your visit moved to Tue 20 Oct at 10:00 am. Your deposit carries over.' });
+  });
+
+  it('a support reply push names the topic, never the reply, and opens that message (ACC-05)', async () => {
+    const t = await setup();
+    const token = await t.signIn(...CUSTOMER);
+    await t.req('POST', '/v1/me/devices', token, { token: 'ExponentPushToken[abc123]', platform: 'ios' });
+    await t.req('POST', '/v1/support/questions', token, { topic: 'Laser', channel: 'app', message: 'Can I shave before laser?', idempotencyKey: 'ask-key-0001' });
+    const desk = await t.signIn(...OWNER, 'Owner');
+    const [q] = await t.db.query<{ id: string }>('SELECT id FROM support_questions');
+    const message = 'Yes, shave the day before. Skip waxing for 4 weeks.';
+    expect((await t.req('POST', `/v1/staff/inbox/${q!.id}/replies`, desk, { message, channel: 'app', idempotencyKey: 'reply-key-0001' })).statusCode).toBe(200);
+    await dispatchDue(t.db, t.dev.integrations, t.clock.t);
+    const [n] = await t.db.query<{ id: string }>(`SELECT id::text AS id FROM notifications WHERE template = 'NTF-10.support_reply'`);
+    const push = t.sent('push').find((m) => m.template === 'NTF-10.support_reply')!;
+    expect(push.data).toMatchObject({ title: 'New reply from Nano Beauty', body: 'Nano Beauty replied to your question about laser. Tap to read.', href: `/account/inbox/${n!.id}` });
+    expect(JSON.stringify(push.data)).not.toContain(message);
+    // ACC-05 still shows the reply itself.
+    expect((await t.req('GET', `/v1/me/inbox/${n!.id}`, token)).json().body).toContain(message);
+  });
+});
+
 describe('one reminder sender (NOTIF 02, 07)', () => {
   async function visit(t: Awaited<ReturnType<typeof setup>>, hoursAhead: number) {
     await t.db.query(
@@ -162,7 +195,8 @@ describe('one reminder sender (NOTIF 02, 07)', () => {
     expect(await queueReminders(t.db, t.clock.t)).toBe(1);
     expect(await queueReminders(t.db, t.clock.t)).toBe(0);
     await dispatchDue(t.db, t.dev.integrations, t.clock.t);
-    expect(t.sent('push').map((m) => m.data.title)).toEqual(['Visit reminder']);
+    // NTF-02: the visit's day and time as the title (40 h ahead: not today or tomorrow).
+    expect(t.sent('push').map((m) => m.data.title)).toEqual(['Thu 8 Oct at 2:00 am']);
     t.clock.t += 38 * 3600_000; // 2 h before: the 3-hour reminder
     expect(await queueReminders(t.db, t.clock.t)).toBe(1);
     await t.db.exec(`UPDATE app_settings SET settings = settings || '{"reminderSender": "fresha"}'::jsonb WHERE id = 1;`);

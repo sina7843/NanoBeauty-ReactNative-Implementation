@@ -56,7 +56,8 @@ function Detail({ id }: { id: string | undefined }) {
         {m.title}
       </Text>
       <Text variant="bodyLg">{m.body}</Text>
-      {m.href && m.hrefLabel ? (
+      {/* A message that links to itself (NTF-10 "Read the reply") has no button here (NG-WP-4). */}
+      {m.href && m.hrefLabel && m.href !== `/account/inbox/${m.id}` ? (
         <Button variant="secondary" icon={inboxIcon(m.href)} fullWidth onPress={() => router.push(m.href as Href)}>
           {m.hrefLabel}
         </Button>

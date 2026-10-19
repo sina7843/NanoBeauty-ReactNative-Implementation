@@ -481,7 +481,10 @@ export function registerEntityRoutes(app: FastifyInstance, { now }: { now: () =>
       await bump(tx, id, 'in_review = true');
       await audit(tx, request, `${def.type}:${id}`, 'state', stateOf(r), 'review', why);
       const [who] = await tx.query<{ first_name: string | null }>('SELECT first_name FROM customers WHERE id = $1', [auth(request).customerId]);
-      await notify(tx, { audience: 'staff', permission: def.perm.publish, template: 'NTF-12.approval_needed', data: { item: def.name(d), who: who?.first_name ?? '' }, now: now() });
+      // NTF-12 "Maria submitted a price change for 12D HIFU" → that approval (STF-09).
+      const [a] = await tx.query<{ id: string }>(`SELECT id FROM approvals WHERE item_type = $1 AND item_id = $2 AND status = 'waiting'`, [def.type, id]);
+      const change = fields.length ? `a ${fields.join(', ')} change` : r.published_at ? 'changes' : `a new ${def.type.replace(/_/g, ' ')}`;
+      await notify(tx, { audience: 'staff', permission: def.perm.publish, template: 'NTF-12.approval_needed', data: { item: def.name(d), who: who?.first_name ?? '', change, approvalId: a?.id ?? '' }, now: now() });
     }
 
     // Approvals queue (STF-08/09) publishes or sends back through the same rules.
@@ -681,8 +684,9 @@ export function registerEntityRoutes(app: FastifyInstance, { now }: { now: () =>
         const [last] = await db.query<Row>(`SELECT * FROM campaigns WHERE template = $1 ORDER BY starts_at DESC LIMIT 1`, [template]);
         if (last) {
           const d = { ...def.liveOf(last) };
-          // Both dates move by the same number of years, so the range stays valid (API-6).
-          let years = 0;
+          // Both dates move by the same number of years, so the range stays valid (API-6); always at least one
+          // year, so a source still upcoming this year never comes back with its own dates (NG-API-10).
+          let years = 1;
           const start = new Date(String(d.startsAt));
           while (new Date(start).setUTCFullYear(start.getUTCFullYear() + years) < now()) years++;
           const shift = (s: unknown) => {

@@ -1,6 +1,7 @@
 import {
   attemptSchema,
   giftLookupSchema,
+  lookupResponseSchema,
   historyResponseSchema,
   instrumentDetailSchema,
   methodsResponseSchema,
@@ -496,10 +497,11 @@ describe('NANO-12 QA fixes', () => {
     const o = await t.order(maria, gift());
     await t.confirm(maria, (await t.attempt(maria, o.id)).id, 'tok_visa');
     expect(await t.db.query(`SELECT 1 FROM notifications WHERE template = 'gift_scheduled'`)).toHaveLength(0);
-    const later = await t.order(maria, gift({ sendAt: '2026-12-24T17:00:00.000Z' }), 'order-key-later');
+    const later = await t.order(maria, gift({ sendAt: '2027-06-24T16:00:00.000Z' }), 'order-key-later');
     await t.confirm(maria, (await t.attempt(maria, later.id, 'card', 'attempt-key-later')).id, 'tok_visa');
     const [scheduled] = await t.db.query<{ data: { when: string } }>(`SELECT data FROM notifications WHERE template = 'gift_scheduled'`);
-    expect(scheduled!.data.when).toBe('Thu 24 Dec, 9:00 am'); // WP-28 house style, clinic time
+    // WP-28 house style, clinic time; summer instant so the result does not depend on BC tz data (D-QA-13).
+    expect(scheduled!.data.when).toBe('Thu 24 Jun, 9:00 am');
 
     const id = (await t.wallet(maria)).instruments.find((i) => i.gift?.delivery === 'sent')!.id;
     const owner = await t.signIn(...OWNER, 'Owner');
@@ -519,18 +521,104 @@ describe('NANO-12 QA fixes', () => {
     await t.confirm(maria, (await t.attempt(maria, o.id)).id, 'tok_visa');
     const code = t.dev.outbox.find((m) => m.template === 'NTF-07.gift_received')!.data.code!;
     const desk = await t.signIn(...DESK, 'Front desk');
-    const found = (await t.req('GET', `/v1/staff/lookup?code=${code}`, desk)).json().instruments[0];
+    const looked = lookupResponseSchema.parse((await t.req('GET', `/v1/staff/lookup?code=${code}`, desk)).json());
+    const found = looked.instruments[0]!;
     expect(found).toMatchObject({ kind: 'gift_card', balanceCents: 10000 });
-    expect((await t.req('POST', '/v1/staff/redemptions', desk, { instrumentId: found.id, amountCents: 2500, idempotencyKey: 'redeem-unclaimed-1' })).json()).toMatchObject({ balanceCents: 7500 });
+    // NG-API-5: staff never get the buyer's order id or the gift message.
+    expect(found.gift).toMatchObject({ orderId: null, message: null });
+    // NG-ST-15: an unclaimed gift found by its code shows who bought it.
+    expect(looked.customer).toMatchObject({ relation: 'buyer', phoneMasked: expect.stringContaining('23') });
+    // NG-API-1 (D-N12-A1): the id alone (listable in the staff gift list) is not enough; the code must match.
+    const use = (body: object, key: string) => t.req('POST', '/v1/staff/redemptions', desk, { instrumentId: found.id, amountCents: 2500, idempotencyKey: key, ...body });
+    const noCode = await use({}, 'redeem-unclaimed-0');
+    expect(noCode.statusCode).toBe(403);
+    expect(noCode.json().error.message).toBe('Enter the gift card code to use an unclaimed card.');
+    const wrong = await use({ code: 'ZZZZZZZZZZZZ' }, 'redeem-unclaimed-w');
+    expect(wrong.statusCode).toBe(409);
+    expect(wrong.json().error.message).toBe('That code doesn’t match this gift card.');
+    const used = await use({ code: code.toLowerCase() }, 'redeem-unclaimed-1');
+    expect(used.json()).toMatchObject({ balanceCents: 7500, gift: { orderId: null, message: null } });
+    expect(await t.db.query(`SELECT amount_cents FROM ledger_entries WHERE kind = 'redeem'`)).toEqual([{ amount_cents: -2500 }]);
+    // NG-WP-12: the buyer never sees the spend, claimed or not; they see the value they bought.
+    const sent = (await t.wallet(maria)).instruments.find((i) => i.id === found.id)!;
+    expect(sent).toMatchObject({ role: 'sender', balanceCents: null, gift: { amountCents: 10000, orderId: o.id } });
     // The recipient can still claim what's left.
     const sara = await t.signIn(...SARA);
     expect((await t.req('POST', '/v1/gifts/claim', sara, { code })).json().state).toBe('claimed');
     expect((await t.wallet(sara)).instruments[0]).toMatchObject({ balanceCents: 7500 });
+    // NG-ST-15: once claimed, the code finds the holder.
+    expect((await t.req('GET', `/v1/staff/lookup?code=${code}`, desk)).json().customer).toMatchObject({ relation: 'holder', phoneMasked: expect.stringContaining('57') });
     // A buyer who is also staff can't use their own unclaimed gift.
     await t.db.query(`INSERT INTO staff_roles (customer_id, role) SELECT id, 'Front desk' FROM customers WHERE phone_e164 = $1`, [MARIA[1]]);
     const o2 = await t.order(maria, gift(), 'order-key-own');
     await t.confirm(maria, (await t.attempt(maria, o2.id, 'card', 'attempt-key-own')).id, 'tok_visa');
     const own = (await t.wallet(maria)).instruments.find((i) => i.role === 'sender' && i.id !== found.id)!;
     expect((await t.req('POST', '/v1/staff/redemptions', maria, { instrumentId: own.id, amountCents: 100, idempotencyKey: 'redeem-own-1' })).statusCode).toBe(403);
+  });
+});
+
+describe('NANO-13 QA round 3', () => {
+  it('NG-API-8: staff can never redeem an unclaimed gift sent to their own number', async () => {
+    const t = await setup();
+    const maria = await t.signIn(...MARIA);
+    const o = await t.order(maria, gift({ recipientName: 'Desk', recipientPhone: DESK[0] }));
+    await t.confirm(maria, (await t.attempt(maria, o.id)).id, 'tok_visa');
+    const code = t.dev.outbox.find((m) => m.template === 'NTF-07.gift_received')!.data.code!;
+    const desk = await t.signIn(...DESK, 'Front desk');
+    const id = (await t.wallet(maria)).instruments[0]!.id;
+    const own = await t.req('POST', '/v1/staff/redemptions', desk, { instrumentId: id, amountCents: 1000, code, idempotencyKey: 'redeem-self-1' });
+    expect(own.statusCode).toBe(403);
+    expect(own.json().error.message).toBe('Another staff member must redeem your own value.');
+    const owner = await t.signIn(...OWNER, 'Owner');
+    expect((await t.req('POST', '/v1/staff/redemptions', owner, { instrumentId: id, amountCents: 1000, code, idempotencyKey: 'redeem-other-1' })).statusCode).toBe(200);
+  });
+
+  it('NG-WP-5: the recipient’s text says who sent it and how much', async () => {
+    const t = await setup();
+    const maria = await t.signIn(...MARIA);
+    await t.db.query(`UPDATE customers SET first_name = 'Leila' WHERE phone_e164 = $1`, [MARIA[1]]);
+    const o = await t.order(maria, gift());
+    await t.confirm(maria, (await t.attempt(maria, o.id)).id, 'tok_visa');
+    const sms = t.dev.outbox.find((m) => m.template === 'NTF-07.gift_received')!;
+    expect(sms.data.text).toBe(`Nano Beauty: Leila sent you a $100 gift card. Open it: https://app.nanobeautystar.com/gift/${sms.data.code}`);
+    expect(sms.data).toMatchObject({ sender: 'Leila', amount: '$100', recipient: 'Sara', subject: 'Leila sent you a Nano Beauty gift card', cta: 'Open your gift' });
+  });
+
+  it('NG-WP-9: the recipient’s history shows their card, never the buyer’s purchase line', async () => {
+    const t = await setup();
+    const leila = await t.signIn(...MARIA);
+    await t.db.query(`UPDATE customers SET first_name = 'Leila' WHERE phone_e164 = $1`, [MARIA[1]]);
+    const o = await t.order(leila, gift());
+    await t.confirm(leila, (await t.attempt(leila, o.id)).id, 'tok_visa');
+    const code = t.dev.outbox.find((m) => m.template === 'NTF-07.gift_received')!.data.code!;
+    const sara = await t.signIn(...SARA);
+    await t.req('POST', '/v1/gifts/claim', sara, { code });
+    const id = (await t.wallet(sara)).instruments[0]!.id;
+    const lines = instrumentDetailSchema.parse((await t.req('GET', `/v1/wallet/instruments/${id}`, sara)).json()).lines;
+    expect(lines.some((l) => l.kind === 'purchase' || l.reference?.startsWith('NB-O'))).toBe(false);
+    expect(lines).toEqual([expect.objectContaining({ kind: 'issue', label: 'Gift from Leila', amountCents: 10000, reference: null })]);
+    // The buyer's view is unchanged: delivery, not spending.
+    expect(instrumentDetailSchema.parse((await t.req('GET', `/v1/wallet/instruments/${id}`, leila)).json()).lines).toEqual([]);
+  });
+
+  it('NG-WP-2: a voided gift reads "cancelled" to the buyer unless money went back, and the buyer is told', async () => {
+    const t = await setup();
+    const maria = await t.signIn(...MARIA);
+    const a = await t.order(maria, gift());
+    await t.confirm(maria, (await t.attempt(maria, a.id)).id, 'tok_visa');
+    const b = await t.order(maria, gift(), 'order-key-b');
+    await t.confirm(maria, (await t.attempt(maria, b.id, 'card', 'attempt-key-b')).id, 'tok_visa');
+    const [ga, gb] = (await t.wallet(maria)).instruments;
+    const owner = await t.signIn(...OWNER, 'Owner');
+    expect((await t.req('POST', `/v1/staff/gifts/${ga!.id}/void`, owner, { idempotencyKey: 'void-key-a1', reason: 'Bought by mistake' })).statusCode).toBe(200);
+    expect((await t.req('POST', `/v1/staff/gifts/${gb!.id}/void`, owner, { idempotencyKey: 'void-key-b1', reason: 'Refund asked', refund: true })).statusCode).toBe(200);
+    const w = await t.wallet(maria);
+    expect(w.instruments.find((i) => i.id === ga!.id)!.gift!.outcome).toBe('cancelled');
+    expect(w.instruments.find((i) => i.id === gb!.id)!.gift!.outcome).toBe('refunded');
+    const told = await t.db.query<{ data: Record<string, string> }>(`SELECT data FROM notifications WHERE template = 'gift_voided' AND customer_id = (SELECT id FROM customers WHERE phone_e164 = $1) ORDER BY id`, [MARIA[1]]);
+    expect(told.map((n) => [n.data.instrumentId, n.data.refunded])).toEqual([
+      [ga!.id, ''],
+      [gb!.id, '1'],
+    ]);
   });
 });

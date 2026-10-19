@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import { giftReceivedCopy, knownAs, relativeDay, render, renderChannels, STAFF_COPY, visitWhen } from './templates';
+
+// Board sample data (NTF-01 … NTF-12). Instants are in October, where every tz data version agrees on BC time (D-QA-13).
+const TZ = 'America/Vancouver';
+const THU = visitWhen(new Date('2025-10-16T21:30:00Z'), TZ); // Thu 16 Oct 2025, 2:30 pm
+const TUE = visitWhen(new Date('2026-10-20T17:00:00Z'), TZ); // Tue 20 Oct, 10:00 am
+const LINK = 'https://app.nanobeautystar.com/visits/v1';
+
+describe('board copy per template and channel (N-ACC-1, N-ACC-6, NG-WP-6)', () => {
+  it('NTF-01 booking confirmed: push, text, email subject and button', () => {
+    const c = renderChannels('NTF-01.booking_confirmed', { visitId: 'v1', service: '12D HIFU', ...THU, professional: knownAs('Nazanin (Naz)') })!;
+    expect(c.push).toEqual({ title: 'You’re booked', body: 'You’re booked: 12D HIFU, Thu 16 Oct at 2:30 pm with Naz. See details and prep in the app.' });
+    expect(c.sms).toBe(`Nano Beauty: you’re booked for 12D HIFU, Thu 16 Oct, 2:30 pm with Naz. Details and prep: ${LINK}`);
+    expect(c.email).toEqual({ subject: 'You’re booked: 12D HIFU on Thu 16 Oct', body: c.push.body, cta: 'View your visit' });
+  });
+
+  it('NTF-02 reminder: relative day, free-change deadline; inbox title "Your visit is tomorrow"', () => {
+    const now = Date.parse('2026-10-15T21:30:00Z'); // Wed 2:30 pm, the visit is tomorrow 2:30 pm
+    const d = { visitId: 'v1', service: '12D HIFU', ...THU, rel: relativeDay(Date.parse('2026-10-16T21:30:00Z'), now, TZ), freeRel: relativeDay(now + 3600_000, now, TZ), freeTime: '2:30 pm' };
+    const c = renderChannels('NTF-02.reminder', d)!;
+    expect(c.push).toEqual({ title: 'Tomorrow at 2:30 pm', body: 'Reminder: 12D HIFU tomorrow at 2:30 pm. Free changes end today at 2:30 pm.' });
+    expect(c.sms).toBe(`Nano Beauty: reminder, 12D HIFU tomorrow at 2:30 pm. Free changes until today 2:30 pm: ${LINK}`);
+    expect(render('NTF-02.reminder', d)!.title).toBe('Tomorrow at 2:30 pm');
+    expect(renderChannels('NTF-02.reminder', { ...d, freeRel: '' })!.push.body).toBe('Reminder: 12D HIFU tomorrow at 2:30 pm.');
+  });
+
+  it('NTF-03 visit moved: deposit carries over; email "Your visit moved to Tue 20 Oct"', () => {
+    const c = renderChannels('NTF-03.visit_changed', { visitId: 'v1', service: '12D HIFU', ...TUE, deposit: '1' })!;
+    expect(c.push).toEqual({ title: 'Your visit moved', body: 'Your visit moved to Tue 20 Oct at 10:00 am. Your deposit carries over.' });
+    expect(c.sms).toBe(`Nano Beauty: your visit moved to Tue 20 Oct, 10:00 am. Your deposit carries over. ${LINK}`);
+    expect(c.email).toMatchObject({ subject: 'Your visit moved to Tue 20 Oct', cta: 'View your visit' });
+    expect(renderChannels('NTF-03.visit_changed', { visitId: 'v1', ...TUE, deposit: '' })!.push.body).toBe('Your visit moved to Tue 20 Oct at 10:00 am.');
+  });
+
+  it('NTF-03 approved request: never "approved"; without a known new time it says the change was made', () => {
+    const c = renderChannels('NTF-03.visit_request_approved', { visitId: 'v1', reference: 'NB-R1', deposit: '1' })!;
+    expect(c.push).toEqual({ title: 'Your change was made', body: 'Open your visit to see the new time.' });
+    expect(JSON.stringify(c)).not.toContain('approved');
+  });
+
+  it('NTF-04 cancelled: names the treatment; no deposit outcome the server does not know', () => {
+    const c = renderChannels('NTF-04.visit_cancelled', { visitId: 'v1', service: '12D HIFU', ...THU, depositAmount: '$50' })!;
+    expect(c.push).toEqual({ title: 'Visit cancelled', body: 'Your 12D HIFU visit is cancelled. Your $50 deposit follows the clinic’s policy.' });
+    expect(c.email.subject).toBe('Your visit is cancelled');
+    expect(c.href).toBe('/visits/v1/cancelled');
+    expect(renderChannels('NTF-04.visit_cancelled', { visitId: 'v1', service: '12D HIFU', depositAmount: '' })!.push.body).toBe('Your 12D HIFU visit is cancelled.');
+  });
+
+  it('NTF-05 receipt: whole dollars, no doubled "for"; email subject with the reference', () => {
+    const c = renderChannels('payment_receipt', { orderId: 'o1', reference: 'PAY-88213', amount: '$50', item: 'deposit for 12D HIFU', kind: 'deposit' })!;
+    expect(c.push).toEqual({ title: 'Payment received', body: 'Receipt: $50 deposit for 12D HIFU. Reference PAY-88213.' });
+    expect(c.email).toMatchObject({ subject: 'Receipt PAY-88213: $50 deposit', cta: 'View receipt' });
+  });
+
+  it('NTF-06 refund on its way', () => {
+    const c = renderChannels('refund_status', { status: 'succeeded', amount: '$50', reference: 'RF-1' })!;
+    expect(c.push.body).toBe('Your $50 refund is on its way. It can take 5 to 10 business days to show.');
+    expect(c.email).toMatchObject({ subject: 'Your $50 refund is on its way', cta: 'See history' });
+  });
+
+  it('NTF-07 gift received (text and email, straight to the recipient)', () => {
+    const c = giftReceivedCopy({ sender: 'Leila', amount: '$100', link: 'https://app.nanobeautystar.com/gift/7K2Q' });
+    expect(c).toEqual({
+      text: 'Nano Beauty: Leila sent you a $100 gift card. Open it: https://app.nanobeautystar.com/gift/7K2Q',
+      subject: 'Leila sent you a Nano Beauty gift card',
+      body: 'Leila sent you a $100 Nano Beauty gift card. Open it: https://app.nanobeautystar.com/gift/7K2Q',
+      cta: 'Open your gift',
+    });
+  });
+
+  it('NTF-08 gift scheduled: email subject and button', () => {
+    expect(renderChannels('gift_scheduled', { name: 'Sara', when: 'Thu 24 Dec, 9:00 am', instrumentId: 'g1' })!.email).toMatchObject({ subject: 'Your gift for Sara is scheduled', cta: 'View gift' });
+  });
+
+  it('NTF-09 session used: count before the short name, then what is left', () => {
+    expect(render('NTF-09.package_session_used', { label: 'SQT Bio-Microneedling · 4 sessions', sessions: '1', left: '1', total: '4', until: 'Mar 2027' })!.body).toBe('1 SQT Bio-Microneedling session used today. 1 of 4 left, valid until Mar 2027.');
+    expect(render('NTF-09.package_session_used', { label: 'SQT', sessions: '1', left: '1', total: '4', until: 'Mar 2027' })!.body).toBe('1 SQT session used today. 1 of 4 left, valid until Mar 2027.');
+  });
+
+  it('NTF-10 support reply: the lock screen names the topic only; the inbox keeps the reply', () => {
+    const d = { id: '42', reference: 'SUP-3321', message: 'Yes, you can shave the day before.', topic: 'Laser' };
+    const c = renderChannels('NTF-10.support_reply', d)!;
+    expect(c.push).toEqual({ title: 'New reply from Nano Beauty', body: 'Nano Beauty replied to your question about laser. Tap to read.' });
+    expect(c.sms).toBe('Nano Beauty: we replied to your question about laser. Read it: https://app.nanobeautystar.com/account/inbox/42');
+    expect(c.email).toMatchObject({ subject: 'We replied to your question', cta: 'Read the reply' });
+    expect(JSON.stringify({ push: c.push, sms: c.sms, email: c.email })).not.toContain(d.message);
+    expect(c.href).toBe('/account/inbox/42');
+  });
+
+  it('NTF-11 and NTF-12 staff pushes', () => {
+    expect(STAFF_COPY['NTF-11.request_needs_you']!({ who: 'Jenna T.', what: 'move', when: 'Thu 11:30', late: '48', requestId: 'r1' })).toEqual({
+      title: 'New request',
+      body: 'New request: Jenna T. wants to move Thu 11:30. Inside 48 hours.',
+      href: '/staff/requests/r1',
+    });
+    expect(STAFF_COPY['NTF-11.request_needs_you']!({ who: 'Jenna T.', what: 'move', when: 'Thu 11:30', late: '' }).body).toBe('New request: Jenna T. wants to move Thu 11:30.');
+    expect(STAFF_COPY['NTF-12.approval_needed']!({ who: 'Maria', change: 'a price change', item: '12D HIFU', approvalId: 'a1' })).toEqual({
+      title: 'Approval needed',
+      body: 'Maria submitted a price change for 12D HIFU. Review before it goes live.',
+      href: '/staff/approvals/a1',
+    });
+  });
+
+  it('a voided gift tells the buyer "refunded" only when money went back (NG-WP-2)', () => {
+    expect(render('gift_voided', { instrumentId: 'g1', name: 'Sara', refunded: '' })).toEqual({
+      title: 'Your gift card for Sara was cancelled',
+      body: 'The clinic cancelled it. Contact them if you have questions.',
+      href: '/wallet/gift-cards/g1',
+    });
+    expect(render('gift_voided', { instrumentId: 'g1', name: 'Sara', refunded: '1' })!.body).toBe('The clinic cancelled it and refunded you. Refunds take 5 to 10 business days.');
+    expect(render('gift_voided', { instrumentId: 'g1' })!.title).toBe('A gift card was cancelled');
+  });
+
+  it('relative days follow the clinic calendar', () => {
+    const now = Date.parse('2026-10-15T21:30:00Z');
+    expect(relativeDay(now, now, TZ)).toBe('today');
+    expect(relativeDay(now + 86_400_000, now, TZ)).toBe('tomorrow');
+    expect(relativeDay(now + 2 * 86_400_000, now, TZ)).toBe('on Sat 17 Oct');
+  });
+});

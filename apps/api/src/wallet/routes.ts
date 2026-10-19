@@ -9,6 +9,7 @@ import {
   maskPhone,
   normalizePhone,
   orderCreateSchema,
+  orderMethodsQuerySchema,
   staffAdjustSchema,
   staffRedeemSchema,
   staffRefundSchema,
@@ -33,7 +34,7 @@ import { authenticate, type AuthContext } from '../auth/session';
 import type { Db, Queryable } from '../db';
 import { HttpError } from '../errors';
 import type { Integrations, PaymentMethodId, ProviderPayment } from '../integrations';
-import { formatWhen } from '../notifications/templates';
+import { formatWhen, giftReceivedCopy } from '../notifications/templates';
 import { clinicTz, notify } from '../visits/routes';
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -57,7 +58,8 @@ const SETTING_KEY: Record<PaymentMethod, 'card' | 'applePay' | 'googlePay' | 'kl
   affirm: 'affirm',
 };
 
-const money = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
+/** D-QA-11: whole dollars without cents ("$1,250"), cents only when there are some ("$49.50"). */
+const money = (cents: number) => `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 const ref = (prefix: string) => `${prefix}-${randomBytes(3).toString('hex').toUpperCase()}`;
 const hashCode = (code: string) => createHash('sha256').update(code.replace(/[\s-]/g, '').toUpperCase()).digest('hex');
 const newGiftCode = () => Array.from({ length: 12 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');
@@ -110,10 +112,15 @@ type InstrumentRow = {
   sent_at: Date | null;
   delivery: 'scheduled' | 'sent' | 'failed' | 'cancelled' | null;
   claimed_at: Date | null;
+  code_hash?: string | null;
   /** Package instruments: the treatment it is for (BOOK 14 next booking action). */
   service_id?: string | null;
 };
-type Sums = { amount: number; sessions: number; bought: number; used: number; refunded: number };
+type Sums = { amount: number; sessions: number; bought: number; used: number; refunded: number; purchased: number; refundedAmount: number };
+const NO_SUMS: Sums = { amount: 0, sessions: 0, bought: 0, used: 0, refunded: 0, purchased: 0, refundedAmount: 0 };
+/** Who is looking: a customer (their Wallet, or a gift they bought) or staff (never the buyer's private data). */
+export type Viewer = { kind: 'customer'; id: string } | { kind: 'staff' };
+const STAFF: Viewer = { kind: 'staff' };
 
 const methodLabel = (a: Pick<AttemptRow, 'method' | 'card_brand' | 'card_last4'>) =>
   a.card_last4 ? `${a.card_brand ?? 'Card'} •••• ${a.card_last4}` : a.method === 'card' ? null : METHOD_NAMES[a.method];
@@ -134,31 +141,41 @@ const orderTitle = (o: OrderRow, packageName: string | null) => (o.kind === 'pac
 /** Ledger sums per instrument. The ONLY source of balances (WALT 11). */
 export async function ledgerSums(db: Queryable, ids: string[]): Promise<Map<string, Sums>> {
   if (!ids.length) return new Map();
-  const rows = await db.query<{ instrument_id: string; amount: string | null; sessions: string | null; bought: string | null; used: string | null; refunded: string | null }>(
+  const rows = await db.query<{ instrument_id: string; amount: string | null; sessions: string | null; bought: string | null; used: string | null; refunded: string | null; purchased: string | null; refunded_amount: string | null }>(
     `SELECT instrument_id, SUM(amount_cents)::text AS amount, SUM(sessions)::text AS sessions,
+            SUM(CASE WHEN kind = 'purchase' THEN COALESCE(amount_cents, 0) ELSE 0 END)::text AS purchased,
+            (-SUM(CASE WHEN kind IN ('refund', 'reverse') THEN COALESCE(amount_cents, 0) ELSE 0 END))::text AS refunded_amount,
             SUM(CASE WHEN kind IN ('purchase', 'import', 'issue') AND sessions > 0 THEN sessions ELSE 0 END)::text AS bought,
             SUM(CASE WHEN kind = 'redeem' THEN -sessions ELSE 0 END)::text AS used,
             SUM(CASE WHEN kind IN ('refund', 'reverse') THEN COALESCE(sessions, 0) ELSE 0 END)::text AS refunded
        FROM ledger_entries WHERE instrument_id = ANY($1) GROUP BY instrument_id`,
     [ids],
   );
-  return new Map(rows.map((r) => [r.instrument_id, { amount: Number(r.amount ?? 0), sessions: Number(r.sessions ?? 0), bought: Number(r.bought ?? 0), used: Number(r.used ?? 0), refunded: Number(r.refunded ?? 0) }]));
+  return new Map(
+    rows.map((r) => [
+      r.instrument_id,
+      { amount: Number(r.amount ?? 0), sessions: Number(r.sessions ?? 0), bought: Number(r.bought ?? 0), used: Number(r.used ?? 0), refunded: Number(r.refunded ?? 0), purchased: Number(r.purchased ?? 0), refundedAmount: Number(r.refunded_amount ?? 0) },
+    ]),
+  );
 }
 
-export function toInstrument(row: InstrumentRow, sums: Sums | undefined, viewerId: string | null, now: number): Instrument {
-  const s = sums ?? { amount: 0, sessions: 0, bought: 0, used: 0, refunded: 0 };
+export function toInstrument(row: InstrumentRow, sums: Sums | undefined, viewer: Viewer, now: number): Instrument {
+  const s = sums ?? NO_SUMS;
   const expired = !!row.expires_at && row.expires_at.getTime() <= now;
   const reconciling = row.status === 'reconciling';
   const usedUp = row.kind === 'package' ? s.sessions <= 0 : false;
-  const sender = !(viewerId && row.customer_id === viewerId);
+  // Staff see the card itself, never as the buyer (no order id or gift message, NG-API-5).
+  const staff = viewer.kind === 'staff';
+  const sender = viewer.kind === 'customer' && row.customer_id !== viewer.id;
   return {
     id: row.id,
     kind: row.kind,
     label: row.label,
     source: row.source,
     status: row.status === 'voided' ? 'voided' : reconciling ? 'reconciling' : expired || usedUp ? 'ended' : 'active',
-    // Values stay hidden until the ledger is confirmed (WAL-01 reconciling); a sender never sees how a claimed gift is spent.
-    balanceCents: reconciling || row.kind === 'package' || row.kind === 'membership' || (sender && !!row.claimed_at) ? null : s.amount,
+    // Values stay hidden until the ledger is confirmed (WAL-01 reconciling); a buyer never sees how a gift is spent,
+    // claimed or not (desk use of an unclaimed gift is the recipient's spending, NG-WP-12).
+    balanceCents: reconciling || row.kind === 'package' || row.kind === 'membership' || (sender && row.kind === 'gift_card') ? null : s.amount,
     sessions: row.kind === 'package' && !reconciling ? { total: s.bought + s.refunded, used: s.used, remaining: Math.max(0, s.sessions) } : null,
     expiresAt: row.expires_at?.toISOString() ?? null,
     serviceId: row.service_id ?? null,
@@ -169,13 +186,15 @@ export function toInstrument(row: InstrumentRow, sums: Sums | undefined, viewerI
         ? {
             recipientName: row.recipient_name,
             recipientPhoneMasked: row.recipient_phone ? maskPhone(row.recipient_phone) : '',
-            message: row.message,
+            message: staff ? null : row.message,
             design: row.design ?? '',
             delivery: row.delivery ?? 'scheduled',
             sendAt: row.send_at?.toISOString() ?? null,
             sentAt: row.sent_at?.toISOString() ?? null,
             claimedAt: row.claimed_at?.toISOString() ?? null,
             orderId: sender ? row.order_id : null,
+            amountCents: sender || staff ? s.purchased : null,
+            outcome: sender && row.status === 'voided' ? (s.refundedAmount > 0 ? 'refunded' : 'cancelled') : null,
           }
         : null,
   };
@@ -188,7 +207,7 @@ export async function walletFor(db: Queryable, customerId: string, now: number):
     [customerId],
   );
   const sums = await ledgerSums(db, rows.map((r) => r.id));
-  return rows.map((r) => toInstrument(r, sums.get(r.id), customerId, now));
+  return rows.map((r) => toInstrument(r, sums.get(r.id), { kind: 'customer', id: customerId }, now));
 }
 
 /** Settings slice used here. */
@@ -233,9 +252,10 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
       createdAt: o.created_at.toISOString(),
     };
   }
+  /** NTF-05 "Receipt: $50 deposit for 12D HIFU": what was bought, read after the amount (no doubled "for"). */
   async function itemName(tx: Queryable, o: OrderRow): Promise<string> {
     const [p] = o.package_id ? await tx.query<{ name: string }>('SELECT name FROM packages WHERE id = $1', [o.package_id]) : [];
-    return orderTitle(o, p?.name ?? null);
+    return o.kind === 'package' ? (p?.name ?? 'package') : `gift card for ${o.gift!.recipientName}`;
   }
   async function ownOrder(customerId: string, id: string): Promise<OrderRow> {
     const [o] = await db.query<OrderRow>('SELECT * FROM orders WHERE id = $1 AND customer_id = $2', [id, customerId]);
@@ -308,7 +328,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
       }
       await tx.query(`UPDATE orders SET status = 'paid', paid_attempt_id = $2, paid_at = $3 WHERE id = $1`, [o!.id, attemptId, iso(t)]);
       out.deliverGift = (await fulfil(tx, o!, t)).deliverGift;
-      await notify(tx, { audience: 'customer', customerId: o!.customer_id, template: 'payment_receipt', data: { orderId: o!.id, reference: updated!.reference, amount: money(o!.amount_cents), item: await itemName(tx, o!) }, now: t });
+      await notify(tx, { audience: 'customer', customerId: o!.customer_id, template: 'payment_receipt', data: { orderId: o!.id, reference: updated!.reference, amount: money(o!.amount_cents), item: await itemName(tx, o!), kind: o!.kind === 'package' ? 'package' : 'gift card' }, now: t });
       return out;
     });
     // After the commit: the payment is recorded whatever happens next, so these never turn a paid order into an error.
@@ -450,8 +470,12 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
       return i;
     });
     if (!target) return;
+    // NTF-07: who it is from and how much, in the recipient's text (NG-WP-5).
+    const [buyer] = await db.query<{ first_name: string | null }>('SELECT first_name FROM customers WHERE id = $1', [target.buyer_id]);
+    const amount = (await ledgerSums(db, [instrumentId])).get(instrumentId)?.purchased ?? 0;
+    const giftData = { sender: buyer?.first_name || 'Someone', amount: money(amount), recipient: target.recipient_name ?? '', name: target.recipient_name ?? '', code, link: `${GIFT_LINK_BASE}${code}` };
     const sent = await integrations.messages
-      .send({ channel: 'sms', to: target.recipient_phone!, template: 'NTF-07.gift_received', data: { name: target.recipient_name ?? '', code, link: `${GIFT_LINK_BASE}${code}` } })
+      .send({ channel: 'sms', to: target.recipient_phone!, template: 'NTF-07.gift_received', data: { ...giftData, ...giftReceivedCopy(giftData) } })
       .then(
         () => true,
         () => false,
@@ -599,7 +623,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
   // PAY-01 (PAY 12–14): switched on in settings AND supported by the provider; financing never implies approval.
   app.get('/v1/orders/:id/methods', signedIn, async (request) => {
     const { id } = z.object({ id: z.uuid() }).parse(request.params);
-    const { platform } = z.object({ platform: z.enum(['ios', 'android']).optional() }).parse(request.query);
+    const { platform } = orderMethodsQuerySchema.parse(request.query);
     const o = await ownOrder(auth(request).customerId, id);
     const { settings } = await settingsOf(db);
     const supported = pay.capabilities();
@@ -752,19 +776,29 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
     const customerId = auth(request).customerId;
     const [row] = await db.query<InstrumentRow>('SELECT *, (SELECT service_id FROM packages p WHERE p.id = wallet_instruments.package_id) AS service_id FROM wallet_instruments WHERE id = $1 AND (customer_id = $2 OR buyer_id = $2)', [id, customerId]);
     if (!row || (row.kind === 'membership' && !(await settingsOf(db)).features.legacyMembership)) throw new HttpError(404, 'not_found', 'Not found in your Wallet.');
-    const instrument = toInstrument(row, (await ledgerSums(db, [row.id])).get(row.id), customerId, now());
+    const sums = (await ledgerSums(db, [row.id])).get(row.id);
+    const instrument = toInstrument(row, sums, { kind: 'customer', id: customerId }, now());
     // A sender sees delivery, not how the recipient spends it.
-    const lines =
+    const rows =
       instrument.role === 'owner'
         ? await db.query<{ kind: LedgerLine['kind']; label: string; amount_cents: number | null; sessions: number | null; reference: string | null; created_at: Date }>(
             'SELECT kind, label, amount_cents, sessions, reference, created_at FROM ledger_entries WHERE instrument_id = $1 ORDER BY created_at DESC, id DESC',
             [row.id],
           )
         : [];
+    let lines: LedgerLine[] = rows.map((l) => ({ kind: l.kind, label: l.label, amountCents: l.amount_cents, sessions: l.sessions, reference: l.reference, createdAt: l.created_at.toISOString() }));
+    // A gift someone else bought: the recipient sees what happened to their card, never the buyer's purchase or order
+    // reference (NG-WP-9). The purchase becomes one "Gift from {buyer}" line, dated when the gift arrived.
+    if (row.kind === 'gift_card' && row.buyer_id && row.buyer_id !== customerId) {
+      const [b] = await db.query<{ first_name: string | null }>('SELECT first_name FROM customers WHERE id = $1', [row.buyer_id]);
+      lines = lines.filter((l) => l.kind !== 'purchase' && l.kind !== 'refund');
+      const arrived = row.sent_at ?? row.claimed_at;
+      if (sums?.purchased && arrived) lines.push({ kind: 'issue', label: b?.first_name ? `Gift from ${b.first_name}` : 'Gift card received', amountCents: sums.purchased, sessions: null, reference: null, createdAt: arrived.toISOString() });
+    }
     const [pkg] = row.package_id ? await db.query<{ terms: string[] }>('SELECT terms FROM packages WHERE id = $1', [row.package_id]) : [];
     return {
       instrument,
-      lines: instrument.status === 'reconciling' ? [] : lines.map((l) => ({ kind: l.kind, label: l.label, amountCents: l.amount_cents, sessions: l.sessions, reference: l.reference, createdAt: l.created_at.toISOString() })),
+      lines: instrument.status === 'reconciling' ? [] : lines,
       terms: row.kind === 'gift_card' ? GIFT_TERMS : row.kind === 'credit' ? CREDIT_TERMS : (pkg?.terms ?? []),
     };
   });
@@ -825,7 +859,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
   });
 
   // WAL-12 (WALT 11): the clinic checks; nothing changes in the meantime.
-  app.post('/v1/wallet/help', { ...signedIn, ...throttled }, async (request) => {
+  app.post('/v1/wallet/help', { preHandler: kit.requireOnboarded, ...throttled }, async (request) => {
     const body = balanceHelpSchema.parse(request.body);
     const customerId = auth(request).customerId;
     const [own] = await db.query('SELECT 1 FROM wallet_instruments WHERE id = $1 AND customer_id = $2', [body.instrumentId, customerId]);
@@ -901,7 +935,14 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
       const found = await lookupGift(q.code);
       if (!found.row) return { customer: null, instruments: [] };
       const sums = await ledgerSums(db, [found.row.id]);
-      return { customer: null, instruments: [toInstrument(found.row, sums.get(found.row.id), found.row.customer_id, t)] };
+      // STF-11: the holder, or for a gift nobody has added yet, who bought it (NG-ST-15).
+      const holder = found.row.customer_id;
+      const [c] = await db.query<{ id: string; first_name: string | null; last_name: string | null; phone_e164: string }>(
+        'SELECT id, first_name, last_name, phone_e164 FROM customers WHERE id = $1 AND deleted_at IS NULL',
+        [holder ?? found.row.buyer_id],
+      );
+      const customer = c ? { id: c.id, name: [c.first_name, c.last_name].filter(Boolean).join(' ') || null, phoneMasked: maskPhone(c.phone_e164), relation: holder ? ('holder' as const) : ('buyer' as const) } : null;
+      return { customer, instruments: [toInstrument(found.row, sums.get(found.row.id), STAFF, t)] };
     }
     const phone = normalizePhone(q.phone ?? '');
     if (!phone) throw new HttpError(400, 'validation_failed', 'Give a gift code or a mobile number.');
@@ -911,14 +952,19 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
     );
     if (!c) return { customer: null, instruments: [] };
     const instruments = (await walletFor(db, c.id, t)).filter((i) => i.role === 'owner');
-    return { customer: { id: c.id, name: [c.first_name, c.last_name].filter(Boolean).join(' ') || null, phoneMasked: maskPhone(c.phone_e164) }, instruments };
+    return { customer: { id: c.id, name: [c.first_name, c.last_name].filter(Boolean).join(' ') || null, phoneMasked: maskPhone(c.phone_e164), relation: 'holder' as const }, instruments };
   });
 
   // The ledger changes only here, on the staff member's confirm, and only if the value is really there.
-  app.post('/v1/staff/redemptions', { preHandler: staffOnly('value.redeem') }, async (request) => {
+  // Throttled per instrument (after sign-in, so the body is read): wrong gift codes can't be tried in bulk.
+  const perInstrument = {
+    config: { rateLimit: { max: 10, timeWindow: '1 minute', hook: 'preHandler' as const, keyGenerator: (req: FastifyRequest) => `redeem:${String((req.body as { instrumentId?: unknown } | null)?.instrumentId ?? '')}` } },
+  };
+  app.post('/v1/staff/redemptions', { preHandler: staffOnly('value.redeem'), ...perInstrument }, async (request) => {
     const body = staffRedeemSchema.parse(request.body);
     const ctx = auth(request);
     const t = now();
+    const [me] = await db.query<{ phone_e164: string }>('SELECT phone_e164 FROM customers WHERE id = $1', [ctx.customerId]);
     const result = await db.transaction(async (tx) => {
       const [row] = await tx.query<InstrumentRow>(
         'SELECT *, (SELECT service_id FROM packages p WHERE p.id = wallet_instruments.package_id) AS service_id FROM wallet_instruments WHERE id = $1 FOR UPDATE',
@@ -926,11 +972,19 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
       );
       // An unclaimed gift card (sent, code not yet added to a Wallet) can be used at the desk by its code (API-5).
       if (!row || (!row.customer_id && !(row.kind === 'gift_card' && row.code_last4))) throw new HttpError(404, 'not_found', 'Not found.');
-      if (row.customer_id === ctx.customerId || (!row.customer_id && row.buyer_id === ctx.customerId)) throw new HttpError(403, 'forbidden', 'Another staff member must redeem your own value.');
+      // Never one's own value: held, bought, or an unclaimed gift sent to one's own number (NG-API-8).
+      if (row.customer_id === ctx.customerId || (!row.customer_id && (row.buyer_id === ctx.customerId || (!!me && row.recipient_phone === me.phone_e164)))) {
+        throw new HttpError(403, 'forbidden', 'Another staff member must redeem your own value.');
+      }
+      // D-N12-A1: an unclaimed gift is used only by its code; knowing its id (staff gift list) is not enough (NG-API-1).
+      if (!row.customer_id && row.kind === 'gift_card') {
+        if (!body.code) throw new HttpError(403, 'forbidden', 'Enter the gift card code to use an unclaimed card.');
+        if (hashCode(body.code) !== row.code_hash) throw new HttpError(409, 'conflict', 'That code doesn’t match this gift card.');
+      }
       const key = `redeem:${body.idempotencyKey}`;
       const [done] = await tx.query('SELECT 1 FROM ledger_entries WHERE instrument_id = $1 AND idempotency_key = $2', [row.id, key]);
       if (!done) {
-        const view = toInstrument(row, (await ledgerSums(tx, [row.id])).get(row.id), row.customer_id, t);
+        const view = toInstrument(row, (await ledgerSums(tx, [row.id])).get(row.id), STAFF, t);
         if (view.status !== 'active') throw new HttpError(409, 'conflict', `This ${row.kind === 'package' ? 'package' : 'balance'} can’t be used (${view.status}).`);
         if (row.kind === 'package') {
           if (!body.sessions || body.sessions > view.sessions!.remaining) throw new HttpError(409, 'conflict', 'Not enough sessions left.');
@@ -939,7 +993,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
           if (!body.amountCents || body.amountCents > (view.balanceCents ?? 0)) throw new HttpError(409, 'conflict', 'Not enough balance.');
           await ledger(tx, row.id, 'redeem', { amount: -body.amountCents }, 'Used at your visit', body.reference ?? null, null, ctx.customerId, key, t);
         }
-        const after = toInstrument(row, (await ledgerSums(tx, [row.id])).get(row.id), row.customer_id, t);
+        const after = toInstrument(row, (await ledgerSums(tx, [row.id])).get(row.id), STAFF, t);
         if (row.customer_id) {
           await notify(tx, {
             audience: 'customer',
@@ -959,7 +1013,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
           });
         }
       }
-      return toInstrument(row, (await ledgerSums(tx, [row.id])).get(row.id), row.customer_id, t);
+      return toInstrument(row, (await ledgerSums(tx, [row.id])).get(row.id), STAFF, t);
     });
     return result;
   });
@@ -987,7 +1041,11 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
       if (!row) throw new HttpError(404, 'not_found', 'Not found.');
       if (row.kind === 'package' || row.kind === 'membership') throw new HttpError(409, 'conflict', 'Only credit or gift-card balances can be adjusted.');
       if (row.status === 'voided' || (row.expires_at && row.expires_at.getTime() <= t)) throw new HttpError(409, 'conflict', 'This balance is cancelled or expired and can’t be changed.');
-      if (row.customer_id === ctx.customerId) throw new HttpError(403, 'forbidden', 'Another staff member must adjust your own value.');
+      if (row.customer_id === ctx.customerId || (!row.customer_id && row.buyer_id === ctx.customerId)) throw new HttpError(403, 'forbidden', 'Another staff member must adjust your own value.');
+      if (!row.customer_id && row.recipient_phone) {
+        const [me] = await tx.query<{ phone_e164: string }>('SELECT phone_e164 FROM customers WHERE id = $1', [ctx.customerId]);
+        if (me?.phone_e164 === row.recipient_phone) throw new HttpError(403, 'forbidden', 'Another staff member must adjust your own value.');
+      }
       const key = `adjust:${body.idempotencyKey}`;
       // A replayed confirm returns the result it already had (no second entry, no second audit row).
       const [done] = await tx.query('SELECT 1 FROM ledger_entries WHERE instrument_id = $1 AND idempotency_key = $2', [row.id, key]);
@@ -999,7 +1057,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
         await ledger(tx, row.id, body.amountCents > 0 && row.kind === 'credit' ? 'issue' : 'adjust', { amount: body.amountCents }, label, null, null, ctx.customerId, key, t);
         await audit(tx, request, `wallet_instrument:${row.id}`, 'balance', String(before), String(before + body.amountCents), body.reason);
       }
-      return toInstrument(row, (await ledgerSums(tx, [row.id])).get(row.id), row.customer_id, t);
+      return toInstrument(row, (await ledgerSums(tx, [row.id])).get(row.id), STAFF, t);
     });
   });
 
@@ -1114,7 +1172,10 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
     const before = await giftView(db, id);
     if (before.voided) return before;
     const g = await staffGift(db, id);
-    if (g.buyer_id === ctx.customerId || g.customer_id === ctx.customerId) throw new HttpError(403, 'forbidden', 'Another staff member must void your own gift card.');
+    const [me] = await db.query<{ phone_e164: string }>('SELECT phone_e164 FROM customers WHERE id = $1', [ctx.customerId]);
+    if (g.buyer_id === ctx.customerId || g.customer_id === ctx.customerId || (!g.customer_id && !!me && g.recipient_phone === me.phone_e164)) {
+      throw new HttpError(403, 'forbidden', 'Another staff member must void your own gift card.');
+    }
     if (body.refund && before.refundableCents > 0) {
       if (!ctx.permissions.includes('payments.refund')) throw new HttpError(403, 'forbidden', 'Your role can’t do this.', { missingPermission: 'payments.refund' });
       await refund(g.paid_attempt_id!, before.refundableCents, body.reason, ctx.customerId, `void:${id}:${body.idempotencyKey}`, true);
@@ -1129,6 +1190,11 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
       await tx.query(`UPDATE wallet_instruments SET status = 'voided', delivery = CASE WHEN delivery = 'scheduled' THEN 'cancelled' ELSE delivery END WHERE id = $1`, [id]);
       await audit(tx, request, `gift:${id}`, 'status', 'active', 'voided', body.reason!);
       if (locked.customer_id) await notify(tx, { audience: 'customer', customerId: locked.customer_id, template: 'gift_voided', data: { instrumentId: id }, now: t });
+      // The buyer is told too, and told "refunded" only when money is actually going back (NG-WP-2).
+      if (locked.buyer_id && locked.buyer_id !== locked.customer_id) {
+        const refunded = ((await ledgerSums(tx, [id])).get(id)?.refundedAmount ?? 0) > 0;
+        await notify(tx, { audience: 'customer', customerId: locked.buyer_id, template: 'gift_voided', data: { instrumentId: id, name: locked.recipient_name ?? '', refunded: refunded ? '1' : '' }, now: t });
+      }
     });
     return giftView(db, id);
   });

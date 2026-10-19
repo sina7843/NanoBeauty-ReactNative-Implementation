@@ -161,6 +161,7 @@ export function registerAccountRoutes(app: FastifyInstance, { now, kit }: { now:
   const { db, integrations } = app;
   const auth = (request: FastifyRequest) => request.auth as AuthContext;
   const signedIn = { preHandler: kit.requireAuth };
+  const onboarded = { preHandler: kit.requireOnboarded };
   const throttled = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } };
   const reference = (prefix: string) => `${prefix}-${randomBytes(3).toString('hex').toUpperCase()}`;
 
@@ -270,7 +271,8 @@ export function registerAccountRoutes(app: FastifyInstance, { now, kit }: { now:
   });
 
   // Push devices (NANO-09). A token moves to whoever signed in on that phone last; sign-out removes it.
-  app.post('/v1/me/devices', signedIn, async (request) => {
+  // Customer writes wait for finished sign-up (NG-API-4); removing a device doesn't, so sign-out always works.
+  app.post('/v1/me/devices', onboarded, async (request) => {
     const body = deviceRegisterSchema.parse(request.body);
     const t = iso(now());
     await db.query(
@@ -287,7 +289,7 @@ export function registerAccountRoutes(app: FastifyInstance, { now, kit }: { now:
   });
 
   // ACC-06 "Help improve the app" (spec 4 Usage events). Append-only like every consent; recorded only on change.
-  app.put('/v1/me/consents/analytics', signedIn, async (request) => {
+  app.put('/v1/me/consents/analytics', onboarded, async (request) => {
     const { granted } = analyticsConsentSchema.parse(request.body);
     const id = auth(request).customerId;
     const [current] = await db.query<{ granted: boolean }>(`SELECT granted FROM consents WHERE customer_id = $1 AND purpose = 'analytics' ORDER BY recorded_at DESC, id DESC LIMIT 1`, [id]);
@@ -321,7 +323,7 @@ export function registerAccountRoutes(app: FastifyInstance, { now, kit }: { now:
     );
     return { latest: r ? toRequest(r) : null };
   });
-  app.post('/v1/me/data-requests', { ...signedIn, ...throttled }, async (request) => {
+  app.post('/v1/me/data-requests', { ...onboarded, ...throttled }, async (request) => {
     const body = dataRequestCreateSchema.parse(request.body);
     const id = auth(request).customerId;
     const t = now();

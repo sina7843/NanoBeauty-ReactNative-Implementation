@@ -10,7 +10,7 @@ import { ApprovalItem } from '../../../staff/Governance';
 import { auditItemName } from '../../../staff/readable';
 import { StaffScreen } from '../../../staff/StaffScreen';
 
-const ITEM_PATH = { service: 'services', package: 'packages', campaign: 'campaigns', promo: 'promo-codes', professional: 'professionals', policy: 'policies', article: 'support-content' } as const;
+const ITEM_PATH = { service: 'services', package: 'packages', campaign: 'campaigns', promo: 'promo-codes', professional: 'professionals', policy: 'policies', article: 'support-content', home_layout: null } as const;
 
 /** `/staff/approvals/[id]` — STF-09 (approve, reject). Sending back needs a reason; never decide your own submission. */
 export default function ApprovalDetail() {
@@ -65,7 +65,11 @@ export default function ApprovalDetail() {
           {failed.body}
         </Banner>
       ) : null}
-      <Button variant="tertiary" onPress={() => router.push(`/staff/${ITEM_PATH[a!.itemType]}/${encodeURIComponent(a!.itemId)}` as Href)}>
+      <Button
+        variant="tertiary"
+        // The Home layout has one screen (STF-34); everything else opens its own item.
+        onPress={() => router.push((ITEM_PATH[a!.itemType] ? `/staff/${ITEM_PATH[a!.itemType]}/${encodeURIComponent(a!.itemId)}` : '/staff/home-layout') as Href)}
+      >
         {t('svc.preview')}
       </Button>
       {a!.submittedByMe ? (

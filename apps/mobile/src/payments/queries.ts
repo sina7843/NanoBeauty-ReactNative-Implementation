@@ -2,6 +2,7 @@ import {
   historyResponseSchema,
   instrumentDetailSchema,
   methodsResponseSchema,
+  orderMethodsQuerySchema,
   orderSchema,
   receiptSchema,
   walletSchema,
@@ -61,5 +62,7 @@ export function filterHistory<T extends Pick<HistoryItem, 'id'>>(items: T[], fil
 export const useInstrument = (id: string | undefined) => useAuthed(['wallet', 'instrument', id], `/v1/wallet/instruments/${encodeURIComponent(id ?? '')}`, instrumentDetailSchema, !!id);
 export const useHistory = () => useAuthed(['wallet', 'history'], '/v1/wallet/history', historyResponseSchema);
 export const useOrder = (id: string | undefined) => useAuthed(['order', id], `/v1/orders/${encodeURIComponent(id ?? '')}`, orderSchema, !!id);
-export const useMethods = (orderId: string | undefined) => useAuthed(['methods', orderId], `/v1/orders/${encodeURIComponent(orderId ?? '')}/methods?platform=${Platform.OS === 'ios' ? 'ios' : 'android'}`, methodsResponseSchema, !!orderId);
+/** The contract's query (orderMethodsQuerySchema): Apple Pay only on iOS, Google Pay only on Android. */
+const methodsQuery = orderMethodsQuerySchema.parse({ platform: Platform.OS === 'ios' ? 'ios' : 'android' });
+export const useMethods = (orderId: string | undefined) => useAuthed(['methods', orderId], `/v1/orders/${encodeURIComponent(orderId ?? '')}/methods?platform=${methodsQuery.platform}`, methodsResponseSchema, !!orderId);
 export const useReceipt = (orderId: string | undefined) => useAuthed(['receipt', orderId], `/v1/receipts/${encodeURIComponent(orderId ?? '')}`, receiptSchema, !!orderId);

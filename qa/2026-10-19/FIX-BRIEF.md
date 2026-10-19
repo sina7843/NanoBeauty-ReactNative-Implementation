@@ -237,7 +237,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Desk redemption of an unclaimed gift needs no code** · High · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — redemption of an unclaimed gift needs its `code` (403 none, 409 wrong, rate-limited per instrument); STF-25 sends the searched reference or asks for 'Gift card code' (D-N13-02; wallet.test API-5, staffOps NG-ST-15/NG-API-1).
 - **Screens:** STF-25
 - **Design:** canvas/STF-25.dc.html, canvas/STF-11.dc.html (state=reference); DECISIONS D-N12-A1
 - **Expected:** D-N12-A1: an unclaimed gift card is redeemed at the desk only by its code - the person at the desk must present the code; knowing the internal instrument id (listable via GET /v1/staff/gifts) is not enough.
@@ -251,7 +251,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **No per-channel copy: SMS and email get the push title/body, with no email subject or CTA label** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — `renderChannels()` gives push/text/email (subject, body, button) per template from the NTF boards; dispatch sends channel-specific data (`text`, `subject`, `cta`) (D-N13-04; templates.test.ts, notifications.test 'per-channel copy'). Screenshots: QA gate.
 - **Screens:** NTF-01, NTF-02, NTF-03, NTF-04, NTF-05, NTF-06, NTF-07, NTF-08, NTF-10
 - **Design:** canvas/NTF-01.dc.html … NTF-10.dc.html (Text message / Email panels)
 - **Expected:** Each board defines separate copy per channel. SMS: 'Nano Beauty: you’re booked for 12D HIFU, Thu 16 Oct, 2:30 pm with Naz. Details and prep: [short link]'. Email subject: 'You’re booked: 12D HIFU on Thu 16 Oct' (NTF-03 'Your visit moved to Tue 20 Oct', NTF-05 'Receipt PAY-88213: $50.00 deposit', NTF-06 'Your $50 refund is on its way', NTF-08 'Your gift for Sara is scheduled', NTF-10 'We replied to your question'). Email CTA: 'View your visit' / 'See your credit' / 'View receipt' / 'See history' / 'View gift' / 'Read the reply'.
@@ -265,7 +265,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Visit moved/cancelled bodies leave out the deposit outcome; NTF-04 CTA differs** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — `deposit`/`depositAmount` passed from the read-back; NTF-03 adds 'Your deposit carries over.'; NTF-04 'Your {service} visit is cancelled.' and states no deposit outcome the server doesn't know (so no 'See your credit'; deviations row 'NTF-04 deposit outcome', D-N13-04).
 - **Screens:** NTF-03, NTF-04
 - **Design:** canvas/NTF-03.dc.html, canvas/NTF-04.dc.html
 - **Expected:** NTF-03: 'Your visit moved to Tue 20 Oct at 10:00 am. Your deposit carries over.' NTF-04: 'Your 12D HIFU visit is cancelled. Your $50 deposit is now clinic credit.' with email CTA 'See your credit'.
@@ -278,7 +278,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Customer told "Your change was approved" when nothing was approved** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — only done-after-approved notifies; the server reads Fresha first (one NTF-03 'Your visit moved to …' when the read-back shows it, else 'Your change was made'); cancel → 'visit_request_cancel_done'; done from an open status sends nothing (D-N13-03; visits.test NG-API-2 / N-ACC-7).
 - **Screens:** STF-24, NTF-03
 - **Design:** canvas/NTF-03.dc.html, canvas/STF-24.dc.html (mode=handoff, done)
 - **Expected:** NTF-03 'Your visit moved' / 'Your visit moved to Tue 20 Oct at 10:00 am. Your deposit carries over.' is sent only when a change was actually approved and made; a cancel request settled by phone or a request closed as 'done' without approval never tells the customer 'Your change was approved'.
@@ -292,7 +292,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Promo price state can't be built and isn't documented** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — price kind 'promo' (was, endsAt) computed by /v1/catalog from live campaigns whose eligible line has `serviceId`; STF-06 links lines to a treatment; TRT-05 shows promo + struck price + 'Offer ends 31 Oct'; TRT-02 rows '$320, was $400' (D-N13-07; content.test, discovery.test NG-FE-9).
 - **Screens:** TRT-05
 - **Design:** canvas/TRT-05.dc.html (price=promo), canvas/TRT-02.dc.html
 - **Expected:** TRT-05 price=promo (DISC 07 Must): PriceTag kind 'promo' - promo amount in primary, regular price struck through ('was' $400), note 'Offer ends 31 Oct' (ends-at). Same on TRT-02 list rows.
@@ -306,7 +306,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Editor import submit fails completely** · Medium · Round 2 (still open) · regression
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — incomplete imported services stay drafts and are returned in `result.keptAsDraft`; the rest is submitted/published; STF-42 result shows the '{n} kept as drafts' banner (D-N13-10; staff.test NG-ST-1).
 - **Screens:** STF-41/42
 - **Design:** canvas/STF-41.dc.html, canvas/STF-42.dc.html; docs/deviations.md:93
 - **Expected:** docs/deviations.md:93: on an Editor import, imported services that are incomplete (e.g. no duration) stay drafts; the rest of the import is submitted. Import submit must never fail as a whole because one row is incomplete.
@@ -320,7 +320,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Older open questions can vanish** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — GET /v1/staff/inbox filters by status in SQL and pages 50 newest first with a `before` cursor (`{ items, next, total }`); STF-29 queries per filter with 'Show more' (D-N13-06; ops.test NG-ST-11, staffOps NG-ST-11).
 - **Screens:** STF-29
 - **Design:** canvas/STF-29.dc.html
 - **Expected:** STF-29 inbox: each filter (New / In progress / Waiting on client / Done) shows all matching questions, oldest open ones included; the list is paged by the server, not cut to the newest 100 and filtered on the phone.
@@ -334,7 +334,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Searching by code never shows the customer** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — code lookup returns the holder or, unclaimed, the buyer (`relation`); STF-11/25 have the Phone/Reference SegmentedControl, 'Bought by' header, '$100 of $100 · for Sara M.' and the hand-coins icon (wallet.test API-5, staffOps NG-ST-15).
 - **Screens:** STF-11
 - **Design:** canvas/STF-11.dc.html (state=phone/reference/notfound)
 - **Expected:** STF-11 'Value lookup': SegmentedControl 'Search by' Phone / Reference; searching a gift reference (e.g. 'NB-7K2Q-94') shows ListGroup 'Customer' (holder - or the buyer for an unclaimed gift) and ListGroup 'Value' ('Gift card NB-7K2Q', '$100 of $100 · for Sara M.', value 'Actions'), plus 'Redeem at the desk' (icon hand-coins). Not found: EmptyState 'Nothing found' / 'Check the number or reference. Gift cards bought before 2026 are in the old system.'
@@ -348,7 +348,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Owner Save publishes Home immediately** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Home layout draft (migration 0013): PUT saves a draft only, POST /publish (Owner, STF-09 confirm) and /submit (Editor → Approvals); STF-34 has PublishState + preview, intro, EmptyState 'No offers on Home', Choose/Replace an offer, 'Also on Home' rating row. ReorderList/SettingRow visuals belong to NG-DS-18 (deviations row STF-34, D-N13-05; ops.test, staffOps NG-ST-16).
 - **Screens:** STF-34
 - **Design:** canvas/STF-34.dc.html (state=set/empty, role=Owner/Editor)
 - **Expected:** STF-34 Home layout: PublishState 'Live' + eye 'Preview as a customer'; intro 'Up to two offers show on Home, in this order. Drag or use the arrows.'; ReorderList of the offers (title + 'Live until 1 Nov'); empty: EmptyState megaphone 'No offers on Home' / 'Home shows treatments only until you add an offer.' + secondary 'Choose an offer' (plus) -> STF-05; set: tertiary 'Replace an offer' (arrows-down-up) -> STF-05; 'Also on Home' overline + SettingRow 'Rating line' / '“4.9 from 357 reviews on Fresha” under the hero. Off until the clinic agrees.'; buttons secondary 'Save draft' and Publish (Owner, via the STF-09 confirm) / Submit (Editor). Saving never goes live by itself.
@@ -362,7 +362,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **ST-25 still open: no Resend invite / Give access again** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — POST /v1/staff/team/:id/resend-invite and /restore (team.manage, audited); team() carries invitedAt/expiresAt/removedAt/removedBy/lastRoles; STF-38 shows 'Invite not accepted yet' + Resend invite and 'Access removed … by {name}' + Give access again (D-QA-14, D-N13-11; staff.test, staffOps NG-ST-25).
 - **Screens:** STF-38
 - **Design:** canvas/STF-38.dc.html (state=active/invited/removed); DECISIONS D-QA-14
 - **Expected:** D-QA-14 (in scope now): STF-38 invited state - Badge warning 'Invited', Banner info 'Invite not accepted yet' / 'Sent 23 Sep. The link works for 7 days.' + Button sm secondary icon paper-plane-tilt 'Resend invite'; removed state - Badge neutral 'No access', Banner info 'Access removed' / 'Removed 25 Sep by Naz. Her past actions stay in the audit log.', roles ListGroup 'Roles (one or more)' (ConsentRow Owner 'Everything, including publishing and money', Editor 'Draft and submit content', Front desk 'Appointments, redemption, customers, inbox') and secondary full-width 'Give access again'.
@@ -376,7 +376,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Today counts cancelled visits and shows raw statuses** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — /v1/staff/today excludes cancelled and no-show visits (clinic day); STF-23 shows readable status words. No 'Here' badge: the contract has no checked-in status (deviations row 'STF-23 Today "Here" badge'; ops.test NG-ST-9, staffOps NG-ST-9).
 - **Screens:** STF-23
 - **Design:** canvas/STF-23.dc.html (mode=inapp, state=ready)
 - **Expected:** STF-23 'Today · 6 appointments' lists only today's (clinic time zone) visits that are still on (not cancelled), each 'HH:MM · Name' with caption '{service} · {professional} · checked in' using readable status words and a 'Here' success badge when checked in.
@@ -390,7 +390,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **A voided gift without refund is labelled "Refunded" to the buyer** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — buyer's `gift.outcome` refunded/cancelled from the ledger; the void notifies the buyer ('Your gift card for {name} was cancelled', refund sentence only when refunded); GiftCard 'Cancelled' badge and line (D-N13-02; wallet.test NG-WP-2, templates.test, payments.test, components.test).
 - **Screens:** WAL-01, WAL-04
 - **Design:** canvas/WAL-01.dc.html, canvas/WAL-04.dc.html (role=sent)
 - **Expected:** Truth-first: the buyer's GiftCard badge says 'Refunded' only when money actually went back to them; a gift voided without a refund reads 'Cancelled' ('Gift for Sara was cancelled'). The buyer is also told when the clinic cancels their gift (push+email 'A gift card was cancelled'), not only the recipient.
@@ -404,7 +404,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Interrupted Klarna/Affirm or 3-D Secure payments are never checked on relaunch** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — relaunch resumes `requires_action` as well as `processing`; PAY-04 timeout offers Check again and Choose another method. GET /v1/payments/attempts/:id already asks the provider for every open attempt (reconcile) (D-N13-09; payments.test, wallet navigation NG-WP-3).
 - **Screens:** PAY-03
 - **Design:** canvas/PAY-03.dc.html (caption 'If the app closes during payment…'), canvas/PAY-04.dc.html
 - **Expected:** PAY-03 caption promise: 'If the app closes during payment, we’ll check the result next time you open it.' - an interrupted Klarna/Affirm or 3-D Secure attempt (server status requires_action) is checked on relaunch, not dropped.
@@ -418,7 +418,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Support-reply push opens the inbox list and shows the full staff reply on the lock screen** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — dispatch renders with the notification id (href /account/inbox/<id>); push/text/email name only the topic ('about laser'); ACC-05 hides a button that links to itself (notifications.test, templates.test, account navigation NG-WP-4).
 - **Screens:** NTF-10
 - **Design:** canvas/NTF-10.dc.html, canvas/ACC-05.dc.html
 - **Expected:** NTF-10 push: title 'New reply from Nano Beauty', body 'Nano Beauty replied to your question about laser. Tap to read.' (topic only, never the staff message on the lock screen); opens ACC-05 for that message (nanobeauty://inbox/<id>). Text: 'Nano Beauty: we replied to your question about laser. Read it: [short link]'. Email subject 'We replied to your question'. In ACC-05 the item does not show a 'Read the reply' button linking to itself.
@@ -432,7 +432,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Gift text has no sender or amount** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — the NTF-07 text carries sender first name and amount: 'Nano Beauty: Leila sent you a $100 gift card. Open it: …' plus email subject/body/button in the data (wallet.test NG-WP-5, templates.test).
 - **Screens:** NTF-07
 - **Design:** canvas/NTF-07.dc.html
 - **Expected:** NTF-07 gift text to the recipient: 'Nano Beauty: Leila sent you a $100 gift card. Open it: [short link]'; email subject 'Leila sent you a Nano Beauty gift card', body 'Leila sent you a $100 Nano Beauty gift card. Open it: app.nanobeautystar.com/gift/7K2Q' with button 'Open your gift'.
@@ -446,7 +446,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **An API test depends on the Vancouver winter offset** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — WP-4 test uses the summer instant 2027-06-24T16:00Z ('Thu 24 Jun, 9:00 am'); new templates tests use Oct 2025/2026 instants; NB-20533 sample is -07:00; rule D-N13-01. `apps/api` vitest ran green on node:22-bookworm-slim (v22.23.3, tz 2026c, 185 tests, Docker api-build stage) and on Node 24.13.1 (tz 2025c) locally; the old winter instant gives 10:00 vs 9:00 between them.
 - **Screens:** Gate
 - **Design:** n/a (test gate); DECISIONS.md D-N12-C9, D-QA-13
 - **Expected:** D-QA-13: the app follows official tz data (BC on permanent UTC-7 from Nov 2026). Tests and fixtures must give the same result on any tz version (D-N12-C9 rule), so `npm run check` passes on node:22 (tz 2026c) and Node 24 (tz 2025b).
@@ -460,7 +460,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **One approved move can send NTF-03 twice** · Low · Round 3 (new) · confidence: Likely
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — a read-back NTF-03/NTF-04 is skipped when the request's own notice was sent within 24 h, and done-after-approved skips its notice when the read-back already told the customer (D-N13-03; visits.test NG-API-2 / N-ACC-7).
 - **Screens:** NTF-03
 - **Design:** canvas/NTF-03.dc.html (When)
 - **Expected:** One 'visit moved' notice per change.
@@ -473,7 +473,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Template can duplicate this year's campaign** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — the campaign template always moves at least one year (`years = 1`); Duplicate already adds a year (ops.test NG-API-10).
 - **Screens:** STF-05/06
 - **Design:** canvas/STF-05.dc.html (view=menu 'Duplicate'), canvas/STF-06.dc.html (Template)
 - **Expected:** STF-05/06 'Duplicate' / template ('Reuse for next year: dates move forward'): the template never returns the same dates as an existing campaign; dates always move at least one year past the source.
@@ -487,7 +487,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Contract drift** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — `orderMethodsQuerySchema` (used by the API and by the app's PAY-01 query) and `appliesTo` validated as `offer|service|package|category:<id>` (content.test NG-API-11).
 - **Screens:** —
 - **Design:** n/a (contracts)
 - **Expected:** packages/contracts describes every query and value the API accepts: the `?platform=ios|android` query of GET /v1/orders/:id/methods and the `offer:<id>` form of promo `appliesTo`.
@@ -501,7 +501,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Customer writes the onboarding gate misses** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — devices, analytics consent, data requests and wallet help use requireOnboarded (device removal stays signed-in only); the app registers push only after sign-up (D-N13-10; security.test NG-API-4).
 - **Screens:** —
 - **Design:** n/a (API rule); Requirements AUTH onboarding gate
 - **Expected:** Every customer write that should wait for finished sign-up (consents + profile) is refused with 'onboarding_required' before it: device registration, analytics consent, data requests, wallet balance help - like preferences, orders and gift claim already are.
@@ -515,7 +515,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **gift.orderId and the gift message reach staff** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — `toInstrument` takes an explicit viewer; staff views carry no gift.orderId or message (D-N13-02; wallet.test API-5).
 - **Screens:** STF-25
 - **Design:** canvas/STF-25.dc.html, canvas/STF-11.dc.html
 - **Expected:** Staff responses never carry a customer's private purchase data: the buyer's order id and the gift message are visible only to the buyer (and the message to the recipient), not in staff lookup/redemption responses.
@@ -529,7 +529,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Staff can redeem a gift sent to them** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — redemption, adjustment and void refuse an unclaimed gift sent to the staff member's own number (wallet.test NG-API-8).
 - **Screens:** STF-25
 - **Design:** canvas/STF-25.dc.html
 - **Expected:** A staff member can never redeem value that is (or is about to be) their own: besides the holder and the buyer, an unclaimed gift sent to the staff member's own phone number is refused ('Another staff member must redeem your own value.').
@@ -543,7 +543,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **400 vs 409 for business refusals** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — card:false and a past / too-far scheduled push time are 409 conflict with the sentence; a scheduled push without a time stays 400 (D-N13-08; ops.test).
 - **Screens:** —
 - **Design:** DECISIONS D-N12-C1; canvas/STF-32.dc.html, canvas/STF-35.dc.html
 - **Expected:** D-N12-C1: business refusals are 409 'conflict' with the server's sentence; 400 'validation_failed' is only for malformed input. 'Card payments are always on.' and 'Choose a send time in the future.' / 'Choose a send time within the next 90 days.' are business refusals -> 409.
@@ -557,7 +557,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **After desk use of an unclaimed gift, the buyer sees the spend** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — a buyer never gets a gift's balance (claimed or not) but `gift.amountCents`; WAL-01/WAL-04 sent show the value bought (D-N13-02; wallet.test API-5).
 - **Screens:** WAL-01
 - **Design:** canvas/WAL-01.dc.html, canvas/WAL-04.dc.html (role=sent)
 - **Expected:** A buyer never sees how the recipient spends the gift, claimed or not (desk use of an unclaimed gift, D-N12-A1, is the recipient's spending). The buyer's card shows the gift value they bought.
@@ -571,7 +571,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Notification copy still off the boards** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — NTF-01 'Thu 16 Oct at 2:30 pm with Naz', NTF-02 'Tomorrow at 2:30 pm' / free-change deadline / inbox 'Your visit is tomorrow', NTF-05 '$50 deposit for …' without a doubled 'for' and D-QA-11 money, NTF-09 count before name, NTF-11 'Inside 48 hours.' without the reference, NTF-12 change kind + /staff/approvals/<id>. NTF-11's time stays the house style (D-N12-A9) (templates.test).
 - **Screens:** NTF-02, NTF-05, NTF-09, NTF-11, NTF-12, NTF-01
 - **Design:** canvas/NTF-01.dc.html, NTF-02.dc.html, NTF-05.dc.html, NTF-09.dc.html, NTF-11.dc.html, NTF-12.dc.html; ACC-04.dc.html, ACC-05.dc.html
 - **Expected:** Board copy per template: NTF-01 push 'You’re booked: 12D HIFU, Thu 16 Oct at 2:30 pm with Naz. See details and prep in the app.'; NTF-02 push title 'Tomorrow at 2:30 pm', body 'Reminder: 12D HIFU tomorrow at 2:30 pm. Free changes end today at 2:30 pm.' and in-app (ACC-04/05) title 'Your visit is tomorrow'; NTF-05 'Receipt: $50 deposit for 12D HIFU. Reference PAY-88213.' (whole dollars per D-QA-11, no double 'for'); NTF-09 '1 SQT session used today. 1 of 4 left, valid until Mar 2027.'; NTF-11 'New request: Jenna T. wants to move Thu 11:30. Inside 48 hours.'; NTF-12 'Maria submitted a price change for 12D HIFU. Review before it goes live.' opening /staff/approvals/<id>.
@@ -585,7 +585,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Gift recipient sees the buyer's purchase line and order reference** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — a recipient's card history drops the buyer's purchase/refund lines and shows one 'Gift from {buyer}' line (wallet.test NG-WP-9).
 - **Screens:** WAL-04 mine
 - **Design:** canvas/WAL-04.dc.html (role=mine)
 - **Expected:** WAL-04 (role mine) History shows only what happened to the recipient's card: 'Used at your visit' '12 Sep · NB-19877' '−$20', 'Brought over from the old app'/'Gift from Leila' - never the buyer's purchase line or NB-O order reference.

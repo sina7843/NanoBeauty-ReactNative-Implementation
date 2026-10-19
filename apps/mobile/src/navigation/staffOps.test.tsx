@@ -119,7 +119,7 @@ describe('counter redemption (STF-25): confirm → ledger → receipt', () => {
       'POST /v1/staff/redemptions': () => ({ status: 200, body: pkg(1) }),
     });
     renderRouter(APP_DIR, { initialUrl: '/staff/redeem' });
-    fireEvent.changeText(await screen.findByLabelText('Mobile number or gift code'), '6045550123');
+    fireEvent.changeText(await screen.findByLabelText('Mobile number'), '6045550123');
     fireEvent.press(screen.getByRole('button', { name: 'Find' }));
     fireEvent.press(await screen.findByText('SQT · 4 sessions'));
     fireEvent.changeText(await screen.findByLabelText('Sessions to use'), '1');
@@ -132,6 +132,115 @@ describe('counter redemption (STF-25): confirm → ledger → receipt', () => {
     expect(calls.find((c) => c.key === 'POST /v1/staff/redemptions')!.body.idempotencyKey).toEqual(expect.any(String));
     expect(await screen.findByText('Receipt')).toBeTruthy();
     expect(screen.getByText('−1 session · 1/4 left')).toBeTruthy();
+  });
+});
+
+describe('NANO-13 phase 1 staff fixes', () => {
+  const gift: Instrument = {
+    id: '33333333-3333-4333-8333-333333333333',
+    kind: 'gift_card',
+    label: 'Gift card',
+    source: 'gift',
+    status: 'active',
+    balanceCents: 10000,
+    sessions: null,
+    expiresAt: null,
+    last4: '7K2Q',
+    role: 'owner',
+    gift: { recipientName: 'Sara M.', recipientPhoneMasked: '(604) •••-••57', message: null, design: 'birthday', delivery: 'sent', sendAt: null, sentAt: null, claimedAt: null, orderId: null, amountCents: 10000 },
+  };
+
+  it('NG-ST-15 / NG-API-1: Reference mode sends code=, shows who bought it, and redeems with the code', async () => {
+    me = { roles: ['Front desk'], permissions: DESK };
+    scriptApi({
+      'GET /v1/staff/lookup?code=NB7K2Q94ABCD': () => ({ status: 200, body: { customer: { id: 'c9', name: 'Leila K.', phoneMasked: '(604) •••-••99', relation: 'buyer' }, instruments: [gift] } }),
+      'POST /v1/staff/redemptions': () => ({ status: 200, body: { ...gift, balanceCents: 7500 } }),
+    });
+    renderRouter(APP_DIR, { initialUrl: '/staff/redeem' });
+    fireEvent.press(await screen.findByRole('tab', { name: 'Reference' }));
+    fireEvent.changeText(await screen.findByLabelText('Gift card reference'), 'NB7K2Q94ABCD');
+    fireEvent.press(screen.getByRole('button', { name: 'Find' }));
+    expect(await screen.findByText('Bought by')).toBeTruthy();
+    expect(screen.getByText(/^\$100(\.00)? of \$100(\.00)? · for Sara M\. · GC-7K2Q$/)).toBeTruthy();
+    expect(calls.some((c) => c.key === 'GET /v1/staff/lookup?code=NB7K2Q94ABCD')).toBe(true);
+    fireEvent.press(screen.getByText('Gift card'));
+    fireEvent.changeText(await screen.findByLabelText('Amount to use ($)'), '25');
+    fireEvent.press(screen.getByRole('button', { name: 'Confirm' }));
+    const confirm = await screen.findAllByRole('button', { name: 'Confirm' });
+    fireEvent.press(confirm[confirm.length - 1]!);
+    await waitFor(() => expect(calls.find((c) => c.key === 'POST /v1/staff/redemptions')?.body).toMatchObject({ instrumentId: gift.id, amountCents: 2500, code: 'NB7K2Q94ABCD' }));
+  });
+
+  it('NG-ST-15: Phone mode sends phone=', async () => {
+    me = { roles: ['Front desk'], permissions: DESK };
+    scriptApi({ 'GET /v1/staff/lookup?phone=6045550199': () => ({ status: 200, body: { customer: null, instruments: [] } }) });
+    renderRouter(APP_DIR, { initialUrl: '/staff/lookup' });
+    fireEvent.changeText(await screen.findByLabelText('Mobile number'), '6045550199');
+    fireEvent.press(screen.getByRole('button', { name: 'Find' }));
+    expect(await screen.findByText('Nothing found')).toBeTruthy();
+    expect(calls.some((c) => c.key === 'GET /v1/staff/lookup?phone=6045550199')).toBe(true);
+  });
+
+  it('NG-ST-11: switching the inbox filter asks the server for that status', async () => {
+    me = { roles: ['Front desk'], permissions: DESK };
+    const row = (status: string) => ({ id: `q-${status}`, reference: 'SUP-1', customer: 'Maria L.', topic: 'Laser', status, preview: `A ${status} question`, createdAt: '2026-10-06T17:00:00.000Z' });
+    scriptApi({
+      'GET /v1/staff/inbox?status=new': () => ({ status: 200, body: { items: [row('new')], next: null, total: 1 } }),
+      'GET /v1/staff/inbox?status=waiting': () => ({ status: 200, body: { items: [row('waiting')], next: null, total: 1 } }),
+    });
+    renderRouter(APP_DIR, { initialUrl: '/staff/inbox' });
+    expect(await screen.findByText(/A new question/)).toBeTruthy();
+    fireEvent.press(screen.getByRole('tab', { name: 'Waiting' }));
+    expect(await screen.findByText(/A waiting question/)).toBeTruthy();
+    expect(calls.some((c) => c.key === 'GET /v1/staff/inbox?status=waiting')).toBe(true);
+  });
+
+  it('NG-ST-9: Today shows readable statuses, never raw tokens', async () => {
+    me = { roles: ['Front desk'], permissions: DESK };
+    const visit = (id: string, status: string) => ({ id, at: '2026-10-06T18:00:00.000Z', customer: 'Maria L.', service: '12D HIFU', professional: 'Naz', status });
+    scriptApi({ 'GET /v1/staff/today': () => ({ status: 200, body: { bookingMode: 'handoff', synced: true, visits: [visit('a', 'confirmed'), visit('b', 'pending')], requests: [] } }) });
+    renderRouter(APP_DIR, { initialUrl: '/staff/today' });
+    expect(await screen.findByText('12D HIFU · Naz')).toBeTruthy();
+    expect(screen.getByText('12D HIFU · Naz · waiting for confirmation')).toBeTruthy();
+    expect(screen.queryByText(/confirmed|pending/)).toBeNull();
+  });
+
+  it('NG-ST-16: Save draft stays a draft; Publish opens the confirm dialog', async () => {
+    const view = { version: 7, offers: ['cmp_a'], ratingLine: false, draft: null, waitingApprovalId: null, candidates: [{ id: 'cmp_a', title: 'Autumn laser', phase: 'live', endsAt: '2026-11-01T06:59:00.000Z' }, { id: 'cmp_b', title: 'Halloween', phase: 'scheduled', endsAt: '2026-11-01T06:59:00.000Z' }] };
+    scriptApi({
+      'GET /v1/staff/home-layout': () => ({ status: 200, body: view }),
+      'PUT /v1/staff/home-layout': (b) => ({ status: 200, body: { ...view, draft: { offers: b.offers, ratingLine: b.ratingLine } } }),
+    });
+    renderRouter(APP_DIR, { initialUrl: '/staff/home-layout' });
+    expect(await screen.findByText('Up to two offers show on Home, in this order. Drag or use the arrows.')).toBeTruthy();
+    fireEvent.press(screen.getByText('Halloween'));
+    fireEvent.press(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(calls.find((c) => c.key === 'PUT /v1/staff/home-layout')?.body).toMatchObject({ version: 7, offers: ['cmp_a', 'cmp_b'] }));
+    expect(await screen.findByText(/Draft changes, not live yet/)).toBeTruthy();
+    expect(screen.getByText('Live')).toBeTruthy();
+    expect(calls.some((c) => c.key.startsWith('POST /v1/staff/home-layout/publish'))).toBe(false);
+    fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
+    expect(await screen.findByText('Publish Home layout?')).toBeTruthy();
+  });
+
+  it('NG-ST-25: invited shows Resend invite; removed posts the chosen roles to Give access again', async () => {
+    const team = [
+      { id: 'invite:44444444-4444-4444-8444-444444444444', name: null, phoneMasked: '(778) •••-••99', roles: ['Editor'], status: 'invited', since: '2026-09-23T17:00:00.000Z', invitedAt: '2026-09-23T17:00:00.000Z', expiresAt: '2026-09-30T17:00:00.000Z' },
+      { id: '55555555-5555-4555-8555-555555555555', name: 'Mina R.', phoneMasked: '(778) •••-••22', roles: [], status: 'removed', since: '2026-09-25T17:00:00.000Z', removedAt: '2026-09-25T17:00:00.000Z', removedBy: 'Naz', lastRoles: ['Editor'] },
+    ];
+    scriptApi({
+      'GET /v1/staff/team': () => ({ status: 200, body: team }),
+      'POST /v1/staff/team/55555555-5555-4555-8555-555555555555/restore': () => ({ status: 200, body: [{ ...team[1], status: 'active', roles: ['Editor'] }] }),
+    });
+    const first = renderRouter(APP_DIR, { initialUrl: `/staff/team/${encodeURIComponent(team[0]!.id)}` });
+    expect(await screen.findByText('Invite not accepted yet')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Resend invite' })).toBeTruthy();
+    first.unmount();
+    renderRouter(APP_DIR, { initialUrl: `/staff/team/${team[1]!.id}` });
+    expect(await screen.findByText('Access removed')).toBeTruthy();
+    expect(screen.getByText('Removed 25 Sep by Naz. Their past actions stay in the audit log.')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Give access again' }));
+    await waitFor(() => expect(calls.find((c) => c.key.endsWith('/restore'))?.body).toEqual({ roles: ['Editor'] }));
   });
 });
 

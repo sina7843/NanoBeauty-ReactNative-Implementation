@@ -70,6 +70,7 @@ function Review({ id }: { id: string }) {
   if (r.result) {
     // ST-11: "Catalogue published" only after a publish; an Editor's submit waits for the Owner.
     const published = (finished ?? (canPublish ? 'publish' : 'submit')) === 'publish';
+    const { keptAsDraft = [], ...counts } = r.result;
     return (
       <StaffScreen title={t('imp.reviewTitle')} back={back}>
         <AsyncStatus
@@ -81,8 +82,14 @@ function Review({ id }: { id: string }) {
             </Button>
           }
         >
-          {published ? t('imp.doneBody', r.result) : t('imp.submittedBody', r.result)}
+          {published ? t('imp.doneBody', counts) : t('imp.submittedBody', counts)}
         </AsyncStatus>
+        {/* NG-ST-1: incomplete new services stay drafts; the rest of the import went through. */}
+        {keptAsDraft.length ? (
+          <Banner tone="warning" title={t('imp.keptAsDraft', { count: keptAsDraft.length })}>
+            {`${keptAsDraft.map((k) => k.name).join(', ')}. ${t('imp.keptAsDraftBody')}`}
+          </Banner>
+        ) : null}
       </StaffScreen>
     );
   }

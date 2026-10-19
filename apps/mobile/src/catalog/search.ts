@@ -77,6 +77,7 @@ const PRICE_GROUP: Record<Service['price']['kind'], PriceGroup> = {
   range: 'range',
   perUnit: 'range',
   consultation: 'consultation',
+  promo: 'fixed',
 };
 export type DurationFilter = 'any' | 'under60' | 'over60';
 

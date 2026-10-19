@@ -284,11 +284,11 @@ describe('payment (PAY-01…09)', () => {
     expect(await AsyncStorage.getItem('nano.private.payment')).toBeNull();
   });
 
-  it('WP-1: a relaunch drops a marker the server no longer reports as processing', async () => {
+  it('WP-1: a relaunch drops a marker the server reports as settled', async () => {
     await signIn();
     await AsyncStorage.setItem('nano.entry.primerSeen.v1', '1');
     await AsyncStorage.setItem('nano.private.payment', JSON.stringify({ attemptId: ATTEMPT_ID, orderId: ORDER_ID, startedAt: Date.now() - 60_000 }));
-    scriptApi({ [`GET /v1/payments/attempts/${ATTEMPT_ID}`]: () => ({ status: 200, body: attempt('requires_action') }) });
+    scriptApi({ [`GET /v1/payments/attempts/${ATTEMPT_ID}`]: () => ({ status: 200, body: attempt('cancelled') }) });
     const router = renderRouter(APP_DIR, { initialUrl: '/' });
     await waitFor(() => expect(router.getPathname()).toBe('/home'), { timeout: 8000 });
     await waitFor(async () => expect(await AsyncStorage.getItem('nano.private.payment')).toBeNull());
@@ -303,6 +303,15 @@ describe('payment (PAY-01…09)', () => {
     const router = renderRouter(APP_DIR, { initialUrl: '/' });
     await waitFor(() => expect(router.getPathname()).toBe('/pay/status'), { timeout: 8000 });
     expect(await screen.findByText('Waiting for your bank…')).toBeTruthy();
+  });
+
+  it('NG-WP-3: a relaunch with an interrupted Klarna/3-D Secure attempt (requires_action) opens the status check', async () => {
+    await signIn();
+    await AsyncStorage.setItem('nano.entry.primerSeen.v1', '1');
+    await AsyncStorage.setItem('nano.private.payment', JSON.stringify({ attemptId: ATTEMPT_ID, orderId: ORDER_ID, startedAt: Date.now() - 60_000 }));
+    scriptApi({ [`GET /v1/payments/attempts/${ATTEMPT_ID}`]: () => ({ status: 200, body: attempt('requires_action') }) });
+    const router = renderRouter(APP_DIR, { initialUrl: '/' });
+    await waitFor(() => expect(router.getPathname()).toBe('/pay/status'), { timeout: 8000 });
   });
 });
 

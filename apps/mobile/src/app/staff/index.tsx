@@ -1,9 +1,8 @@
-import { inboxRowSchema, staffSummarySchema, todaySchema, type Permission } from '@nano/contracts';
+import { inboxPageSchema, staffSummarySchema, todaySchema, type Permission } from '@nano/contracts';
 import { radius, space } from '@nano/design-tokens';
 import { useRouter, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { z } from 'zod';
 import { useAuth } from '../../auth/AuthProvider';
 import { Banner, Icon, Text, type IconName } from '../../components';
 import { pressFeedback } from '../../components/press';
@@ -102,7 +101,7 @@ export default function StaffHome() {
   const can = (any: Permission[]) => any.some((p) => !!me?.permissions.includes(p));
   const summary = useStaffQuery(['summary'], '/v1/staff/summary', staffSummarySchema, !!me?.permissions.length);
   const today = useStaffQuery(['today'], '/v1/staff/today', todaySchema, can(['today.view']));
-  const inbox = useStaffQuery(['inbox', 'open'], '/v1/staff/inbox?status=open', z.array(inboxRowSchema), can(['inbox.manage']));
+  const inbox = useStaffQuery(['inbox', 'open'], '/v1/staff/inbox?status=open', inboxPageSchema, can(['inbox.manage']));
   const visible = SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => can(i.needs)) })).filter((s) => s.items.length);
   const waiting = summary.data;
   const go = (href: Href) => () => router.push(href);
@@ -116,7 +115,7 @@ export default function StaffHome() {
           <Grid>
             {can(['today.view']) ? <Tile label={t('stf.tile.visits')} icon="calendar-check" count={today.data?.visits.length} onPress={go('/staff/today')} /> : null}
             {can(['today.view']) ? <Tile label={t('stf.tile.requests')} icon="clock" count={today.data?.requests.length} onPress={go('/staff/today')} /> : null}
-            {can(['inbox.manage']) ? <Tile label={t('stf.tile.inbox')} icon="chat-circle-text" count={inbox.data?.length} onPress={go('/staff/inbox')} /> : null}
+            {can(['inbox.manage']) ? <Tile label={t('stf.tile.inbox')} icon="chat-circle-text" count={inbox.data?.total} onPress={go('/staff/inbox')} /> : null}
           </Grid>
         </>
       ) : null}

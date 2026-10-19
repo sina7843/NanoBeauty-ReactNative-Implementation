@@ -6,11 +6,16 @@ import { z } from 'zod';
 const isoTime = z.iso.datetime({ offset: true });
 
 export const priceSchema = z.object({
-  kind: z.enum(['fixed', 'from', 'range', 'perUnit', 'consultation']),
+  /** promo = computed by the server from a live offer that names this treatment (TRT-05 price=promo); never stored. */
+  kind: z.enum(['fixed', 'from', 'range', 'perUnit', 'consultation', 'promo']),
   amount: z.number().nonnegative().optional(),
   min: z.number().nonnegative().optional(),
   max: z.number().nonnegative().optional(),
   unit: z.string().optional(),
+  /** promo: the regular price, shown struck through. */
+  was: z.number().nonnegative().optional(),
+  /** promo: when the offer ends. */
+  endsAt: isoTime.optional(),
 });
 export type Price = z.infer<typeof priceSchema>;
 
@@ -80,7 +85,7 @@ export const offerSchema = z.object({
   /** Computed by the server from its own clock (PROMO 09). */
   state: z.enum(['live', 'upcoming', 'paused', 'expired']),
   audience: z.enum(['all', 'returning']),
-  eligible: z.array(z.object({ title: z.string(), was: z.number(), now: z.number() })),
+  eligible: z.array(z.object({ title: z.string(), was: z.number(), now: z.number(), serviceId: z.string().optional() })),
   terms: z.array(z.string()),
   /** Exact destination while live; `fallback` is the safe destination once ended or paused (PROMO 05). */
   cta: linkSchema,
@@ -109,8 +114,15 @@ export type OfferResponse = z.infer<typeof offerResponseSchema>;
 
 export const promoValidateRequestSchema = z.object({
   code: z.string().trim().min(1).max(40),
-  /** What the person is buying, when known (e.g. "package:laser"), for the "doesn't apply" state. */
-  appliesTo: z.string().max(60).optional(),
+  /**
+   * What the code is checked against, for the "doesn't apply" state: `offer:<campaignId>` = checked from an offer page
+   * (OFR-01, D-N12-D2); `service|package|category:<value>` = what is being bought.
+   */
+  appliesTo: z
+    .string()
+    .max(60)
+    .regex(/^(offer|service|package|category):[\w-]+$/, 'Unknown target')
+    .optional(),
 });
 /** OFR-03 states (PROMO 06), plus `notyet` for a code whose start is in the future. */
 export const promoStateSchema = z.enum(['valid', 'invalid', 'ended', 'notyet', 'usedup', 'noteligible', 'alreadyused']);

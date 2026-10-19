@@ -30,8 +30,9 @@ export async function clearPendingPayment() {
 }
 
 /**
- * WP-1: at launch, resume only an attempt the server still reports as `processing`. A settled, unknown or
- * never-submitted attempt drops its marker; if the server can't be reached the marker stays for the next launch.
+ * WP-1 / NG-WP-3: at launch, resume an attempt the server still reports as open — `processing`, or `requires_action`
+ * (Klarna/Affirm page or a bank check left when the app closed: PAY-03 "we'll check the result next time you open
+ * it"). A settled or unknown attempt drops its marker; if the server can't be reached the marker stays.
  * `fetchStatus` resolves `null` for an attempt the server doesn't know.
  */
 export async function resumablePayment(fetchStatus: (attemptId: string) => Promise<string | null>, now = Date.now()): Promise<PendingPayment | null> {
@@ -43,7 +44,7 @@ export async function resumablePayment(fetchStatus: (attemptId: string) => Promi
   } catch {
     return null;
   }
-  if (status === 'processing') return p;
+  if (status === 'processing' || status === 'requires_action') return p;
   await clearPendingPayment();
   return null;
 }

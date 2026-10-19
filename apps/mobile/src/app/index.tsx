@@ -32,7 +32,8 @@ function Resume() {
   useEffect(() => {
     if (status === 'loading') return;
     let active = true;
-    // WP-1: only an attempt the server still reports as processing comes back; anything else is dropped.
+    // WP-1 / NG-WP-3: an attempt the server still reports as open (processing or requires_action) comes back to
+    // PAY-04; anything else is dropped.
     const attemptStatus = async (id: string) => {
       try {
         return attemptSchema.parse((await session.authed(`/v1/payments/attempts/${encodeURIComponent(id)}`)).body).status;

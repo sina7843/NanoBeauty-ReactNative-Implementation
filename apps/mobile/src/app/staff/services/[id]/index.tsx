@@ -13,7 +13,8 @@ import { MoneyField } from '../../../../staff/MoneyField';
 import { StaffScreen } from '../../../../staff/StaffScreen';
 import { useServiceEditor } from '../../../../staff/useServiceEditor';
 
-const KINDS: Price['kind'][] = ['fixed', 'from', 'range', 'perUnit', 'consultation'];
+/** Promo prices come from live offers (NG-FE-9) and are never typed in here. */
+const KINDS: Exclude<Price['kind'], 'promo'>[] = ['fixed', 'from', 'range', 'perUnit', 'consultation'];
 const num = (v: number | null) => v ?? undefined;
 
 /** `/staff/services/[id]` — STF-03 (draft, conflict, offline, savefailed) with the tablet two-column layout (TAB-01). */
@@ -108,7 +109,7 @@ export default function ServiceEdit() {
       <SegmentedControl
         label={t('svc.priceType')}
         options={KINDS.map((k) => t(`svc.kind.${k}`))}
-        value={t(`svc.kind.${price.kind}`)}
+        value={t(`svc.kind.${price.kind === 'promo' ? 'fixed' : price.kind}`)}
         onChange={(v) => !ro && setPrice({ kind: KINDS.find((k) => t(`svc.kind.${k}`) === v)! })}
       />
       {price.kind === 'range' ? (

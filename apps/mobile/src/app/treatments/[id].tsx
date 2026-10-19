@@ -24,7 +24,7 @@ import { ContentGate } from '../../content/ContentGate';
 import { imageFor } from '../../content/images';
 import { useCatalog } from '../../content/queries';
 import { t } from '../../i18n';
-import { money } from '../../i18n/format';
+import { clinicDate, money } from '../../i18n/format';
 import { priceLabel } from '../../booking/summary';
 import { OLD_LINK_HREF } from '../../navigation/routes';
 import { useSettings } from '../../settings/useSettings';
@@ -56,7 +56,9 @@ function Gone() {
 
 function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
   const router = useRouter();
-  const settings = useSettings().data?.data.settings;
+  const settingsData = useSettings().data?.data;
+  const settings = settingsData?.settings;
+  const zone = settingsData?.clinic.timezone ?? 'America/Vancouver';
   const [care, setCare] = useState(false);
   const category = catalog.categories.find((c) => c.id === service.categoryId)?.name;
   useEffect(() => {
@@ -110,7 +112,8 @@ function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
           {service.name}
         </Text>
         <View style={styles.meta}>
-          <PriceTag {...service.price} size="lg" />
+          {/* price=promo (NG-FE-9): server-computed from a live offer; "Offer ends 31 Oct" in clinic time. */}
+          <PriceTag {...service.price} endsAt={service.price.endsAt ? clinicDate(service.price.endsAt, zone) : undefined} size="lg" />
           {service.durationLabel ? (
             <View style={styles.inline}>
               <Icon name="clock" size={16} tone="inkMuted" />

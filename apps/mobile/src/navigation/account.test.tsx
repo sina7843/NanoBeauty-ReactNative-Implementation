@@ -179,6 +179,14 @@ describe('account (ACC-01…07) on the real screens', () => {
     expect(screen.getByRole('button', { name: 'See your visit' })).toBeTruthy();
   });
 
+  it('NG-WP-4: an NTF-10 reply in ACC-05 shows the reply and no "Read the reply" button to itself', async () => {
+    const reply = { id: '9', title: 'New reply from Nano Beauty', body: 'Reference SUP-3321. Yes, shave the day before.', href: '/account/inbox/9', hrefLabel: 'Read the reply', createdAt: '2026-10-06T17:00:00.000Z', read: true };
+    scriptApi({ 'GET /v1/me/inbox/9': () => ({ status: 200, body: reply }) });
+    renderRouter(APP_DIR, { initialUrl: '/account/inbox/9' });
+    expect(await screen.findByText('Reference SUP-3321. Yes, shave the day before.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Read the reply' })).toBeNull();
+  });
+
   it('ACC-04 empty state', async () => {
     scriptApi({ 'GET /v1/me/inbox': () => ({ status: 200, body: { items: [], unread: 0 } }) });
     renderRouter(APP_DIR, { initialUrl: '/account/inbox' });

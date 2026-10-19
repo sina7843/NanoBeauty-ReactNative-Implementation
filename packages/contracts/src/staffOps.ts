@@ -36,7 +36,8 @@ export const campaignDraftSchema = z.object({
   startsAt: isoTime,
   endsAt: isoTime,
   audience: z.enum(['all', 'returning']),
-  eligible: z.array(z.object({ title: z.string().trim().min(2).max(80), was: z.number().nonnegative(), now: z.number().nonnegative() })).max(10),
+  /** `serviceId` links the line to a treatment: while the offer is live, that treatment shows the promo price (NG-FE-9). */
+  eligible: z.array(z.object({ title: z.string().trim().min(2).max(80), was: z.number().nonnegative(), now: z.number().nonnegative(), serviceId: z.string().max(80).optional() })).max(10),
   terms: z.array(z.string().trim().min(2).max(300)).max(15),
   cta: link,
   fallback: link,
@@ -168,10 +169,16 @@ export const homeLayoutSchema = z.object({
   offers: z.array(z.string().max(80)).max(2),
   ratingLine: z.boolean(),
 });
+/** STF-34 "Save draft": stored as a draft; customers keep seeing the live layout (NG-ST-16). */
 export const homeLayoutUpdateSchema = homeLayoutSchema.extend({ version });
-/** STF-34: what Home shows now, and the campaigns that could go there (live or scheduled, not ended or archived). */
+/** Owner "Publish" / Editor "Submit" of the saved draft. */
+export const homeLayoutPublishSchema = z.object({ version });
+/** STF-34: what Home shows now (live), the saved draft, and the campaigns that could go there (not ended or archived). */
 export const homeLayoutViewSchema = homeLayoutSchema.extend({
   version,
+  draft: homeLayoutSchema.nullable(),
+  /** An Editor's submitted draft waiting in Approvals (STF-09). */
+  waitingApprovalId: z.string().nullable(),
   candidates: z.array(z.object({ id: z.string(), title: z.string(), phase: z.string(), endsAt: isoTime })),
 });
 export type HomeLayoutView = z.infer<typeof homeLayoutViewSchema>;
@@ -230,6 +237,12 @@ export const matchCaseDetailSchema = z.object({
 });
 
 export const inboxRowSchema = z.object({ id: z.string(), reference: z.string(), customer: z.string(), topic: z.string(), status: z.enum(['new', 'in_progress', 'waiting', 'done']), preview: z.string(), createdAt: isoTime });
+/** STF-29 list: one status (or open = not done, all), newest first; `before` = the previous page's `next`. */
+export const inboxQuerySchema = z.object({
+  status: z.enum(['new', 'in_progress', 'waiting', 'done', 'open', 'all']).default('open'),
+  before: z.string().regex(/^[0-9T:.\-]+Z\|[0-9a-f-]{36}$/).optional(),
+});
+export const inboxPageSchema = z.object({ items: z.array(inboxRowSchema), next: z.string().nullable(), total: z.number().int().nonnegative() });
 export const inboxThreadSchema = inboxRowSchema.extend({
   customerId: z.string(),
   channel: z.enum(['text', 'email', 'app']),

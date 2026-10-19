@@ -3,9 +3,12 @@ import {
   errorEnvelopeSchema,
   homeContentSchema,
   offerResponseSchema,
+  orderMethodsQuerySchema,
   otpVerifyResponseSchema,
   policySchema,
+  promoValidateRequestSchema,
   promoValidateResponseSchema,
+  serviceDraftSchema,
   supportHubSchema,
 } from '@nano/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -67,6 +70,28 @@ describe('catalog (DISC 02, 03, 06, 07)', () => {
     await t.db.query("UPDATE professionals SET profile_consent = true WHERE id = 'stf_naz'");
     catalog = catalogSchema.parse((await t.get('/v1/catalog')).json());
     expect(catalog.professionals.find((p) => p.id === 'stf_naz')?.profile).toMatchObject({ photo: 'team-naz' });
+  });
+
+  it('NG-FE-9: a live campaign with an eligible service turns its price into promo', async () => {
+    const t = await setup();
+    const priceOf = async () => catalogSchema.parse((await t.get('/v1/catalog')).json()).services.find((s) => s.id === 'svc_laser')!.price;
+    const regular = await priceOf();
+    await t.db.query(`UPDATE campaigns SET eligible = $1 WHERE id = 'cmp_autumn_laser'`, [JSON.stringify([{ title: 'Laser Hair Removal', serviceId: 'svc_laser', was: 400, now: 320 }])]);
+    const [c] = await t.db.query<{ ends_at: Date }>(`SELECT ends_at FROM campaigns WHERE id = 'cmp_autumn_laser'`);
+    expect(await priceOf()).toEqual({ kind: 'promo', amount: 320, was: 400, endsAt: c!.ends_at.toISOString() });
+    // Paused or ended: the regular price again, never a stale promo.
+    await t.db.query(`UPDATE campaigns SET paused = true WHERE id = 'cmp_autumn_laser'`);
+    expect(await priceOf()).toEqual(regular);
+    // Staff can't store a promo price on a service; it only comes from a live offer.
+    expect(serviceDraftSchema.shape.price.safeParse({ kind: 'promo', amount: 1, was: 2 }).success).toBe(false);
+  });
+
+  it('NG-API-11: the contracts describe ?platform= and the promo appliesTo forms', () => {
+    expect(() => orderMethodsQuerySchema.parse({ platform: 'web' })).toThrow();
+    expect(orderMethodsQuerySchema.parse({ platform: 'ios' })).toEqual({ platform: 'ios' });
+    expect(promoValidateRequestSchema.safeParse({ code: 'GLOW25', appliesTo: 'offer:cmp_1' }).success).toBe(true);
+    expect(promoValidateRequestSchema.safeParse({ code: 'GLOW25', appliesTo: 'package:laser' }).success).toBe(true);
+    expect(promoValidateRequestSchema.safeParse({ code: 'GLOW25', appliesTo: 'foo' }).success).toBe(false);
   });
 
   it('is cacheable: unchanged content answers 304', async () => {

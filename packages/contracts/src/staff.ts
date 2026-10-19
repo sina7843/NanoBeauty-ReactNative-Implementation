@@ -16,7 +16,8 @@ export const serviceDraftSchema = z.object({
   aliases: z.array(z.string().trim().min(1).max(40)).max(20),
   concerns: z.array(z.string().min(1).max(80)).max(20),
   description: z.string().trim().max(2000).nullable(),
-  price: priceSchema,
+  /** A promo price only ever comes from a live offer (NG-FE-9); it is never stored on the service. */
+  price: priceSchema.refine((p) => p.kind !== 'promo', 'A promo price comes from a live offer.'),
   durationLabel: z.string().trim().max(40).nullable(),
   durationMin: z.number().int().positive().max(600).nullable(),
   /** `media:<id>` (STF-36) or a bundled image key. */
@@ -92,7 +93,7 @@ export const moveServiceSchema = z.object({ version, categoryId: z.string().min(
 
 export const approvalSchema = z.object({
   id: z.string(),
-  itemType: z.enum(['service', 'package', 'campaign', 'promo', 'professional', 'policy', 'article']),
+  itemType: z.enum(['service', 'package', 'campaign', 'promo', 'professional', 'policy', 'article', 'home_layout']),
   itemId: z.string(),
   itemName: z.string(),
   summary: z.string(),
@@ -132,6 +133,13 @@ export const teamMemberSchema = z.object({
   roles: z.array(staffRoleSchema),
   status: z.enum(['active', 'invited', 'removed']),
   since: isoTime.nullable(),
+  /** Invited: when the (latest) invite was sent and until when its link works (STF-38 "Sent 23 Sep…"). */
+  invitedAt: isoTime.nullable().optional(),
+  expiresAt: isoTime.nullable().optional(),
+  /** Removed: when, by whom (first name), and the roles they had, to prefill "Give access again". */
+  removedAt: isoTime.nullable().optional(),
+  removedBy: z.string().nullable().optional(),
+  lastRoles: z.array(staffRoleSchema).optional(),
 });
 export type TeamMember = z.infer<typeof teamMemberSchema>;
 export const inviteSchema = z.object({ phone: z.string().min(7).max(32), roles: z.array(staffRoleSchema).min(1) });
@@ -194,7 +202,16 @@ export const importReviewSchema = z.object({
   import: importSchema,
   rows: z.array(importRowSchema),
   counts: z.object({ new: z.number().int(), changed: z.number().int(), duplicate: z.number().int(), unresolved: z.number().int(), invalid: z.number().int(), conflict: z.number().int() }),
-  result: z.object({ created: z.number().int(), updated: z.number().int(), skipped: z.number().int(), waiting: z.number().int() }).nullable(),
+  result: z
+    .object({
+      created: z.number().int(),
+      updated: z.number().int(),
+      skipped: z.number().int(),
+      waiting: z.number().int(),
+      /** New services still missing details (e.g. a duration): saved as drafts to finish in Services (NG-ST-1). */
+      keptAsDraft: z.array(z.object({ id: z.string(), name: z.string(), missing: z.array(z.string()) })).optional(),
+    })
+    .nullable(),
 });
 export type ImportReview = z.infer<typeof importReviewSchema>;
 export const importDecisionsSchema = z.object({ decisions: z.record(z.string().regex(/^\d+$/), z.enum(['keep', 'replace', 'both', 'skip'])) });

@@ -12,7 +12,7 @@ import {
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { assertOnboarded, authenticate, type AuthContext } from '../auth/session';
-import { formatWhen } from '../notifications/templates';
+import { formatWhen, knownAs, visitWhen } from '../notifications/templates';
 import type { Queryable } from '../db';
 import { toAreas } from '../content/routes';
 import { HttpError } from '../errors';
@@ -28,7 +28,10 @@ const CHECKING_WINDOW_MS = 90_000;
 const SYNC_MIN_INTERVAL_MS = 15_000;
 const OPEN_STATUSES = ['submitted', 'in_progress', 'call_needed'];
 
-/** Staff transitions (STF-24). Declined and done are final. */
+/** A move/cancel notice already sent for a visit within this window is not repeated by the next sync (N-ACC-7). */
+const ONE_NOTICE_MS = 24 * 3600_000;
+
+/** Staff transitions (STF-24). Declined and done are final. Done from an open status closes it without a notice. */
 const TRANSITIONS: Record<string, readonly string[]> = {
   submitted: ['in_progress', 'approved', 'declined', 'call_needed', 'done'],
   in_progress: ['approved', 'declined', 'call_needed', 'done'],
@@ -44,11 +47,23 @@ const TRANSITIONS: Record<string, readonly string[]> = {
  */
 const CUSTOMER_TEMPLATE: Record<string, string> = {
   approved: 'NTF-03.visit_request_approved',
+  cancelled: 'visit_request_cancel_done',
   declined: 'visit_request_declined',
 };
+/** The Fresha read-back notice that tells the same thing (one notice per change, N-ACC-7). */
+const SAME_AS_SYNC: Record<string, string> = { approved: 'NTF-03.visit_changed', cancelled: 'NTF-04.visit_cancelled' };
 
-/** Hand-off mode (ST-6): approval tells the customer nothing; "done" (moved in Fresha) carries the approved notice. */
-const HANDOFF_OUTCOME: Record<string, string | null> = { approved: null, done: 'approved' };
+/**
+ * What the customer is told for a staff transition (NG-API-2). Hand-off mode (ST-6): approval tells nothing (nothing
+ * has moved in Fresha yet); only done after approved means it was actually changed there. Done straight from an open
+ * request (settled by phone) is a close, not an approval.
+ */
+function outcomeOf(handoff: boolean, from: string, to: string, type: VisitRequest['type']): string | null {
+  const made = type === 'cancel' ? 'cancelled' : 'approved';
+  if (to === 'declined') return 'declined';
+  if (handoff) return to === 'done' && from === 'approved' ? made : null;
+  return to === 'approved' ? made : null;
+}
 
 type VisitRow = {
   id: string;
@@ -178,16 +193,31 @@ export function registerVisitRoutes(app: FastifyInstance, { now }: { now: () => 
     const [after] = await tx.query<{ id: string; starts_at: Date }>('SELECT id, starts_at FROM visits WHERE customer_id = $1 AND external_ref = $2', [customerId, v.ref]);
     const startsAt = after!.starts_at.getTime();
     if (startsAt <= now()) return;
-    const when = formatWhen(after!.starts_at, await clinicTz(tx));
-    const data = { visitId: after!.id, service: v.serviceName, when };
+    const deposit = v.depositCAD && v.depositCAD > 0 ? v.depositCAD : 0;
+    // NTF-01/03/04 board copy: "Thu 16 Oct at 2:30 pm with Naz", deposit carried over (N-ACC-6, NG-WP-6).
+    const data = {
+      visitId: after!.id,
+      service: v.serviceName,
+      ...visitWhen(after!.starts_at, await clinicTz(tx)),
+      professional: knownAs(v.professional),
+      deposit: deposit ? '1' : '',
+      depositAmount: deposit ? `$${Number.isInteger(deposit) ? deposit : deposit.toFixed(2)}` : '',
+    };
     const queue = (template: string, key: string) =>
       tx.query(
         `INSERT INTO notifications (audience, customer_id, template, data, created_at, dedupe_key) VALUES ('customer', $1, $2, $3, $4, $5) ON CONFLICT (dedupe_key) DO NOTHING`,
         [customerId, template, JSON.stringify(data), t, key],
       );
+    // The customer already heard it from the request being marked done (N-ACC-7).
+    // ponytail: a time window, not a link to the request; a second real move within it would go untold by push.
+    const toldByRequest = async (template: string) =>
+      (await tx.query(`SELECT 1 FROM notifications WHERE customer_id = $1 AND template = $2 AND data->>'visitId' = $3 AND created_at > $4 LIMIT 1`, [customerId, template, after!.id, iso(now() - ONE_NOTICE_MS)])).length > 0;
     if (!before && (v.status === 'confirmed' || v.status === 'pending')) await queue('NTF-01.booking_confirmed', `confirmed:${after!.id}`);
-    else if (before && v.status === 'cancelled' && before.status !== 'cancelled') await queue('NTF-04.visit_cancelled', `cancelled:${after!.id}`);
-    else if (before && before.starts_at.getTime() !== startsAt && v.status !== 'cancelled') await queue('NTF-03.visit_changed', `changed:${after!.id}:${after!.starts_at.toISOString()}`);
+    else if (before && v.status === 'cancelled' && before.status !== 'cancelled') {
+      if (!(await toldByRequest('visit_request_cancel_done'))) await queue('NTF-04.visit_cancelled', `cancelled:${after!.id}`);
+    } else if (before && before.starts_at.getTime() !== startsAt && v.status !== 'cancelled') {
+      if (!(await toldByRequest('NTF-03.visit_request_approved'))) await queue('NTF-03.visit_changed', `changed:${after!.id}:${after!.starts_at.toISOString()}`);
+    }
   }
 
   async function visitsFor(customerId: string): Promise<Visit[]> {
@@ -333,7 +363,11 @@ export function registerVisitRoutes(app: FastifyInstance, { now }: { now: () => 
       const [c] = await tx.query<{ first_name: string | null; last_name: string | null }>('SELECT first_name, last_name FROM customers WHERE id = $1', [ctx.customerId]);
       const who = [c?.first_name, c?.last_name ? `${c.last_name[0]}.` : null].filter(Boolean).join(' ');
       const what = body.type === 'cancel' ? 'cancel' : 'move';
-      await notify(tx, { audience: 'staff', permission: 'requests.manage', template: 'NTF-11.request_needs_you', data: { requestId: row!.id, reference, who, what, when: formatWhen(visit.starts_at, await clinicTz(tx)) }, now: t });
+      // NTF-11 "Inside 48 hours." when the visit is within the free-change window (late change or cancel).
+      const [s] = await tx.query<{ settings: { freeChangeHours?: number } }>('SELECT settings FROM app_settings WHERE id = 1');
+      const hours = s?.settings.freeChangeHours ?? 0;
+      const late = hours > 0 && visit.starts_at.getTime() - t < hours * 3600_000 ? String(hours) : '';
+      await notify(tx, { audience: 'staff', permission: 'requests.manage', template: 'NTF-11.request_needs_you', data: { requestId: row!.id, reference, who, what, when: formatWhen(visit.starts_at, await clinicTz(tx)), late }, now: t });
       await notify(tx, { audience: 'customer', customerId: ctx.customerId, template: 'visit_request_submitted', data: { requestId: row!.id, reference, visitId: visit.id }, now: t });
       return toRequest(row!);
     });
@@ -360,6 +394,10 @@ export function registerVisitRoutes(app: FastifyInstance, { now }: { now: () => 
     const ctx = await staff(request.headers.authorization);
     const { id } = z.object({ id: z.uuid() }).parse(request.params);
     const body = visitRequestTransitionSchema.parse(request.body);
+    // Marking an approved request done means it was changed in Fresha: read Fresha first, so a sync that already
+    // shows the new time (and tells the customer) isn't followed by a second notice (N-ACC-7).
+    const [pending] = await db.query<RequestRow>('SELECT * FROM visit_requests WHERE id = $1', [id]);
+    if (pending?.status === 'approved' && body.to === 'done' && pending.customer_id !== ctx.customerId) await sync(pending.customer_id, { force: true });
     const t = now();
     return db.transaction(async (tx) => {
       const [r] = await tx.query<RequestRow>('SELECT * FROM visit_requests WHERE id = $1 FOR UPDATE', [id]);
@@ -380,14 +418,20 @@ export function registerVisitRoutes(app: FastifyInstance, { now }: { now: () => 
       // there and then mark the request done: that is when the customer hears it, never before.
       const [s] = await tx.query<{ settings: { bookingMode: BookingMode } }>('SELECT settings FROM app_settings WHERE id = 1');
       const handoff = !s || effectiveBookingMode(s.settings.bookingMode, integrations) === 'handoff';
-      const outcome = handoff && body.to in HANDOFF_OUTCOME ? HANDOFF_OUTCOME[body.to] : body.to;
+      const outcome = outcomeOf(handoff, r.status, body.to, r.type);
       const template = outcome && CUSTOMER_TEMPLATE[outcome];
-      if (template) {
+      const same = outcome && SAME_AS_SYNC[outcome];
+      const synced = same
+        ? (await tx.query(`SELECT 1 FROM notifications WHERE customer_id = $1 AND template = $2 AND data->>'visitId' = $3 AND created_at >= $4 LIMIT 1`, [r.customer_id, same, r.visit_id, r.created_at.toISOString()])).length > 0
+        : false;
+      if (template && !synced) {
+        const [v] = await tx.query<{ deposit_cad: string | null }>('SELECT deposit_cad FROM visits WHERE id = $1', [r.visit_id]);
         await notify(tx, {
           audience: 'customer',
           customerId: r.customer_id,
           template,
-          data: { requestId: id, reference: r.reference, visitId: r.visit_id, ...(body.to === 'declined' ? { reason: body.reason } : {}) },
+          // The new time isn't named: nothing here proves which time Fresha now has ("Open your visit to see the new time").
+          data: { requestId: id, reference: r.reference, visitId: r.visit_id, deposit: Number(v?.deposit_cad ?? 0) > 0 ? '1' : '', ...(body.to === 'declined' ? { reason: body.reason } : {}) },
           now: t,
         });
       }

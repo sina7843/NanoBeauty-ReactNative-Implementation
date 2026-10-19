@@ -1,7 +1,9 @@
 import {
   clinicUpdateSchema,
   giftSettingsUpdateSchema,
+  homeLayoutPublishSchema,
   homeLayoutUpdateSchema,
+  inboxQuerySchema,
   inboxStatusSchema,
   maskPhone,
   normalizePhone,
@@ -91,7 +93,8 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
     // D33: there's no Fresha booking API, so in-app booking can't be switched on (NANO-09 owns the gate).
     if (body.settings.bookingMode === 'inapp' && !integrations.booking.selected()) throw new HttpError(409, 'conflict', 'In-app booking needs a booking connection that doesn’t exist yet. It stays on hand-off to Fresha.');
     // D-QA-04: card payments are always on.
-    if (!body.settings.paymentMethods.card) throw new HttpError(400, 'validation_failed', 'Card payments are always on.');
+    // D-N12-C1: a business refusal is 409 with the server's sentence; 400 is for malformed input only (NG-API-9).
+    if (!body.settings.paymentMethods.card) throw new HttpError(409, 'conflict', 'Card payments are always on.');
     if (body.settings.slotHoldWarningMinutes >= body.settings.slotHoldMinutes) throw new HttpError(400, 'validation_failed', 'The hold warning must come before the hold ends.');
     return db.transaction(async (tx) => {
       const before = await lockSettings(tx, body.version);
@@ -123,8 +126,10 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
 
   // ---------- Home layout (STF-34): at most two offers, staff-ordered; rating line on/off ----------
 
+  type HomeDraft = { offers: string[]; ratingLine: boolean };
   async function homeLayout(tx: Queryable): Promise<HomeLayoutView> {
-    const [s] = await tx.query<SettingsRow>('SELECT version, settings FROM app_settings WHERE id = 1');
+    const [s] = await tx.query<SettingsRow & { home_layout_draft: HomeDraft | null }>('SELECT version, settings, home_layout_draft FROM app_settings WHERE id = 1');
+    const [waiting] = await tx.query<{ id: string }>(`SELECT id FROM approvals WHERE item_type = 'home_layout' AND status = 'waiting'`);
     const rows = await tx.query<{ id: string; title: string; starts_at: Date; ends_at: Date; paused: boolean; home_rank: number | null }>(
       `SELECT id, title, starts_at, ends_at, paused, home_rank FROM campaigns WHERE published AND archived_at IS NULL AND ends_at > $1 ORDER BY starts_at`,
       [iso(now())],
@@ -137,18 +142,80 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
         .sort((a, b) => a.home_rank! - b.home_rank!)
         .map((r) => r.id),
       ratingLine: s!.settings.ratingLine.on,
+      draft: s!.home_layout_draft ? { offers: s!.home_layout_draft.offers, ratingLine: s!.home_layout_draft.ratingLine } : null,
+      waitingApprovalId: waiting?.id ?? null,
       candidates: rows.map((r) => ({ id: r.id, title: r.title, phase: r.paused ? 'paused' : r.starts_at.getTime() > t ? 'scheduled' : 'live', endsAt: r.ends_at.toISOString() })),
     };
   }
   app.get('/v1/staff/home-layout', pre('selling.draft'), async () => homeLayout(db));
-  app.put('/v1/staff/home-layout', pre('selling.publish'), async (request) => {
+  /**
+   * STF-34 "Save draft" (NG-ST-16): saving never goes live. Owners publish the draft (STF-09 confirm), Editors submit
+   * it for approval. The settings version is checked, not bumped, so customers' apps don't refetch Home for a draft.
+   * ponytail: one shared draft, last save wins; a per-draft version if two people edit Home at once.
+   */
+  app.put('/v1/staff/home-layout', pre('selling.draft'), async (request) => {
     const body = homeLayoutUpdateSchema.parse(request.body);
     if (new Set(body.offers).size !== body.offers.length) throw new HttpError(400, 'validation_failed', 'Choose two different offers.');
     return db.transaction(async (tx) => {
-      const before = await lockSettings(tx, body.version);
+      await lockSettings(tx, body.version);
       const current = await homeLayout(tx);
+      if (current.waitingApprovalId) throw new HttpError(409, 'conflict', 'The Home layout is waiting for approval. Decide it in Approvals first.');
       const allowed = new Set(current.candidates.map((c) => c.id));
       if (body.offers.some((id) => !allowed.has(id))) throw new HttpError(409, 'conflict', 'Only published offers that haven’t ended can go on Home.');
+      await tx.query('UPDATE app_settings SET home_layout_draft = $1 WHERE id = 1', [JSON.stringify({ offers: body.offers, ratingLine: body.ratingLine })]);
+      await audit(tx, request, 'home', 'draft', null, [body.offers.join(', ') || 'no offers', body.ratingLine ? 'rating line on' : 'rating line off'].join(' · '), 'home layout draft');
+      return homeLayout(tx);
+    });
+  });
+  app.post('/v1/staff/home-layout/publish', pre('selling.publish'), async (request) => {
+    const { version } = homeLayoutPublishSchema.parse(request.body);
+    return db.transaction(async (tx) => {
+      await lockSettings(tx, version);
+      const updated = await publishHome(tx, request);
+      // An Owner publishing settles an Editor's waiting submission too.
+      await tx.query(`UPDATE approvals SET status = 'approved', decided_by = $1, decided_at = $2 WHERE item_type = 'home_layout' AND status = 'waiting'`, [auth(request).customerId, iso(now())]);
+      return { ...(await homeLayout(tx)), version: updated };
+    });
+  });
+  app.post('/v1/staff/home-layout/submit', pre('selling.draft'), async (request) => {
+    const { version } = homeLayoutPublishSchema.parse(request.body);
+    return db.transaction(async (tx) => {
+      await lockSettings(tx, version);
+      const current = await homeLayout(tx);
+      if (!current.draft) throw new HttpError(409, 'conflict', 'Save a draft first: there is nothing to submit.');
+      await tx.query(
+        `INSERT INTO approvals (item_type, item_id, item_name, submitted_by, fields, summary, status, created_at) VALUES ('home_layout', 'home', 'Home layout', $1, '{}', 'Home offers and rating line', 'waiting', $2)
+         ON CONFLICT (item_type, item_id) WHERE status = 'waiting' DO NOTHING`,
+        [auth(request).customerId, iso(now())],
+      );
+      await audit(tx, request, 'home', 'state', 'draft', 'review', 'home layout submitted');
+      const [a] = await tx.query<{ id: string }>(`SELECT id FROM approvals WHERE item_type = 'home_layout' AND status = 'waiting'`);
+      const [who] = await tx.query<{ first_name: string | null }>('SELECT first_name FROM customers WHERE id = $1', [auth(request).customerId]);
+      await notify(tx, { audience: 'staff', permission: 'selling.publish', template: 'NTF-12.approval_needed', data: { item: 'Home', who: who?.first_name ?? '', change: 'a layout change', approvalId: a!.id }, now: now() });
+      return homeLayout(tx);
+    });
+  });
+  app.approvalHandlers.set('home_layout', {
+    publish: async (tx, request) => {
+      await tx.query('SELECT version FROM app_settings WHERE id = 1 FOR UPDATE');
+      await publishHome(tx, request);
+    },
+    reject: async (tx, request, _id, reason) => {
+      await audit(tx, request, 'home', 'state', 'review', 'draft', `sent back: ${reason}`);
+    },
+    name: async () => 'Home layout',
+  });
+
+  /** Makes the saved draft what customers see on Home, then clears it. Returns the new settings version. */
+  async function publishHome(tx: Queryable, request: FastifyRequest): Promise<number> {
+    const [row] = await tx.query<SettingsRow & { home_layout_draft: HomeDraft | null }>('SELECT version, settings, features, clinic, home_layout_draft FROM app_settings WHERE id = 1');
+    const before: SettingsRow = row!;
+    const body = row!.home_layout_draft;
+    if (!body) throw new HttpError(409, 'conflict', 'Save a draft first: there is nothing to publish.');
+    {
+      const current = await homeLayout(tx);
+      const allowed = new Set(current.candidates.map((c) => c.id));
+      if (body.offers.some((id) => !allowed.has(id))) throw new HttpError(409, 'conflict', 'An offer in this draft has ended or was unpublished. Choose again.');
       await tx.query('UPDATE campaigns SET home_rank = NULL WHERE home_rank IS NOT NULL');
       for (const [i, id] of body.offers.entries()) await tx.query('UPDATE campaigns SET home_rank = $2 WHERE id = $1', [id, i + 1]);
       if (JSON.stringify(current.offers) !== JSON.stringify(body.offers)) await audit(tx, request, 'home', 'offers', current.offers.join(', ') || null, body.offers.join(', ') || null, 'home layout');
@@ -158,9 +225,11 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
       if (version === before.version && JSON.stringify(current.offers) !== JSON.stringify(body.offers)) {
         [{ version }] = (await tx.query<{ version: number }>('UPDATE app_settings SET version = version + 1, updated_at = $1 WHERE id = 1 RETURNING version', [iso(now())])) as [{ version: number }];
       }
-      return { ...(await homeLayout(tx)), version };
-    });
-  });
+      await tx.query('UPDATE app_settings SET home_layout_draft = NULL WHERE id = 1');
+      await audit(tx, request, 'home', 'state', 'draft', 'live', 'published Home layout');
+      return version;
+    }
+  }
 
   // ---------- Today and requests (STF-23/24) ----------
 
@@ -175,9 +244,10 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
     const t = now();
     const day = (d: Date | number) => new Date(d).toLocaleDateString('en-CA', { timeZone: tz });
     // Visits the app knows about (in-app bookings or Fresha read-back). Without a read-back, Fresha is the diary.
+    // Only today's (clinic day) visits that are still on: cancelled and no-show ones aren't appointments (NG-ST-9).
     const visits = await db.query<{ id: string; starts_at: Date; service_name: string; professional_name: string | null; status: string; first_name: string | null; last_name: string | null }>(
       `SELECT v.id, v.starts_at, v.service_name, v.professional_name, v.status, c.first_name, c.last_name FROM visits v JOIN customers c ON c.id = v.customer_id
-        WHERE v.starts_at BETWEEN $1 AND $2 ORDER BY v.starts_at`,
+        WHERE v.starts_at BETWEEN $1 AND $2 AND v.status NOT IN ('cancelled', 'noshow') ORDER BY v.starts_at`,
       [iso(t - DAY), iso(t + 2 * DAY)],
     );
     const requests = await db.query<{ id: string; reference: string; type: 'change' | 'cancel'; status: string; message: string; created_at: Date; starts_at: Date; first_name: string | null; last_name: string | null }>(
@@ -333,6 +403,7 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
 
   // ---------- Support inbox (STF-29/30) ----------
 
+  const INBOX_PAGE = 50;
   type QuestionRow = { id: string; reference: string; customer_id: string; topic: string; channel: 'text' | 'email' | 'app'; message: string; status: 'new' | 'in_progress' | 'waiting' | 'done'; created_at: Date; first_name: string | null; last_name: string | null };
   const QUESTION_SQL = `SELECT q.*, c.first_name, c.last_name FROM support_questions q JOIN customers c ON c.id = q.customer_id`;
   const toRow = (q: QuestionRow) => ({
@@ -360,10 +431,19 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
     };
   }
 
+  // STF-29: filtered by the server and paged newest first, so an old open question is never cut off (NG-ST-11).
   app.get('/v1/staff/inbox', pre('inbox.manage'), async (request) => {
-    const { status } = z.object({ status: z.enum(['open', 'done', 'all']).default('open') }).parse(request.query);
-    const where = status === 'open' ? `WHERE q.status <> 'done'` : status === 'done' ? `WHERE q.status = 'done'` : '';
-    return (await db.query<QuestionRow>(`${QUESTION_SQL} ${where} ORDER BY q.created_at DESC LIMIT 100`)).map(toRow);
+    const { status, before } = inboxQuerySchema.parse(request.query);
+    const where = status === 'open' ? `q.status <> 'done'` : status === 'all' ? 'true' : 'q.status = $1';
+    const args: unknown[] = [status];
+    const [cursorAt, cursorId] = before ? before.split('|') : [];
+    const page = cursorAt && cursorId ? `AND (q.created_at, q.id) < ($2::timestamptz, $3::uuid)` : '';
+    if (page) args.push(cursorAt, cursorId);
+    const rows = await db.query<QuestionRow>(`${QUESTION_SQL} WHERE ($1::text IS NOT NULL) AND ${where} ${page} ORDER BY q.created_at DESC, q.id DESC LIMIT ${INBOX_PAGE + 1}`, args);
+    const [{ n }] = (await db.query<{ n: string }>(`SELECT count(*)::text AS n FROM support_questions q WHERE ($1::text IS NOT NULL) AND ${where}`, [status])) as [{ n: string }];
+    const items = rows.slice(0, INBOX_PAGE);
+    const last = items[items.length - 1];
+    return { items: items.map(toRow), next: rows.length > INBOX_PAGE && last ? `${last.created_at.toISOString()}|${last.id}` : null, total: Number(n) };
   });
   app.get('/v1/staff/inbox/:id', pre('inbox.manage'), async (request) => thread(z.object({ id: z.uuid() }).parse(request.params).id));
 
@@ -411,7 +491,8 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
       await tx.query('UPDATE support_replies SET delivery = $2 WHERE id = $1', [claimed.id, delivery]);
       if (delivery === 'sent') {
         // Every reply also lands in the customer's in-app inbox (NTF-10).
-        await notify(tx, { audience: 'customer', customerId: q.customer_id, template: 'NTF-10.support_reply', data: { reference: q.reference, message: body.message }, now: now() });
+        // The topic goes on the lock screen, never the reply itself (NG-WP-4).
+        await notify(tx, { audience: 'customer', customerId: q.customer_id, template: 'NTF-10.support_reply', data: { reference: q.reference, message: body.message, topic: q.topic }, now: now() });
         if (q.status !== 'done') await tx.query(`UPDATE support_questions SET status = 'waiting' WHERE id = $1`, [id]);
       }
       await audit(tx, request, `support:${id}`, 'reply', null, delivery, body.channel);
@@ -437,9 +518,11 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
     const body = pushCreateSchema.parse(request.body);
     const t = now();
     const sendAt = body.sendAt ? Date.parse(body.sendAt) : t;
-    // ST-4: a scheduled message with no time, or a time already gone, is a typo, never "send now".
-    if (body.scheduled && (!body.sendAt || sendAt <= t)) throw new HttpError(400, 'validation_failed', 'Choose a send time in the future.');
-    if (sendAt < t - 60_000 || sendAt > t + 90 * DAY) throw new HttpError(400, 'validation_failed', 'Choose a send time within the next 90 days.');
+    // ST-4: a scheduled message with no time is malformed (400); a time already gone or too far ahead is a business
+    // refusal (409, D-N12-C1, NG-API-9). Neither ever becomes "send now".
+    if (body.scheduled && !body.sendAt) throw new HttpError(400, 'validation_failed', 'Choose a send time in the future.');
+    if (body.scheduled && sendAt <= t) throw new HttpError(409, 'conflict', 'Choose a send time in the future.');
+    if (sendAt < t - 60_000 || sendAt > t + 90 * DAY) throw new HttpError(409, 'conflict', 'Choose a send time within the next 90 days.');
     return db.transaction(async (tx) => {
       const [dup] = await tx.query<PushRow>('SELECT * FROM push_messages WHERE idempotency_key = $1', [body.idempotencyKey]);
       if (dup) return toPush(dup);

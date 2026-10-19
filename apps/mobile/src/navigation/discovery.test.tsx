@@ -149,6 +149,18 @@ describe('guest discovery on the real screens (NANO-03)', () => {
     await waitFor(() => expect(router.getPathname()).toBe('/book/how-it-works'));
   });
 
+  it('NG-FE-9: TRT-05 price=promo shows the offer price, the struck regular price and when the offer ends', async () => {
+    catalog.services.push({ ...catalog.services[0]!, id: 'svc_promo', name: 'Laser promo', price: { kind: 'promo', amount: 320, was: 400, endsAt: '2026-11-01T06:59:00.000Z' } });
+    try {
+      renderRouter(APP_DIR, { initialUrl: '/treatments/svc_promo' });
+      expect(await screen.findByLabelText(/^\$320(\.00)?, was \$400(\.00)?\. Offer ends 31 Oct$/)).toBeTruthy();
+      expect(screen.getByText(/\$400/)).toBeTruthy();
+      expect(screen.getByText('Offer ends 31 Oct')).toBeTruthy();
+    } finally {
+      catalog.services.pop();
+    }
+  });
+
   it('consultation-only and unavailable treatments read correctly', async () => {
     renderRouter(APP_DIR, { initialUrl: '/treatments/svc_aw' });
     expect(await screen.findByRole('button', { name: 'Book a consultation · $20.00' })).toBeTruthy();

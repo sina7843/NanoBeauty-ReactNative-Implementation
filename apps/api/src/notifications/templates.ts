@@ -2,13 +2,46 @@ import type { Channel, InboxItem, NtfId } from '@nano/contracts';
 
 // NANO-09 notification templates (spec 3). One registry: inbox wording, push/text/email copy and channels.
 
+/** Text and email links open the app (or the web fallback) at the same path the push opens. */
+export const APP_LINK_BASE = 'https://app.nanobeautystar.com';
+
+function parts(date: Date, timeZone: string) {
+  return Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).formatToParts(date).map((x) => [x.type, x.value]),
+  ) as Record<string, string>;
+}
+
 /** House date style "Thu 16 Oct, 2:30 pm" in the clinic's time zone (same as the app). */
 export function formatWhen(date: Date, timeZone: string): string {
-  const p = Object.fromEntries(
-    new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).formatToParts(date).map((x) => [x.type, x.value]),
-  );
+  const p = parts(date, timeZone);
   return `${p.weekday} ${p.day} ${p.month}, ${p.hour}:${p.minute} ${String(p.dayPeriod).toLowerCase()}`;
 }
+
+/** The pieces the NTF boards use: "Thu 16 Oct, 2:30 pm" (text), "Thu 16 Oct at 2:30 pm" (push), "Thu 16 Oct", "2:30 pm". */
+export function visitWhen(date: Date, timeZone: string) {
+  const p = parts(date, timeZone);
+  const day = `${p.weekday} ${p.day} ${p.month}`;
+  const time = `${p.hour}:${p.minute} ${String(p.dayPeriod).toLowerCase()}`;
+  return { when: `${day}, ${time}`, whenAt: `${day} at ${time}`, day, time };
+}
+
+const ymd = (ms: number, timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+/** "today" / "tomorrow" / "on Thu 16 Oct", in the clinic's calendar (NTF-02). */
+export function relativeDay(at: number, now: number, timeZone: string): string {
+  const days = Math.round((Date.parse(ymd(at, timeZone)) - Date.parse(ymd(now, timeZone))) / 86_400_000);
+  return days === 0 ? 'today' : days === 1 ? 'tomorrow' : `on ${visitWhen(new Date(at), timeZone).day}`;
+}
+
+/** "Nazanin (Naz)" → "Naz": the boards use the name clients know (NTF-01 "with Naz"). */
+export const knownAs = (name: string | null | undefined) => (name ? (/\(([^)]+)\)\s*$/.exec(name)?.[1] ?? name).trim() : '');
+
+const cap = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
+const lcFirst = (s: string) => (s ? s[0]!.toLowerCase() + s.slice(1) : s);
+const linkTo = (href: string | null) => `${APP_LINK_BASE}${href ?? ''}`;
+const deposit = (d: Record<string, string>) => (d.deposit ? ' Your deposit carries over.' : '');
+
+/** Visit moved (NTF-03): the same sentence whether the clinic moved it or approved the customer's request. */
+const moved = (d: Record<string, string>) => `Your visit moved to ${d.whenAt || d.when}.${deposit(d)}`;
 
 /** Inbox wording per customer notification template (ACC-04/05). Unknown templates are not shown. */
 export const INBOX: Record<string, (d: Record<string, string>) => Omit<InboxItem, 'id' | 'createdAt' | 'read'>> = {
@@ -18,11 +51,18 @@ export const INBOX: Record<string, (d: Record<string, string>) => Omit<InboxItem
     href: d.visitId ? `/visits/${d.visitId}` : null,
     hrefLabel: d.visitId ? 'See your visit' : null,
   }),
+  // NG-API-2: sent only once a change was actually made; the new time is named only when the server knows it.
   'NTF-03.visit_request_approved': (d) => ({
-    title: 'Your change was approved',
-    body: `Reference ${d.reference}. Open your visit to see the latest details.`,
+    title: d.when ? 'Your visit moved' : 'Your change was made',
+    body: d.when ? moved(d) : 'Open your visit to see the new time.',
     href: d.visitId ? `/visits/${d.visitId}` : null,
     hrefLabel: d.visitId ? 'See your visit' : null,
+  }),
+  visit_request_cancel_done: (d) => ({
+    title: 'Your visit was cancelled',
+    body: `Reference ${d.reference}. The clinic cancelled it as you asked.`,
+    href: d.visitId ? `/visits/${d.visitId}/cancelled` : null,
+    hrefLabel: d.visitId ? 'See what happens next' : null,
   }),
   visit_request_declined: (d) => ({
     title: 'The clinic couldn’t make that change',
@@ -38,7 +78,7 @@ export const INBOX: Record<string, (d: Record<string, string>) => Omit<InboxItem
   }),
   payment_receipt: (d) => ({
     title: 'Payment received',
-    body: `Receipt: ${d.amount ? `${d.amount} ` : ''}${d.item ? `for ${d.item}. ` : ''}Reference ${d.reference}.`,
+    body: `Receipt: ${[d.amount, d.item].filter(Boolean).join(' ')}${d.amount || d.item ? '. ' : ''}Reference ${d.reference}.`,
     href: d.orderId ? `/pay/receipt/${d.orderId}` : null,
     hrefLabel: d.orderId ? 'View receipt' : null,
   }),
@@ -46,7 +86,7 @@ export const INBOX: Record<string, (d: Record<string, string>) => Omit<InboxItem
     title: d.status === 'succeeded' ? 'Refund on its way' : 'Refund didn’t go through',
     body:
       d.status === 'succeeded'
-        ? `Your ${d.amount ?? ''} refund is on its way. It can take 5 to 10 business days to show.`.replace('Your  refund', 'Your refund')
+        ? `Your ${d.amount ? `${d.amount} ` : ''}refund is on its way. It can take 5 to 10 business days to show.`
         : `Reference ${d.reference}. The clinic will contact you; nothing has been lost.`,
     href: '/wallet/history',
     hrefLabel: 'See history',
@@ -69,30 +109,45 @@ export const INBOX: Record<string, (d: Record<string, string>) => Omit<InboxItem
     href: d.instrumentId ? `/wallet/gift-cards/${d.instrumentId}` : null,
     hrefLabel: 'See the gift',
   }),
-  'NTF-09.package_session_used': (d) => ({
-    title: 'Session used',
-    body: `${d.label}: ${d.sessions || 1} session${(d.sessions || '1') === '1' ? '' : 's'} used today.${d.left ? ` ${d.left} of ${d.total} left${d.until ? `, valid until ${d.until}` : ''}.` : ''}`,
-    href: d.instrumentId ? `/wallet/packages/${d.instrumentId}` : null,
-    hrefLabel: 'See your package',
-  }),
+  // NTF-09 "1 SQT session used today. 1 of 4 left, valid until Mar 2027." (the package's short name, before " · ").
+  'NTF-09.package_session_used': (d) => {
+    const n = d.sessions || '1';
+    const name = (d.label ?? '').split(' · ')[0];
+    return {
+      title: 'Session used',
+      body: `${n}${name ? ` ${name}` : ''} session${n === '1' ? '' : 's'} used today.${d.left ? ` ${d.left} of ${d.total} left${d.until ? `, valid until ${d.until}` : ''}.` : ''}`,
+      href: d.instrumentId ? `/wallet/packages/${d.instrumentId}` : null,
+      hrefLabel: 'See your package',
+    };
+  },
   value_used: (d) => ({
     title: 'Balance used at your visit',
     body: `${d.amount ? `${d.amount} used from ` : ''}${d.label}${d.reference ? ` · ${d.reference}` : ''}.`,
     href: '/wallet',
     hrefLabel: 'Open Wallet',
   }),
+  // ACC-05 shows the reply itself; push, text and email only name the topic (NG-WP-4).
   'NTF-10.support_reply': (d) => ({
     title: 'New reply from Nano Beauty',
     body: `Reference ${d.reference}. ${d.message}`,
     href: d.id ? `/account/inbox/${d.id}` : '/account/inbox',
     hrefLabel: 'Read the reply',
   }),
-  gift_voided: () => ({
-    title: 'A gift card was cancelled',
-    body: 'The clinic cancelled this gift card. Contact them if you have questions.',
-    href: '/support/contact',
-    hrefLabel: 'Contact the clinic',
-  }),
+  // The recipient (holder) and, with `name`, the buyer (NG-WP-2): "refunded" only when money is going back.
+  gift_voided: (d) =>
+    d.name
+      ? {
+          title: `Your gift card for ${d.name} was cancelled`,
+          body: d.refunded ? 'The clinic cancelled it and refunded you. Refunds take 5 to 10 business days.' : 'The clinic cancelled it. Contact them if you have questions.',
+          href: d.instrumentId ? `/wallet/gift-cards/${d.instrumentId}` : '/wallet',
+          hrefLabel: 'View gift',
+        }
+      : {
+          title: 'A gift card was cancelled',
+          body: 'The clinic cancelled this gift card. Contact them if you have questions.',
+          href: '/support/contact',
+          hrefLabel: 'Contact the clinic',
+        },
   data_request_received: (d) => ({
     title: 'We’re preparing your data',
     body: `Reference ${d.reference}. We’ll email you when it’s ready, usually within 30 days.`,
@@ -105,38 +160,103 @@ export const INBOX: Record<string, (d: Record<string, string>) => Omit<InboxItem
 Object.assign(INBOX, {
   'NTF-01.booking_confirmed': (d: Record<string, string>) => ({
     title: 'You’re booked',
-    body: `You’re booked: ${d.service}, ${d.when}. See details and prep in the app.`,
+    body: `You’re booked: ${d.service}, ${d.whenAt || d.when}${d.professional ? ` with ${d.professional}` : ''}. See details and prep in the app.`,
     href: d.visitId ? `/visits/${d.visitId}` : null,
     hrefLabel: 'See your visit',
   }),
+  // NTF-02 "Reminder: 12D HIFU tomorrow at 2:30 pm. Free changes end today at 2:30 pm." (older rows: `when` only).
   'NTF-02.reminder': (d: Record<string, string>) => ({
-    title: 'Visit reminder',
-    body: `${d.service}, ${d.when}. Need to change it? Open your visit.`,
+    title: d.rel === 'today' ? 'Your visit is today' : d.rel === 'tomorrow' ? 'Your visit is tomorrow' : 'Visit reminder',
+    body: d.rel
+      ? `Reminder: ${d.service} ${d.rel} at ${d.time}.${d.freeRel ? ` Free changes end ${d.freeRel} at ${d.freeTime}.` : ''}`
+      : `${d.service}, ${d.when}. Need to change it? Open your visit.`,
     href: d.visitId ? `/visits/${d.visitId}` : null,
     hrefLabel: 'See your visit',
   }),
   'NTF-03.visit_changed': (d: Record<string, string>) => ({
     title: 'Your visit moved',
-    body: `Your visit moved to ${d.when}. ${d.service}.`,
+    body: moved(d),
     href: d.visitId ? `/visits/${d.visitId}` : null,
     hrefLabel: 'See your visit',
   }),
+  // NTF-04: the deposit outcome is stated only when the server knows it; the Fresha read-back doesn't say (N-ACC-6).
   'NTF-04.visit_cancelled': (d: Record<string, string>) => ({
     title: 'Visit cancelled',
-    body: `${d.service}, ${d.when}, was cancelled. Any deposit follows the clinic’s policy.`,
+    body: `Your ${d.service} visit is cancelled.${d.depositAmount ? ` Your ${d.depositAmount} deposit follows the clinic’s policy.` : ''}`,
     href: d.visitId ? `/visits/${d.visitId}/cancelled` : null,
     hrefLabel: 'See what happens next',
   }),
 });
 
+type Copy = { title: string; body: string };
+/** What each channel carries (N-ACC-1): push title/body, the text, the email subject/body/button. */
+export type ChannelCopy = { href: string | null; push: Copy; sms: string; email: { subject: string; body: string; cta: string | null } };
+type Overrides = { push?: Partial<Copy>; sms?: string; email?: Partial<ChannelCopy['email']> };
+
+/**
+ * Per-channel wording from the NTF boards (Text message / Email panels). Anything not given here follows the inbox
+ * copy: push = inbox title/body, text = "Nano Beauty: {body} {link}", email = inbox title/body and its link label.
+ */
+const CHANNELS: Record<string, (d: Record<string, string>, link: string) => Overrides> = {
+  'NTF-01.booking_confirmed': (d, link) => ({
+    sms: `Nano Beauty: you’re booked for ${d.service}, ${d.when}${d.professional ? ` with ${d.professional}` : ''}. Details and prep: ${link}`,
+    email: { subject: `You’re booked: ${d.service}${d.day ? ` on ${d.day}` : ''}`, cta: 'View your visit' },
+  }),
+  'NTF-02.reminder': (d, link) =>
+    d.rel
+      ? {
+          push: { title: d.rel === 'today' || d.rel === 'tomorrow' ? `${cap(d.rel)} at ${d.time}` : `${d.day} at ${d.time}` },
+          sms: `Nano Beauty: reminder, ${d.service} ${d.rel} at ${d.time}.${d.freeRel ? ` Free changes until ${d.freeRel} ${d.freeTime}:` : ''} ${link}`,
+        }
+      : {},
+  'NTF-03.visit_changed': (d, link) => ({
+    sms: `Nano Beauty: your visit moved to ${d.when}.${deposit(d)} ${link}`,
+    email: { subject: `Your visit moved${d.day ? ` to ${d.day}` : ''}`, cta: 'View your visit' },
+  }),
+  'NTF-03.visit_request_approved': (d, link) =>
+    d.when
+      ? { sms: `Nano Beauty: your visit moved to ${d.when}.${deposit(d)} ${link}`, email: { subject: `Your visit moved${d.day ? ` to ${d.day}` : ''}`, cta: 'View your visit' } }
+      : { sms: `Nano Beauty: your visit change was made. See the new time: ${link}`, email: { subject: 'Your visit change was made', cta: 'View your visit' } },
+  visit_request_cancel_done: () => ({ email: { subject: 'Your visit is cancelled' } }),
+  'NTF-04.visit_cancelled': () => ({ email: { subject: 'Your visit is cancelled' } }),
+  payment_receipt: (d) => ({ email: { subject: `Receipt ${d.reference}${d.amount ? `: ${d.amount}${d.kind ? ` ${d.kind}` : ''}` : ''}` } }),
+  refund_status: (d) => ({ email: { subject: d.status === 'succeeded' ? `Your ${d.amount ? `${d.amount} ` : ''}refund is on its way` : 'Your refund didn’t go through' } }),
+  gift_scheduled: (d) => ({ email: { subject: `Your gift for ${d.name} is scheduled`, cta: 'View gift' } }),
+  gift_sent: (d) => ({ email: { subject: `Your gift for ${d.name} was sent`, cta: 'View gift' } }),
+  gift_voided: (d) => (d.name ? { email: { subject: `Your gift card for ${d.name} was cancelled` } } : {}),
+  'NTF-10.support_reply': (d, link) => {
+    const about = d.topic ? ` about ${d.topic.toLowerCase()}` : '';
+    const body = `Nano Beauty replied to your question${about}. Tap to read.`;
+    return { push: { body }, sms: `Nano Beauty: we replied to your question${about}. Read it: ${link}`, email: { subject: 'We replied to your question', body } };
+  },
+};
+
+/** NTF-07, sent straight to the recipient when the code is made (never through the outbox). */
+export function giftReceivedCopy(d: { sender: string; amount: string; link: string }) {
+  return {
+    text: `Nano Beauty: ${d.sender} sent you a ${d.amount} gift card. Open it: ${d.link}`,
+    subject: `${d.sender} sent you a Nano Beauty gift card`,
+    body: `${d.sender} sent you a ${d.amount} Nano Beauty gift card. Open it: ${d.link}`,
+    cta: 'Open your gift',
+  };
+}
+
 /** Staff push copy (NTF-11, NTF-12 and the staff alerts). Opens the screen that needs them. */
 export const STAFF_COPY: Record<string, (d: Record<string, string>) => { title: string; body: string; href: string }> = {
+  // NTF-11 "New request: Jenna T. wants to move Thu 11:30. Inside 48 hours."
   'NTF-11.request_needs_you': (d) => ({
     title: 'New request',
-    body: d.what ? `New request: ${d.who || 'A client'} wants to ${d.what}${d.when ? ` ${d.when}` : ''}. Reference ${d.reference ?? ''}`.trim() : `Reference ${d.reference ?? ''}`.trim(),
+    body: d.what
+      ? `New request: ${d.who || 'A client'} wants to ${d.what}${d.when ? ` ${d.when}` : ''}.${d.late ? ` Inside ${d.late} hours.` : ''}`
+      : `Reference ${d.reference ?? ''}`.trim(),
     href: d.requestId ? `/staff/requests/${d.requestId}` : '/staff/today',
   }),
-  'NTF-12.approval_needed': (d) => ({ title: 'Approval needed', body: `${d.who ? `${d.who} submitted` : 'Submitted:'} ${d.item ?? ''}. Review before it goes live.`, href: '/staff/approvals' }),
+  // NTF-12 "Maria submitted a price change for 12D HIFU. Review before it goes live." → STF-09 for that approval.
+  'NTF-12.approval_needed': (d) => ({
+    title: 'Approval needed',
+    body: `${d.who || 'Someone'} submitted ${d.change || 'a change'} for ${d.item ?? ''}. Review before it goes live.`,
+    href: d.approvalId ? `/staff/approvals/${d.approvalId}` : '/staff/approvals',
+  }),
   approval_approved: (d) => ({ title: 'Published', body: d.item ?? '', href: '/staff' }),
   approval_sent_back: (d) => ({ title: 'Sent back to you', body: `${d.item ?? ''}${d.reason ? `: ${d.reason}` : ''}`, href: '/staff' }),
   approval_withdrawn: (d) => ({ title: 'Approval withdrawn', body: d.item ?? '', href: '/staff/approvals' }),
@@ -165,6 +285,7 @@ export const DELIVERY: Record<string, DeliverySpec> = {
   'NTF-02.reminder': { ntf: 'NTF-02', kind: 'reminder', channels: ['push', 'sms'] },
   'NTF-03.visit_changed': { ntf: 'NTF-03', kind: 'transactional', channels: ['push', 'sms', 'email'] },
   'NTF-03.visit_request_approved': { ntf: 'NTF-03', kind: 'transactional', channels: ['push', 'sms', 'email'] },
+  visit_request_cancel_done: { ntf: 'NTF-04', kind: 'transactional', channels: ['push', 'sms', 'email'] },
   visit_request_declined: { ntf: null, kind: 'transactional', channels: ['push', 'sms'] },
   visit_request_call_needed: { ntf: null, kind: 'transactional', channels: ['push', 'sms'] },
   'NTF-04.visit_cancelled': { ntf: 'NTF-04', kind: 'transactional', channels: ['push', 'sms', 'email'] },
@@ -188,15 +309,29 @@ export const DELIVERY: Record<string, DeliverySpec> = {
   voided_gift_refund_failed: { ntf: null, kind: 'staff', channels: ['push'], urgent: true },
 };
 
-/** Text and email links open the app (or the web fallback) at the same path the push opens. */
-export const APP_LINK_BASE = 'https://app.nanobeautystar.com';
-
-/** What one channel carries: title, body and the in-app path to open. */
-export function render(template: string, data: Record<string, string>): { title: string; body: string; href: string | null } | null {
+/** Every channel's copy for one notification, or null for a template nobody is sent. */
+export function renderChannels(template: string, data: Record<string, string>): ChannelCopy | null {
   const staff = STAFF_COPY[template];
-  if (staff) return staff(data);
+  if (staff) {
+    const s = staff(data);
+    return { href: s.href, push: { title: s.title, body: s.body }, sms: `Nano Beauty: ${lcFirst(s.body)} ${linkTo(s.href)}`, email: { subject: s.title, body: s.body, cta: null } };
+  }
   const inbox = INBOX[template];
   if (!inbox) return null;
   const v = inbox(data);
-  return { title: v.title, body: v.body, href: v.href };
+  const link = linkTo(v.href);
+  const o = CHANNELS[template]?.(data, link) ?? {};
+  const push = { title: o.push?.title ?? v.title, body: o.push?.body ?? v.body };
+  return {
+    href: v.href,
+    push,
+    sms: o.sms ?? `Nano Beauty: ${lcFirst(push.body)} ${link}`,
+    email: { subject: o.email?.subject ?? v.title, body: o.email?.body ?? push.body, cta: o.email?.cta ?? v.hrefLabel },
+  };
+}
+
+/** Push copy: title, body and the in-app path to open. */
+export function render(template: string, data: Record<string, string>): { title: string; body: string; href: string | null } | null {
+  const c = renderChannels(template, data);
+  return c ? { ...c.push, href: c.href } : null;
 }

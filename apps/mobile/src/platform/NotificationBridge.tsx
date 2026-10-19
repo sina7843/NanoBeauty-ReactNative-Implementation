@@ -50,9 +50,11 @@ export function NotificationBridge() {
     analytics.setConsent(!!me?.consents.find((c) => c.purpose === 'analytics')?.granted);
   }, [me]);
 
+  // Registering a device is a customer write: it waits until sign-up is finished (NG-API-4).
+  const onboarded = !!me && me.next !== 'consents' && me.next !== 'profile';
   useEffect(() => {
-    if (status === 'signedIn') registerPushDevice(session).catch(() => undefined);
-  }, [status, session]);
+    if (status === 'signedIn' && onboarded) registerPushDevice(session).catch(() => undefined);
+  }, [status, session, onboarded]);
 
   useEffect(() => {
     const queue = (response: Notifications.NotificationResponse | null) => {

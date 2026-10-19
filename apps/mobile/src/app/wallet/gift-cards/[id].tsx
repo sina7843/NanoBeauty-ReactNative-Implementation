@@ -70,8 +70,9 @@ function Sent({ instrument: i, zone }: { instrument: Instrument; zone: string })
   const [failed, setFailed] = useState(false);
   const claimed = !!g.claimedAt;
   const ended = i.status === 'voided' || g.delivery === 'cancelled';
-  // WP-8: the face shows the value bought — the receipt total, or the unclaimed balance until the receipt loads.
-  const amountCents = receipt?.totalCents ?? i.balanceCents;
+  // WP-8 / NG-WP-12: the face shows the value bought (receipt total or the server's gift value), never the
+  // recipient's balance.
+  const amountCents = receipt?.totalCents ?? g.amountCents ?? null;
 
   async function call(path: string, body: object, done?: string) {
     setBusy(true);

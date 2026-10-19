@@ -140,6 +140,20 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
             <Button size="lg" icon="arrow-clockwise" fullWidth loading={status.isFetching} onPress={() => status.refetch()}>
               {t('pay.checkAgain')}
             </Button>
+            {/* NG-WP-3: a Klarna/Affirm page or bank check left open: the person can still pick another way to pay
+                (a new attempt first settles or cancels this one on the server, so nothing is charged twice). */}
+            {a?.status === 'requires_action' ? (
+              <Button
+                variant="secondary"
+                fullWidth
+                onPress={() => {
+                  clearPendingPayment();
+                  chooseMethod();
+                }}
+              >
+                {t('pay.provider.other')}
+              </Button>
+            ) : null}
             {help}
           </>
         }

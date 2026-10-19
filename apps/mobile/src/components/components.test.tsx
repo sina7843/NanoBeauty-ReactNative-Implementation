@@ -9,6 +9,7 @@ import { Chip, Switch, TextField } from './Field';
 import { ConfirmDialog, Dialog } from './Overlay';
 import { PermissionNotice, StaffBar } from './Staff';
 import { AsyncStatus, PriceTag } from './Status';
+import { GiftCard } from './Wallet';
 
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
 const renderThemed = (ui: ReactElement, scheme: 'light' | 'dark' = 'light') =>
@@ -17,6 +18,14 @@ const renderThemed = (ui: ReactElement, scheme: 'light' | 'dark' = 'light') =>
       <ThemeProvider scheme={scheme}>{ui}</ThemeProvider>
     </SafeAreaProvider>,
   );
+
+describe('GiftCard (NG-WP-2)', () => {
+  it('a voided gift without a refund reads "Cancelled", not "Refunded"', () => {
+    renderThemed(<GiftCard amount={100} recipient="Sara" status="cancelled" />);
+    expect(screen.getByText('Cancelled')).toBeTruthy();
+    expect(screen.queryByText('Refunded')).toBeNull();
+  });
+});
 
 describe('Button', () => {
   it('is inert and busy while loading, announcing the progressive label', () => {

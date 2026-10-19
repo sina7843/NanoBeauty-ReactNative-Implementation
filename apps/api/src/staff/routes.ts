@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import {
+  ROLES,
   approvalDecisionSchema,
   categoryCreateSchema,
   categoryRenameSchema,
@@ -356,7 +357,10 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
     await tx.query('UPDATE services SET in_review = true, version = version + 1, updated_at = $2 WHERE id = $1', [row.id, iso(now())]);
     await audit(tx, request, `service:${row.id}`, 'state', stateOf(row), 'review', why);
     const [who] = await tx.query<{ first_name: string | null }>('SELECT first_name FROM customers WHERE id = $1', [submittedBy]);
-    await notify(tx, { audience: 'staff', permission: 'content.publish', template: 'NTF-12.approval_needed', data: { item: d.name, who: who?.first_name ?? '' }, now: now() });
+    // NTF-12 "Maria submitted a price change for 12D HIFU" → that approval (STF-09).
+    const [a] = await tx.query<{ id: string }>(`SELECT id FROM approvals WHERE item_type = 'service' AND item_id = $1 AND status = 'waiting'`, [row.id]);
+    const change = fields.includes('price') && live ? 'a price change' : live ? 'changes' : 'a new service';
+    await notify(tx, { audience: 'staff', permission: 'content.publish', template: 'NTF-12.approval_needed', data: { item: d.name, who: who?.first_name ?? '', change, approvalId: a?.id ?? '' }, now: now() });
   }
 
   // Editor: Submit → the Owner reviews (D35). Customers keep the live version meanwhile.
@@ -533,8 +537,9 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
   // ---------- Approvals (STF-08/09) ----------
 
   /** Who may decide an approval: the publish permission of its item type (services: content.publish). */
-  const publishPerm = (type: string): Permission => (type === 'service' ? 'content.publish' : ENTITY_PERMS[type as EntityType].publish);
-  const publishable = (request: FastifyRequest) => ['service', ...ENTITY_TYPES].filter((t) => auth(request).permissions.includes(publishPerm(t)));
+  const publishPerm = (type: string): Permission => (type === 'service' ? 'content.publish' : type === 'home_layout' ? 'selling.publish' : ENTITY_PERMS[type as EntityType].publish);
+  const draftPerm = (type: string): Permission => (type === 'service' ? 'content.draft' : type === 'home_layout' ? 'selling.draft' : ENTITY_PERMS[type as EntityType].draft);
+  const publishable = (request: FastifyRequest) => ['service', 'home_layout', ...ENTITY_TYPES].filter((t) => auth(request).permissions.includes(publishPerm(t)));
   const approverGate = {
     onRequest: async (request: FastifyRequest) => {
       await can()(request);
@@ -620,7 +625,7 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
       ]);
       await notify(tx, {
         audience: 'staff',
-        permission: a.item_type === 'service' ? 'content.draft' : ENTITY_PERMS[a.item_type as EntityType].draft,
+        permission: draftPerm(a.item_type),
         template: body.decision === 'approve' ? 'approval_approved' : 'approval_sent_back',
         data: { item: itemName, ...(body.reason ? { reason: body.reason } : {}), submitter: a.submitted_by },
         now: now(),
@@ -680,20 +685,40 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
       `SELECT c.id, NULLIF(TRIM(CONCAT(c.first_name, ' ', c.last_name)), '') AS name, c.phone_e164, array_agg(r.role ORDER BY r.role) AS roles, MIN(c.created_at) AS since
          FROM staff_roles r JOIN customers c ON c.id = r.customer_id WHERE c.deleted_at IS NULL GROUP BY c.id`,
     );
-    const invited = await db.query<{ id: string; phone_e164: string; roles: string[]; created_at: Date }>(
-      `SELECT id, phone_e164, roles, created_at FROM staff_invites WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > $1`,
+    const invited = await db.query<{ id: string; phone_e164: string; roles: string[]; created_at: Date; expires_at: Date }>(
+      `SELECT id, phone_e164, roles, created_at, expires_at FROM staff_invites WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > $1`,
       [iso(now())],
     );
-    const removed = await db.query<{ id: string; name: string | null; phone_e164: string; at: Date }>(
-      `SELECT DISTINCT ON (c.id) c.id, NULLIF(TRIM(CONCAT(c.first_name, ' ', c.last_name)), '') AS name, c.phone_e164, e.at FROM audit_entries e
-         JOIN customers c ON e.item = 'staff:' || c.id::text
+    const removed = await db.query<{ id: string; name: string | null; phone_e164: string; at: Date; by: string | null; old_value: string | null }>(
+      `SELECT DISTINCT ON (c.id) c.id, NULLIF(TRIM(CONCAT(c.first_name, ' ', c.last_name)), '') AS name, c.phone_e164, e.at, a.first_name AS by, e.old_value FROM audit_entries e
+         JOIN customers c ON e.item = 'staff:' || c.id::text LEFT JOIN customers a ON a.id = e.actor_id
         WHERE e.field = 'access' AND e.new_value = 'removed' AND NOT EXISTS (SELECT 1 FROM staff_roles r WHERE r.customer_id = c.id) AND c.deleted_at IS NULL
         ORDER BY c.id, e.at DESC`,
     );
+    const roleList = (v: string | null) => (v ?? '').split(',').filter((x): x is TeamMember['roles'][number] => (ROLES as readonly string[]).includes(x));
     return [
       ...active.map((m) => ({ id: m.id, name: m.name, phoneMasked: maskPhone(m.phone_e164), roles: m.roles as TeamMember['roles'], status: 'active' as const, since: m.since?.toISOString() ?? null })),
-      ...invited.map((i) => ({ id: `invite:${i.id}`, name: null, phoneMasked: maskPhone(i.phone_e164), roles: i.roles as TeamMember['roles'], status: 'invited' as const, since: i.created_at.toISOString() })),
-      ...removed.map((m) => ({ id: m.id, name: m.name, phoneMasked: maskPhone(m.phone_e164), roles: [], status: 'removed' as const, since: m.at.toISOString() })),
+      ...invited.map((i) => ({
+        id: `invite:${i.id}`,
+        name: null,
+        phoneMasked: maskPhone(i.phone_e164),
+        roles: i.roles as TeamMember['roles'],
+        status: 'invited' as const,
+        since: i.created_at.toISOString(),
+        invitedAt: i.created_at.toISOString(),
+        expiresAt: i.expires_at.toISOString(),
+      })),
+      ...removed.map((m) => ({
+        id: m.id,
+        name: m.name,
+        phoneMasked: maskPhone(m.phone_e164),
+        roles: [],
+        status: 'removed' as const,
+        since: m.at.toISOString(),
+        removedAt: m.at.toISOString(),
+        removedBy: m.by,
+        lastRoles: roleList(m.old_value),
+      })),
     ];
   }
   app.get('/v1/staff/team', pre('team.manage'), async () => team());
@@ -721,6 +746,40 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
       await audit(tx, request, `invite:${maskPhone(phone)}`, 'roles', null, body.roles.join(','), 'invited');
     });
     await integrations.messages.send({ channel: 'sms', to: phone, template: 'staff_invite', data: { roles: body.roles.join(', ') } }).catch(() => undefined);
+    return team();
+  });
+
+  // STF-38 follow-ups (D-QA-14, NG-ST-25): permission-checked and audited like the other team actions.
+  app.post('/v1/staff/team/:id/resend-invite', { ...pre('team.manage'), config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request) => {
+    const { id } = z.object({ id: z.string().regex(/^invite:[0-9a-f-]{36}$/) }).parse(request.params);
+    const t = now();
+    const phone = await db.transaction(async (tx) => {
+      const [old] = await tx.query<{ id: string; phone_e164: string; roles: string[] }>(
+        `UPDATE staff_invites SET revoked_at = $2 WHERE id::text = $1 AND accepted_at IS NULL AND revoked_at IS NULL RETURNING id, phone_e164, roles`,
+        [id.slice(7), iso(t)],
+      );
+      if (!old) throw new HttpError(404, 'not_found', 'Invite not found. It may have been accepted or cancelled.');
+      // A fresh invite with a fresh expiry; the old link stops working.
+      await tx.query(`INSERT INTO staff_invites (phone_e164, roles, invited_by, created_at, expires_at) VALUES ($1, $2, $3, $4, $5)`, [old.phone_e164, old.roles, auth(request).customerId, iso(t), iso(t + INVITE_DAYS * DAY)]);
+      await audit(tx, request, `invite:${maskPhone(old.phone_e164)}`, 'access', 'invited', 'invited', 'invite resent');
+      return { to: old.phone_e164, roles: old.roles };
+    });
+    await integrations.messages.send({ channel: 'sms', to: phone.to, template: 'staff_invite', data: { roles: phone.roles.join(', ') } }).catch(() => undefined);
+    return team();
+  });
+  app.post('/v1/staff/team/:id/restore', pre('team.manage'), async (request) => {
+    const { id } = z.object({ id: z.uuid() }).parse(request.params);
+    const { roles } = rolesUpdateSchema.parse(request.body);
+    await db.transaction(async (tx) => {
+      await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['staff_roles']);
+      const current = await tx.query('SELECT 1 FROM staff_roles WHERE customer_id = $1', [id]);
+      if (current.length) throw new HttpError(409, 'conflict', 'This person already has access.');
+      const [was] = await tx.query(`SELECT 1 FROM audit_entries WHERE item = $1 AND field = 'access' AND new_value = 'removed' LIMIT 1`, [`staff:${id}`]);
+      const [person] = await tx.query('SELECT 1 FROM customers WHERE id = $1 AND deleted_at IS NULL', [id]);
+      if (!was || !person) throw new HttpError(404, 'not_found', 'Not a removed team member. Invite them instead.');
+      for (const role of new Set(roles)) await tx.query('INSERT INTO staff_roles (customer_id, role) VALUES ($1, $2)', [id, role]);
+      await audit(tx, request, `staff:${id}`, 'access', 'removed', [...new Set(roles)].sort().join(','), 'access given again');
+    });
     return team();
   });
 
@@ -1002,7 +1061,7 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
     const second = (await settings()).secondApprover;
     const job = r.import;
     const col = (f: ImportField) => (job.mapping[f] ? j.header.indexOf(job.mapping[f]!) : -1);
-    const result = { created: 0, updated: 0, skipped: 0, waiting: 0 };
+    const result = { created: 0, updated: 0, skipped: 0, waiting: 0, keptAsDraft: [] as { id: string; name: string; missing: string[] }[] };
     await db.transaction(async (tx) => {
       const locked = await tx.query<{ status: string }>('SELECT status FROM catalog_imports WHERE id = $1 FOR UPDATE', [id]);
       if (locked[0]?.status !== 'draft') throw conflict();
@@ -1049,6 +1108,12 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
           const fresh = await loadService(tx, target, true);
           const risky = !same(s.price, fields.price);
           if (action === 'submit' || (second.on && risky && second.fields.includes('price'))) {
+            // Incomplete rows stay drafts; the rest of the import still goes (NG-ST-1).
+            const missing = await missingFor(tx, draft);
+            if (missing.length) {
+              result.keptAsDraft.push({ id: target, name: draft.name, missing });
+              continue;
+            }
             await openApproval(tx, request, fresh, ctx.customerId, risky ? ['price'] : [], `import ${j.filename}`);
             result.waiting++;
           } else {
@@ -1076,14 +1141,17 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
         );
         await audit(tx, request, `service:${sid}`, 'state', null, 'draft', `import ${j.filename}`);
         const created = await loadService(tx, sid, true);
-        // A new service missing a duration can't go live yet: it stays a draft to finish in STF-03.
-        if (action === 'publish' && !(await missingFor(tx, draft)).length) {
+        // A new service missing a duration can't go live or into review yet: it stays a draft to finish in STF-03, and
+        // the rest of the import still goes (NG-ST-1, docs/deviations.md).
+        const missing = await missingFor(tx, draft);
+        if (missing.length) result.keptAsDraft.push({ id: sid, name: draft.name, missing });
+        else if (action === 'publish') {
           await publishRow(tx, request, created, `import ${j.filename}`);
           result.created++;
-        } else if (action === 'submit') {
+        } else {
           await openApproval(tx, request, created, ctx.customerId, [], `import ${j.filename}`);
           result.waiting++;
-        } else result.skipped++;
+        }
       }
       await tx.query(`UPDATE catalog_imports SET status = 'published', result = $2, published_at = $3 WHERE id = $1`, [id, JSON.stringify(result), iso(now())]);
     });

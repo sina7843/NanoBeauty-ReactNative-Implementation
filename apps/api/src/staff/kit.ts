@@ -25,11 +25,20 @@ export function staffKit(app: FastifyInstance, now: () => number) {
       [ctx.customerId, ctx.roles.join(','), item, field, oldValue?.slice(0, 4000) ?? null, newValue?.slice(0, 4000) ?? null, reason, String(request.headers['user-agent'] ?? '').slice(0, 200), iso(now())],
     );
   };
-  const conflict = () => new HttpError(409, 'conflict', 'Someone else changed this. Load the latest version to continue.');
+  const conflict = (extra: { changedBy?: string; changedAt?: string } = {}) =>
+    new HttpError(409, 'conflict', 'Someone else changed this. Load the latest version to continue.', extra);
+  /** The stale-version 409 with who saved the newer version and when, from the item's latest audit entry (EditConflict). */
+  const staleConflict = async (tx: Queryable, item: string) => {
+    const [last] = await tx.query<{ first_name: string | null; at: Date | string }>(
+      'SELECT c.first_name, a.at FROM audit_entries a LEFT JOIN customers c ON c.id = a.actor_id WHERE a.item = $1 ORDER BY a.id DESC LIMIT 1',
+      [item],
+    );
+    return conflict(last ? { ...(last.first_name ? { changedBy: last.first_name } : {}), changedAt: new Date(last.at).toISOString() } : {});
+  };
   const requirePermission = (request: FastifyRequest, p: Permission) => {
     if (!auth(request).permissions.includes(p)) throw new HttpError(403, 'forbidden', 'Your role can’t do this.', { missingPermission: p });
   };
-  return { auth, can, pre, audit, conflict, requirePermission };
+  return { auth, can, pre, audit, conflict, staleConflict, requirePermission };
 }
 
 /** Field-level differences for the audit trail (before → after). */

@@ -3,7 +3,8 @@ import { space } from '@nano/design-tokens';
 import { useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
-import { Chip, SegmentedControl, Text, TextField } from '../../../components';
+import { Chip, DateTimeRange, SegmentedControl, Text, TextField } from '../../../components';
+import { timeZoneLabel } from '../../../i18n/format';
 import { t } from '../../../i18n';
 import { useSettings } from '../../../settings/useSettings';
 import { useStaffQuery } from '../../../staff/api';
@@ -57,8 +58,10 @@ export default function PromoEdit() {
           )}
           <TextField label={t('promo.appliesTo')} value={f.appliesTo} onChangeText={(x) => editor.setForm({ appliesTo: x })} autoCapitalize="none" disabled={ro} />
           <TextField label={t('promo.appliesLabel')} value={f.appliesLabel} onChangeText={(x) => editor.setForm({ appliesLabel: x })} disabled={ro} />
-          <WallTimeField key={`s${v}`} label={t('ent.startsAt')} iso={f.startsAt} tz={tz} disabled={ro} onChange={(x) => editor.setForm({ startsAt: x })} />
-          <WallTimeField key={`e${v}`} label={t('ent.endsAt')} iso={f.endsAt} tz={tz} disabled={ro} onChange={(x) => editor.setForm({ endsAt: x })} />
+          <DateTimeRange tz={timeZoneLabel(tz)}>
+            <WallTimeField key={`s${v}`} label={t('ent.startsAt')} iso={f.startsAt} tz={tz} disabled={ro} onChange={(x) => editor.setForm({ startsAt: x })} />
+            <WallTimeField key={`e${v}`} label={t('ent.endsAt')} iso={f.endsAt} tz={tz} disabled={ro} onChange={(x) => editor.setForm({ endsAt: x })} />
+          </DateTimeRange>
           <View style={styles.row}>
             <View style={styles.flex}>
               <TextField label={t('promo.limit')} value={f.totalLimit?.toString() ?? ''} onChangeText={(x) => editor.setForm({ totalLimit: int(x) })} keyboardType="number-pad" disabled={ro} />

@@ -3,15 +3,16 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../../auth/AuthProvider';
-import { Banner, Button, EmptyState, ListGroup, ListRow, SegmentedControl, Skeleton } from '../../../components';
+import { Banner, Button, EmptyState, ListGroup, QueueItem, SegmentedControl, Skeleton, type QueueStatus } from '../../../components';
 import { t } from '../../../i18n';
-import { calendarDate } from '../../../i18n/format';
+import { sinceLabel } from '../../../i18n/format';
 import { goDenied } from '../../../staff/api';
 import { StaffScreen } from '../../../staff/StaffScreen';
 
 /** STF-29 filter set (ST-21): one chip per status. */
 const FILTERS = ['new', 'in_progress', 'waiting', 'done'] as const;
 const LABEL = { new: 'inbox.status.new', in_progress: 'inbox.status.in_progress', waiting: 'inbox.waiting', done: 'inbox.status.done' } as const;
+const QUEUE: Record<(typeof FILTERS)[number], QueueStatus> = { new: 'new', in_progress: 'progress', waiting: 'waiting', done: 'done' };
 
 /**
  * `/staff/inbox` — STF-29: Ask-us questions from customers. Each filter asks the server for that status, newest
@@ -41,10 +42,13 @@ export default function Inbox() {
           <>
             <ListGroup>
               {items.map((m) => (
-                <ListRow
+                <QueueItem
                   key={m.id}
-                  title={`${m.customer} · ${m.topic}`}
-                  subtitle={[t(`inbox.status.${m.status}`), calendarDate(m.createdAt.slice(0, 10)), m.preview].join(' · ')}
+                  icon="chat-circle-text"
+                  title={`${m.customer}: ${m.preview}`}
+                  subtitle={`${m.topic} · ${m.reference}`}
+                  status={QUEUE[m.status]}
+                  since={sinceLabel(m.createdAt)}
                   onPress={() => router.push(`/staff/inbox/${m.id}` as Href)}
                 />
               ))}

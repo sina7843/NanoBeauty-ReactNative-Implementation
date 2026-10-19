@@ -1,4 +1,5 @@
 import { Redirect, Stack, usePathname } from 'expo-router';
+import { stackHeader } from '../../navigation/headerOptions';
 import { isReachable, OLD_LINK_HREF } from '../../navigation/routes';
 import { useSettings } from '../../settings/useSettings';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -13,14 +14,6 @@ export default function BookLayout() {
   if (settings.isPending) return null;
   if (!isReachable(pathname, mode)) return <Redirect href={OLD_LINK_HREF} />;
   return (
-    <Stack
-      screenOptions={{
-        contentStyle: { backgroundColor: colors.bg },
-        headerStyle: { backgroundColor: colors.bg },
-        headerTintColor: colors.primary,
-        headerTitleStyle: { color: colors.ink },
-        headerShadowVisible: false,
-      }}
-    />
+    <Stack screenOptions={stackHeader(colors)} />
   );
 }

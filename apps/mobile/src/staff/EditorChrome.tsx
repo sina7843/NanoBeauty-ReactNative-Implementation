@@ -1,7 +1,12 @@
 import { useState } from 'react';
+import { Share } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
-import { Banner, Button, Dialog, Text, useToast } from '../components';
+import { Banner, Button, Dialog, EditConflict, Text, useToast } from '../components';
 import { t } from '../i18n';
+import { savedWhen } from '../i18n/format';
+import { useSettings } from '../settings/useSettings';
+import type { ConflictInfo } from './api';
+import { humanize, readableValue } from './readable';
 import type { Permission } from '@nano/contracts';
 
 /** What the shared chrome needs from an editor: services (useServiceEditor) and NANO-08 items (useEntityEditor). */
@@ -10,6 +15,10 @@ type Editor = {
   problem: 'conflict' | 'offline' | 'failed' | 'invalid' | 'refused' | null;
   /** The server's own sentence for a refusal (completeness, self-action, business rule). */
   message?: string | null;
+  /** Who saved the newer version and when (409), for EditConflict. */
+  conflict?: ConflictInfo;
+  /** The unsaved edits, so "Copy my edits" can hand them to the share sheet before reviewing theirs. */
+  form?: Record<string, unknown> | null;
   readOnly: boolean;
   restored: boolean;
   busy: string | null;
@@ -23,20 +32,26 @@ type Editor = {
 /** STF-03 shared states on every staff edit screen: conflict, offline (read only), savefailed, restored edits. */
 export function EditorBanners({ editor }: { editor: Editor }) {
   const s = editor.service;
+  const tz = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
+  const form = editor.form;
+  // "Copy my edits": the system share sheet (Copy, Notes, Messages…) gets the edits as readable lines; no clipboard dependency.
+  const copy = form
+    ? () =>
+        Share.share({
+          message: Object.entries(form)
+            .map(([k, v]) => `${humanize(k)}: ${readableValue(v)}`)
+            .join('\n'),
+        }).catch(() => undefined)
+    : undefined;
   return (
     <>
       {editor.problem === 'conflict' ? (
-        <Banner
-          tone="danger"
-          title={t('stf.conflict')}
-          action={
-            <Button variant="secondary" size="sm" onPress={editor.loadLatest}>
-              {t('stf.loadLatest')}
-            </Button>
-          }
-        >
-          {t('stf.conflictBody')}
-        </Banner>
+        <EditConflict
+          who={editor.conflict?.by}
+          when={editor.conflict?.at ? savedWhen(editor.conflict.at, tz) : undefined}
+          onReview={editor.loadLatest}
+          onCopy={copy}
+        />
       ) : null}
       {editor.problem === 'offline' ? (
         <Banner tone="offline" title={t('stf.offline')}>

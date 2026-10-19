@@ -97,7 +97,7 @@ export default function Rules() {
 
   return (
     <StaffScreen title={t('stf.rules')} aside={aside}>
-      <SettingsBanners problem={ro ? 'offline' : s.problem} message={s.message} notice={s.notice} reload={() => (setForm(null), setRaw({}), s.reload())} />
+      <SettingsBanners problem={ro ? 'offline' : s.problem} message={s.message} conflict={s.conflict} notice={s.notice} reload={() => (setForm(null), setRaw({}), s.reload())} />
       {f ? (
         <>
           <Text variant="headline">{t('rules.booking')}</Text>

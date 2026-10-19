@@ -1,8 +1,8 @@
 import { todaySchema } from '@nano/contracts';
 import { useRouter, type Href } from 'expo-router';
-import { Banner, Button, ListGroup, ListRow, Skeleton, Text } from '../../components';
+import { Banner, Button, ListGroup, ListRow, QueueItem, Skeleton, Text, type QueueStatus } from '../../components';
 import { t, type StringKey } from '../../i18n';
-import { clinicDate, clinicTime } from '../../i18n/format';
+import { clinicDate, clinicTime, sinceLabel } from '../../i18n/format';
 import { useSettings } from '../../settings/useSettings';
 import { useStaffQuery } from '../../staff/api';
 import { StaffScreen } from '../../staff/StaffScreen';
@@ -12,6 +12,10 @@ const visitStatus = (s: string) => {
   const key = VISIT_STATUS[s];
   return key ? t(key) : null;
 };
+
+/** Request status → QueueItem state; the exact word stays in the subtitle when the queue word is broader. */
+const QUEUE: Record<string, QueueStatus> = { submitted: 'new', in_progress: 'progress', approved: 'progress', call_needed: 'progress', declined: 'done', done: 'done' };
+const BROADER = new Set(['approved', 'call_needed', 'declined']);
 
 /** `/staff/today` — STF-23. In hand-off mode Fresha is the diary; the app shows its own requests. */
 export default function Today() {
@@ -35,10 +39,13 @@ export default function Today() {
           </ListGroup>
           <ListGroup header={t('today.requests', { count: d.requests.length })} footer={d.requests.length ? undefined : t('today.noRequests')}>
             {d.requests.map((r) => (
-              <ListRow
+              <QueueItem
                 key={r.id}
-                title={`${r.customer} · ${t(r.type === 'cancel' ? 'req.cancel' : 'req.change')}`}
-                subtitle={[`${clinicDate(r.visitAt, tz)} ${clinicTime(r.visitAt, tz)}`, t(`req.status.${r.status}` as 'req.status.done'), r.late ? t('today.late') : null].filter(Boolean).join(' · ')}
+                icon={r.type === 'cancel' ? 'calendar-x' : 'calendar-blank'}
+                title={`${t(r.type === 'cancel' ? 'req.cancel' : 'req.change')}: ${r.customer}`}
+                subtitle={[`${clinicDate(r.visitAt, tz)} ${clinicTime(r.visitAt, tz)}`, BROADER.has(r.status) ? t(`req.status.${r.status}` as 'req.status.done') : null, r.late ? t('today.late') : null].filter(Boolean).join(' · ')}
+                status={QUEUE[r.status] ?? 'new'}
+                since={sinceLabel(r.createdAt)}
                 onPress={() => router.push(`/staff/requests/${r.id}` as Href)}
               />
             ))}

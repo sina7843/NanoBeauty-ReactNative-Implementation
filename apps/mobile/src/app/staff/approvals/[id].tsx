@@ -59,7 +59,14 @@ export default function ApprovalDetail() {
   }
   return (
     <StaffScreen title={t('appr.detail')} back={back}>
-      <ApprovalItem kind={auditItemName(`${a!.itemType}:`).type ?? undefined} name={a!.itemName} summary={a!.summary} by={a!.submittedBy} />
+      <ApprovalItem
+        kind={auditItemName(`${a!.itemType}:`).type ?? undefined}
+        name={a!.itemName}
+        summary={a!.summary}
+        by={a!.submittedBy}
+        // `fields` are the high-risk fields that sent it here; with the second approver on they need a second approval.
+        risk={q.data.secondApprover && a!.fields.length > 0}
+      />
       {failed ? (
         <Banner tone="danger" title={failed.title}>
           {failed.body}

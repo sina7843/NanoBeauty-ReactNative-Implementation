@@ -4,6 +4,14 @@ export const humanize = (v: string) => {
   return s ? s[0]!.toUpperCase() + s.slice(1) : s;
 };
 
+/** A draft field value as text for "Copy my edits" (EditConflict): empty is "—", lists are comma-separated. */
+export function readableValue(v: unknown): string {
+  if (v == null || v === '') return '—';
+  if (typeof v === 'string') return v;
+  if (Array.isArray(v)) return v.map(readableValue).join(', ');
+  return typeof v === 'object' ? JSON.stringify(v) : String(v);
+}
+
 const TYPE_LABEL: Record<string, string> = {
   service: 'Treatment',
   package: 'Package',

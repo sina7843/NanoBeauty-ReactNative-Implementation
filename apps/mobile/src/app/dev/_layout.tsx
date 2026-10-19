@@ -1,6 +1,7 @@
 import { Redirect, Stack } from 'expo-router';
 import { getEnv } from '../../config/env';
 import { t } from '../../i18n';
+import { stackHeader } from '../../navigation/headerOptions';
 import { useTheme } from '../../theme/ThemeProvider';
 
 /** Dev-only routes (component showcase). Never reachable in production builds. */
@@ -9,12 +10,7 @@ export default function DevLayout() {
   if (getEnv().appVariant === 'production') return <Redirect href="/home" />;
   return (
     <Stack
-      screenOptions={{
-        contentStyle: { backgroundColor: colors.bg },
-        headerStyle: { backgroundColor: colors.bg },
-        headerTintColor: colors.primary,
-        headerTitleStyle: { color: colors.ink },
-      }}
+      screenOptions={stackHeader(colors)}
     >
       <Stack.Screen name="index" options={{ title: t('dev.showcase') }} />
       {/* Native sheet: iOS page sheet with detents, Android modal bottom sheet; Back/swipe dismiss natively. */}

@@ -291,6 +291,7 @@ export const enOps = {
   'home.slot': 'Slot {n}',
   'home.add': 'Add',
   'home.remove': 'Remove',
+  'home.removeOne': 'Remove {title}',
   'home.up': 'Move up',
   'home.rating': 'Show the rating line',
   'home.max': 'Home shows at most two offers.',

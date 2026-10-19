@@ -23,7 +23,7 @@ export default function GiftSettings() {
   };
   return (
     <StaffScreen title={t('gift.settings')}>
-      <SettingsBanners problem={s.problem} message={s.message} notice={s.notice} reload={() => (setForm(null), s.reload())} />
+      <SettingsBanners problem={s.problem} message={s.message} conflict={s.conflict} notice={s.notice} reload={() => (setForm(null), s.reload())} />
       {f ? (
         <>
           <Banner tone="info" title={t('gift.noExpiry')} />

@@ -601,7 +601,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Gift design grid stretches the last tile** · High · Round 2 (still open) · regression
 
-- [ ] **Status:** open
+- [x] **Status:** fixed (GiftDesignPicker cells take an exact measured width via the shared `useColumns(3, 8)` hook, no flexGrow; test in components.test.tsx)
 - **Screens:** WAL-13
 - **Design:** canvas/WAL-13.dc.html (state=selected, state=loading); design-system/components/GiftDesignPicker (.nb-gdp)
 - **Expected:** WAL-13 GiftDesignPicker is a fixed 3-column grid (.nb-gdp: grid-template-columns repeat(3, minmax(0,1fr)), gap var(--space-2)=8). Every face has the same size (aspect-ratio 1.58) whatever the number of designs; the 4 seeded designs 'Thank you', 'Birthday', 'Holidays', 'With love' render as 3 + 1, the 4th tile one column wide.
@@ -615,7 +615,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Design-system components not built** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed (components/StaffKit.tsx: EditConflict, FormSection, ImagePicker, MediaTile, SettingRow, ReorderList (+ drag handle), SimpleTextEditor, StatTile, QueueItem, DateTimeRange, exported from components/index.ts, one render test each, all in the /dev gallery. In use: EditConflict on every staff editor and settings screen (409 now carries changedBy/changedAt, D-N13-16), QueueItem on STF-23/STF-29, ReorderList on STF-34 and STF-40, SimpleTextEditor (max 280) and DateTimeRange on STF-06/STF-20. The remaining board adoptions are their own phase-4 items: FormSection N-SEL-5/NG-ST-19/N-STF-6, SettingRow NG-ST-2/NG-ST-18/N-SEL-6/N-DS-9, StatTile NG-ST-24/N-SEL-16/N-DS-11, ImagePicker/MediaTile N-SEL-15/N-DS-6, SimpleTextEditor on STF-40 N-SEL-19. Toolbar = Bulleted list only, D-N13-13)
 - **Screens:** STF-03/06/16/22/23/29/31/32/36/37
 - **Design:** design-system/components/{EditConflict,FormSection,ImagePicker,SettingRow,ReorderList,SimpleTextEditor,StatTile,QueueItem,DateTimeRange}; canvas/STF-03.dc.html (state=conflict), STF-06, STF-16, STF-22, STF-23, STF-29, STF-31, STF-32, STF-36, STF-37
 - **Expected:** Design-system components used by the staff boards must exist and be used: EditConflict (Banner tone warning, title '{who} saved this {when}', body 'Your changes aren’t saved yet. Review theirs first so neither version is lost.', actions secondary sm 'Review their changes' + tertiary sm 'Copy my edits'); FormSection (title, summary when collapsed, open, error, complete, columns 2 on tablet); ImagePicker (states empty/uploading/uploaded/small/rights/alt, ratio 16/10) + MediaTile (src, name, rights, alt, selected); SettingRow (label, detail, kind toggle/value/stepper, unit, locked 'Owner only', changed = amber dot 'Changed, not saved'); ReorderList (items {title, subtitle}, drag handle dots-six-vertical, up/down buttons); SimpleTextEditor (label, value, max e.g. 280 for STF-06 body, toolbar Bold/Bulleted list/Add link, counter); StatTile (label, value amount, change with arrow-up/down, period 'vs last month', bars, states ready/empty 'No data yet'/loading); QueueItem (icon, title, subtitle, status new 'New' info / progress 'In progress' warning / waiting 'Waiting on client' neutral / done 'Done' success, since); DateTimeRange (legend 'When it runs', fields 'Starts'/'Ends' with calendar-blank, caption 'Times are Pacific Time (PT), the clinic's time zone', warning Banner).
@@ -629,7 +629,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Native header titles and back labels use the system font** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed (navigation/headerOptions.ts `stackHeader(colors)`: title Sora-SemiBold 18 ink, back label Sora-Regular 15, from typography tokens; used by the root, auth, book, pay and dev stacks; headerOptions.test.ts)
 - **Screens:** All pushed screens
 - **Design:** design-system/components/TopBar (bundle.js TopBar: h1.nb-topbar__title.headline, back span.body); canvas/BKG-01.dc.html, canvas/VIS-02.dc.html
 - **Expected:** D-QA-02 brand fonts everywhere. TopBar (design-system TopBar): title is `.nb-topbar__title.headline` = Sora-SemiBold 18/24, colour ink; iOS back label is `.body` (Sora-Regular 15/22) in primary. Applies to every pushed screen ('Book' on BKG-01/08/10/12, 'Visit', 'Change your visit', 'Visit cancelled' on VIS-02/05/06/07, 'Send a gift' WAL-13...).
@@ -643,7 +643,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **PackageBalance badges sit next to the label instead of the right edge** · Medium · Round 2 (still open) · regression
 
-- [ ] **Status:** open
+- [x] **Status:** fixed (Wallet.tsx `styles.top` alignSelf stretch; test)
 - **Screens:** WAL-03
 - **Design:** canvas/WAL-03.dc.html; design-system/components/PackageBalance (.nb-pkg > .nb-pass__top)
 - **Expected:** WAL-03 PackageBalance (.nb-pkg): the top row (.nb-pass__top) is full width (`.nb-pkg > .nb-pass__top { width: 100% }`), so 'PACKAGE' sits left and the Sample / 'Expiring soon' badges sit at the right edge.
@@ -657,7 +657,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Small buttons use weight 500 instead of 600** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed (Button sm renders label metrics 14/18 in the semibold face; test)
 - **Screens:** All small buttons
 - **Design:** design-system/components/Button (bundle.css .nb-btn font-weight 600, .nb-btn--sm 14/18); canvas/BKG-01.dc.html header Close
 - **Expected:** `.nb-btn` is font-weight 600 at every size; size sm is 14/18 (bundle.css .nb-btn--sm). So small buttons ('Close' on BKG-01/09, 'Add to calendar'/'Manage' on AppointmentPass, staff back links and row actions, retry) use Sora-SemiBold 14/18.
@@ -671,7 +671,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Prices show cents ("$250.00")** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed (D-QA-11: app `money()` drops cents for whole dollars; `apps/api/src/money.ts` used by wallet, staff entities and staff ops; web app-js same rule; Pay buttons, totals, receipts and ledger keep cents where the boards show them via `moneyExact`/`centsExact`, D-N13-12; format.test.ts, money.test.ts, payments.test.ts)
 - **Screens:** TRT, OFR, Home
 - **Design:** canvas/TRT-02.dc.html, canvas/TRT-05.dc.html, canvas/BKG-10.dc.html, canvas/OFR-01.dc.html; DS bundle.js money() (minimumFractionDigits 0)
 - **Expected:** D-QA-11: whole dollars without cents ('From $250', '$95', '$70', '$150'), cents only when the amount is not whole ('$49.50'); thousands separator kept ('$1,250'). Same rule in app, API notifications, web pages and staff screens. The design-system README sample '$1,250.00' is superseded.
@@ -685,7 +685,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Only the toast animates: no state/reveal transitions from the motion boards** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed (components/Reveal.tsx: opacity + 8 pt rise over duration-reveal/state, ease-enter, Reduce Motion 80 ms fade; used by AsyncStatus (keyed on state), Banner, TRT-02 filtered list, OFR-04 ended, PublishState; OfferCard "· {n} h left" in the last day from server time, absolute only under Reduce Motion; tab/chip fills stay instant, documented in deviations "Motion" row, D-N13-14; tests for timing and time left)
 - **Screens:** MOT-01, MOT-03, MOT-04, MOT-05, MOT-06, MOT-07
 - **Design:** canvas/MOT-01..07.dc.html (enterStyle/reveal), design-system/guidelines/06-motion.md, components/AsyncStatus/README.md, renders/light/MOT-0x__motion=reduced.webp
 - **Expected:** MOT boards + guideline 06 + component READMEs: tab/chip/slot fill change over duration-feedback/state (120/180 ms, ease-state); filtered list/tab panel fades in with 8pt rise over duration-state; results (AsyncStatus, success/info Banners, ended offer, PublishState badge) reveal with opacity + translateY(8) over duration-reveal 240 ms ease-enter; Reduce Motion = 80 ms opacity only. AsyncStatus README: icon/title cross-fade duration-state. Offer: "time left" text updates from server time (Reduce Motion: absolute time only).
@@ -698,7 +698,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Success/error haptics are defined but never fired** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed (pay/status: haptics.confirmed() once on a provider-confirmed success, haptics.failed() once on a decline, ref-guarded; book/fresha-return: confirmed() once on the evidence-backed "booked" state; wallet.test.tsx asserts both)
 - **Screens:** MOT-03, MOT-04, PAY-04, PAY-05, BKG-09
 - **Design:** design-system/guidelines/06-motion.md (Haptics), canvas/MOT-04.dc.html
 - **Expected:** Guideline 06 Haptics: success notification haptic only when a booking or payment is confirmed; error haptic on a failed payment.
@@ -711,7 +711,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **StaffBar tablet layout only widens the side padding** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed (StaffBar tablet: title and "Signed in as {role}" share a row, role right-aligned at the bottom, padding 16/32; test)
 - **Screens:** TAB-01, TAB-02, TAB-03, TAB-04, TAB-05, TAB-06, TAB-07
 - **Design:** canvas/TAB-01.dc.html, design-system/components/bundle.css .nb-staffbar.is-tablet
 - **Expected:** .nb-staffbar.is-tablet: grid "title | role", role caption right-aligned on the title row (align end), padding 16/32.
@@ -724,7 +724,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **WalletPayButton is a custom Pressable in the brand font** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** not a bug: D-QA-02 (brand fonts everywhere, no system font) outranks the WalletPayButton README's system-font label, so the label stays Sora-SemiBold 18/22; the drawn button until the provider SDK's native buttons exist is now a documented deviation (D-N13-15, docs/deviations.md)
 - **Screens:** PAY-01
 - **Design:** design-system/components/WalletPayButton/README.md, bundle.css .nb-wpay
 - **Expected:** README: in the built app use the platforms' own buttons (PKPaymentButton, Google Pay button); reference label is 600 18/22 system font (-apple-system / Roboto), never recoloured.
@@ -737,7 +737,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **ApprovalItem diff has no muted panel and no second-approval badge** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed (ApprovalItem: `.nb-diff` surface-muted panel, radius-sm, padding 12, one row per "Label: from → to" line, "to" in body semibold; `risk` swaps the header to the warning "Second approval" badge (shield-check), passed on STF-09 when the second approver is on and the approval has high-risk fields; Governance.test.tsx)
 - **Screens:** STF-09, MOT-07
 - **Design:** design-system/components/ApprovalItem/README.md, bundle.css .nb-diff, canvas/MOT-07.dc.html
 - **Expected:** .nb-diff: surface-muted panel, radius-sm, padding 12, rows of dt caption muted / dd body with struck "from", caret, semibold "to"; header badge "Second approval" (warning, shield-check) when risk.
@@ -751,7 +751,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Nested-text chips lose their shape** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed (SupportContext reference and ConsentRow tag are real chip Views with radius xs and padding, no padding spaces; test)
 - **Screens:** SUP-03, AUT-03
 - **Design:** canvas/SUP-03.dc.html, canvas/AUT-03.dc.html, canvas/VIS-06.dc.html; bundle.css .nb-ref, .nb-consent__tag
 - **Expected:** Chips keep their shape: SupportContext reference is `.nb-ref.nb-mono` (inline-block, padding 2px 8px, radius xs, background surface-muted, Sora SemiBold tabular) after 'Your reference '; ConsentRow tag `.nb-consent__tag` (margin-left 4, padding 0 8, radius xs; Required = surface-tint/on-tint, Optional = surface-muted/ink-muted).
@@ -765,7 +765,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Icon set incomplete (58 of 98 design icons)** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed (Icon.tsx covers all 98 bundle.js names, *-fill names draw the base glyph with the fill weight; ICONS exported; test against the DS list; board icons restored on STF-01 tiles, ACC-06 Consents/data copy and WAL-04 Resend)
 - **Screens:** Various
 - **Design:** design-system/components/Icon (bundle.js ICONS); canvas/ICN-01.dc.html
 - **Expected:** Design-system Icon set = 98 Phosphor Regular icons (bundle.js ICONS). Missing in the app: arrow-counter-clockwise, arrow-down, arrow-up, arrows-down-up, calendar-dots, chart-bar, chat-circle, clock-clockwise, copy, device-tablet, dots-six-vertical, dots-three, envelope, eye-slash, file-arrow-up, gear, hand-coins, image, link, list-bullets, list-checks, megaphone, minus, note-pencil, paper-plane-tilt, pause, plus, qr-code, stop, tag, text-b, text-italic, tray, upload-simple, users, warning-diamond (+ fill variants house-fill, compass-fill, calendar-blank-fill, wallet-fill, user-circle-fill, star-fill, which the app may cover with weight='fill').
@@ -779,7 +779,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Text-link touch targets are 40 dp, not 48** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed (shared TextLink: 24 dp visual, 48 dp target via hitSlop; used by OfferCard and MemberStatus; test)
 - **Screens:** OfferCard, MemberStatus
 - **Design:** design-system/components/OfferCard, MemberStatus (bundle.css .nb-textlink min-height 24)
 - **Expected:** Text links (.nb-textlink, min-height 24) keep a 48 dp touch target (guideline: touch-min 48). OfferCard 'Terms and exclusions'/terms link and MemberStatus 'Questions about your membership?' link.
@@ -793,7 +793,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **focusRing token unused; literals remain** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed (press.tsx `useFocusRing()` + `FocusPressable`: 2 dp violet-600/violet-300 outline 2 dp outside the control while keyboard/switch focused; used by Button, IconButton, ListRow, Card, Chip, SegmentedControl, GiftDesignPicker, AreaPicker, TRT-01 tiles and the StaffKit controls (native Switch keeps the OS focus); TRT-01 tiles use the pressed-overlay token; GiftCard ring uses onBrand; tests incl. a no-#FBF8F4 check)
 - **Screens:** —
 - **Design:** design-system/tokens.json (shadow focus-ring, opacity-pressed-overlay); canvas/TRT-01.dc.html; design-system/components/GiftCard
 - **Expected:** tokens.json shadow focus-ring: 2px ground gap then 2px focus colour (light ring violet-600, dark violet-300) on every focusable control for keyboard/switch access; photo tiles use the pressed overlay token (opacity-pressed-overlay 0.08 ink), not opacity 0.85; GiftCard decorative ring uses onBrand, not a hex literal.
@@ -807,7 +807,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Smaller component drifts** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed (a AreaPicker and b TRT-01 grids use exact measured column widths; c OfferCard body gap 8 / padding 16, actions gap 12 / margin-top 4; d ServiceCard row body 12/16 gap 4, stacked gap 8, meta gap 12; e AppointmentPass when gap 12; f MemberStatus tier in ink, benefits on-tint; g ServiceBasket total below the box (padding 0 4); h ConsentRow link and OTP Resend are TextLinks, ConsentRow error has the warning-circle icon; i AsyncStatus 28 dp spinner, alert role for results, "Reference " + mono value; j GiftCard label on the face only; k RatingSummary star gap 1 / 8, CareTimeline text gap 2, FAQ row gap 12; tests in components.test.tsx)
 - **Screens:** Various
 - **Design:** design-system/components/{AreaPicker,ServiceCard,OfferCard,AppointmentPass,MemberStatus,ServiceBasket,ConsentRow,OTPInput,AsyncStatus,GiftCard,RatingSummary,CareTimeline,FAQBlock}; canvas/BKG-10.dc.html (set=men), BKG-01.dc.html (state=several), TRT-01.dc.html, BKG-09.dc.html, VIS-05.dc.html
 - **Expected:** Split into explicit sub-points (all from design-system bundle.css/bundle.js): (a) AreaPicker `.nb-areas__grid` repeat(2, minmax(0,1fr)) - odd last tile stays half width ('Chest and abdomen' on BKG-10 men); (b) TRT-01 category grid: odd last tile stays half width; (c) OfferCard `.nb-offer__body` gap 8 padding 16, `.nb-offer__actions` gap 12, margin-top 4; (d) ServiceCard row body padding 12/16 (`.nb-svc--row .nb-svc__body` padding var(--space-3) var(--space-4), gap 4), stacked body gap 8 padding 16, `.nb-svc__meta` gap 12; (e) AppointmentPass `.nb-pass__when` gap 12; (f) MemberStatus tier: `.nb-credit .title-md { color: var(--ink) }` overrides .nb-display, so the tier name is ink, not inkDisplay; benefit body text on-tint (`.nb-credit` color); (g) ServiceBasket `.nb-basket__total` sits BELOW the bordered list (padding 0 4), not inside it; (h) ConsentRow link is a .nb-textlink caption 600 underline, error line has warning-circle icon 16 + caption danger; OTPInput 'Resend code' is a .nb-textlink; (i) AsyncStatus: pending spinner size 28, role 'status' for pending and 'alert' otherwise, reference as caption muted 'Reference ' + `.nb-mono` value; (j) GiftCard: aria-label 'Gift card, balance {money}' on the card, but the footer ('For {name}', Sample, status badge) stays readable; (k) RatingSummary: stars group gap 1 then gap 8 to the number/count; CareTimeline step text gap 2; FAQBlock question row gap 12, head uses ListGroup header style (padding 0 16), first item can start open.
@@ -821,7 +821,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Text links render as tertiary buttons** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed (TextLink in components/Button.tsx replaces the tertiary buttons on AUT-02 "Use a different number" and "Resend code", AUT-03 "Read the terms", OFR-01 "Terms and exclusions", OFR-02 "Read the booking policy", OFR-03 "See current offers"; test)
 - **Screens:** AUT-02, OFR-01/02/03
 - **Design:** canvas/AUT-02.dc.html, canvas/AUT-03.dc.html, canvas/OFR-01.dc.html, canvas/OFR-02.dc.html, canvas/OFR-03.dc.html; bundle.css .nb-textlink
 - **Expected:** Text links are .nb-textlink: caption 600, primary colour, underlined, left aligned, min-height 24, not buttons: AUT-02 'Use a different number' and 'Resend code', AUT-03 'Read the terms', OFR-01 'Terms and exclusions', OFR-02 'Read the booking policy', OFR-03 'See current offers'.

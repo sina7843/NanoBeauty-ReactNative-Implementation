@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiError, apiRequest } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
-import { Banner, Button, Screen, Text, TextField } from '../components';
+import { Banner, Button, Screen, Text, TextField, TextLink } from '../components';
 import { useOffer } from '../content/queries';
 import { t } from '../i18n';
 import { clinicDate } from '../i18n/format';
@@ -115,9 +115,7 @@ export default function PromoCode() {
             <Button fullWidth loading={busy} disabled={!code.trim()} onPress={apply}>
               {t('promo.apply')}
             </Button>
-            <Button variant="tertiary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))}>
-              {t('promo.seeOffers')}
-            </Button>
+            <TextLink onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))}>{t('promo.seeOffers')}</TextLink>
           </View>
         )}
       </Screen>

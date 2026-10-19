@@ -6,6 +6,7 @@ import { Text } from '../theme/Text';
 import { useTheme } from '../theme/ThemeProvider';
 import { IconButton } from './Button';
 import { Icon, type IconName } from './Icon';
+import { Reveal } from './Reveal';
 
 export type BannerTone = 'info' | 'success' | 'warning' | 'danger' | 'offline' | 'neutral';
 
@@ -37,27 +38,30 @@ export function Banner({ tone = 'info', title, children, action, onDismiss }: Ba
   const soft = key === 'neutral' ? colors.surfaceMuted : { info: colors.infoSoft, success: colors.successSoft, warning: colors.warningSoft, danger: colors.dangerSoft }[key];
   const strong = key === 'neutral' ? colors.inkMuted : colors[key];
   return (
-    <View
-      // One announced element unless it holds controls, which must stay individually reachable.
-      accessible={!action && !onDismiss}
-      accessibilityRole={tone === 'danger' ? 'alert' : 'summary'}
-      accessibilityLiveRegion={tone === 'danger' ? 'assertive' : 'polite'}
-      style={[styles.banner, { backgroundColor: soft }]}
-    >
-      <View style={styles.icon}>
-        <Icon name={ICON[tone]} size={20} color={strong} />
+    // A banner that appears reveals in place (guideline 06 / MOT-03…07); Reduce Motion: 80 ms fade.
+    <Reveal>
+      <View
+        // One announced element unless it holds controls, which must stay individually reachable.
+        accessible={!action && !onDismiss}
+        accessibilityRole={tone === 'danger' ? 'alert' : 'summary'}
+        accessibilityLiveRegion={tone === 'danger' ? 'assertive' : 'polite'}
+        style={[styles.banner, { backgroundColor: soft }]}
+      >
+        <View style={styles.icon}>
+          <Icon name={ICON[tone]} size={20} color={strong} />
+        </View>
+        <View style={styles.body}>
+          {title ? (
+            <Text variant="body" strong>
+              {title}
+            </Text>
+          ) : null}
+          {typeof children === 'string' ? <Text variant="body">{children}</Text> : children}
+          {action ? <View style={styles.action}>{action}</View> : null}
+        </View>
+        {onDismiss ? <IconButton size="sm" icon="x" label={t('common.dismiss')} onPress={onDismiss} /> : null}
       </View>
-      <View style={styles.body}>
-        {title ? (
-          <Text variant="body" strong>
-            {title}
-          </Text>
-        ) : null}
-        {typeof children === 'string' ? <Text variant="body">{children}</Text> : children}
-        {action ? <View style={styles.action}>{action}</View> : null}
-      </View>
-      {onDismiss ? <IconButton size="sm" icon="x" label={t('common.dismiss')} onPress={onDismiss} /> : null}
-    </View>
+    </Reveal>
   );
 }
 

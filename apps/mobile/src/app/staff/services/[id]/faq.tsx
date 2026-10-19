@@ -2,7 +2,7 @@ import { staffSummarySchema } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
 import { useLocalSearchParams, type Href } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { Banner, Button, Card, IconButton, Skeleton, Text, TextField } from '../../../../components';
+import { Banner, Button, Card, IconButton, moveItem, ReorderList, Skeleton, Text, TextField } from '../../../../components';
 import { t } from '../../../../i18n';
 import { useStaffQuery } from '../../../../staff/api';
 import { EditorActions, EditorBanners } from '../../../../staff/EditorChrome';
@@ -41,6 +41,14 @@ export default function FaqEditor() {
       </Text>
       {s.live && s.live.faq.length ? <Banner tone="info" title={t('faq.liveNote')} /> : null}
       <EditorBanners editor={editor} />
+      {/* STF-40 order (NG-DS-18 ReorderList): drag or Move up / Move down; customers see this order. */}
+      {f.faq.length > 1 ? (
+        <ReorderList
+          items={f.faq.map((item, i) => ({ key: String(i), title: item.q.trim() || `${t('faq.question')} ${i + 1}` }))}
+          disabled={ro}
+          onMove={(from, to) => editor.setForm({ faq: moveItem(f.faq, from, to) })}
+        />
+      ) : null}
       {f.faq.map((item, i) => (
         <Card key={i}>
           <View style={styles.head}>

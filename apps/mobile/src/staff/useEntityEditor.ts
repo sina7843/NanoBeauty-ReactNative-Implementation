@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { useIsOnline } from '../lib/network';
 import { mergeDraft } from './mergeDraft';
-import { problemOf, useStaffQuery, type SaveProblem } from './api';
+import { problemOf, useStaffQuery, type ConflictInfo, type SaveProblem } from './api';
 
 /** Staff API path segment per draftable kind (NANO-08). */
 export type EntityPlural = 'packages' | 'campaigns' | 'promo-codes' | 'professionals' | 'policies' | 'articles';
@@ -26,6 +26,8 @@ export function useEntityEditor<D extends Record<string, unknown>>(plural: Entit
   const [form, setForm] = useState<D | null>(null);
   const [base, setBase] = useState<Entity | null>(null);
   const [problem, setProblem] = useState<SaveProblem | null>(null);
+  /** Who saved the newer version and when (EditConflict); empty when only the cache showed the clash. */
+  const [conflict, setConflict] = useState<ConflictInfo>({});
   const [message, setMessage] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
   const [busy, setBusy] = useState<null | 'save' | 'publish' | 'submit' | 'action'>(null);
@@ -74,6 +76,7 @@ export function useEntityEditor<D extends Record<string, unknown>>(plural: Entit
       const p = problemOf(e);
       setProblem(p.kind);
       setMessage(p.message);
+      setConflict(p.conflict ?? {});
       if (p.kind !== 'conflict') await AsyncStorage.setItem(localKey(plural, base.id), JSON.stringify({ version: base.version, draft: form })).catch(() => undefined);
       return null;
     } finally {
@@ -95,7 +98,10 @@ export function useEntityEditor<D extends Record<string, unknown>>(plural: Entit
       return;
     }
     const m = mergeDraft(base.draft as D, form, server.draft as D);
-    if (m.conflict) setProblem('conflict');
+    if (m.conflict) {
+      setConflict({});
+      setProblem('conflict');
+    }
     else {
       setBase(server);
       setForm(m.draft);
@@ -120,6 +126,7 @@ export function useEntityEditor<D extends Record<string, unknown>>(plural: Entit
     problem: online === false ? ('offline' as const) : problem,
     readOnly: online === false,
     message,
+    conflict,
     restored,
     busy,
     save: () => run('save', saveIfNeeded),

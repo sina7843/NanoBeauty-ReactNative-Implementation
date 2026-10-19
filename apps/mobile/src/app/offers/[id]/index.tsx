@@ -3,7 +3,7 @@ import { space } from '@nano/design-tokens';
 import { Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Badge, Banner, Button, EmptyState, Icon, ListGroup, ListRow, OfferCard, PhotoFrame, Screen, Skeleton, Text } from '../../../components';
+import { Badge, Banner, Button, EmptyState, Icon, ListGroup, ListRow, OfferCard, PhotoFrame, Reveal, Screen, Skeleton, Text, TextLink } from '../../../components';
 import { ContentGate } from '../../../content/ContentGate';
 import { imageFor } from '../../../content/images';
 import { effectiveState, useServerNow } from '../../../content/offerClock';
@@ -118,9 +118,7 @@ function Live({ offer, state }: { offer: Offer; state: Offer['state'] }) {
         </ListGroup>
       ) : null}
       {/* PROMO 04: material terms one tap away, before any purchase. */}
-      <Button variant="tertiary" onPress={() => router.push({ pathname: '/offers/[id]/terms', params: { id: offer.id } })}>
-        {t('offer.terms')}
-      </Button>
+      <TextLink onPress={() => router.push({ pathname: '/offers/[id]/terms', params: { id: offer.id } })}>{t('offer.terms')}</TextLink>
     </Screen>
   );
 }
@@ -140,9 +138,12 @@ function Ended({ data }: { data: OfferResponse }) {
         </Button>
       }
     >
-      <EmptyState icon="clock-counter-clockwise" title={t('offer.endedTitle')}>
-        {t('offer.endedBody', { title: data.offer.title, date: clinicDate(data.offer.endsAt, zone) })}
-      </EmptyState>
+      {/* MOT-06: the ended result reveals in place (opacity + 8 pt rise; Reduce Motion: fade only). */}
+      <Reveal>
+        <EmptyState icon="clock-counter-clockwise" title={t('offer.endedTitle')}>
+          {t('offer.endedBody', { title: data.offer.title, date: clinicDate(data.offer.endsAt, zone) })}
+        </EmptyState>
+      </Reveal>
       {current ? (
         <OfferCard
           offer={{ ...current, eyebrow: t('offer.current') }}

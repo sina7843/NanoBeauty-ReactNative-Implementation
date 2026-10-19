@@ -1,15 +1,27 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { ReactElement } from 'react';
+import { focusRing, primitive, themes } from '@nano/design-tokens';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { ReactElement, ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '../theme/ThemeProvider';
+import { ConsentRow } from './Auth';
 import { Badge, SampleBadge } from './Badge';
 import { Banner } from './Banner';
-import { Button, IconButton } from './Button';
+import { AreaPicker, ServiceBasket } from './Booking';
+import { Button, IconButton, TextLink } from './Button';
+import { OfferCard, SupportContext, timeLeft } from './Discovery';
 import { Chip, Switch, TextField } from './Field';
+import { GiftDesignPicker } from './Gift';
+import { ICONS } from './Icon';
 import { ConfirmDialog, Dialog } from './Overlay';
+import { useFocusRing } from './press';
+import { revealTiming } from './Reveal';
 import { PermissionNotice, StaffBar } from './Staff';
+import { DateTimeRange, EditConflict, FormSection, ImagePicker, MediaTile, moveItem, QueueItem, ReorderList, SettingRow, SimpleTextEditor, StatTile } from './StaffKit';
 import { AsyncStatus, PriceTag } from './Status';
-import { GiftCard } from './Wallet';
+import { GiftCard, MemberStatus, PackageBalance } from './Wallet';
 
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
 const renderThemed = (ui: ReactElement, scheme: 'light' | 'dark' = 'light') =>
@@ -107,12 +119,12 @@ describe('prices', () => {
 
   it('"from" prices can never read as fixed', () => {
     renderThemed(<PriceTag kind="from" amount={120} />);
-    expect(screen.getByLabelText('From $120.00')).toBeTruthy();
+    expect(screen.getByLabelText('From $120')).toBeTruthy();
   });
 
   it('promo prices announce the regular price', () => {
     renderThemed(<PriceTag kind="promo" amount={199} was={250} endsAt="31 Oct, 11:59 pm PT" />);
-    expect(screen.getByLabelText('$199.00, was $250.00. Offer ends 31 Oct, 11:59 pm PT')).toBeTruthy();
+    expect(screen.getByLabelText('$199, was $250. Offer ends 31 Oct, 11:59 pm PT')).toBeTruthy();
   });
 });
 
@@ -154,5 +166,301 @@ describe('staff boundary', () => {
   it('PermissionNotice explains the limit', () => {
     renderThemed(<PermissionNotice role="Editor" action="publish campaigns" />);
     expect(screen.getByText('Your role (Editor) can’t publish campaigns. An administrator can change your access; the server checks this too.')).toBeTruthy();
+  });
+});
+
+const flat = (style: unknown): Record<string, unknown> => (StyleSheet.flatten(style as never) as Record<string, unknown> | undefined) ?? {};
+const SEEDED = [
+  { key: 'thanks', name: 'Thank you' },
+  { key: 'birthday', name: 'Birthday' },
+  { key: 'holiday', name: 'Holidays' },
+  { key: 'love', name: 'With love' },
+];
+
+describe('grids keep fixed columns (NG-DS-1, NG-DS-other a)', () => {
+  it('GiftDesignPicker keeps a lone last tile one column wide', () => {
+    renderThemed(<GiftDesignPicker designs={SEEDED} selected="love" />);
+    fireEvent(screen.getByLabelText('Gift card design'), 'layout', { nativeEvent: { layout: { width: 350, height: 200, x: 0, y: 0 } } });
+    const cells = screen.getAllByTestId('gift-cell');
+    expect(cells).toHaveLength(4);
+    for (const cell of cells) {
+      expect(flat(cell.props.style).width).toBe(Math.floor((350 - 16) / 3));
+      expect(flat(cell.props.style).flexGrow).toBeUndefined();
+    }
+  });
+
+  it('AreaPicker with 5 areas gives the last tile the same width as the others', () => {
+    const areas = ['Chest', 'Back', 'Arms', 'Legs', 'Chest and abdomen'].map((name) => ({ name, price: 70 }));
+    renderThemed(<AreaPicker areas={areas} set="men" onSet={jest.fn()} selected={[]} onToggle={jest.fn()} max={3} />);
+    fireEvent(screen.getByLabelText('Areas'), 'layout', { nativeEvent: { layout: { width: 350, height: 300, x: 0, y: 0 } } });
+    const widths = areas.map((a) => flat(screen.getByRole('togglebutton', { name: `${a.name}, $70` }).props.style).width);
+    expect(new Set(widths)).toEqual(new Set([Math.floor((350 - 8) / 2)]));
+  });
+});
+
+describe('component drifts (NG-DS-3/5/8/14, NG-DS-other, NG-FE-18)', () => {
+  it('PackageBalance top row spans the card', () => {
+    renderThemed(<PackageBalance name="Laser · Underarm" total={6} used={2} sample status="expiring" />);
+    expect(flat(screen.getByTestId('card-top').props.style).alignSelf).toBe('stretch');
+  });
+
+  it('small buttons use the semibold face at 14/18', () => {
+    renderThemed(<Button size="sm">Close</Button>);
+    expect(flat(screen.getByText('Close').props.style)).toMatchObject({ fontFamily: 'Sora-SemiBold', fontSize: 14, lineHeight: 18 });
+  });
+
+  it('TextLink renders an underlined caption link with a 48 dp target', () => {
+    const onPress = jest.fn();
+    renderThemed(<TextLink onPress={onPress}>Resend code</TextLink>);
+    const link = screen.getByRole('link', { name: 'Resend code' });
+    expect(link.props.hitSlop.top + link.props.hitSlop.bottom + 24).toBeGreaterThanOrEqual(48);
+    expect(flat(screen.getByText('Resend code').props.style)).toMatchObject({ fontFamily: 'Sora-SemiBold', fontSize: 13, textDecorationLine: 'underline' });
+    fireEvent.press(link);
+    expect(onPress).toHaveBeenCalled();
+  });
+
+  it('text links keep a 48 dp target in OfferCard and MemberStatus; the tier is ink', () => {
+    const offer = {
+      id: 'o',
+      eyebrow: 'Autumn',
+      title: 'Laser',
+      summary: null,
+      body: null,
+      photo: null,
+      startsAt: '2026-10-01T07:00:00Z',
+      endsAt: '2026-11-01T06:59:00Z',
+      state: 'live' as const,
+      audience: 'all' as const,
+      eligible: [],
+      terms: [],
+      cta: { label: 'Book', href: '/book' },
+      fallback: { label: 'Browse', href: '/treatments' },
+      sample: false,
+    };
+    renderThemed(
+      <>
+        <OfferCard offer={offer} timeZone="America/Vancouver" onOpen={jest.fn()} onTerms={jest.fn()} />
+        <MemberStatus tier="Gold" onQuestions={jest.fn()} />
+      </>,
+    );
+    const links = screen.getAllByRole('link');
+    expect(links).toHaveLength(2);
+    for (const link of links) expect(link.props.hitSlop.top + link.props.hitSlop.bottom + 24).toBeGreaterThanOrEqual(48);
+    expect(flat(screen.getByText('Gold').props.style).color).toBe(themes.light.ink);
+  });
+
+  it('reference and consent chips are Views with radius, without padding spaces', () => {
+    renderThemed(
+      <>
+        <SupportContext topic="payments" reference="NB-20418" hours="Tue–Sat" phone={null} />
+        <ConsentRow label="Terms" required checked={false} onChange={jest.fn()} />
+      </>,
+    );
+    expect(screen.getByText('NB-20418').props.children).toBe('NB-20418');
+    expect(flat(screen.getByTestId('ref-chip').props.style).borderRadius).toBe(6);
+    expect(screen.getByText('Required').props.children).toBe('Required');
+    expect(flat(screen.getByTestId('consent-tag').props.style).borderRadius).toBe(6);
+  });
+
+  it('ServiceBasket total sits below the bordered list', () => {
+    renderThemed(<ServiceBasket items={[{ key: 'a', name: 'HIFU', minutes: 60, priceLabel: '$350' }]} totalMinutes={60} totalLabel="$350" maxMinutes={180} />);
+    expect(flat(screen.getByTestId('basket-total').props.style)).toMatchObject({ paddingHorizontal: 4 });
+    expect(flat(screen.getByTestId('basket-total').props.style).borderWidth).toBeUndefined();
+  });
+
+  it('AsyncStatus results are alerts with a "Reference …" line', () => {
+    renderThemed(<AsyncStatus state="failed" title="Payment failed" reference="NB-1" />);
+    expect(screen.getByTestId('async-status').props.accessibilityRole).toBe('alert');
+    expect(screen.getByText('Reference NB-1')).toBeTruthy();
+  });
+
+  it('GiftCard footer stays reachable on its own', () => {
+    renderThemed(<GiftCard amount={100} recipient="Sara" sample />);
+    expect(screen.getByLabelText('Gift card, balance $100')).toBeTruthy();
+    expect(screen.getByText('For Sara')).toBeTruthy();
+  });
+});
+
+describe('icons (NG-DS-17)', () => {
+  it('Icon covers the design-system set', () => {
+    // bundle.js ICONS (98 Phosphor Regular names).
+    const DS = (
+      'house magnifying-glass calendar-blank calendar-check calendar-x calendar-plus wallet user-circle caret-left caret-right caret-down x check ' +
+      'check-circle warning warning-circle info clock map-pin phone chat-circle-text gift ticket package bell lock shield-check arrow-clockwise ' +
+      'wifi-slash tag receipt arrow-square-out question sliders-horizontal pencil-simple eye clock-counter-clockwise user-gear plus minus trash ' +
+      'list-checks hourglass-medium credit-card seal-check first-aid-kit compass envelope-simple identification-card prohibit paper-plane-tilt ' +
+      'sign-out house-fill compass-fill calendar-blank-fill wallet-fill user-circle-fill apple-logo google-logo image upload-simple star caret-up ' +
+      'arrows-down-up dots-three archive arrow-counter-clockwise text-b list-bullets link chart-bar tray qr-code storefront users gear megaphone ' +
+      'map-trifold car file-arrow-up copy pause stop sparkle device-tablet dots-six-vertical note-pencil envelope chat-circle arrow-up arrow-down ' +
+      'warning-diamond text-italic eye-slash clock-clockwise hand-coins calendar-dots star-fill'
+    ).split(' ');
+    expect(DS).toHaveLength(98);
+    expect(DS.filter((name) => !(name in ICONS))).toEqual([]);
+  });
+});
+
+describe('focus ring and literals (NG-DS-9)', () => {
+  const wrap = (scheme: 'light' | 'dark') =>
+    function Wrapper({ children }: { children: ReactNode }) {
+      return <ThemeProvider scheme={scheme}>{children}</ThemeProvider>;
+    };
+  it('useFocusRing draws violet-600 (light) / violet-300 (dark) only while focused', () => {
+    for (const [scheme, ring] of [
+      ['light', focusRing.light.ring],
+      ['dark', focusRing.dark.ring],
+    ] as const) {
+      const { result } = renderHook(() => useFocusRing(), { wrapper: wrap(scheme) });
+      expect(result.current.style).toBeNull();
+      act(() => result.current.onFocus());
+      expect(result.current.style).toMatchObject({ outlineWidth: 2, outlineOffset: 2, outlineColor: ring });
+    }
+    expect(focusRing.light.ring).toBe(primitive['violet-600']);
+    expect(focusRing.dark.ring).toBe(primitive['violet-300']);
+  });
+
+  it('components carry no ground-colour hex literal', () => {
+    const dir = __dirname;
+    const hits = readdirSync(dir)
+      .filter((f) => f.endsWith('.tsx') && !f.endsWith('.test.tsx'))
+      .filter((f) => /#FBF8F4/i.test(readFileSync(join(dir, f), 'utf8')));
+    expect(hits).toEqual([]);
+  });
+});
+
+describe('motion (N-DS-1)', () => {
+  it('Reveal rises 8 over duration-reveal, and only fades for 80 ms under Reduce Motion', () => {
+    expect(revealTiming(false)).toMatchObject({ duration: 240, rise: 8 });
+    expect(revealTiming(false, 'state')).toMatchObject({ duration: 180, rise: 8 });
+    expect(revealTiming(true)).toMatchObject({ duration: 80, rise: 0 });
+  });
+
+  it('OfferCard time left is plain text in the last day only, from server time', () => {
+    const ends = '2026-10-20T06:59:00.000Z';
+    expect(timeLeft(ends, Date.parse(ends) - 5 * 3_600_000 - 60_000)).toBe('5 h left');
+    expect(timeLeft(ends, Date.parse(ends) - 40 * 60_000)).toBe('40 min left');
+    expect(timeLeft(ends, Date.parse(ends) - 30 * 3_600_000)).toBeNull();
+    expect(timeLeft(ends, Date.parse(ends) + 1)).toBeNull();
+  });
+});
+
+describe('StaffBar tablet (N-DS-4)', () => {
+  it('puts the role on the title row, right-aligned, with 16/32 padding', () => {
+    renderThemed(<StaffBar title="Services" role="Owner" env="Staging" layout="tablet" />);
+    expect(flat(screen.getByTestId('staff-bar-title-row').props.style)).toMatchObject({ flexDirection: 'row', alignItems: 'flex-end' });
+    expect(flat(screen.getByText('Signed in as Owner').props.style).textAlign).toBe('right');
+    expect(flat(screen.getByTestId('staff-bar').props.style)).toMatchObject({ paddingTop: 47 + 16, paddingHorizontal: 32 });
+  });
+});
+
+describe('staff design-system components (NG-DS-18)', () => {
+  it('EditConflict names who saved and offers review / copy', () => {
+    const onReview = jest.fn();
+    renderThemed(<EditConflict who="Naz" when="2 min ago" onReview={onReview} onCopy={jest.fn()} />);
+    expect(screen.getByText('Naz saved this 2 min ago')).toBeTruthy();
+    expect(screen.getByText('Your changes aren’t saved yet. Review theirs first so neither version is lost.')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Review their changes' }));
+    expect(onReview).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Copy my edits' })).toBeTruthy();
+  });
+
+  it('FormSection collapses to its summary and shows its error in words', () => {
+    renderThemed(
+      <FormSection title="Eligible items" summary="Facials: OxyGeneo" error="Check range">
+        <TextField label="Minimum (CAD)" />
+      </FormSection>,
+    );
+    const head = screen.getByRole('button', { name: /Eligible items/ });
+    expect(head.props.accessibilityState).toMatchObject({ expanded: true });
+    expect(screen.getByText('Check range')).toBeTruthy();
+    fireEvent.press(head);
+    expect(screen.getByText('Facials: OxyGeneo')).toBeTruthy();
+    expect(screen.queryByText('Minimum (CAD)')).toBeNull();
+  });
+
+  it('ImagePicker states and MediaTile readiness', () => {
+    renderThemed(
+      <>
+        <ImagePicker />
+        <ImagePicker source={{ uri: 'https://example.invalid/a.jpg' }} state="uploading" progress={40} />
+        <ImagePicker source={{ uri: 'https://example.invalid/a.jpg' }} state="rights" alt="Laser room" />
+        <MediaTile name="hifu.jpg" alt={false} />
+      </>,
+    );
+    expect(screen.getByText('Add a photo')).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: 'Upload progress' }).props.accessibilityValue).toMatchObject({ now: 40 });
+    expect(screen.getByText('Confirm you have the right to use this photo')).toBeTruthy();
+    expect(screen.getByText('Alt text: “Laser room”')).toBeTruthy();
+    expect(screen.getByText('Alt text')).toBeTruthy();
+  });
+
+  it('SettingRow: locked says Owner only or the reason, changed has the amber dot, stepper steps', () => {
+    const onStep = jest.fn();
+    renderThemed(
+      <>
+        <SettingRow label="Expiry" detail="BC law: gift cards can’t expire" locked="Always off" />
+        <SettingRow label="Second approver" kind="value" value="Off" locked />
+        <SettingRow label="Reminder" kind="stepper" value={24} unit="h" changed onStep={onStep} />
+      </>,
+    );
+    expect(screen.getByText('Always off')).toBeTruthy();
+    expect(screen.getByText('Owner only')).toBeTruthy();
+    expect(screen.getByLabelText('Changed, not saved')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Increase Reminder' }));
+    expect(onStep).toHaveBeenCalledWith(25);
+  });
+
+  it('ReorderList moves with the arrows; the ends are disabled', () => {
+    const onMove = jest.fn();
+    renderThemed(
+      <ReorderList
+        items={[
+          { key: 'a', title: 'Facials' },
+          { key: 'b', title: 'Laser' },
+        ]}
+        onMove={onMove}
+      />,
+    );
+    expect(screen.getByText('1. Facials')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Move Facials up' }).props.accessibilityState).toMatchObject({ disabled: true });
+    fireEvent.press(screen.getByRole('button', { name: 'Move Laser up' }));
+    expect(onMove).toHaveBeenCalledWith(1, 0);
+    expect(moveItem(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('SimpleTextEditor counts against max and adds bullets', () => {
+    const onChangeText = jest.fn();
+    renderThemed(<SimpleTextEditor label="Body" value="Book now" max={280} onChangeText={onChangeText} />);
+    expect(screen.getByText('8 / 280')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Bulleted list' }));
+    expect(onChangeText).toHaveBeenCalledWith('• Book now');
+  });
+
+  it('StatTile ready / empty', () => {
+    renderThemed(
+      <>
+        <StatTile label="Bookings" value="38" change="12%" trend="up" bars={[2, 4, 3, 6]} />
+        <StatTile label="Gift cards" state="empty" />
+      </>,
+    );
+    expect(screen.getByLabelText('Bookings, 38, Up 12% vs last month')).toBeTruthy();
+    expect(screen.getByText('No data yet')).toBeTruthy();
+  });
+
+  it('QueueItem shows the status word and since', () => {
+    renderThemed(<QueueItem icon="gift" title="Sara M.: Gift code not working" subtitle="Gift card · NB-7K2Q" status="waiting" since="1 d" onPress={jest.fn()} />);
+    expect(screen.getByText('Waiting on client')).toBeTruthy();
+    expect(screen.getByText('1 d')).toBeTruthy();
+  });
+
+  it('DateTimeRange shows the legend, the clinic zone and a warning', () => {
+    renderThemed(
+      <DateTimeRange warning="Overlaps 3 booked visits">
+        <TextField label="Starts" />
+        <TextField label="Ends" />
+      </DateTimeRange>,
+    );
+    expect(screen.getByText('When it runs')).toBeTruthy();
+    expect(screen.getByText('Times are Pacific Time (PT), the clinic’s time zone')).toBeTruthy();
+    expect(screen.getByText('Overlaps 3 booked visits')).toBeTruthy();
   });
 });

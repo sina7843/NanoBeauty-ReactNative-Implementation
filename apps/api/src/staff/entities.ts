@@ -15,6 +15,7 @@ import {
   type Permission,
   type PublishState,
 } from '@nano/contracts';
+import { money } from '../money';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Queryable } from '../db';
@@ -75,7 +76,6 @@ const mediaOk = async ({ tx }: Ctx, photo: unknown): Promise<boolean> => {
   const [m] = await tx.query<{ status: string }>('SELECT status FROM media WHERE id::text = $1', [photo.slice(6)]);
   return m?.status === 'active';
 };
-const money = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
 
 export const DEFS: Def[] = [
   {
@@ -389,7 +389,7 @@ DEFS.push({
 
 export function registerEntityRoutes(app: FastifyInstance, { now }: { now: () => number }) {
   const { db } = app;
-  const { auth, pre, audit, conflict } = staffKit(app, now);
+  const { auth, pre, audit, conflict, staleConflict } = staffKit(app, now);
   const second = async () => {
     const [s] = await db.query<{ settings: { secondApprover: { on: boolean; fields: string[] } } }>('SELECT settings FROM app_settings WHERE id = 1');
     return s!.settings.secondApprover;
@@ -406,7 +406,7 @@ export function registerEntityRoutes(app: FastifyInstance, { now }: { now: () =>
     }
     async function versioned(tx: Queryable, id: string, version: number) {
       const row = await load(tx, id, true);
-      if (row.version !== version) throw conflict();
+      if (row.version !== version) throw await staleConflict(tx, `${def.type}:${id}`);
       return row;
     }
     const draftOf = (r: Row) => r.draft ?? def.liveOf(r);

@@ -6,7 +6,8 @@ import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 import { useAuth } from '../../../../auth/AuthProvider';
 import { useCatalog } from '../../../../content/queries';
-import { Button, Chip, Dialog, SegmentedControl, Text, TextField, useToast } from '../../../../components';
+import { Button, Chip, DateTimeRange, Dialog, SegmentedControl, SimpleTextEditor, Text, TextField, useToast } from '../../../../components';
+import { timeZoneLabel } from '../../../../i18n/format';
 import { t } from '../../../../i18n';
 import { useSettings } from '../../../../settings/useSettings';
 import { problemText, useStaffQuery } from '../../../../staff/api';
@@ -118,9 +119,12 @@ export default function CampaignEdit() {
           <TextField label={t('cmp.eyebrow')} value={f.eyebrow} onChangeText={(v) => editor.setForm({ eyebrow: v })} maxLength={40} disabled={ro} />
           <TextField label={t('cmp.title')} value={f.title} onChangeText={(v) => editor.setForm({ title: v })} maxLength={80} disabled={ro} />
           <TextField label={t('cmp.summary')} value={f.summary ?? ''} onChangeText={(v) => editor.setForm({ summary: v || null })} maxLength={200} disabled={ro} optional />
-          <TextField label={t('cmp.body')} value={f.body ?? ''} onChangeText={(v) => editor.setForm({ body: v || null })} multiline maxLength={1000} disabled={ro} optional />
-          <WallTimeField key={`s${s?.version}`} label={t('ent.startsAt')} iso={f.startsAt} tz={tz} disabled={ro} onChange={(v) => v && editor.setForm({ startsAt: v })} />
-          <WallTimeField key={`e${s?.version}`} label={t('ent.endsAt')} iso={f.endsAt} tz={tz} disabled={ro} onChange={(v) => v && editor.setForm({ endsAt: v })} />
+          {/* STF-06: SimpleTextEditor with the board's 280-character counter (NG-DS-18). */}
+          <SimpleTextEditor label={t('cmp.body')} value={f.body ?? ''} onChangeText={(v) => editor.setForm({ body: v || null })} max={280} disabled={ro} />
+          <DateTimeRange tz={timeZoneLabel(tz)}>
+            <WallTimeField key={`s${s?.version}`} label={t('ent.startsAt')} iso={f.startsAt} tz={tz} disabled={ro} onChange={(v) => v && editor.setForm({ startsAt: v })} />
+            <WallTimeField key={`e${s?.version}`} label={t('ent.endsAt')} iso={f.endsAt} tz={tz} disabled={ro} onChange={(v) => v && editor.setForm({ endsAt: v })} />
+          </DateTimeRange>
           <SegmentedControl
             label={t('cmp.audience')}
             options={[t('cmp.audience.all'), t('cmp.audience.returning')]}

@@ -13,7 +13,7 @@ import { analytics } from '../../lib/analytics';
 import { useIsOnline } from '../../lib/network';
 import { savePendingPayment } from '../../payments/pendingPayment';
 import { presentWalletPay } from '../../payments/provider';
-import { cents, useMethods } from '../../payments/queries';
+import { centsExact, useMethods } from '../../payments/queries';
 import { useSettings } from '../../settings/useSettings';
 import { useTheme } from '../../theme/ThemeProvider';
 
@@ -125,7 +125,7 @@ function Choose({ orderId }: { orderId: string | undefined }) {
         <Text variant="overline" tone="onTint">
           {order.kind === 'package' ? t('pkg.title') : t('gc.title')}
         </Text>
-        <Text variant="amount">{cents(order.amountCents)}</Text>
+        <Text variant="amount">{centsExact(order.amountCents)}</Text>
         <Text variant="body">{order.detail ? `${order.title} · ${order.detail}` : order.title}</Text>
       </View>
       {available.length === 0 ? (

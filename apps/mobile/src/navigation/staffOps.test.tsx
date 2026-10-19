@@ -214,8 +214,11 @@ describe('NANO-13 phase 1 staff fixes', () => {
     renderRouter(APP_DIR, { initialUrl: '/staff/home-layout' });
     expect(await screen.findByText('Up to two offers show on Home, in this order. Drag or use the arrows.')).toBeTruthy();
     fireEvent.press(screen.getByText('Halloween'));
+    // ReorderList (NG-DS-18): Move up / Move down for everyone; the first row can't move up.
+    expect(screen.getByRole('button', { name: 'Move Autumn laser up' }).props.accessibilityState).toMatchObject({ disabled: true });
+    fireEvent.press(screen.getByRole('button', { name: 'Move Halloween up' }));
     fireEvent.press(screen.getByRole('button', { name: 'Save draft' }));
-    await waitFor(() => expect(calls.find((c) => c.key === 'PUT /v1/staff/home-layout')?.body).toMatchObject({ version: 7, offers: ['cmp_a', 'cmp_b'] }));
+    await waitFor(() => expect(calls.find((c) => c.key === 'PUT /v1/staff/home-layout')?.body).toMatchObject({ version: 7, offers: ['cmp_b', 'cmp_a'] }));
     expect(await screen.findByText(/Draft changes, not live yet/)).toBeTruthy();
     expect(screen.getByText('Live')).toBeTruthy();
     expect(calls.some((c) => c.key.startsWith('POST /v1/staff/home-layout/publish'))).toBe(false);
@@ -334,7 +337,7 @@ describe('gift cards (STF-18)', () => {
     fireEvent.press(voidButtons()[voidButtons().length - 1]!);
     expect(calls.some((c) => c.key.endsWith('/void'))).toBe(false);
     fireEvent.changeText(screen.getByLabelText('Reason'), 'Bought by mistake');
-    expect(screen.getByText('Refund $100.00 to the buyer')).toBeTruthy();
+    expect(screen.getByText('Refund $100 to the buyer')).toBeTruthy();
     fireEvent.press(voidButtons()[voidButtons().length - 1]!);
     await waitFor(() => expect(calls.find((c) => c.key.endsWith('/void'))?.body).toMatchObject({ reason: 'Bought by mistake', refund: true }));
   });
@@ -348,7 +351,8 @@ describe('settings change behaviour without a rebuild (STF-32)', () => {
     fireEvent.changeText(screen.getByLabelText('Free change window (hours)'), '24');
     fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(calls.find((c) => c.key === 'PUT /v1/staff/settings/rules')?.body).toMatchObject({ version: 7, settings: { freeChangeHours: 24, bookingMode: 'handoff' } }));
-    expect(await screen.findByText('Someone else changed this')).toBeTruthy();
+    expect(await screen.findByText('Someone else saved this while you were editing')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Review their changes' })).toBeTruthy();
   });
 });
 
@@ -378,6 +382,6 @@ describe('push and reports (STF-35/37)', () => {
     expect(await screen.findByText('Bookings are made in Fresha and there is no read-back yet.')).toBeTruthy();
     expect(screen.getByText('Not available')).toBeTruthy();
     expect(screen.getByText('12')).toBeTruthy();
-    expect(screen.getByText('2 · $250.00')).toBeTruthy();
+    expect(screen.getByText('2 · $250')).toBeTruthy();
   });
 });

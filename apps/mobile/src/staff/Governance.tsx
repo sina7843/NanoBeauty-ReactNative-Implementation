@@ -1,7 +1,7 @@
-import { space } from '@nano/design-tokens';
+import { radius, space } from '@nano/design-tokens';
 import type { EntityRow } from '@nano/contracts';
 import { StyleSheet, View } from 'react-native';
-import { Badge, Card, Icon, Text, type IconName, type Tone } from '../components';
+import { Badge, Card, Icon, Reveal, Text, type IconName, type Tone } from '../components';
 import { t, type StringKey } from '../i18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { auditItemName, splitDiff } from './readable';
@@ -23,16 +23,25 @@ const PUB: Record<string, [Tone, IconName]> = {
 export function PublishState({ state, phase }: { state: EntityRow['state']; phase?: string | null }) {
   const key = phase ?? state;
   const [tone, icon] = PUB[key] ?? PUB.draft!;
+  // MOT-07: the badge changes once the server has saved; the new state reveals (Reduce Motion: fade only).
   return (
-    <Badge tone={tone} icon={icon}>
-      {phase ? t(`stf.phase.${phase}` as StringKey) : t(`stf.state.${state}`)}
-    </Badge>
+    <Reveal key={key} speed="state">
+      <Badge tone={tone} icon={icon}>
+        {phase ? t(`stf.phase.${phase}` as StringKey) : t(`stf.state.${state}`)}
+      </Badge>
+    </Reveal>
   );
 }
 
-/** DS-12 ApprovalItem: what changed (before → after when the summary is a change), who asked (STF-09). */
-export function ApprovalItem({ name, summary, by, kind }: { name: string; summary: string; by: string; kind?: string }) {
-  const diff = splitDiff(summary);
+/**
+ * DS-12 ApprovalItem: what changed (before → after in the `.nb-diff` muted panel), who asked (STF-09). `risk` (a
+ * high-risk change while the second approver is on) swaps the header badge for "Second approval" (N-DS-8).
+ */
+export function ApprovalItem({ name, summary, by, kind, risk }: { name: string; summary: string; by: string; kind?: string; risk?: boolean }) {
+  const { colors } = useTheme();
+  // One `.nb-diff__row` per "Label: from → to" line; any other summary is shown as plain text.
+  const parsed = summary.split('\n').map(splitDiff);
+  const diffs = parsed.every(Boolean) ? (parsed as NonNullable<(typeof parsed)[number]>[]) : null;
   return (
     <Card>
       <View style={styles.top}>
@@ -43,21 +52,38 @@ export function ApprovalItem({ name, summary, by, kind }: { name: string; summar
         ) : (
           <View />
         )}
-        <PublishState state="review" />
+        {risk ? (
+          <Badge tone="warning" icon="shield-check">
+            {t('appr.second')}
+          </Badge>
+        ) : (
+          <PublishState state="review" />
+        )}
       </View>
       <Text variant="headline">{name}</Text>
-      {diff ? (
-        <View style={styles.diff} accessible accessibilityLabel={`${diff.label}: ${t('appr.before')} ${diff.before}, ${t('appr.after')} ${diff.after}`}>
-          <Text variant="caption" tone="inkMuted">
-            {diff.label}
-          </Text>
-          <View style={styles.row}>
-            <Text variant="body" tone="inkMuted" style={styles.strike}>
-              {diff.before}
-            </Text>
-            <Icon name="caret-right" size={14} />
-            <Text variant="label">{diff.after}</Text>
-          </View>
+      {diffs ? (
+        <View testID="approval-diff" style={[styles.diff, { backgroundColor: colors.surfaceMuted }]}>
+          {diffs.map((diff) => (
+            <View
+              key={diff.label}
+              style={styles.diffRow}
+              accessible
+              accessibilityLabel={`${diff.label}: ${t('appr.before')} ${diff.before}, ${t('appr.after')} ${diff.after}`}
+            >
+              <Text variant="caption" tone="inkMuted">
+                {diff.label}
+              </Text>
+              <View style={styles.row}>
+                <Text variant="body" tone="inkMuted" style={styles.strike}>
+                  {diff.before}
+                </Text>
+                <Icon name="caret-right" size={14} />
+                <Text variant="body" strong>
+                  {diff.after}
+                </Text>
+              </View>
+            </View>
+          ))}
         </View>
       ) : (
         <Text variant="body">{summary}</Text>
@@ -104,8 +130,10 @@ export function AuditEntry({ actor, item, change, reason, time, last }: { actor:
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space['2'] },
-  diff: { gap: space['1'] },
-  row: { flexDirection: 'row', gap: space['2'], alignItems: 'center', flexWrap: 'wrap' },
+  // `.nb-diff`: surface-muted panel, radius-sm, padding 12; each row dt/dd 2 apart, dd items 4 apart.
+  diff: { gap: space['2'], padding: space['3'], borderRadius: radius.sm },
+  diffRow: { gap: 2 },
+  row: { flexDirection: 'row', gap: space['1'], alignItems: 'center', flexWrap: 'wrap' },
   strike: { textDecorationLine: 'line-through' },
   entry: { flexDirection: 'row', gap: space['3'] },
   rail: { width: 12, alignItems: 'center' },

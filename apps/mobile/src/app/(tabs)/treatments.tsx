@@ -1,8 +1,10 @@
 import type { Catalog } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
 import { useRouter, type Href } from 'expo-router';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Platform, StyleSheet, View } from 'react-native';
 import { Button, Chip, Icon, Screen, SearchField, Skeleton, Text } from '../../components';
+import { useColumns } from '../../components/grid';
+import { FocusPressable, OPACITY_PRESSED_OVERLAY } from '../../components/press';
 import { ContentGate } from '../../content/ContentGate';
 import { imageFor } from '../../content/images';
 import { useCatalog } from '../../content/queries';
@@ -16,6 +18,8 @@ export default function Treatments() {
   const router = useRouter();
   const { colors } = useTheme();
   const catalog = useCatalog();
+  // Two even columns; an odd last tile keeps its column width (NG-DS-other b).
+  const { onLayout, cell } = useColumns(2, space['3'], '47%');
   return (
     <Screen
       tabbed
@@ -47,29 +51,35 @@ export default function Treatments() {
               <Text variant="headline" accessibilityRole="header">
                 {t('trt.categories')}
               </Text>
-              <View style={styles.grid}>
+              <View style={styles.grid} onLayout={onLayout}>
                 {liveCategories(data).map((c) => {
                     const source = imageFor(c.photo);
                     return (
-                      <Pressable
+                      <FocusPressable
                         key={c.id}
                         accessibilityRole="button"
                         accessibilityLabel={c.name}
                         onPress={() => router.push(`/treatments/list?category=${c.id}` as Href)}
                         android_ripple={{ color: colors.surfacePressed, foreground: true }}
-                        style={({ pressed }) => [styles.tile, pressed && { opacity: 0.85 }]}
+                        style={[styles.tile, cell]}
                       >
-                        <View style={[styles.tilePhoto, { backgroundColor: colors.surfaceMuted }]}>
-                          {source ? <Image source={source} style={styles.tileImage} resizeMode="cover" accessible={false} /> : <Icon name="compass" size={24} tone="inkMuted" />}
-                        </View>
-                        <Text variant="label" strong>
-                          {c.name}
-                        </Text>
-                      </Pressable>
+                        {({ pressed }) => (
+                          <>
+                            <View style={[styles.tilePhoto, { backgroundColor: colors.surfaceMuted }]}>
+                              {source ? <Image source={source} style={styles.tileImage} resizeMode="cover" accessible={false} /> : <Icon name="compass" size={24} tone="inkMuted" />}
+                              {/* opacity-pressed-overlay ink on the photo (iOS); Android keeps the ripple. */}
+                              {pressed && Platform.OS !== 'android' ? (
+                                <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.ink, opacity: OPACITY_PRESSED_OVERLAY }]} />
+                              ) : null}
+                            </View>
+                            <Text variant="label" strong>
+                              {c.name}
+                            </Text>
+                          </>
+                        )}
+                      </FocusPressable>
                     );
                   })}
-                {/* An odd last tile keeps its column width. */}
-                {liveCategories(data).length % 2 ? <View style={styles.tile} /> : null}
               </View>
             </View>
           </>
@@ -84,7 +94,7 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space['3'] },
   // TRT-01: two even columns, a 76 px photo with 16 px corners, no card.
-  tile: { flexBasis: '40%', flexGrow: 1, gap: space['2'] },
+  tile: { gap: space['2'] },
   tilePhoto: { height: 76, borderRadius: 16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   tileImage: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
 });

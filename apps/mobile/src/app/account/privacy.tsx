@@ -44,7 +44,7 @@ function Hub() {
       </Text>
       <ListGroup header={t('priv.choices')}>
         <ListRow
-          icon="seal-check"
+          icon="list-checks"
           title={t('priv.consents')}
           subtitle={
             terms
@@ -90,7 +90,7 @@ function Hub() {
       ) : null}
       <ListGroup header={t('priv.data')}>
         <ListRow icon="receipt" title={t('priv.policy')} onPress={() => router.push('/legal/privacy')} />
-        <ListRow icon="archive" title={t('priv.export')} onPress={() => router.push('/account/data-request')} />
+        <ListRow icon="receipt" title={t('priv.export')} onPress={() => router.push('/account/data-request')} />
         <ListRow icon="trash" title={t('priv.delete')} destructive onPress={() => router.push('/account/delete')} />
       </ListGroup>
     </>

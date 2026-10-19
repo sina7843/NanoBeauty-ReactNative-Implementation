@@ -137,14 +137,19 @@ describe('staff access (D34, STF-01, STF-14)', () => {
 describe('service editing (STF-03, STF-09, D35)', () => {
   it('saves with the version it was based on; a stale save shows the conflict state and overwrites nothing', async () => {
     me = { roles: ['Editor'], permissions: EDITOR_PERMS };
-    scriptApi({ 'PUT /v1/staff/services/svc_hifu/draft': () => ({ status: 409, body: envelope('conflict', { message: 'Someone else changed this. Load the latest version to continue.' }) }) });
+    const changedAt = new Date(Date.now() - 2 * 60_000).toISOString();
+    scriptApi({
+      'PUT /v1/staff/services/svc_hifu/draft': () => ({ status: 409, body: envelope('conflict', { message: 'Someone else changed this. Load the latest version to continue.', changedBy: 'Naz', changedAt }) }),
+    });
     renderRouter(APP_DIR, { initialUrl: '/staff/services/svc_hifu' });
     fireEvent.changeText(await screen.findByLabelText('Price (CAD)'), '320');
     expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull(); // an Editor never sees Publish
     fireEvent.press(screen.getByRole('button', { name: 'Save draft' }));
-    expect(await screen.findByText('Someone else changed this')).toBeTruthy();
+    // NG-DS-18 EditConflict: who and when from the 409; review theirs, or copy mine first.
+    expect(await screen.findByText('Naz saved this 2 min ago')).toBeTruthy();
     expect(calls.find((c) => c.key === 'PUT /v1/staff/services/svc_hifu/draft')!.body).toMatchObject({ version: 3, draft: { price: { kind: 'from', amount: 320 } } });
-    expect(screen.getByRole('button', { name: 'Load the latest version' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Review their changes' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy my edits' })).toBeTruthy();
   });
 
   it('a failed save keeps the edits on the phone and says nothing was published', async () => {

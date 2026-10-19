@@ -36,11 +36,24 @@ export function StaffBar({
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const test = env !== 'Production';
+  const tablet = layout === 'tablet';
+  const roleLine = (
+    <Text variant="caption" style={[{ color: colors.onStaff, opacity: 0.9 }, tablet && styles.roleTablet]}>
+      {t('staff.signedInAs', { role })}
+    </Text>
+  );
+  const titleText = title ? (
+    <Text variant="titleMd" accessibilityRole="header" style={[styles.title, { color: colors.onStaff }, tablet && styles.flex]}>
+      {title}
+    </Text>
+  ) : null;
   return (
     <View
+      testID="staff-bar"
       style={[
         styles.bar,
-        { backgroundColor: colors.staff, paddingTop: insets.top + space['3'], paddingHorizontal: layout === 'tablet' ? space['8'] : space['5'] },
+        // `.nb-staffbar` 12/20/16; `.is-tablet` 16/32.
+        { backgroundColor: colors.staff, paddingTop: insets.top + (tablet ? space['4'] : space['3']), paddingHorizontal: tablet ? space['8'] : space['5'] },
       ]}
     >
       {/* The plum band runs under the status bar in both themes, so its icons are always light. */}
@@ -65,14 +78,18 @@ export function StaffBar({
           </Text>
         </View>
       </View>
-      {title ? (
-        <Text variant="titleMd" accessibilityRole="header" style={[styles.title, { color: colors.onStaff }]}>
-          {title}
-        </Text>
-      ) : null}
-      <Text variant="caption" style={{ color: colors.onStaff, opacity: 0.9 }}>
-        {t('staff.signedInAs', { role })}
-      </Text>
+      {tablet ? (
+        // `.is-tablet`: grid "title | role", the role caption right-aligned at the bottom of the title row.
+        <View testID="staff-bar-title-row" style={styles.tabletRow}>
+          {titleText ?? <View style={styles.flex} />}
+          {roleLine}
+        </View>
+      ) : (
+        <>
+          {titleText}
+          {roleLine}
+        </>
+      )}
     </View>
   );
 }
@@ -105,4 +122,7 @@ const styles = StyleSheet.create({
   inline: { flexDirection: 'row', alignItems: 'center', gap: space['1'] },
   env: { paddingHorizontal: space['2'], paddingVertical: 2, borderRadius: radius.xs, borderWidth: 1.5 },
   title: { marginTop: space['2'] },
+  flex: { flex: 1 },
+  tabletRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space['4'] },
+  roleTablet: { textAlign: 'right' },
 });

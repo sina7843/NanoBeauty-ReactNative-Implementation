@@ -27,6 +27,7 @@ import {
   type Receipt,
   type StaffGift,
 } from '@nano/contracts';
+import { money } from '../money';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AuthKit } from '../auth/routes';
@@ -58,8 +59,6 @@ const SETTING_KEY: Record<PaymentMethod, 'card' | 'applePay' | 'googlePay' | 'kl
   affirm: 'affirm',
 };
 
-/** D-QA-11: whole dollars without cents ("$1,250"), cents only when there are some ("$49.50"). */
-const money = (cents: number) => `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 const ref = (prefix: string) => `${prefix}-${randomBytes(3).toString('hex').toUpperCase()}`;
 const hashCode = (code: string) => createHash('sha256').update(code.replace(/[\s-]/g, '').toUpperCase()).digest('hex');
 const newGiftCode = () => Array.from({ length: 12 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');

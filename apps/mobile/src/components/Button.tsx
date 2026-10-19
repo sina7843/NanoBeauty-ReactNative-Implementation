@@ -1,9 +1,9 @@
-import { radius, size as sizes, space } from '@nano/design-tokens';
-import { ActivityIndicator, Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import { radius, size as sizes, space, type ColorRole } from '@nano/design-tokens';
+import { ActivityIndicator, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import { Text } from '../theme/Text';
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon, type IconName } from './Icon';
-import { hitSlopFor, pressFeedback } from './press';
+import { FocusPressable, hitSlopFor, pressFeedback } from './press';
 
 export interface ButtonProps {
   children: string;
@@ -63,7 +63,7 @@ export function Button({
   ];
 
   return (
-    <Pressable
+    <FocusPressable
       accessibilityRole="button"
       accessibilityLabel={loading && loadingLabel ? loadingLabel : children}
       accessibilityHint={accessibilityHint}
@@ -78,11 +78,47 @@ export function Button({
       ) : icon ? (
         <Icon name={icon} size={iconSize} color={fg} />
       ) : null}
-      <Text variant={size === 'sm' ? 'label' : 'labelLg'} style={[styles.label, { color: fg }]}>
+      {/* `.nb-btn` is weight 600 at every size: sm keeps label metrics (14/18) in the semibold face (NG-DS-5). */}
+      <Text variant={size === 'sm' ? 'label' : 'labelLg'} strong={size === 'sm'} style={[styles.label, { color: fg }]}>
         {loading && loadingLabel ? loadingLabel : children}
       </Text>
       {!loading && iconAfter ? <Icon name={iconAfter} size={iconSize} color={fg} /> : null}
-    </Pressable>
+    </FocusPressable>
+  );
+}
+
+/**
+ * `.nb-textlink` (NG-FE-18): caption 600, underlined, left aligned, 24 dp tall; the 48 dp target comes from hitSlop.
+ * A link, not a button: use it for "Terms and exclusions", "Resend code", "Use a different number"…
+ */
+export function TextLink({
+  children,
+  onPress,
+  tone = 'primary',
+  disabled,
+  accessibilityHint,
+}: {
+  children: string;
+  onPress?: () => void;
+  /** `onTint` inside `.nb-credit` panels. */
+  tone?: ColorRole;
+  disabled?: boolean;
+  accessibilityHint?: string;
+}) {
+  return (
+    <FocusPressable
+      accessibilityRole="link"
+      accessibilityState={{ disabled: !!disabled }}
+      accessibilityHint={accessibilityHint}
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={{ ...hitSlopFor(24), left: 8, right: 8 }}
+      style={styles.textLink}
+    >
+      <Text variant="caption" strong tone={disabled ? 'inkDisabled' : tone} style={styles.underline}>
+        {children}
+      </Text>
+    </FocusPressable>
   );
 }
 
@@ -111,7 +147,7 @@ export function IconButton({ icon, label, variant = 'plain', badge, disabled, si
     variant === 'outline' && { borderWidth: 1.5, borderColor: colors.lineStrong },
   ];
   return (
-    <Pressable
+    <FocusPressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
@@ -122,7 +158,7 @@ export function IconButton({ icon, label, variant = 'plain', badge, disabled, si
     >
       <Icon name={icon} size={size === 'md' ? 22 : 16} color={disabled ? colors.inkDisabled : colors.ink} />
       {badge ? <View style={[styles.dot, { backgroundColor: colors.primary, borderColor: colors.bg }]} /> : null}
-    </Pressable>
+    </FocusPressable>
   );
 }
 
@@ -138,6 +174,8 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   full: { alignSelf: 'stretch' },
+  textLink: { alignSelf: 'flex-start', minHeight: 24, justifyContent: 'center' },
+  underline: { textDecorationLine: 'underline' },
   // Labels wrap instead of truncating at large text sizes; the button grows in height.
   label: { textAlign: 'center', flexShrink: 1, paddingVertical: space['2'] },
   iconButton: {

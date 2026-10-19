@@ -1,10 +1,21 @@
-import { locale } from './index';
+import { locale, t } from './index';
 
 // Currency, date and time go through Intl — never string concatenation (NFR 13).
 const CAD = new Intl.NumberFormat(locale, { style: 'currency', currency: 'CAD' });
 
-/** "$1,250.00" */
+const WHOLE = new Intl.NumberFormat(locale, { style: 'currency', currency: 'CAD', minimumFractionDigits: 0, maximumFractionDigits: 0 });
+
+/** D-QA-11: "$1,250", "$95"; cents only when the amount has some: "$49.50". */
 export function money(amount: number): string {
+  const whole = Number.isInteger(Math.round(amount * 100) / 100);
+  return (whole ? WHOLE : CAD).format(amount).replace(/^CA\$/, '$');
+}
+
+/**
+ * Always two decimals ("$50.00"): only where the board shows cents for money that moves — Pay buttons, order totals,
+ * receipts and ledger lines (PAY-01/02/03/05/09, WAL-06, WAL-10; D-QA-11 exception, D-N13-12).
+ */
+export function moneyExact(amount: number): string {
   return CAD.format(amount).replace(/^CA\$/, '$');
 }
 
@@ -50,6 +61,22 @@ function yearSuffix(iso: string, timeZone: string, now: number): string {
 /** "31 Oct, 11:59 pm PT" — expiries are always absolute with timezone (README content rules). `withYear` for receipts ("12 Oct 2026, 10:14 am PT"). */
 export function clinicDateTime(iso: string, timeZone: string, withYear = false): string {
   return `${withYear ? clinicDateLong(iso, timeZone) : clinicDate(iso, timeZone)}, ${clinicTime(iso, timeZone)} ${timeZoneLabel(timeZone)}`;
+}
+
+/** QueueItem "since": "12 min", "1 h", "3 d" (at least 1 min) between `iso` and `now`. */
+export function sinceLabel(iso: string, now: number = Date.now()): string {
+  const min = Math.max(1, Math.floor((now - Date.parse(iso)) / 60_000));
+  if (min < 60) return t('time.min', { n: min });
+  if (min < 24 * 60) return t('time.h', { n: Math.floor(min / 60) });
+  return t('time.d', { n: Math.floor(min / (24 * 60)) });
+}
+
+/** EditConflict "when": "just now", "12 min ago", "3 h ago", else "on 12 Oct" in the clinic's zone. */
+export function savedWhen(iso: string, timeZone: string, now: number = Date.now()): string {
+  const ms = now - Date.parse(iso);
+  if (ms < 60_000) return t('time.justNow');
+  if (ms < 24 * 3_600_000) return t('time.ago', { since: sinceLabel(iso, now) });
+  return t('time.on', { date: clinicDate(iso, timeZone, now) });
 }
 
 /** "25 Sep 2026" for a calendar date (YYYY-MM-DD) such as a policy update. */

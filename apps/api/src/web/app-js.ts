@@ -5,7 +5,8 @@ export const APP_JS = String.raw`(function () {
   var $ = function (id) { return document.getElementById(id); };
   var show = function (id, on) { var el = $(id); if (el) el.hidden = on === false; };
   var hide = function (id) { show(id, false); };
-  var money = function (cents) { return new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(cents / 100).replace('CA$', '$'); };
+  // D-QA-11: same rule as src/money.ts (no cents for whole dollars).
+  var money = function (cents) { return new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD', minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 }).format(cents / 100).replace('CA$', '$'); };
   function api(path, payload) {
     return fetch(path, { method: payload ? 'POST' : 'GET', headers: payload ? { 'content-type': 'application/json' } : {}, body: payload ? JSON.stringify(payload) : undefined })
       .then(function (res) { return res.json().catch(function () { return {}; }).then(function (json) { return { ok: res.ok, status: res.status, json: json }; }); })

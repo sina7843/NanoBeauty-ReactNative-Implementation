@@ -65,10 +65,41 @@ import { PaperPlaneTiltIcon } from 'phosphor-react-native/src/icons/PaperPlaneTi
 import { MegaphoneIcon } from 'phosphor-react-native/src/icons/Megaphone';
 import { PlusIcon } from 'phosphor-react-native/src/icons/Plus';
 import { ArrowsDownUpIcon } from 'phosphor-react-native/src/icons/ArrowsDownUp';
+import { TagIcon } from 'phosphor-react-native/src/icons/Tag';
+import { MinusIcon } from 'phosphor-react-native/src/icons/Minus';
+import { ListChecksIcon } from 'phosphor-react-native/src/icons/ListChecks';
+import { ImageIcon } from 'phosphor-react-native/src/icons/Image';
+import { UploadSimpleIcon } from 'phosphor-react-native/src/icons/UploadSimple';
+import { DotsThreeIcon } from 'phosphor-react-native/src/icons/DotsThree';
+import { ArrowCounterClockwiseIcon } from 'phosphor-react-native/src/icons/ArrowCounterClockwise';
+import { TextBIcon } from 'phosphor-react-native/src/icons/TextB';
+import { ListBulletsIcon } from 'phosphor-react-native/src/icons/ListBullets';
+import { LinkIcon } from 'phosphor-react-native/src/icons/Link';
+import { ChartBarIcon } from 'phosphor-react-native/src/icons/ChartBar';
+import { TrayIcon } from 'phosphor-react-native/src/icons/Tray';
+import { QrCodeIcon } from 'phosphor-react-native/src/icons/QrCode';
+import { UsersIcon } from 'phosphor-react-native/src/icons/Users';
+import { GearIcon } from 'phosphor-react-native/src/icons/Gear';
+import { FileArrowUpIcon } from 'phosphor-react-native/src/icons/FileArrowUp';
+import { CopyIcon } from 'phosphor-react-native/src/icons/Copy';
+import { PauseIcon } from 'phosphor-react-native/src/icons/Pause';
+import { StopIcon } from 'phosphor-react-native/src/icons/Stop';
+import { DeviceTabletIcon } from 'phosphor-react-native/src/icons/DeviceTablet';
+import { DotsSixVerticalIcon } from 'phosphor-react-native/src/icons/DotsSixVertical';
+import { NotePencilIcon } from 'phosphor-react-native/src/icons/NotePencil';
+import { EnvelopeIcon } from 'phosphor-react-native/src/icons/Envelope';
+import { ChatCircleIcon } from 'phosphor-react-native/src/icons/ChatCircle';
+import { ArrowUpIcon } from 'phosphor-react-native/src/icons/ArrowUp';
+import { ArrowDownIcon } from 'phosphor-react-native/src/icons/ArrowDown';
+import { WarningDiamondIcon } from 'phosphor-react-native/src/icons/WarningDiamond';
+import { TextItalicIcon } from 'phosphor-react-native/src/icons/TextItalic';
+import { EyeSlashIcon } from 'phosphor-react-native/src/icons/EyeSlash';
+import { ClockClockwiseIcon } from 'phosphor-react-native/src/icons/ClockClockwise';
+import { CalendarDotsIcon } from 'phosphor-react-native/src/icons/CalendarDots';
 import { useTheme } from '../theme/ThemeProvider';
 
 // Names follow Phosphor (and the handover boards). Add an import + entry when a screen needs a new one.
-const ICONS = {
+export const ICONS = {
   archive: ArchiveIcon,
   'arrow-clockwise': ArrowClockwiseIcon,
   bell: BellIcon,
@@ -132,6 +163,44 @@ const ICONS = {
   megaphone: MegaphoneIcon,
   plus: PlusIcon,
   'arrows-down-up': ArrowsDownUpIcon,
+  tag: TagIcon,
+  minus: MinusIcon,
+  'list-checks': ListChecksIcon,
+  image: ImageIcon,
+  'upload-simple': UploadSimpleIcon,
+  'dots-three': DotsThreeIcon,
+  'arrow-counter-clockwise': ArrowCounterClockwiseIcon,
+  'text-b': TextBIcon,
+  'list-bullets': ListBulletsIcon,
+  link: LinkIcon,
+  'chart-bar': ChartBarIcon,
+  tray: TrayIcon,
+  'qr-code': QrCodeIcon,
+  users: UsersIcon,
+  gear: GearIcon,
+  'file-arrow-up': FileArrowUpIcon,
+  copy: CopyIcon,
+  pause: PauseIcon,
+  stop: StopIcon,
+  'device-tablet': DeviceTabletIcon,
+  'dots-six-vertical': DotsSixVerticalIcon,
+  'note-pencil': NotePencilIcon,
+  envelope: EnvelopeIcon,
+  'chat-circle': ChatCircleIcon,
+  'arrow-up': ArrowUpIcon,
+  'arrow-down': ArrowDownIcon,
+  'warning-diamond': WarningDiamondIcon,
+  'text-italic': TextItalicIcon,
+  'eye-slash': EyeSlashIcon,
+  'clock-clockwise': ClockClockwiseIcon,
+  'calendar-dots': CalendarDotsIcon,
+  // *-fill names (bundle.js ICONS) are the base glyph drawn with the fill weight.
+  'house-fill': HouseIcon,
+  'compass-fill': CompassIcon,
+  'calendar-blank-fill': CalendarBlankIcon,
+  'wallet-fill': WalletIcon,
+  'user-circle-fill': UserCircleIcon,
+  'star-fill': StarIcon,
 } satisfies Record<string, PhosphorIcon>;
 
 export type IconName = keyof typeof ICONS;
@@ -152,7 +221,7 @@ export interface IconProps {
 export function Icon({ name, size = 20, fill, tone = 'ink', color, label }: IconProps) {
   const { colors } = useTheme();
   const Component = ICONS[name];
-  const glyph = <Component size={size} weight={fill ? 'fill' : 'regular'} color={color ?? colors[tone]} />;
+  const glyph = <Component size={size} weight={fill || name.endsWith('-fill') ? 'fill' : 'regular'} color={color ?? colors[tone]} />;
   if (!label) {
     return (
       <View accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>

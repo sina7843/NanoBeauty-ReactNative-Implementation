@@ -1,6 +1,6 @@
 import { radius, space } from '@nano/design-tokens';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Image, Text as RNText, StyleSheet, View, type ImageSourcePropType } from 'react-native';
+import { ActivityIndicator, Image, Platform, Text as RNText, StyleSheet, View, type ImageSourcePropType } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { t } from '../i18n';
 import { money } from '../i18n/format';
@@ -8,6 +8,7 @@ import { Text } from '../theme/Text';
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon, type IconName } from './Icon';
 import { OPACITY_DISABLED } from './press';
+import { Reveal } from './Reveal';
 
 const SKELETON_DELAY_MS = 300;
 const SKELETON_WIDTHS = ['70%', '92%', '48%', '80%'] as const;
@@ -90,24 +91,42 @@ export function AsyncStatus({ state, title, children, reference, actions }: Asyn
     timeout: { bg: colors.warningSoft, fg: colors.warning, icon: 'hourglass-medium' as const },
   }[state];
   return (
-    <View style={styles.state} accessibilityLiveRegion="polite" accessibilityState={{ busy: state === 'pending' }}>
-      <StateIcon bg={look.bg} fg={look.fg}>
-        {state === 'pending' ? <ActivityIndicator color={look.fg} /> : <Icon name={look.icon!} size={32} color={look.fg} />}
-      </StateIcon>
-      <Text variant="titleMd" accessibilityRole="header" style={styles.center}>
-        {title}
-      </Text>
-      {children ? (
-        <Text variant="body" tone="inkMuted" style={styles.center}>
-          {children}
+    <View
+      // Pending is a polite status; a result (success, failed, still checking) is announced as an alert.
+      testID="async-status"
+      accessibilityRole={state === 'pending' ? undefined : 'alert'}
+      accessibilityLiveRegion="polite"
+      accessibilityState={{ busy: state === 'pending' }}
+    >
+      {/* Keyed on state: each new result reveals once (MOT-03/04/05; Reduce Motion = 80 ms fade). */}
+      <Reveal key={state} speed="state" style={styles.state}>
+        <StateIcon bg={look.bg} fg={look.fg}>
+          {state === 'pending' ? (
+            // `.nb-async` spinner is 28 dp: Android takes a number, iOS only small (20) so it is scaled.
+            <ActivityIndicator testID="async-spinner" color={look.fg} size={Platform.OS === 'android' ? 28 : 'small'} style={Platform.OS === 'android' ? undefined : styles.spinnerIos} />
+          ) : (
+            <Icon name={look.icon!} size={32} color={look.fg} />
+          )}
+        </StateIcon>
+        <Text variant="titleMd" accessibilityRole="header" style={styles.center}>
+          {title}
         </Text>
-      ) : null}
-      {reference ? (
-        <Text variant="caption" tone="inkMuted" selectable>
-          {t('async.reference', { reference })}
-        </Text>
-      ) : null}
-      {actions ? <View style={styles.actions}>{actions}</View> : null}
+        {children ? (
+          <Text variant="body" tone="inkMuted" style={styles.center}>
+            {children}
+          </Text>
+        ) : null}
+        {reference ? (
+          <Text variant="caption" tone="inkMuted" selectable>
+            {t('async.reference', { reference: '' })}
+            {/* `.nb-mono`: brand semibold, tabular, spaced (D-N12-B4). */}
+            <Text variant="caption" selectable style={styles.mono}>
+              {reference}
+            </Text>
+          </Text>
+        ) : null}
+        {actions ? <View style={styles.actions}>{actions}</View> : null}
+      </Reveal>
     </View>
   );
 }
@@ -253,6 +272,8 @@ const styles = StyleSheet.create({
   state: { alignItems: 'center', gap: space['3'], paddingVertical: space['8'], paddingHorizontal: space['5'] },
   stateIcon: { width: 64, height: 64, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   actions: { alignSelf: 'stretch', gap: space['2'], marginTop: space['2'] },
+  spinnerIos: { transform: [{ scale: 1.4 }] },
+  mono: { fontFamily: 'Sora-SemiBold', fontVariant: ['tabular-nums'], letterSpacing: 0.6 },
   price: { gap: 2 },
   photo: { width: '100%', overflow: 'hidden', borderRadius: radius.lg },
   // Explicit size: RN Image otherwise sizes a bundled asset to its own pixel dimensions, overriding the insets.

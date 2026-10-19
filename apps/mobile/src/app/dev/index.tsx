@@ -10,20 +10,31 @@ import {
   Card,
   Chip,
   ConfirmDialog,
+  DateTimeRange,
   Dialog,
+  EditConflict,
   EmptyState,
+  FormSection,
   IconButton,
+  ImagePicker,
   ListGroup,
   ListRow,
   Logo,
+  MediaTile,
+  moveItem,
   PermissionNotice,
   PhotoFrame,
   PriceTag,
+  QueueItem,
+  ReorderList,
   RoleBadge,
   SampleBadge,
   SegmentedControl,
+  SettingRow,
+  SimpleTextEditor,
   Skeleton,
   StaffBar,
+  StatTile,
   Switch,
   Text,
   TextField,
@@ -237,7 +248,10 @@ function Gallery({ scheme, onScheme }: { scheme: string; onScheme: (v: string) =
         <StaffBar role="Owner" env="Production" title="Services" />
         <StaffBar role="Editor" env="Staging" />
         <PermissionNotice role="Editor" action="publish campaigns" onAskAdmin={() => undefined} />
+        <StaffBar role="Owner" env="Staging" title="Services" layout="tablet" />
       </Section>
+
+      <StaffKitDemo />
 
       <Dialog
         visible={dialog === 'dialog'}
@@ -264,7 +278,68 @@ function Gallery({ scheme, onScheme }: { scheme: string; onScheme: (v: string) =
   );
 }
 
+/** NG-DS-18 staff design-system components with demo values (dev only). */
+function StaffKitDemo() {
+  const [order, setOrder] = useState([
+    { key: 'facials', title: 'Facials', subtitle: '6 treatments' },
+    { key: 'laser', title: 'Laser hair removal', subtitle: '12 treatments' },
+    { key: 'body', title: 'Body', subtitle: '4 treatments' },
+  ]);
+  const [body, setBody] = useState('Book before 31 Oct.');
+  const [steps, setSteps] = useState(24);
+  return (
+    <Section title="Staff components (NG-DS-18)">
+      <EditConflict who="Naz" when="2 min ago" onReview={() => undefined} onCopy={() => undefined} />
+      <FormSection title="Price and duration" complete>
+        <TextField label="Price (CAD)" value="350" />
+      </FormSection>
+      <FormSection title="Eligible items" summary="Facials: OxyGeneo facial, SQT" open={false} error="Pick at least one" />
+      <ImagePicker />
+      <ImagePicker state="small" source={null} />
+      <View style={styles.wrap}>
+        <View style={styles.tile}>
+          <MediaTile name="hifu-room.jpg" selected />
+        </View>
+        <View style={styles.tile}>
+          <MediaTile name="laser.jpg" alt={false} />
+        </View>
+        <View style={styles.tile}>
+          <MediaTile name="lobby.jpg" rights={false} />
+        </View>
+      </View>
+      <View>
+        <SettingRow label="Second approver" detail="Price changes need two people" kind="value" value="On" onPress={() => undefined} />
+        <SettingRow label="Reminder" kind="stepper" value={steps} unit="h" changed onStep={setSteps} />
+        <SettingRow label="Expiry" detail="BC law: gift cards can’t expire" locked="Always off" />
+      </View>
+      <ReorderList items={order} onMove={(from, to) => setOrder((o) => moveItem(o, from, to))} />
+      <SimpleTextEditor label="Body" value={body} onChangeText={setBody} max={280} />
+      <View style={styles.wrap}>
+        <View style={styles.tile}>
+          <StatTile label="Bookings" value="38" change="12%" trend="up" bars={[3, 5, 4, 6, 8]} />
+        </View>
+        <View style={styles.tile}>
+          <StatTile label="Refunds" value="$120" change="4%" trend="down" bars={[2, 1, 3, 2]} />
+        </View>
+        <View style={styles.tile}>
+          <StatTile label="Gift cards" state="empty" />
+        </View>
+      </View>
+      <ListGroup>
+        <QueueItem icon="calendar-x" title="Move my visit: Jenna T." subtitle="Thu 11:30 → next week · inside 48 h" status="new" since="12 min" onPress={() => undefined} />
+        <QueueItem icon="phone" title="Call back: Omar H." subtitle="Question about PRP before booking" status="progress" since="1 h" onPress={() => undefined} />
+        <QueueItem icon="gift" title="Sara M.: Gift code not working" subtitle="Gift card · NB-7K2Q" status="waiting" since="1 d" onPress={() => undefined} />
+      </ListGroup>
+      <DateTimeRange warning="Overlaps 3 booked visits">
+        <TextField label="Starts" icon="calendar-blank" value="2026-10-20 09:00" />
+        <TextField label="Ends" icon="calendar-blank" value="2026-10-31 23:59" />
+      </DateTimeRange>
+    </Section>
+  );
+}
+
 const styles = StyleSheet.create({
+  tile: { width: '47%' },
   page: { padding: space['5'], gap: space['8'] },
   section: { gap: space['3'] },
   row: { flexDirection: 'row', gap: space['2'] },

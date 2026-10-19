@@ -8,7 +8,7 @@ import { Text } from '../theme/Text';
 import { useTheme } from '../theme/ThemeProvider';
 import { Badge } from './Badge';
 import { Banner } from './Banner';
-import { Button } from './Button';
+import { Button, TextLink } from './Button';
 import { ListGroup, ListRow } from './Card';
 import { Icon, type IconName } from './Icon';
 import { EmptyState } from './Status';
@@ -96,9 +96,7 @@ export function OTPInput({ value, onChange, onComplete, error, sentTo, resendIn,
             {t('aut.code.resendIn', { seconds: String(resendIn).padStart(2, '0') })}
           </Text>
         ) : (
-          <Button variant="tertiary" size="sm" onPress={onResend}>
-            {t('aut.code.resend')}
-          </Button>
+          <TextLink onPress={onResend}>{t('aut.code.resend')}</TextLink>
         )
       ) : null}
     </View>
@@ -143,14 +141,15 @@ export function ConsentRow({ label, required, checked, onChange, detail, linkLab
           {checked ? <Icon name="check" size={16} color={colors.onPrimary} /> : null}
         </View>
         <View style={styles.flex}>
-          <Text variant="body">
-            {label}{' '}
-            <Text
-              variant="caption"
-              tone={required ? 'onTint' : 'inkMuted'}
-              style={[styles.tag, { backgroundColor: required ? colors.surfaceTint : colors.surfaceMuted }]}
-            >{` ${tag} `}</Text>
-          </Text>
+          {/* `.nb-consent__tag` is a real View: RN ignores radius/padding on nested Text (NG-DS-14). */}
+          <View style={styles.consentLabel}>
+            <Text variant="body">{label}</Text>
+            <View testID="consent-tag" style={[styles.tag, { backgroundColor: required ? colors.surfaceTint : colors.surfaceMuted }]}>
+              <Text variant="caption" tone={required ? 'onTint' : 'inkMuted'}>
+                {tag}
+              </Text>
+            </View>
+          </View>
           {detail ? (
             <Text variant="caption" tone="inkMuted">
               {detail}
@@ -160,15 +159,16 @@ export function ConsentRow({ label, required, checked, onChange, detail, linkLab
       </Pressable>
       {linkLabel && onLink ? (
         <View style={styles.consentLink}>
-          <Button variant="tertiary" size="sm" onPress={onLink}>
-            {linkLabel}
-          </Button>
+          <TextLink onPress={onLink}>{linkLabel}</TextLink>
         </View>
       ) : null}
       {error ? (
-        <Text variant="caption" tone="danger">
-          {error}
-        </Text>
+        <View accessibilityLiveRegion="assertive" style={styles.message}>
+          <Icon name="warning-circle" size={16} tone="danger" />
+          <Text variant="caption" tone="danger" style={styles.flex}>
+            {error}
+          </Text>
+        </View>
       ) : null}
     </View>
   );
@@ -254,7 +254,8 @@ const styles = StyleSheet.create({
   consent: { paddingVertical: space['3'], gap: space['1'] },
   consentMain: { flexDirection: 'row', gap: space['3'], alignItems: 'flex-start', minHeight: sizes.touchMin },
   consentLink: { paddingLeft: 24 + space['3'] },
-  tag: { borderRadius: radius.xs, overflow: 'hidden' },
+  consentLabel: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space['1'], rowGap: 2 },
+  tag: { paddingHorizontal: space['2'], borderRadius: radius.xs },
   box: { width: 24, height: 24, borderRadius: radius.xs, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   match: { gap: space['3'] },
   matchIcon: { width: 64, height: 64, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },

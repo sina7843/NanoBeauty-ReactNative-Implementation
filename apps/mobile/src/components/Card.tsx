@@ -1,10 +1,10 @@
 import { radius, space } from '@nano/design-tokens';
 import type { ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text } from '../theme/Text';
 import { Icon, type IconName } from './Icon';
-import { OPACITY_DISABLED, OPACITY_PRESSED_OVERLAY, pressFeedback } from './press';
+import { FocusPressable, OPACITY_DISABLED, OPACITY_PRESSED_OVERLAY, pressFeedback } from './press';
 
 export interface CardProps {
   /** `surface` for anything people must trust (price, booking, wallet, consent); `tint` for clinic value
@@ -38,7 +38,7 @@ export function Card({ tone = 'surface', padded = true, children, onPress, acces
   }
   if (photo) {
     return (
-      <Pressable
+      <FocusPressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         onPress={onPress}
@@ -51,18 +51,18 @@ export function Card({ tone = 'surface', padded = true, children, onPress, acces
             {pressed && Platform.OS !== 'android' ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.ink, opacity: OPACITY_PRESSED_OVERLAY }]} /> : null}
           </>
         )}
-      </Pressable>
+      </FocusPressable>
     );
   }
   return (
-    <Pressable
+    <FocusPressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       {...pressFeedback(base, { pressedColor: colors.surfacePressed, rippleColor: colors.surfacePressed })}
     >
       {children}
-    </Pressable>
+    </FocusPressable>
   );
 }
 
@@ -109,7 +109,7 @@ export function ListRow({ icon, title, subtitle, value, chevron = true, destruct
   const base = [styles.row, disabled && { opacity: OPACITY_DISABLED }];
   if (!onPress) return <View style={base}>{content}</View>;
   return (
-    <Pressable
+    <FocusPressable
       accessibilityRole="button"
       accessibilityLabel={[title, subtitle, value].filter(Boolean).join(', ')}
       accessibilityState={{ disabled: !!disabled }}
@@ -118,7 +118,7 @@ export function ListRow({ icon, title, subtitle, value, chevron = true, destruct
       {...pressFeedback(base, { pressedColor: colors.surfacePressed, rippleColor: colors.surfacePressed })}
     >
       {content}
-    </Pressable>
+    </FocusPressable>
   );
 }
 

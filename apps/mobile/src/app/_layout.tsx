@@ -9,6 +9,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Button, EmptyState, ToastProvider } from '../components';
 import { t } from '../i18n';
 import { wireQueryToDevice } from '../lib/network';
+import { stackHeader } from '../navigation/headerOptions';
 import { loadBrandFonts } from '../theme/fonts';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
 import { AuthProvider, useAuth } from '../auth/AuthProvider';
@@ -79,14 +80,7 @@ function Navigator() {
   return (
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
       <Stack
-        screenOptions={{
-          contentStyle: { backgroundColor: colors.bg },
-          headerStyle: { backgroundColor: colors.bg },
-          headerTintColor: colors.primary,
-          headerTitleStyle: { color: colors.ink },
-          headerShadowVisible: false,
-          headerBackButtonDisplayMode: 'default',
-        }}
+        screenOptions={{ ...stackHeader(colors), headerBackButtonDisplayMode: 'default' }}
       >
         <Stack.Screen name="index" options={{ headerShown: false, animation: 'none' }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false, animation: 'none' }} />

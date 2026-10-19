@@ -58,9 +58,9 @@ describe('basket summary (BOOK 17)', () => {
   it('totals time and price, with "From" when any price is a starting price', () => {
     const s = summarize([{ serviceId: 'hifu' }, { serviceId: 'sqt' }], catalog, 20);
     expect(s.totalMinutes).toBe(120);
-    expect(s.totalLabel).toBe('From $600.00');
+    expect(s.totalLabel).toBe('From $600');
     expect(s.tooLong).toBe(false);
-    expect(summarize([{ serviceId: 'sqt' }], catalog, 20).totalLabel).toBe('$350.00');
+    expect(summarize([{ serviceId: 'sqt' }], catalog, 20).totalLabel).toBe('$350');
   });
 
   it('warns when the visit is too long and drops treatments that are no longer bookable', () => {
@@ -74,8 +74,8 @@ describe('basket summary (BOOK 17)', () => {
     expect(summarize([{ serviceId: 'laser' }], catalog, 20).needsAreas?.id).toBe('laser');
     const s = summarize([{ serviceId: 'laser', areas: { set: 'women', names: ['Upper lip', 'Beard'] } }], catalog, 20);
     expect(s.needsAreas).toBeNull();
-    expect(s.lines[0]).toMatchObject({ detail: 'Upper lip', priceLabel: '$50.00' });
-    expect(s.totalLabel).toBe('$50.00');
+    expect(s.lines[0]).toMatchObject({ detail: 'Upper lip', priceLabel: '$50' });
+    expect(s.totalLabel).toBe('$50');
   });
 
   it('basket store keeps picks and replaces areas per service', () => {
@@ -98,11 +98,11 @@ describe('late window (A2)', () => {
     expect(isLate({ startsAt: '2026-10-14T19:00:00Z' }, 48, now)).toBe(false);
   });
   it('states the deposit outcome from settings, with or without a known amount', () => {
-    expect(outcomeText('credit', 50)).toBe('Your $50.00 deposit becomes clinic credit');
+    expect(outcomeText('credit', 50)).toBe('Your $50 deposit becomes clinic credit');
     expect(outcomeText('credit', null)).toBe('Your deposit becomes clinic credit');
     expect(outcomeText('keepDeposit', 50)).toBe('The deposit is kept');
     expect(outcomeText('credit', 0)).toBe('No charge');
-    expect(lateBannerText({ lateCancelOutcome: 'credit' }, 50)).toContain('$50.00 deposit as clinic credit');
+    expect(lateBannerText({ lateCancelOutcome: 'credit' }, 50)).toContain('$50 deposit as clinic credit');
   });
 });
 

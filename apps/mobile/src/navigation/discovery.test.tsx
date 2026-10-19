@@ -141,7 +141,7 @@ describe('guest discovery on the real screens (NANO-03)', () => {
     fireEvent.press(await screen.findByLabelText('Skin tightening and resurfacing, 12D HIFU, 60 to 90 min'));
     await waitFor(() => expect(router.getPathname()).toBe('/treatments/svc_hifu'));
     expect(await screen.findByText('Financing available: pay over time with Klarna')).toBeTruthy();
-    expect(screen.getByLabelText('From $250.00')).toBeTruthy();
+    expect(screen.getByLabelText('From $250')).toBeTruthy();
     expect(screen.getByText('Sample answers · clinic to approve')).toBeTruthy();
     // No profile consent → names only, no profile link.
     expect(screen.getByText('Nazanin (Naz)')).toBeTruthy();
@@ -163,8 +163,8 @@ describe('guest discovery on the real screens (NANO-03)', () => {
 
   it('consultation-only and unavailable treatments read correctly', async () => {
     renderRouter(APP_DIR, { initialUrl: '/treatments/svc_aw' });
-    expect(await screen.findByRole('button', { name: 'Book a consultation · $20.00' })).toBeTruthy();
-    expect(screen.getByText('Consultation $20.00, credited to your treatment')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Book a consultation · $20' })).toBeTruthy();
+    expect(screen.getByText('Consultation $20, credited to your treatment')).toBeTruthy();
   });
 
   it('TRT-07: unavailable treatment explains and offers the clinic', async () => {
@@ -187,9 +187,9 @@ describe('guest discovery on the real screens (NANO-03)', () => {
     renderRouter(APP_DIR, { initialUrl: '/offers/cmp_autumn_laser' });
     expect(await screen.findByText('15% off laser packages')).toBeTruthy();
     expect(screen.getByText(/^Ends /)).toBeTruthy();
-    expect(screen.getByText('$378.00 → $321.00')).toBeTruthy();
+    expect(screen.getByText('$378 → $321')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Choose a package' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Terms and exclusions' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Terms and exclusions' })).toBeTruthy();
   });
 
   it('promo code: invalid and valid states', async () => {

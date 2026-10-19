@@ -40,6 +40,7 @@ import { z } from 'zod';
 import { authenticate, type AuthContext } from '../auth/session';
 import type { Db, Queryable } from '../db';
 import { HttpError } from '../errors';
+import { staffKit } from './kit';
 import { notify } from '../visits/routes';
 import { ENTITY_PERMS } from './entities';
 
@@ -181,6 +182,7 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
     );
   };
   const conflict = () => new HttpError(409, 'conflict', 'Someone else changed this. Load the latest version to continue.');
+  const { staleConflict } = staffKit(app, now);
   const requirePermission = (request: FastifyRequest, p: Permission) => {
     if (!auth(request).permissions.includes(p)) throw new HttpError(403, 'forbidden', 'Your role can’t do this.', { missingPermission: p });
   };
@@ -200,7 +202,7 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
   /** Locks the row and checks the version the client edited (no force-save, ever). */
   async function versioned(tx: Queryable, id: string, version: number): Promise<ServiceRow> {
     const row = await loadService(tx, id, true);
-    if (row.version !== version) throw conflict();
+    if (row.version !== version) throw await staleConflict(tx, `service:${id}`);
     return row;
   }
 

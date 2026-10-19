@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { useIsOnline } from '../lib/network';
 import { mergeDraft } from './mergeDraft';
-import { problemOf, useStaffQuery, type SaveProblem } from './api';
+import { problemOf, useStaffQuery, type ConflictInfo, type SaveProblem } from './api';
 
 /** Unsaved edits survive a failed save on this phone (STF-03 savefailed): staff tooling only, no customer data. */
 const localKey = (id: string) => `nano.staff.unsaved.service.${id}`;
@@ -22,6 +22,8 @@ export function useServiceEditor(id: string | undefined) {
   const [form, setForm] = useState<ServiceDraft | null>(null);
   const [base, setBase] = useState<StaffService | null>(null);
   const [problem, setProblem] = useState<SaveProblem | null>(null);
+  /** Who saved the newer version and when (EditConflict); empty when only the cache showed the clash. */
+  const [conflict, setConflict] = useState<ConflictInfo>({});
   const [message, setMessage] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
   const [busy, setBusy] = useState<null | 'save' | 'publish' | 'submit'>(null);
@@ -71,6 +73,7 @@ export function useServiceEditor(id: string | undefined) {
       const p = problemOf(e);
       setProblem(p.kind);
       setMessage(p.message);
+      setConflict(p.conflict ?? {});
       // Keep the edits on the phone; nothing was published.
       if (p.kind !== 'conflict') await AsyncStorage.setItem(localKey(base.id), JSON.stringify({ version: base.version, draft: form })).catch(() => undefined);
       return null;
@@ -93,7 +96,10 @@ export function useServiceEditor(id: string | undefined) {
       return;
     }
     const m = mergeDraft(base.draft as Record<string, unknown>, form as Record<string, unknown>, server.draft as Record<string, unknown>);
-    if (m.conflict) setProblem('conflict');
+    if (m.conflict) {
+      setConflict({});
+      setProblem('conflict');
+    }
     else {
       setBase(server);
       setForm(m.draft as ServiceDraft);
@@ -119,6 +125,7 @@ export function useServiceEditor(id: string | undefined) {
     problem: online === false ? ('offline' as const) : problem,
     readOnly: online === false,
     message,
+    conflict,
     restored,
     busy,
     save: () => run('save', saveIfNeeded),

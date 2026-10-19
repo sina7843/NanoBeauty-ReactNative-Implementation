@@ -187,7 +187,7 @@ describe('Fresha hand-off (BOOK 15, 16) on the real screens', () => {
     fireEvent.press(await screen.findByRole('button', { name: 'Choose laser areas' }));
     await waitFor(() => expect(router.getPathname()).toBe('/book/areas'));
     expect(screen.getByRole('button', { name: 'Choose at least one area' })).toBeTruthy();
-    fireEvent.press(screen.getByLabelText('Upper lip, $50.00'));
+    fireEvent.press(screen.getByLabelText('Upper lip, $50'));
     fireEvent.press(screen.getByRole('button', { name: 'Continue in Fresha' }));
     await waitFor(() => expect(router.getPathname()).toBe('/book/how-it-works'));
     expect(basket.get()).toEqual([{ serviceId: 'svc_laser', areas: { set: 'women', names: ['Upper lip'] } }]);
@@ -336,10 +336,10 @@ describe('Visits (BOOK 08, 18, 19) on the real screens', () => {
     });
     const router = renderRouter(APP_DIR, { initialUrl: `/visits/${soon.id}` });
     expect(await screen.findByText('Your visit is less than 48 hours away')).toBeTruthy();
-    expect(screen.getByText('Changes now go through the clinic. Cancelling keeps your $50.00 deposit as clinic credit.')).toBeTruthy();
+    expect(screen.getByText('Changes now go through the clinic. Cancelling keeps your $50 deposit as clinic credit.')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Contact the clinic' }));
     await waitFor(() => expect(router.getPathname()).toBe(`/visits/${soon.id}/late-change`));
-    expect(await screen.findByText('Your $50.00 deposit becomes clinic credit')).toBeTruthy();
+    expect(await screen.findByText('Your $50 deposit becomes clinic credit')).toBeTruthy();
     expect(screen.getByText('The deposit is kept')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Send to the clinic' }));
     expect(await screen.findByText('Add a short message so the clinic can help')).toBeTruthy();

@@ -13,6 +13,7 @@ import { t } from '../../i18n';
 import { clinicDay, clinicTime } from '../../i18n/format';
 import { analytics } from '../../lib/analytics';
 import { OLD_LINK_HREF } from '../../navigation/routes';
+import { haptics } from '../../platform/haptics';
 import { useSettings } from '../../settings/useSettings';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -50,6 +51,7 @@ function Check({ id }: { id: string }) {
   const zone = settings?.clinic.timezone ?? 'America/Vancouver';
   const [opened] = useState(() => Date.now());
   const reported = useRef(false);
+  const buzzed = useRef(false);
   const status = useQuery({
     queryKey: ['handoff', id],
     queryFn: async () => handoffStatusSchema.parse((await session.authed(`/v1/bookings/handoffs/${id}`)).body),
@@ -62,6 +64,9 @@ function Check({ id }: { id: string }) {
   useEffect(() => {
     if (!state || state === 'checking') return;
     if (state === 'confirmed') {
+      // Guideline 06: one success haptic, only once Fresha's evidence confirms the booking.
+      if (!buzzed.current) haptics.confirmed();
+      buzzed.current = true;
       clearPendingHandoff();
       basket.clear();
       queryClient.invalidateQueries({ queryKey: ['visits'] });

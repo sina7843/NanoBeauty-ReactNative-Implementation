@@ -5,7 +5,7 @@ import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
-import { Banner, Button, Dialog, EmptyState, IconButton, ListGroup, ListRow, Skeleton, Switch, Text, useToast } from '../../components';
+import { Banner, Button, Dialog, EmptyState, IconButton, ListGroup, ListRow, moveItem, ReorderList, Skeleton, Switch, Text, useToast } from '../../components';
 import { t } from '../../i18n';
 import { settingsQueryKey } from '../../settings/useSettings';
 import { problemOf, useStaffQuery, type SaveProblem } from '../../staff/api';
@@ -82,25 +82,17 @@ export default function HomeLayout() {
           {waiting ? <Banner tone="info" title={t('home.waiting')} /> : null}
           <Text variant="body">{t('home.intro')}</Text>
           {f.offers.length ? (
-            <ListGroup>
-              {f.offers.map((id, i) => (
-                <View key={id}>
-                  <ListRow title={`${i + 1}. ${title(id)}`} chevron={false} />
-                  {!ro ? (
-                    <View style={styles.rowActions}>
-                      {i > 0 ? (
-                        <Button variant="tertiary" size="sm" onPress={() => setEdit({ ...f, offers: [f.offers[1]!, f.offers[0]!] })}>
-                          {t('home.up')}
-                        </Button>
-                      ) : null}
-                      <Button variant="tertiary" size="sm" onPress={() => setEdit({ ...f, offers: f.offers.filter((x) => x !== id) })}>
-                        {t('home.remove')}
-                      </Button>
-                    </View>
-                  ) : null}
-                </View>
-              ))}
-            </ListGroup>
+            // STF-34 ReorderList (NG-DS-18): drag the handle or use Move up / Move down; the bin removes an offer.
+            <ReorderList
+              items={f.offers.map((id) => ({ key: id, title: title(id) }))}
+              disabled={ro}
+              onMove={(from, to) => setEdit({ ...f, offers: moveItem(f.offers, from, to) })}
+              trailing={(item) =>
+                ro ? null : (
+                  <IconButton icon="trash" label={t('home.removeOne', { title: item.title })} onPress={() => setEdit({ ...f, offers: f.offers.filter((x) => x !== item.key) })} />
+                )
+              }
+            />
           ) : (
             <EmptyState
               icon="megaphone"
@@ -178,6 +170,5 @@ export default function HomeLayout() {
 
 const styles = StyleSheet.create({
   status: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  rowActions: { flexDirection: 'row', gap: space['2'], justifyContent: 'flex-end', paddingHorizontal: space['4'], paddingBottom: space['2'] },
   actions: { gap: space['3'] },
 });

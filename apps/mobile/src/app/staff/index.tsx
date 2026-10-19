@@ -19,25 +19,25 @@ const SECTIONS: { title: StringKey; items: Item[] }[] = [
   {
     title: 'stf.section.frontDesk',
     items: [
-      { label: 'stf.redeem', href: '/staff/redeem', icon: 'wallet', needs: ['value.redeem'] },
+      { label: 'stf.redeem', href: '/staff/redeem', icon: 'hand-coins', needs: ['value.redeem'] },
       { label: 'stf.lookup', href: '/staff/lookup', icon: 'magnifying-glass', needs: ['value.lookup'] },
-      { label: 'stf.customers', href: '/staff/customers', icon: 'identification-card', needs: ['customers.view'] },
+      { label: 'stf.customers', href: '/staff/customers', icon: 'users', needs: ['customers.view'] },
     ],
   },
   {
     title: 'stf.section.content',
     items: [
-      { label: 'stf.services', href: '/staff/services', icon: 'sparkle', needs: ['content.draft'] },
-      { label: 'stf.categories', href: '/staff/taxonomy', icon: 'check-square', needs: ['content.draft'] },
-      { label: 'stf.media', href: '/staff/media', icon: 'eye', needs: ['content.draft'] },
-      { label: 'stf.import', href: '/staff/import', icon: 'archive', needs: ['content.draft'] },
-      { label: 'stf.supportContent', href: '/staff/support-content', icon: 'question', needs: ['content.draft'] },
+      { label: 'stf.services', href: '/staff/services', icon: 'list-checks', needs: ['content.draft'] },
+      { label: 'stf.categories', href: '/staff/taxonomy', icon: 'sliders-horizontal', needs: ['content.draft'] },
+      { label: 'stf.media', href: '/staff/media', icon: 'image', needs: ['content.draft'] },
+      { label: 'stf.import', href: '/staff/import', icon: 'file-arrow-up', needs: ['content.draft'] },
+      { label: 'stf.supportContent', href: '/staff/support-content', icon: 'note-pencil', needs: ['content.draft'] },
     ],
   },
   {
     title: 'stf.section.selling',
     items: [
-      { label: 'stf.campaigns', href: '/staff/campaigns', icon: 'star', needs: ['selling.draft'] },
+      { label: 'stf.campaigns', href: '/staff/campaigns', icon: 'megaphone', needs: ['selling.draft'] },
       { label: 'stf.packages', href: '/staff/packages', icon: 'package', needs: ['selling.draft'] },
       { label: 'stf.giftCards', href: '/staff/gift-cards', icon: 'gift', needs: ['giftcard.actions'] },
       { label: 'stf.giftSettings', href: '/staff/gift-cards/settings', icon: 'credit-card', needs: ['giftcard.settings'] },
@@ -57,11 +57,11 @@ const SECTIONS: { title: StringKey; items: Item[] }[] = [
     title: 'stf.section.reports',
     items: [
       { label: 'stf.clinicInfo', href: '/staff/settings/clinic', icon: 'storefront', needs: ['clinic.manage'] },
-      { label: 'stf.rules', href: '/staff/settings/rules', icon: 'sliders-horizontal', needs: ['rules.manage'] },
-      { label: 'stf.policies', href: '/staff/policies', icon: 'seal-check', needs: ['policies.draft'] },
-      { label: 'stf.reports', href: '/staff/reports', icon: 'receipt', needs: ['reports.view'] },
+      { label: 'stf.rules', href: '/staff/settings/rules', icon: 'gear', needs: ['rules.manage'] },
+      { label: 'stf.policies', href: '/staff/policies', icon: 'shield-check', needs: ['policies.draft'] },
+      { label: 'stf.reports', href: '/staff/reports', icon: 'chart-bar', needs: ['reports.view'] },
       { label: 'stf.audit', href: '/staff/audit', icon: 'clock-counter-clockwise', needs: ['audit.view'] },
-      { label: 'stf.approvals', href: '/staff/approvals', icon: 'check-circle', needs: PUBLISH },
+      { label: 'stf.approvals', href: '/staff/approvals', icon: 'list-checks', needs: PUBLISH },
     ],
   },
 ];
@@ -114,7 +114,7 @@ export default function StaffHome() {
           </Text>
           <Grid>
             {can(['today.view']) ? <Tile label={t('stf.tile.visits')} icon="calendar-check" count={today.data?.visits.length} onPress={go('/staff/today')} /> : null}
-            {can(['today.view']) ? <Tile label={t('stf.tile.requests')} icon="clock" count={today.data?.requests.length} onPress={go('/staff/today')} /> : null}
+            {can(['today.view']) ? <Tile label={t('stf.tile.requests')} icon="tray" count={today.data?.requests.length} onPress={go('/staff/today')} /> : null}
             {can(['inbox.manage']) ? <Tile label={t('stf.tile.inbox')} icon="chat-circle-text" count={inbox.data?.total} onPress={go('/staff/inbox')} /> : null}
           </Grid>
         </>

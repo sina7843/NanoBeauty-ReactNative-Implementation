@@ -7,7 +7,7 @@ import { Banner, Button, Card, Screen, Text } from '../../components';
 import { t } from '../../i18n';
 import { clearPendingPayment, savePendingPayment } from '../../payments/pendingPayment';
 import { openAndWaitForReturn } from '../../platform/browser';
-import { cents, useOrder } from '../../payments/queries';
+import { centsExact, useOrder } from '../../payments/queries';
 
 /** `/pay/provider` — PAY-03. Klarna / Affirm run on their own secure page; the result comes from the provider. */
 export default function PayProvider() {
@@ -72,7 +72,7 @@ function Leave({ attempt, order: orderId, name }: { attempt: string; order: stri
           <Text variant="body" strong>
             {order.title}
           </Text>
-          <Text variant="amount">{cents(order.amountCents)}</Text>
+          <Text variant="amount">{centsExact(order.amountCents)}</Text>
         </Card>
       ) : null}
       <Banner tone="info" title={t('pay.provider.nothing', { provider: name })}>

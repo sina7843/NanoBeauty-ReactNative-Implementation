@@ -6,10 +6,11 @@ import { imageFor } from '../content/images';
 import { t } from '../i18n';
 import { clinicDateTime } from '../i18n/format';
 import { Text } from '../theme/Text';
+import { useReducedMotion } from '../theme/motion';
 import { useTheme } from '../theme/ThemeProvider';
 import { Badge } from './Badge';
 import { Banner } from './Banner';
-import { Button, IconButton } from './Button';
+import { Button, IconButton, TextLink } from './Button';
 import { Card } from './Card';
 import { Icon } from './Icon';
 import { pressFeedback } from './press';
@@ -86,21 +87,41 @@ const OFFER_BADGE: Partial<Record<Offer['state'], ['info' | 'neutral' | 'warning
   paused: ['warning', 'offer.state.paused'],
 };
 
-/** A published campaign (PROMO 01–05, 09). The end time is absolute, from the server; nothing ticks. */
+const HOUR = 3_600_000;
+
+/** MOT-06: "· 5 h left" / "· 40 min left" in the last 24 hours of a live offer, from server time; null otherwise. */
+export function timeLeft(endsAt: string, serverNow: number): string | null {
+  const ms = Date.parse(endsAt) - serverNow;
+  if (!(ms > 0) || ms > 24 * HOUR) return null;
+  return ms >= HOUR ? t('offer.leftHours', { n: Math.floor(ms / HOUR) }) : t('offer.leftMinutes', { n: Math.max(1, Math.floor(ms / 60_000)) });
+}
+
+/**
+ * A published campaign (PROMO 01–05, 09). The end time is absolute, from the server. With `serverNow` a live offer in
+ * its last day also says how long is left, as plain text that updates with the data (Reduce Motion: absolute only).
+ */
 export function OfferCard({
   offer,
   timeZone,
+  serverNow,
   onOpen,
   onTerms,
 }: {
   offer: Offer;
   timeZone: string;
+  /** Server "now" (content/offerClock useServerNow); never the device clock alone. */
+  serverNow?: number;
   onOpen: () => void;
   onTerms: () => void;
 }) {
+  const reduced = useReducedMotion();
   const badge = OFFER_BADGE[offer.state];
   const inactive = offer.state === 'expired' || offer.state === 'paused';
-  const when = offer.state === 'upcoming' ? t('offer.starts', { when: clinicDateTime(offer.startsAt, timeZone) }) : t(offer.state === 'expired' ? 'offer.ended' : 'offer.ends', { when: clinicDateTime(offer.endsAt, timeZone) });
+  const left = offer.state === 'live' && serverNow != null && !reduced ? timeLeft(offer.endsAt, serverNow) : null;
+  const when =
+    offer.state === 'upcoming'
+      ? t('offer.starts', { when: clinicDateTime(offer.startsAt, timeZone) })
+      : t(offer.state === 'expired' ? 'offer.ended' : 'offer.ends', { when: clinicDateTime(offer.endsAt, timeZone) }) + (left ? ` · ${left}` : '');
   // DS-7: an article, not one big button. The photo and title open the offer; the CTA and Terms stay separate controls.
   return (
     <Card padded={false}>
@@ -131,12 +152,8 @@ export function OfferCard({
           <Button variant="secondary" size="sm" iconAfter={offer.state === 'expired' ? undefined : 'caret-right'} onPress={onOpen}>
             {offer.state === 'expired' ? t('offer.browse') : t('offer.cardCta')}
           </Button>
-          {/* Underlined text link (.nb-textlink), 48 dp target. */}
-          <Pressable accessibilityRole="link" accessibilityLabel={t('offer.termsShort')} hitSlop={8} onPress={onTerms} style={styles.textLink}>
-            <Text variant="caption" strong tone="primary" style={styles.underline}>
-              {t('offer.termsShort')}
-            </Text>
-          </Pressable>
+          {/* `.nb-textlink`: 24 dp visual, 48 dp target via hitSlop. */}
+          <TextLink onPress={onTerms}>{t('offer.termsShort')}</TextLink>
         </View>
       </View>
     </Card>
@@ -240,7 +257,7 @@ export function CareTimeline({ steps }: { steps: { when: string; title: string; 
           >
             {step.state === 'done' ? <Icon name="check" size={12} color={colors.onPrimary} /> : null}
           </View>
-          <View style={styles.flex}>
+          <View style={styles.careText}>
             <Text variant="overline" tone="inkMuted">
               {step.when}
             </Text>
@@ -292,10 +309,15 @@ export function SupportContext({
         {t('support.helpWith', { topic })}
       </Text>
       {reference ? (
-        <Text variant="body" accessibilityLabel={t('support.yourReference', { reference })}>
-          {t('support.yourReference', { reference: '' })}
-          <Text variant="body" selectable style={[styles.ref, { backgroundColor: colors.surfaceMuted }]}>{` ${reference} `}</Text>
-        </Text>
+        // A real chip View: RN ignores radius and padding on nested Text (NG-DS-14).
+        <View style={styles.refRow} accessible accessibilityLabel={t('support.yourReference', { reference })}>
+          <Text variant="body">{t('support.yourReference', { reference: '' }).trim()}</Text>
+          <View testID="ref-chip" style={[styles.refChip, { backgroundColor: colors.surfaceMuted }]}>
+            <Text variant="body" selectable style={styles.ref}>
+              {reference}
+            </Text>
+          </View>
+        </View>
       ) : null}
       {digits ? (
         <View style={styles.supportActions}>
@@ -361,13 +383,15 @@ export function RatingSummary({ rating, enabled }: { rating: { value: number; co
   const filled = Math.round(rating.value);
   return (
     <View
-      style={styles.inline}
+      style={styles.rating}
       accessible
       accessibilityLabel={t('rating.label', { value: rating.value.toFixed(1), count: rating.count, source: rating.source })}
     >
-      {[1, 2, 3, 4, 5].map((n) => (
-        <Icon key={n} name="star" size={16} fill={n <= filled} color={colors.warning} />
-      ))}
+      <View style={styles.stars}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <Icon key={n} name="star" size={16} fill={n <= filled} color={colors.warning} />
+        ))}
+      </View>
       <Text variant="body" strong style={styles.tabular}>
         {rating.value.toFixed(1)}
       </Text>
@@ -383,18 +407,17 @@ const styles = StyleSheet.create({
   tabular: { fontVariant: ['tabular-nums'] },
   inline: { flexDirection: 'row', alignItems: 'center', gap: space['1'], flexWrap: 'wrap' },
   inlineTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space['1'] },
-  meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space['2'] },
+  meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space['3'] },
   row: { flexDirection: 'row' },
   thumb: { width: 104, minHeight: 104, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   thumbImage: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
-  body: { flex: 1, gap: space['1'], padding: space['3'] },
-  stackedBody: { padding: space['4'] },
+  // `.nb-svc--row .nb-svc__body` 12/16, gap 4; stacked (and `.nb-offer__body`) padding 16, gap 8.
+  body: { flex: 1, gap: space['1'], paddingVertical: space['3'], paddingHorizontal: space['4'] },
+  stackedBody: { padding: space['4'], gap: space['2'] },
   offerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space['2'] },
   offerEyebrow: { flexShrink: 1 },
   offerBadges: { flexDirection: 'row', alignItems: 'center', gap: space['2'] },
-  textLink: { minHeight: 24, justifyContent: 'center' },
-  underline: { textDecorationLine: 'underline' },
-  offerActions: { flexDirection: 'row', alignItems: 'center', gap: space['2'], flexWrap: 'wrap', marginTop: space['2'] },
+  offerActions: { flexDirection: 'row', alignItems: 'center', gap: space['3'], flexWrap: 'wrap', marginTop: space['1'] },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -409,7 +432,7 @@ const styles = StyleSheet.create({
   faq: { gap: space['2'] },
   faqHead: { paddingHorizontal: space['4'] },
   box: { borderRadius: radius.md, borderWidth: 1, overflow: 'hidden' },
-  faqQ: { flexDirection: 'row', alignItems: 'center', gap: space['2'], minHeight: 56, paddingHorizontal: space['4'], paddingVertical: space['3'] },
+  faqQ: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space['3'], minHeight: 56, paddingHorizontal: space['4'], paddingVertical: space['3'] },
   faqA: { paddingHorizontal: space['4'], paddingBottom: space['4'] },
   care: {},
   careStep: { flexDirection: 'row', gap: space['3'] },
@@ -419,6 +442,11 @@ const styles = StyleSheet.create({
   support: { gap: space['3'], padding: space['4'], borderRadius: radius.lg, borderWidth: 1 },
   supportAsk: { gap: space['2'] },
   // `.nb-ref.nb-mono`: tabular, spaced, semibold brand face on a muted chip (never a system monospace font, D-QA-02).
-  ref: { fontFamily: 'Sora-SemiBold', fontVariant: ['tabular-nums'], letterSpacing: 0.6, borderRadius: radius.xs },
+  ref: { fontFamily: 'Sora-SemiBold', fontVariant: ['tabular-nums'], letterSpacing: 0.6 },
+  refRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space['1'] },
+  refChip: { paddingVertical: 2, paddingHorizontal: space['2'], borderRadius: radius.xs },
+  stars: { flexDirection: 'row', gap: 1 },
+  rating: { flexDirection: 'row', alignItems: 'center', gap: space['2'], flexWrap: 'wrap' },
+  careText: { flex: 1, gap: 2 },
   supportActions: { flexDirection: 'row', gap: space['2'] },
 });

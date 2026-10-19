@@ -11,7 +11,8 @@ import { amountBand, analytics } from '../../lib/analytics';
 import { OLD_LINK_HREF } from '../../navigation/routes';
 import { giftDraft } from '../../payments/giftDraft';
 import { clearPendingPayment } from '../../payments/pendingPayment';
-import { cents, useOrder } from '../../payments/queries';
+import { haptics } from '../../platform/haptics';
+import { centsExact, useOrder } from '../../payments/queries';
 
 const POLL_MS = 2000;
 /** After this the screen says "still checking" (PAY-08) — never "failed" or "paid" on a guess. */
@@ -58,6 +59,9 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
     if (!a || open || reported.current) return;
     reported.current = true;
     clearPendingPayment();
+    // Guideline 06: one success haptic when the provider confirms, one error haptic on a decline (ref-guarded).
+    if (a.status === 'succeeded') haptics.confirmed();
+    else if (a.status === 'declined') haptics.failed();
     if (a.status === 'succeeded') {
       if (order?.kind === 'gift') giftDraft.clear();
       queryClient.invalidateQueries({ queryKey: ['wallet'] });
@@ -99,7 +103,7 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
           </>
         }
       >
-        {order ? t('pay.paid.body', { amount: cents(order.amountCents), method: a.methodLabel ?? t(`pay.method.${a.method}`) }) : undefined}
+        {order ? t('pay.paid.body', { amount: centsExact(order.amountCents), method: a.methodLabel ?? t(`pay.method.${a.method}`) }) : undefined}
       </AsyncStatus>
     );
   }

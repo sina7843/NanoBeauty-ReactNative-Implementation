@@ -9,7 +9,7 @@ import { Banner, Button, GiftCard as GiftFace, ListGroup, ListRow, Screen, Text,
 import { t } from '../../../i18n';
 import { clinicDateTime } from '../../../i18n/format';
 import { HelpLink, InstrumentGate, LedgerLines, sentGiftStatus } from '../../../payments/InstrumentView';
-import { cents, useReceipt } from '../../../payments/queries';
+import { centsExact, useReceipt } from '../../../payments/queries';
 import { SendTimePicker } from '../../../payments/SendTimePicker';
 import { useSettings } from '../../../settings/useSettings';
 
@@ -110,7 +110,7 @@ function Sent({ instrument: i, zone }: { instrument: Instrument; zone: string })
               {t('gc.sendNow')}
             </Button>
           ) : (
-            <Button variant="secondary" fullWidth loading={busy} onPress={() => call(`/v1/wallet/gifts/${i.id}/resend`, {}, t('gc.resent'))}>
+            <Button variant="secondary" icon="paper-plane-tilt" fullWidth loading={busy} onPress={() => call(`/v1/wallet/gifts/${i.id}/resend`, {}, t('gc.resent'))}>
               {t('gc.resend')}
             </Button>
           )}
@@ -140,7 +140,7 @@ function Sent({ instrument: i, zone }: { instrument: Instrument; zone: string })
           <ListRow
             icon="receipt"
             title={t('gc.receipt')}
-            value={receipt ? cents(receipt.totalCents) : undefined}
+            value={receipt ? centsExact(receipt.totalCents) : undefined}
             onPress={() => router.push({ pathname: '/pay/receipt/[id]', params: { id: g.orderId! } })}
           />
         ) : null}

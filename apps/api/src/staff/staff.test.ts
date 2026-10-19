@@ -109,7 +109,10 @@ describe('services: drafts, versions, publish (STF-02/03/09, D35)', () => {
 
     const save = (version: number, over: Partial<ServiceDraft>) => t.req('PUT', `/v1/staff/services/${created.id}/draft`, editor, { version, draft: draftFor(over) });
     const v2 = staffServiceSchema.parse((await save(created.version, { price: { kind: 'fixed', amount: 160 } })).json());
-    expect((await save(created.version, { price: { kind: 'fixed', amount: 999 } })).statusCode).toBe(409); // stale: no silent overwrite
+    const stale = await save(created.version, { price: { kind: 'fixed', amount: 999 } });
+    expect(stale.statusCode).toBe(409); // stale: no silent overwrite
+    // EditConflict (NG-DS-18): the 409 says when the newer version was saved (and by whom, when the saver has a name).
+    expect(Date.parse(stale.json().error.changedAt)).not.toBeNaN();
     expect((await t.req('POST', `/v1/staff/services/${created.id}/publish`, editor, { version: v2.version })).statusCode).toBe(403); // an Editor never publishes
     // ST-3: an incomplete draft can't be submitted (the Owner could never approve it).
     const incomplete = staffServiceSchema.parse((await save(v2.version, { price: { kind: 'fixed', amount: 160 }, durationMin: null })).json());

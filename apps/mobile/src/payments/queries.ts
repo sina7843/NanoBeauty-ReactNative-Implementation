@@ -15,11 +15,13 @@ import type { z } from 'zod';
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { loadCached, type Cached } from '../content/cache';
-import { money } from '../i18n/format';
+import { money, moneyExact } from '../i18n/format';
 import { PRIVATE_PREFIX } from '../lib/private-cache';
 
-/** "$1,200.00" from integer cents (the API never sends floats for money). */
+/** "$1,200" / "$49.50" from integer cents (the API never sends floats for money; D-QA-11). */
 export const cents = (value: number) => money(value / 100);
+/** "$1,200.00": totals, Pay buttons, receipts and ledger lines, where the boards show cents (D-N13-12). */
+export const centsExact = (value: number) => moneyExact(value / 100);
 
 const noRetry = (count: number, error: unknown) => !(error instanceof ApiError && ['not_found', 'unauthorized', 'forbidden', 'conflict'].includes(error.code)) && count < 2;
 

@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { goToNext, startCode } from '../../auth/flow';
-import { Banner, Button, EmptyState, OTPInput, Text } from '../../components';
+import { Banner, Button, EmptyState, OTPInput, Text, TextLink } from '../../components';
 import { useClinicCall } from '../../entry/GateScreens';
 import { t } from '../../i18n';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -100,9 +100,7 @@ function EnterCode({ params, onLimited }: { params: Required<Params>; onLimited:
           {t('error.body')}
         </Banner>
       ) : null}
-      <Button variant="tertiary" size="sm" onPress={() => router.replace('/auth/phone')}>
-        {t('aut.code.otherNumber')}
-      </Button>
+      <TextLink onPress={() => router.replace('/auth/phone')}>{t('aut.code.otherNumber')}</TextLink>
     </ScrollView>
   );
 }

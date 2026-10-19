@@ -1,7 +1,7 @@
 import { space } from '@nano/design-tokens';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Badge, Button, Sheet, Text } from '../../../components';
+import { Badge, Button, Sheet, Text, TextLink } from '../../../components';
 import { ContentGate } from '../../../content/ContentGate';
 import { useOffer } from '../../../content/queries';
 import { t } from '../../../i18n';
@@ -36,9 +36,7 @@ export default function OfferTerms() {
                   </Text>
                 </View>
               ))}
-              <Button variant="tertiary" size="sm" onPress={() => router.push({ pathname: '/legal/[doc]', params: { doc: 'booking' } })}>
-                {t('offer.bookingPolicy')}
-              </Button>
+              <TextLink onPress={() => router.push({ pathname: '/legal/[doc]', params: { doc: 'booking' } })}>{t('offer.bookingPolicy')}</TextLink>
             </View>
           )}
         </ContentGate>

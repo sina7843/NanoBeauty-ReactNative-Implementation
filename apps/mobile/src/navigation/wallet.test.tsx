@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { join } from 'node:path';
 import { giftDraft } from '../payments/giftDraft';
+import { haptics } from '../platform/haptics';
 
 jest.mock('expo-application', () => ({ nativeApplicationVersion: '1.0.0', applicationId: 'com.nanobeauty.app.dev' }));
 jest.mock('../config/env', () => ({ getEnv: () => ({ appVariant: 'development', apiUrl: 'http://api.test' }) }));
@@ -137,7 +138,7 @@ describe('Wallet (WAL-01…06)', () => {
     scriptApi({ 'GET /v1/wallet': () => ({ status: 200, body: { instruments: [pkg, credit, sentGift], asOf: '2026-10-06T17:00:00.000Z' } }) });
     renderRouter(APP_DIR, { initialUrl: '/wallet' });
     expect(await screen.findByText('3 of 6 left')).toBeTruthy();
-    expect(screen.getByText('$40.00')).toBeTruthy();
+    expect(screen.getByText('$40')).toBeTruthy();
     expect(screen.getByText('Gifts you sent')).toBeTruthy();
     expect(screen.getByText(/^Sends /)).toBeTruthy();
   });
@@ -189,7 +190,7 @@ describe('payment (PAY-01…09)', () => {
       }),
     });
     const router = renderRouter(APP_DIR, { initialUrl: '/wallet/buy-package' });
-    expect(await screen.findByText('Saves $200.00 · use within 12 months')).toBeTruthy();
+    expect(await screen.findByText('Saves $200 · use within 12 months')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Continue to payment' }));
     await waitFor(() => expect(router.getPathname()).toBe('/pay/method'));
     expect(await screen.findByText('$1,200.00')).toBeTruthy();
@@ -200,8 +201,12 @@ describe('payment (PAY-01…09)', () => {
     fireEvent.changeText(screen.getByLabelText('Security code'), '123');
     fireEvent.changeText(screen.getByLabelText('Postal code'), 'V3L 5H1');
     fireEvent.press(screen.getByRole('button', { name: 'Pay $1,200.00' }));
+    const successHaptic = jest.spyOn(haptics, 'confirmed');
     expect(await screen.findByText('Payment received')).toBeTruthy();
     expect(screen.getByText('$1,200.00 paid with Visa •••• 4242. A receipt is in your Wallet.')).toBeTruthy();
+    // N-DS-2: one success haptic once the provider confirms.
+    await waitFor(() => expect(successHaptic).toHaveBeenCalledTimes(1));
+    successHaptic.mockRestore();
     // PAY 01: the card number never left the device.
     expect(calls.some((c) => c.raw.includes('4242 4242') || c.raw.includes('4242424242424242') || c.raw.includes('123'))).toBe(false);
     expect(await AsyncStorage.getItem('nano.private.payment')).toBeNull();
@@ -226,8 +231,12 @@ describe('payment (PAY-01…09)', () => {
     fireEvent.changeText(screen.getByLabelText('Expiry'), '12/29');
     fireEvent.changeText(screen.getByLabelText('Security code'), '123');
     fireEvent.changeText(screen.getByLabelText('Postal code'), 'V3L 5H1');
+    const failed = jest.spyOn(haptics, 'failed');
     fireEvent.press(screen.getByRole('button', { name: 'Pay $1,200.00' }));
     expect(await screen.findByText('Your bank declined the payment')).toBeTruthy();
+    // N-DS-2: one error haptic on a decline.
+    await waitFor(() => expect(failed).toHaveBeenCalledTimes(1));
+    failed.mockRestore();
     expect(screen.getByText('Nothing was charged. Try another card or method.')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Try another method' }));
     await waitFor(() => expect(router.getPathname()).toBe('/pay/method'));

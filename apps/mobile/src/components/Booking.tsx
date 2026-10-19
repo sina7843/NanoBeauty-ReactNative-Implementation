@@ -1,6 +1,6 @@
 import type { VisitStatus } from '@nano/contracts';
 import { radius, size as sizes, space } from '@nano/design-tokens';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { money } from '../i18n/format';
 import { Text } from '../theme/Text';
@@ -9,7 +9,9 @@ import { Badge, SampleBadge, type Tone } from './Badge';
 import { Banner } from './Banner';
 import { Button, IconButton } from './Button';
 import { SegmentedControl } from './Field';
+import { useColumns } from './grid';
 import { Icon } from './Icon';
+import { FocusPressable } from './press';
 
 const STATUS: Record<VisitStatus, [Tone, 'status.confirmed' | 'status.pending' | 'status.changed' | 'status.cancelled' | 'status.completed' | 'status.noshow']> = {
   confirmed: ['success', 'status.confirmed'],
@@ -160,12 +162,13 @@ export function ServiceBasket({
             {onRemove ? <IconButton icon="x" label={t('basket.remove', { name: item.name })} onPress={() => onRemove(item.key)} /> : null}
           </View>
         ))}
-        <View style={[styles.basketRow, { borderTopWidth: 1, borderTopColor: colors.line }]}>
-          <Text variant="body" style={styles.flex}>
-            {summary}
-          </Text>
-          <Text variant="amount">{totalLabel}</Text>
-        </View>
+      </View>
+      {/* `.nb-basket__total` sits below the bordered list (padding 0 4), not inside it. */}
+      <View testID="basket-total" style={styles.basketTotal}>
+        <Text variant="body" style={styles.flex}>
+          {summary}
+        </Text>
+        <Text variant="amount">{totalLabel}</Text>
       </View>
       {totalMinutes > maxMinutes ? (
         <Banner tone="warning" title={t('basket.tooLong.title')}>
@@ -200,6 +203,8 @@ export function AreaPicker({
   const { colors } = useTheme();
   const total = areas.filter((a) => selected.includes(a.name)).reduce((sum, a) => sum + a.price, 0);
   const atMax = selected.length >= Math.min(max, areas.length);
+  // `.nb-areas__grid`: repeat(2, minmax(0, 1fr)); an odd last tile stays half width.
+  const { onLayout, cell } = useColumns(2, space['2'], '47%');
   const note =
     selected.length === 0
       ? t('areas.note.none')
@@ -216,12 +221,12 @@ export function AreaPicker({
         value={set === 'men' ? t('areas.men') : t('areas.women')}
         onChange={(v) => onSet(v === t('areas.men') ? 'men' : 'women')}
       />
-      <View style={styles.grid} accessibilityLabel={t('areas.label')}>
+      <View style={styles.grid} onLayout={onLayout} accessibilityLabel={t('areas.label')}>
         {areas.map((a) => {
           const on = selected.includes(a.name);
           const disabled = !on && selected.length >= max;
           return (
-            <Pressable
+            <FocusPressable
               key={a.name}
               accessibilityRole="togglebutton"
               accessibilityState={{ checked: on, disabled }}
@@ -231,6 +236,7 @@ export function AreaPicker({
               android_ripple={{ color: colors.surfacePressed, foreground: true }}
               style={[
                 styles.area,
+                cell,
                 {
                   backgroundColor: on ? colors.surfaceTint : colors.surface,
                   borderColor: on ? colors.primary : colors.line,
@@ -250,7 +256,7 @@ export function AreaPicker({
                   <Icon name="check-circle" size={18} tone="primary" />
                 </View>
               ) : null}
-            </Pressable>
+            </FocusPressable>
           );
         })}
       </View>
@@ -274,7 +280,7 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space['2'], flexWrap: 'wrap', minHeight: 24 },
   eyebrow: { flexShrink: 1 },
   badges: { flexDirection: 'row', alignItems: 'center', gap: space['2'] },
-  when: { flexDirection: 'row', gap: space['2'], flexWrap: 'wrap' },
+  when: { flexDirection: 'row', gap: space['3'], flexWrap: 'wrap' },
   meta: { gap: space['1'], paddingTop: space['2'], marginTop: space['1'], borderTopWidth: 1 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: space['1'] },
   actions: { flexDirection: 'row', gap: space['2'], flexWrap: 'wrap', marginTop: space['2'] },
@@ -283,10 +289,11 @@ const styles = StyleSheet.create({
   seg: { flex: 1, height: 4, borderRadius: radius.full },
   basket: { gap: space['3'] },
   box: { borderRadius: radius.md, borderWidth: 1, overflow: 'hidden' },
+  basketTotal: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space['3'], paddingHorizontal: space['1'] },
   basketRow: { flexDirection: 'row', alignItems: 'center', gap: space['3'], minHeight: 56, paddingHorizontal: space['4'], paddingVertical: space['2'] },
   areas: { gap: space['3'] },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
-  area: { flexBasis: '47%', flexGrow: 1, minHeight: sizes.touchMin + 16, padding: space['3'], borderRadius: radius.md, gap: 2 },
+  area: { minHeight: sizes.touchMin + 16, padding: space['3'], borderRadius: radius.md, gap: 2 },
   check: { position: 'absolute', top: space['2'], right: space['2'] },
   // `.nb-areas__total`: surface-muted panel, 12/16 padding, radius md.
   total: { flexDirection: 'row', alignItems: 'center', gap: space['2'], paddingVertical: space['3'], paddingHorizontal: space['4'], borderRadius: radius.md },

@@ -8,7 +8,7 @@ import { Banner, Button, ListGroup, ListRow, Skeleton, Text, type GiftCardStatus
 import { t } from '../i18n';
 import { clinicDateLong, clinicTime } from '../i18n/format';
 import { OLD_LINK_HREF } from '../navigation/routes';
-import { cents, useInstrument } from './queries';
+import { cents, centsExact, useInstrument } from './queries';
 
 /** One Wallet row (WAL-01): value from the server, never computed here. */
 export function InstrumentRow({ instrument: i, zone, onOpen: open }: { instrument: Instrument; zone: string; onOpen: (href: Href) => void }) {
@@ -125,7 +125,7 @@ function Load({ id, children }: { id: string | undefined; children: (detail: Ins
 }
 
 const lineValue = (l: LedgerLine) =>
-  l.amountCents !== null ? `${l.amountCents > 0 ? '+' : '−'}${cents(Math.abs(l.amountCents))}` : `${l.sessions! > 0 ? '+' : '−'}${Math.abs(l.sessions!)}`;
+  l.amountCents !== null ? `${l.amountCents > 0 ? '+' : '−'}${centsExact(Math.abs(l.amountCents))}` : `${l.sessions! > 0 ? '+' : '−'}${Math.abs(l.sessions!)}`;
 
 /** Ledger lines with references (WALT 08); the balance above them is the server's sum of these. */
 export function LedgerLines({ lines, zone, header = t('wal.historyTitle'), icon }: { lines: LedgerLine[]; zone: string; header?: string; icon?: IconName }) {

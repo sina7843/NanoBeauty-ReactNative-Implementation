@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Banner, Button, EmptyState, ListGroup, ListRow, Screen, SegmentedControl, Skeleton } from '../../components';
 import { t } from '../../i18n';
 import { clinicDateLong } from '../../i18n/format';
-import { cents, filterHistory, historyKind, useHistory, type HistoryFilter } from '../../payments/queries';
+import { centsExact, filterHistory, historyKind, useHistory, type HistoryFilter } from '../../payments/queries';
 import { useSettings } from '../../settings/useSettings';
 
 /** `/wallet/history` — WAL-06 (WALT 08): purchases, refunds, redemptions and adjustments with references, by month. */
@@ -24,7 +24,7 @@ export default function History() {
 
 const value = (h: HistoryItem) =>
   h.amountCents !== null
-    ? `${h.amountCents > 0 ? '+' : '−'}${cents(Math.abs(h.amountCents))}`
+    ? `${h.amountCents > 0 ? '+' : '−'}${centsExact(Math.abs(h.amountCents))}`
     : h.sessions !== null
       ? `${h.sessions > 0 ? '+' : '−'}${Math.abs(h.sessions)}`
       : undefined;

@@ -1,10 +1,13 @@
 import { t } from './index';
-import { clinicDate, clinicDateLong, clinicDateTime, clinicDay, clinicTime, money, timeZoneLabel } from './format';
+import { clinicDate, clinicDateLong, clinicDateTime, clinicDay, clinicTime, money, moneyExact, timeZoneLabel } from './format';
 
 describe('formatting', () => {
-  it('formats CAD with the locale formatter', () => {
-    expect(money(1250)).toBe('$1,250.00');
-    expect(money(50)).toBe('$50.00');
+  it('formats CAD without cents for whole dollars (D-QA-11)', () => {
+    expect(money(1250)).toBe('$1,250');
+    expect(money(50)).toBe('$50');
+    expect(money(49.5)).toBe('$49.50');
+    expect(money(0.1 + 0.2)).toBe('$0.30');
+    expect(moneyExact(50)).toBe('$50.00');
   });
 
   it('formats clinic-local times in house style', () => {

@@ -51,11 +51,17 @@ export function useStaffQuery<T>(key: readonly unknown[], path: string, schema: 
 /** `refused`: the server said no with its own sentence (completeness, self-action, business rule): show it in a Banner. */
 export type SaveProblem = 'conflict' | 'offline' | 'failed' | 'invalid' | 'refused';
 /** STF-03 shared states: conflict (someone else edited), offline (read only), savefailed (edits kept, nothing published). */
-export function problemOf(error: unknown): { kind: SaveProblem; message: string | null } {
+/** Who saved the newer version and when (from the 409), for EditConflict; empty when the server didn't say. */
+export type ConflictInfo = { by?: string; at?: string };
+
+export function problemOf(error: unknown): { kind: SaveProblem; message: string | null; conflict?: ConflictInfo } {
   if (goDenied(error)) return { kind: 'failed', message: null };
   if (error instanceof ApiError) {
     const message = error.info.serverMessage ?? null;
-    if (error.code === 'conflict') return message && !VERSION_CONFLICT.test(message) ? { kind: 'refused', message } : { kind: 'conflict', message: null };
+    if (error.code === 'conflict')
+      return message && !VERSION_CONFLICT.test(message)
+        ? { kind: 'refused', message }
+        : { kind: 'conflict', message: null, conflict: { by: error.info.changedBy, at: error.info.changedAt } };
     if (error.code === 'forbidden') return { kind: 'refused', message };
     if (error.code === 'network') return { kind: 'offline', message: null };
     if (error.code === 'validation_failed') return { kind: 'invalid', message };

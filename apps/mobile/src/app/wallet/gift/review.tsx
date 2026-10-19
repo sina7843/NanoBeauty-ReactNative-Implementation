@@ -9,7 +9,7 @@ import { t } from '../../../i18n';
 import { clinicDateTime } from '../../../i18n/format';
 import { createOrder } from '../../../payments/checkout';
 import { GIFT_STEPS, useGiftDraft } from '../../../payments/giftDraft';
-import { cents } from '../../../payments/queries';
+import { centsExact } from '../../../payments/queries';
 import { useSettings } from '../../../settings/useSettings';
 
 /** `/wallet/gift/review` — WAL-10. Sign-in happens here, before paying; nothing is sent until the payment is confirmed. */
@@ -69,7 +69,7 @@ function Review() {
       topInset={false}
       footer={
         <Button size="lg" fullWidth icon="lock" loading={busy} onPress={pay}>
-          {t('gift.pay', { amount: cents(draft.amountCents!) })}
+          {t('gift.pay', { amount: centsExact(draft.amountCents!) })}
         </Button>
       }
     >
@@ -80,7 +80,7 @@ function Review() {
         {draft.message.trim() ? <ListRow title={t('gift.message')} subtitle={`“${draft.message.trim()}”`} chevron={false} /> : null}
         <ListRow title={t('gc.sends')} subtitle={draft.sendAt ? t('gift.sendsLater', { date: clinicDateTime(draft.sendAt, zone) }) : t('gift.sendsNow')} chevron={false} />
         <ListRow title={t('gift.expiry')} value={t('gift.none')} chevron={false} />
-        <ListRow title={t('gift.total')} value={cents(draft.amountCents!)} chevron={false} />
+        <ListRow title={t('gift.total')} value={centsExact(draft.amountCents!)} chevron={false} />
       </ListGroup>
       <Text variant="caption" tone="inkMuted">
         {t('gift.howClaim', { name: draft.recipientName })}

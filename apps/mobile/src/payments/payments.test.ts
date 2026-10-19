@@ -20,7 +20,8 @@ describe('device-side card tokenising (PAY 01)', () => {
 
 describe('money from cents', () => {
   it('formats integer cents without float drift', () => {
-    expect(cents(120000)).toBe('$1,200.00');
+    expect(cents(120000)).toBe('$1,200');
+    expect(cents(4950)).toBe('$49.50');
     expect(cents(5714)).toBe('$57.14');
   });
 });

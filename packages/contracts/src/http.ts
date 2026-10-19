@@ -40,6 +40,9 @@ export const errorEnvelopeSchema = z.object({
     nextStep: z.enum(['consents', 'profile']).optional(),
     /** With `forbidden`: the permission the caller lacks. */
     missingPermission: z.string().optional(),
+    /** With a stale-version `conflict`: who saved the newer version (first name) and when (EditConflict, NG-DS-18). */
+    changedBy: z.string().optional(),
+    changedAt: z.string().optional(),
   }),
 });
 export type ErrorEnvelope = z.infer<typeof errorEnvelopeSchema>;

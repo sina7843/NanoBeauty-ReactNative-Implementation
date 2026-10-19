@@ -136,6 +136,7 @@ export default function Home() {
           key={offer.id}
           offer={offer}
           timeZone={zone}
+          serverNow={serverNow}
           onOpen={() => router.push({ pathname: '/offers/[id]', params: { id: offer.id } })}
           onTerms={() => router.push({ pathname: '/offers/[id]/terms', params: { id: offer.id } })}
         />

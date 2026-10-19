@@ -3,7 +3,7 @@ import { space } from '@nano/design-tokens';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Chip, EmptyState, Screen, SegmentedControl, ServiceCard, Sheet, Skeleton, Text } from '../../components';
+import { Button, Chip, EmptyState, Reveal, Screen, SegmentedControl, ServiceCard, Sheet, Skeleton, Text } from '../../components';
 import { activeFilterCount, EMPTY_FILTERS, emptyCause, filterServices, type DurationFilter, type Filters, type PriceGroup } from '../../catalog/search';
 import { ContentGate } from '../../content/ContentGate';
 import { useCatalog } from '../../content/queries';
@@ -88,19 +88,22 @@ export default function TreatmentList() {
                 {t('trt.empty.body')}
               </EmptyState>
             ) : (
-              results.map((s) => (
-                <ServiceCard
-                  key={s.id}
-                  name={s.name}
-                  category={c.categories.find((x) => x.id === s.categoryId)?.name}
-                  duration={s.durationLabel}
-                  price={s.price}
-                  consultation={s.price.kind === 'consultation'}
-                  photo={s.photo}
-                  photoRatio="5 / 2"
-                  onPress={() => router.push({ pathname: '/treatments/[id]', params: { id: s.id } })}
-                />
-              ))
+              // MOT-01: the filtered list fades in with an 8 pt rise over duration-state (Reduce Motion: 80 ms fade).
+              <Reveal key={JSON.stringify(base)} speed="state" style={styles.list}>
+                {results.map((s) => (
+                  <ServiceCard
+                    key={s.id}
+                    name={s.name}
+                    category={c.categories.find((x) => x.id === s.categoryId)?.name}
+                    duration={s.durationLabel}
+                    price={s.price}
+                    consultation={s.price.kind === 'consultation'}
+                    photo={s.photo}
+                    photoRatio="5 / 2"
+                    onPress={() => router.push({ pathname: '/treatments/[id]', params: { id: s.id } })}
+                  />
+                ))}
+              </Reveal>
             )
           }
         </ContentGate>
@@ -215,6 +218,7 @@ function FilterGroup({ label, children }: { label: string; children: ReactNode }
 }
 
 const styles = StyleSheet.create({
+  list: { gap: space['4'] },
   flex: { flex: 1 },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space['2'] },
   sheetScroll: { flexGrow: 1 },

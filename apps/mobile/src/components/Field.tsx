@@ -1,12 +1,12 @@
 import { radius, size as sizes, space } from '@nano/design-tokens';
 import { useId, useState } from 'react';
-import { Pressable, Switch as RNSwitch, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { Switch as RNSwitch, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { t } from '../i18n';
 import { Text } from '../theme/Text';
 import { useTheme } from '../theme/ThemeProvider';
 import { haptics } from '../platform/haptics';
 import { Icon, type IconName } from './Icon';
-import { hitSlopFor, OPACITY_DISABLED } from './press';
+import { FocusPressable, hitSlopFor, OPACITY_DISABLED } from './press';
 
 export interface TextFieldProps
   extends Pick<
@@ -151,7 +151,7 @@ export function Chip({ children, selected: selectedProp, count, icon, disabled, 
   const { colors } = useTheme();
   const fg = disabled ? colors.inkDisabled : selected ? colors.onTint : colors.ink;
   return (
-    <Pressable
+    <FocusPressable
       accessibilityRole={toggle ? 'togglebutton' : 'button'}
       accessibilityState={toggle ? { checked: selected, disabled: !!disabled } : { disabled: !!disabled }}
       accessibilityLabel={count == null ? children : `${children}, ${count}`}
@@ -176,7 +176,7 @@ export function Chip({ children, selected: selectedProp, count, icon, disabled, 
           {count}
         </Text>
       ) : null}
-    </Pressable>
+    </FocusPressable>
   );
 }
 
@@ -196,7 +196,7 @@ export function SegmentedControl({ options, value, label, onChange }: SegmentedC
       {options.map((option) => {
         const selected = option === value;
         return (
-          <Pressable
+          <FocusPressable
             key={option}
             accessibilityRole="tab"
             accessibilityState={{ selected }}
@@ -207,7 +207,7 @@ export function SegmentedControl({ options, value, label, onChange }: SegmentedC
             <Text variant="label" strong={selected} tone={selected ? 'ink' : 'inkMuted'} style={styles.center}>
               {option}
             </Text>
-          </Pressable>
+          </FocusPressable>
         );
       })}
     </View>

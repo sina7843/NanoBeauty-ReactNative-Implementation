@@ -1,20 +1,23 @@
 import { radius, space } from '@nano/design-tokens';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { money } from '../i18n/format';
 import { Text } from '../theme/Text';
 import { useTheme } from '../theme/ThemeProvider';
 import { Badge, SampleBadge, type Tone } from './Badge';
 import { Banner } from './Banner';
-import { Button } from './Button';
+import { Button, TextLink } from './Button';
 import { giftTone } from './Gift';
 import { Icon } from './Icon';
 import { Logo } from './Logo';
 
+/** bundle.css `.nb-gift__lbl` opacity. */
+const GIFT_LABEL_OPACITY = 0.85;
+
 function Top({ eyebrow, children }: { eyebrow: string; children?: ReactNode }) {
   return (
-    <View style={styles.top}>
+    <View testID="card-top" style={styles.top}>
       <Text variant="overline" tone="inkMuted" numberOfLines={1} style={styles.shrink}>
         {eyebrow}
       </Text>
@@ -134,9 +137,10 @@ export function GiftCard({
   const badge = status ? GIFT_STATUS[status] : null;
   const face = design ? giftTone(design)[0] : colors.surfaceBrand;
   return (
-    <View accessible accessibilityLabel={t('giftui.cardLabel', { amount: money(value) })} style={styles.gift}>
-      <View style={[styles.giftFace, { backgroundColor: face }]}>
-        <View style={styles.ring} />
+    <View style={styles.gift}>
+      {/* The face is one announced element; the footer (recipient, Sample, status) stays readable on its own. */}
+      <View accessible accessibilityLabel={t('giftui.cardLabel', { amount: money(value) })} style={[styles.giftFace, { backgroundColor: face }]}>
+        <View style={[styles.ring, { borderColor: colors.onBrand }]} />
         <View style={styles.giftTop}>
           <Logo height={30} onBrand />
           <Text variant="caption" style={[styles.code, { color: colors.onBrand }]}>
@@ -246,7 +250,10 @@ export function MemberStatus({
           <Badge tone="success">{t('walletui.active')}</Badge>
         </View>
       </View>
-      <Text variant="titleMd">{tier}</Text>
+      {/* `.nb-credit .title-md { color: var(--ink) }` */}
+      <Text variant="titleMd" tone="ink">
+        {tier}
+      </Text>
       {since ? (
         <Text variant="caption" tone="onTint">
           {t('walletui.since', { date: since })}
@@ -256,7 +263,7 @@ export function MemberStatus({
         {benefits.map((benefit) => (
           <View key={benefit} style={styles.row}>
             <Icon name="check" size={16} tone="onTint" />
-            <Text variant="body" style={styles.shrink}>
+            <Text variant="body" tone="onTint" style={styles.shrink}>
               {benefit}
             </Text>
           </View>
@@ -266,11 +273,9 @@ export function MemberStatus({
         {t('walletui.memberNote')}
       </Text>
       {onQuestions ? (
-        <Pressable accessibilityRole="link" hitSlop={8} onPress={onQuestions} style={styles.link}>
-          <Text variant="caption" strong tone="onTint" style={styles.underline}>
-            {t('walletui.memberQuestions')}
-          </Text>
-        </Pressable>
+        <TextLink tone="onTint" onPress={onQuestions}>
+          {t('walletui.memberQuestions')}
+        </TextLink>
       ) : null}
     </View>
   );
@@ -279,20 +284,20 @@ export function MemberStatus({
 const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space['2'] },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space['2'], flexWrap: 'wrap', minHeight: 24 },
+  // alignSelf stretch: inside `.nb-pkg` (alignItems flex-start) the row still spans the card (NG-DS-3).
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space['2'], flexWrap: 'wrap', minHeight: 24, alignSelf: 'stretch' },
   pkg: { gap: space['2'], padding: space['4'], borderRadius: radius.lg, borderWidth: 1, alignItems: 'flex-start' },
   dots: { flexDirection: 'row', flexWrap: 'wrap', gap: space['1'], marginVertical: space['1'] },
   dot: { width: 22, height: 22, borderRadius: radius.full },
   gift: { gap: space['2'] },
   giftFace: { aspectRatio: 1.6, borderRadius: radius.lg, padding: space['5'], justifyContent: 'space-between', overflow: 'hidden' },
-  ring: { position: 'absolute', right: -40, bottom: -60, width: 180, height: 180, borderRadius: radius.full, borderWidth: 1, borderColor: '#FBF8F4', opacity: 0.25 },
+  ring: { position: 'absolute', right: -40, bottom: -60, width: 180, height: 180, borderRadius: radius.full, borderWidth: 1, opacity: 0.25 },
   giftTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   code: { letterSpacing: 1 },
-  lbl: { opacity: 0.85 },
+  // `.nb-gift__lbl` (spec value, not a press state).
+  lbl: { opacity: GIFT_LABEL_OPACITY },
   giftFoot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space['1'] },
   credit: { gap: space['2'], padding: space['4'], borderRadius: radius.lg },
   fig: { flexDirection: 'row', alignItems: 'baseline', gap: space['2'] },
   list: { gap: space['1'] },
-  link: { alignSelf: 'flex-start', minHeight: 24, justifyContent: 'center' },
-  underline: { textDecorationLine: 'underline' },
 });

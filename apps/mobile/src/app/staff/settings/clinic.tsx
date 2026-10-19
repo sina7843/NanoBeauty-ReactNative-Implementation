@@ -42,7 +42,7 @@ export default function ClinicInfo() {
 
   return (
     <StaffScreen title={t('stf.clinicInfo')}>
-      <SettingsBanners problem={ro ? 'offline' : s.problem} message={s.message} notice={s.notice} reload={() => (setForm(null), s.reload())} />
+      <SettingsBanners problem={ro ? 'offline' : s.problem} message={s.message} conflict={s.conflict} notice={s.notice} reload={() => (setForm(null), s.reload())} />
       {f ? (
         <>
           <TextField label={t('clinic.address')} value={f.address} onChangeText={(v) => set({ address: v })} maxLength={200} disabled={ro} />

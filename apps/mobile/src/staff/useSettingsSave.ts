@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { settingsQueryKey, useSettings } from '../settings/useSettings';
-import { problemOf, type SaveProblem } from './api';
+import { problemOf, type ConflictInfo, type SaveProblem } from './api';
 
 /**
  * STF-17/31/32 saves. Reads the live settings (refetched on open so the version is current), sends the version it
@@ -17,6 +17,7 @@ export function useSettingsSave(path: string) {
   const [problem, setProblem] = useState<SaveProblem | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [conflict, setConflict] = useState<ConflictInfo>({});
   /** ST-10: the version the form was built from, pinned at the first edit so a background refetch can't win without a 409. */
   const pinned = useRef<number | null>(null);
   const current = settings.data?.data.version;
@@ -30,6 +31,7 @@ export function useSettingsSave(path: string) {
     problem,
     notice,
     message,
+    conflict,
     /** Call from every edit handler. */
     pin: () => {
       if (pinned.current === null && current !== undefined) pinned.current = current;
@@ -55,6 +57,7 @@ export function useSettingsSave(path: string) {
         const p = problemOf(e);
         setProblem(p.kind);
         setMessage(p.message);
+        setConflict(p.conflict ?? {});
         return false;
       } finally {
         setBusy(false);

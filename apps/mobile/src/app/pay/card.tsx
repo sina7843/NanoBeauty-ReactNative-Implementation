@@ -8,7 +8,7 @@ import { Badge, Banner, Button, Icon, Screen, Text, TextField } from '../../comp
 import { t } from '../../i18n';
 import { savePendingPayment } from '../../payments/pendingPayment';
 import { cardErrors, tokenizeCard, type CardInput } from '../../payments/provider';
-import { cents, useOrder } from '../../payments/queries';
+import { centsExact, useOrder } from '../../payments/queries';
 import { useTheme } from '../../theme/ThemeProvider';
 
 /**
@@ -74,7 +74,7 @@ function CardForm({ attemptId, orderId }: { attemptId: string; orderId: string }
       topInset={false}
       footer={
         <Button size="lg" fullWidth icon="lock" loading={busy} loadingLabel={t('pay.card.paying')} disabled={empty} onPress={pay}>
-          {order ? t('pay.card.pay', { amount: cents(order.amountCents) }) : t('pay.continue')}
+          {order ? t('pay.card.pay', { amount: centsExact(order.amountCents) }) : t('pay.continue')}
         </Button>
       }
     >
@@ -83,7 +83,7 @@ function CardForm({ attemptId, orderId }: { attemptId: string; orderId: string }
           <Text variant="overline" tone="onTint">
             {order.kind === 'package' ? t('pkg.title') : t('gc.title')}
           </Text>
-          <Text variant="amount">{cents(order.amountCents)}</Text>
+          <Text variant="amount">{centsExact(order.amountCents)}</Text>
           <Text variant="body">{order.detail ? `${order.title} · ${order.detail}` : order.title}</Text>
         </View>
       ) : null}

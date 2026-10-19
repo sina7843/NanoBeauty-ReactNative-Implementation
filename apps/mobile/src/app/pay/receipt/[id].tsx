@@ -8,7 +8,7 @@ import { useTheme } from '../../../theme/ThemeProvider';
 import { t } from '../../../i18n';
 import { clinicDateTime } from '../../../i18n/format';
 import { OLD_LINK_HREF } from '../../../navigation/routes';
-import { cents, useReceipt } from '../../../payments/queries';
+import { centsExact, useReceipt } from '../../../payments/queries';
 import { useSettings } from '../../../settings/useSettings';
 
 /** `/pay/receipt/[id]` — PAY-09 (PAY 08, PAY 09): itemised, method, reference, and every refund with its status. */
@@ -46,9 +46,9 @@ function Receipt({ orderId }: { orderId: string | undefined }) {
   const refundLabel = (s: string) => (s === 'succeeded' ? t('rcpt.refundDone') : s === 'failed' ? t('rcpt.refundFailed') : t('rcpt.refundPending'));
   const text = [
     clinic?.name ?? 'Nano Beauty',
-    ...r.lines.map((l) => `${l.label}  ${cents(l.amountCents)}`),
-    `${t('rcpt.gst')} ${cents(r.taxIncludedCents)}`,
-    `${t('rcpt.total')} ${cents(r.totalCents)}`,
+    ...r.lines.map((l) => `${l.label}  ${centsExact(l.amountCents)}`),
+    `${t('rcpt.gst')} ${centsExact(r.taxIncludedCents)}`,
+    `${t('rcpt.total')} ${centsExact(r.totalCents)}`,
     `${t('rcpt.reference')} ${r.reference}`,
     `${t('rcpt.order')} ${r.orderReference}`,
   ].join('\n');
@@ -75,10 +75,10 @@ function Receipt({ orderId }: { orderId: string | undefined }) {
           </Text>
         ) : null}
         <Divider />
-        {r.lines.map((l) => row(l.label, cents(l.amountCents)))}
-        {row(t('rcpt.gst'), cents(r.taxIncludedCents))}
+        {r.lines.map((l) => row(l.label, centsExact(l.amountCents)))}
+        {row(t('rcpt.gst'), centsExact(r.taxIncludedCents))}
         <Divider />
-        {row(t('rcpt.total'), cents(r.totalCents), true)}
+        {row(t('rcpt.total'), centsExact(r.totalCents), true)}
         <Divider />
         {r.methodLabel ? row(t('rcpt.method'), r.methodLabel) : null}
         {row(t('rcpt.date'), clinicDateTime(r.paidAt, zone, true))}
@@ -89,7 +89,7 @@ function Receipt({ orderId }: { orderId: string | undefined }) {
       {r.refunds.length ? (
         <ListGroup>
           {r.refunds.map((f) => (
-            <ListRow key={f.reference} title={t('rcpt.refund', { reference: f.reference })} subtitle={refundLabel(f.status)} value={cents(f.amountCents)} chevron={false} />
+            <ListRow key={f.reference} title={t('rcpt.refund', { reference: f.reference })} subtitle={refundLabel(f.status)} value={centsExact(f.amountCents)} chevron={false} />
           ))}
         </ListGroup>
       ) : null}

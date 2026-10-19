@@ -19,6 +19,7 @@ import {
   type Settings,
   type Today,
 } from '@nano/contracts';
+import { money } from '../money';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Queryable } from '../db';
@@ -37,13 +38,13 @@ type SettingsRow = { version: number; settings: Settings; features: { legacyMemb
 /** NANO-08 settings (STF-17/31/32/34), front-desk operations (STF-23–30), push composer (STF-35) and reports (STF-37). */
 export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => number }) {
   const { db, integrations } = app;
-  const { auth, pre, audit, conflict } = staffKit(app, now);
+  const { auth, pre, audit, conflict, staleConflict } = staffKit(app, now);
 
   // ---------- Settings: one versioned row; every change bumps the version so apps refetch (no rebuild) ----------
 
   async function lockSettings(tx: Queryable, version: number): Promise<SettingsRow> {
     const [row] = await tx.query<SettingsRow>('SELECT version, settings, features, clinic FROM app_settings WHERE id = 1 FOR UPDATE');
-    if (row!.version !== version) throw conflict();
+    if (row!.version !== version) throw await staleConflict(tx, 'settings');
     return row!;
   }
   async function saveSettings(tx: Queryable, request: FastifyRequest, before: SettingsRow, after: Omit<SettingsRow, 'version'>, reason: string) {
@@ -359,7 +360,6 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
       [id],
     );
     const [q] = await db.query<{ message: string }>('SELECT message FROM support_questions WHERE customer_id = $1 ORDER BY created_at DESC LIMIT 1', [id]);
-    const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
     return {
       id: c.id,
       name: name(c.first_name, c.last_name),

@@ -207,10 +207,15 @@ export const importRowSchema = z.object({
   detail: z.string().nullable(),
   matchId: z.string().nullable(),
   decision: z.enum(['keep', 'replace', 'both', 'skip']).nullable(),
+  /** TAB-07 table: the price as customers read it and the duration in minutes, when the file has them. */
+  price: z.string().nullable().optional(),
+  minutes: z.number().int().nullable().optional(),
 });
 export type ImportRow = z.infer<typeof importRowSchema>;
 export const importReviewSchema = z.object({
   import: importSchema,
+  /** "IMP-0003" (STF-42 published). */
+  reference: z.string().optional(),
   rows: z.array(importRowSchema),
   counts: z.object({ new: z.number().int(), changed: z.number().int(), duplicate: z.number().int(), unresolved: z.number().int(), invalid: z.number().int(), conflict: z.number().int() }),
   result: z

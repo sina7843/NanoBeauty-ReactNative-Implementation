@@ -309,6 +309,12 @@ export const staffGiftSchema = z.object({
   claimed: z.boolean(),
   voided: z.boolean(),
   refundableCents: z.number().int(),
+  /** STF-18 voided banner and the GiftCard face (N-SEL-7, NG-ST-24 a). */
+  voidedAt: isoTime.nullable().optional(),
+  voidedBy: z.string().nullable().optional(),
+  refundedCents: z.number().int().optional(),
+  boughtAt: isoTime.nullable().optional(),
+  design: z.string().nullable().optional(),
 });
 export type StaffGift = z.infer<typeof staffGiftSchema>;
 

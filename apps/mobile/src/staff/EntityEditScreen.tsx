@@ -97,15 +97,24 @@ export function EntityEditScreen({
     );
   }
   const actions = { editor, name, secondApprover: !!summary.data?.secondApprover, publishPermission, blocked };
+  const header = <EditorHeader state={s.state} phase={s.phase} updatedAt={s.updatedAt} preview={s.id === 'new' ? undefined : customerPreview} />;
   return (
     <StaffScreen
       title={title}
       back={back}
-      headerRight={<EditorHeader state={s.state} phase={s.phase} updatedAt={s.updatedAt} preview={s.id === 'new' ? undefined : customerPreview} />}
+      // TAB-01: on tablets the state, saved time and eye open the aside's first card, above the preview (N-DS-5).
+      headerRight={tablet ? undefined : header}
       footer={<EditorActions {...actions} part="buttons" buttons="row" />}
       aside={
         <>
-          {preview}
+          {tablet ? (
+            <Card>
+              <View style={styles.head}>{header}</View>
+              {preview}
+            </Card>
+          ) : (
+            preview
+          )}
           {tablet ? <EditorActions {...actions} part="notices" /> : null}
           {extraActions ? <Card>{extraActions}</Card> : null}
           {s.facts.length ? (
@@ -141,6 +150,10 @@ export function PreviewCard({ overline, title, lines }: { overline?: string; tit
     </Card>
   );
 }
+
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', gap: space['2'], flexWrap: 'wrap', marginBottom: space['3'] },
+});
 
 export const editorStyles = StyleSheet.create({
   row: { flexDirection: 'row', gap: space['3'], flexWrap: 'wrap' },

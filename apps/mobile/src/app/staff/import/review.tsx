@@ -1,14 +1,15 @@
 import { importReviewSchema, type ImportReview, type ImportRow } from '@nano/contracts';
-import { space } from '@nano/design-tokens';
+import { radius, space } from '@nano/design-tokens';
 import { useQueryClient } from '@tanstack/react-query';
-import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
-import { AsyncStatus, Badge, Banner, Button, Card, Chip, ListGroup, ListRow, Skeleton, Text, useToast, type Tone } from '../../../components';
+import { AsyncStatus, Badge, Banner, Button, Chip, ListGroup, ListRow, StatTile, Text, useToast, type Tone } from '../../../components';
 import { t } from '../../../i18n';
 import { problemOf, problemText, useStaffQuery } from '../../../staff/api';
-import { StaffScreen } from '../../../staff/StaffScreen';
+import { FooterRow, StaffLoad, StaffScreen, useTablet } from '../../../staff/StaffScreen';
+import { useTheme } from '../../../theme/ThemeProvider';
 
 const UUID = /^[0-9a-f-]{36}$/i;
 type Filter = 'all' | 'new' | 'changed' | 'duplicate';
@@ -37,10 +38,13 @@ function Review({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   const [finished, setFinished] = useState<'publish' | 'submit' | null>(null);
   const toast = useToast();
-  const back = { to: '/staff/import' as const, label: t('imp.title') };
+  const tablet = useTablet();
+  const { colors } = useTheme();
+  // STF-42 goes back to the column step (N-SEL-21).
+  const back = { to: '/staff/import' as const, label: t('imp.columnsBack') };
   const set = (r: ImportReview) => queryClient.setQueryData(['staff', 'import', id], r);
 
-  if (!q.data) return <StaffScreen title={t('imp.reviewTitle')} back={back}>{<Skeleton lines={6} media={false} />}</StaffScreen>;
+  if (!q.data) return <StaffScreen title={t('imp.reviewTitle')} back={back}><StaffLoad query={q} lines={6} /></StaffScreen>;
   const r = q.data;
 
   async function decide(row: ImportRow, decision: (typeof DECISIONS)[number]) {
@@ -76,8 +80,9 @@ function Review({ id }: { id: string }) {
         <AsyncStatus
           state="success"
           title={published ? t('imp.doneTitle') : t('imp.submittedTitle')}
+          reference={r.reference}
           actions={
-            <Button fullWidth onPress={() => router.replace('/staff/services')}>
+            <Button variant="secondary" fullWidth onPress={() => router.replace('/staff/services')}>
               {t('imp.open')}
             </Button>
           }
@@ -96,43 +101,64 @@ function Review({ id }: { id: string }) {
 
   const rows = r.rows.filter((x) => filter === 'all' || x.kind === filter);
   const publishable = r.counts.new + r.counts.changed + r.rows.filter((x) => x.kind === 'duplicate' && (x.decision === 'replace' || x.decision === 'both')).length;
-  const actions = (
-    <View style={styles.actions}>
+  // Conflicts: one footer action that shows the duplicates to resolve; Save draft / Publish come back after (N-SEL-21).
+  const footer = r.counts.unresolved ? (
+    <Button fullWidth onPress={() => setFilter('duplicate')}>
+      {t('imp.resolve', { count: r.counts.unresolved })}
+    </Button>
+  ) : (
+    <FooterRow>
+      {/* Choices are saved on the server as they're made, so Save draft only leaves; nothing goes live. */}
+      <Button variant="secondary" fullWidth disabled={busy} onPress={() => (toast({ tone: 'success', message: t('imp.saved') }), router.replace('/staff/services'))}>
+        {t('svc.saveDraft')}
+      </Button>
+      {canPublish ? (
+        <Button fullWidth loading={busy} disabled={!publishable} onPress={() => finish('publish')}>
+          {t('imp.publish', { count: publishable })}
+        </Button>
+      ) : (
+        <Button fullWidth loading={busy} disabled={!publishable} onPress={() => finish('submit')}>
+          {t('imp.submit')}
+        </Button>
+      )}
+    </FooterRow>
+  );
+  const tiles = (
+    <View style={tablet ? styles.asideTiles : styles.tiles}>
+      {([['new', 'imp.kind.new'], ['changed', 'imp.kind.changed'], ['duplicate', 'imp.duplicates']] as const).map(([k, label]) => (
+        <View key={k} style={tablet ? undefined : styles.tile}>
+          <StatTile label={t(label)} value={String(r.counts[k])} />
+        </View>
+      ))}
+    </View>
+  );
+  const banners = (
+    <>
       {r.counts.unresolved ? (
         <Banner tone="warning" title={t('imp.resolveFirst')}>
           {t('imp.dupNote', { count: r.counts.duplicate })}
         </Banner>
       ) : null}
       {error ? <Banner tone="danger" title={error} /> : null}
-      {/* Choices are saved on the server as they're made, so Save draft only leaves; nothing goes live. */}
-      <Button variant="secondary" disabled={busy} onPress={() => (toast({ tone: 'success', message: t('imp.saved') }), router.replace('/staff/services'))}>
-        {t('svc.saveDraft')}
-      </Button>
-      {canPublish ? (
-        <Button loading={busy} disabled={!!r.counts.unresolved || !publishable} onPress={() => finish('publish')}>
-          {t('imp.publish', { count: publishable })}
-        </Button>
-      ) : (
-        <Button loading={busy} disabled={!!r.counts.unresolved || !publishable} onPress={() => finish('submit')}>
-          {t('imp.submit')}
-        </Button>
-      )}
-    </View>
+    </>
   );
+  const open = (row: ImportRow) => (row.matchId ? () => router.push(`/staff/services/${row.matchId}` as Href) : undefined);
   return (
-    <StaffScreen title={t('imp.reviewTitle')} back={back} aside={actions}>
-      <View style={styles.tiles}>
-        {([['new', 'imp.kind.new'], ['changed', 'imp.kind.changed'], ['duplicate', 'imp.duplicates']] as const).map(([k, label]) => (
-          <View key={k} style={styles.tile}>
-            <Card accessibilityLabel={`${t(label)}: ${r.counts[k]}`}>
-              <Text variant="caption" tone="inkMuted">
-                {t(label)}
-              </Text>
-              <Text variant="headline">{String(r.counts[k])}</Text>
-            </Card>
-          </View>
-        ))}
-      </View>
+    <StaffScreen
+      title={t('imp.reviewTitle')}
+      back={back}
+      footer={footer}
+      aside={
+        tablet ? (
+          <>
+            {tiles}
+            {banners}
+          </>
+        ) : undefined
+      }
+    >
+      {tablet ? null : tiles}
+      {tablet ? null : banners}
       <View style={styles.chips}>
         {(['all', 'new', 'changed', 'duplicate'] as Filter[]).map((f) => (
           <Chip key={f} selected={filter === f} onPress={() => setFilter(f)}>
@@ -140,10 +166,41 @@ function Review({ id }: { id: string }) {
           </Chip>
         ))}
       </View>
+      {tablet ? (
+        // TAB-07: a table card with a muted header row (Service, Category, Price, Time, Status).
+        <View style={[styles.table, { borderColor: colors.line, backgroundColor: colors.surface }]}>
+          <View style={[styles.tr, { backgroundColor: colors.surfaceMuted }]}>
+            {(['imp.col.service', 'imp.col.category', 'imp.col.price', 'imp.col.time', 'imp.col.status'] as const).map((k, i) => (
+              <Text key={k} variant="caption" strong style={COLS[i]}>
+                {t(k)}
+              </Text>
+            ))}
+          </View>
+          {rows.map((row) => (
+            <Pressable key={row.index} accessibilityRole={row.matchId ? 'button' : undefined} onPress={open(row)} style={[styles.tr, { borderTopColor: colors.line, borderTopWidth: StyleSheet.hairlineWidth }]}>
+              <Text variant="body" strong style={COLS[0]} numberOfLines={2}>
+                {row.name || '—'}
+              </Text>
+              <Text variant="caption" tone="inkMuted" style={COLS[1]}>
+                {row.category}
+              </Text>
+              <Text variant="caption" tone="inkMuted" style={COLS[2]}>
+                {row.price ?? '—'}
+              </Text>
+              <Text variant="caption" tone="inkMuted" style={COLS[3]}>
+                {row.minutes ? `${row.minutes} min` : '—'}
+              </Text>
+              <View style={COLS[4]}>
+                <Badge tone={KIND_TONE[row.kind]}>{t(`imp.kind.${row.kind}`)}</Badge>
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       <ListGroup>
-        {rows.map((row) => (
+        {(tablet ? rows.filter((x) => x.kind === 'duplicate') : rows).map((row) => (
           <View key={row.index}>
-            <ListRow title={row.name || '—'} subtitle={[row.category, row.detail].filter(Boolean).join(' · ')} chevron={false} />
+            <ListRow title={row.name || '—'} subtitle={[row.category, row.detail].filter(Boolean).join(' · ')} chevron={!!row.matchId} onPress={open(row)} />
             <View style={styles.rowFoot}>
               <Badge tone={KIND_TONE[row.kind]}>{t(`imp.kind.${row.kind}`)}</Badge>
               {row.kind === 'duplicate' ? (
@@ -169,7 +226,13 @@ function Review({ id }: { id: string }) {
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
   tiles: { flexDirection: 'row', gap: space['2'] },
+  asideTiles: { gap: space['2'] },
+  table: { borderWidth: 1, borderRadius: radius.lg, overflow: 'hidden' },
+  tr: { flexDirection: 'row', alignItems: 'center', gap: space['2'], paddingHorizontal: space['3'], paddingVertical: space['2'] },
   tile: { flex: 1 },
   rowFoot: { gap: space['2'], paddingHorizontal: space['4'], paddingBottom: space['3'] },
   actions: { gap: space['2'] },
 });
+
+/** TAB-07 column sizes: flex 2 / 1.2 / 1, then fixed 90 and 130. */
+const COLS = [{ flex: 2 }, { flex: 1.2 }, { flex: 1 }, { width: 90 }, { width: 130 }] as const;

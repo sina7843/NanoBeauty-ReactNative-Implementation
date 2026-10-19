@@ -7,10 +7,10 @@ import { Image, StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 import { useAuth } from '../../auth/AuthProvider';
 import { getEnv } from '../../config/env';
-import { Badge, Banner, Button, Card, ConfirmDialog, EmptyState, SearchField, Skeleton, Switch, Text, TextField, useToast } from '../../components';
+import { Badge, Banner, Button, Card, ConfirmDialog, EmptyState, ImagePicker as PhotoPicker, SearchField, Switch, Text, TextField, useToast } from '../../components';
 import { t } from '../../i18n';
-import { problemOf, useStaffQuery, problemText } from '../../staff/api';
-import { StaffScreen } from '../../staff/StaffScreen';
+import { useStaffQuery, problemText } from '../../staff/api';
+import { StaffLoad, StaffScreen } from '../../staff/StaffScreen';
 import { useTheme } from '../../theme/ThemeProvider';
 
 /**
@@ -26,11 +26,12 @@ export default function MediaLibrary() {
   const [archived, setArchived] = useState(false);
   const list = useStaffQuery(['media', archived, q], `/v1/staff/media?archived=${archived}${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ''}`, z.array(mediaSchema));
   const [uploading, setUploading] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  /** The server's own sentence ("Photos must be 1,050 px wide or more."), NG-ST-13. */
+  const [failed, setFailed] = useState<string | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['staff', 'media'] });
 
   async function upload() {
-    setFailed(false);
+    setFailed(null);
     const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], base64: true, quality: 0.85, allowsMultipleSelection: false });
     const asset = picked.canceled ? null : picked.assets[0];
     if (!asset?.base64) return;
@@ -41,32 +42,43 @@ export default function MediaLibrary() {
       await session.authed('/v1/staff/media', { method: 'POST', body: { filename: name, contentType, data: asset.base64, width: asset.width || undefined, height: asset.height || undefined } });
       await refresh();
     } catch (e) {
-      problemOf(e);
-      setFailed(true);
+      setFailed(problemText(e));
     } finally {
       setUploading(null);
     }
   }
 
   return (
-    <StaffScreen title={t('media.title')}>
-      <Text variant="body" tone="inkMuted">
-        {t('media.intro')}
-      </Text>
+    <StaffScreen
+      title={t('media.title')}
+      tabletFooter
+      footer={
+        <Button icon="upload-simple" fullWidth loading={!!uploading} loadingLabel={uploading ? t('media.uploading', { name: uploading }) : undefined} onPress={upload}>
+          {t('media.upload')}
+        </Button>
+      }
+    >
       <SearchField value={q} onChangeText={setQ} placeholder={t('media.search')} />
       <Switch label={t('media.archivedList')} value={archived} onValueChange={setArchived} />
-      <Button icon="arrow-square-out" loading={!!uploading} loadingLabel={uploading ? t('media.uploading', { name: uploading }) : undefined} onPress={upload}>
-        {t('media.upload')}
-      </Button>
-      {failed ? <Banner tone="danger" title={t('error.title')}>{t('error.body')}</Banner> : null}
+      {uploading ? <PhotoPicker state="uploading" label={t('media.uploading', { name: uploading })} progress={50} /> : null}
+      {failed ? (
+        <Banner tone="danger" title={t('media.uploadFailed')}>
+          {failed}
+        </Banner>
+      ) : null}
       {list.data ? (
         list.data.length ? (
           list.data.map((m) => <MediaCard key={m.id} media={m} canPublish={canPublish} onChanged={refresh} onProblem={(msg) => toast({ tone: 'warning', message: msg })} />)
+        ) : q.trim() || archived ? (
+          <EmptyState icon="magnifying-glass" title={t('stf.nothingHere')} />
         ) : (
-          <EmptyState icon="eye" title={t('media.empty')} />
+          // STF-36 empty (N-SEL-15): the intro lives in the empty state.
+          <EmptyState icon="image" title={t('media.emptyTitle')}>
+            {t('media.emptyBody')}
+          </EmptyState>
         )
       ) : (
-        <Skeleton lines={3} />
+        <StaffLoad query={list} lines={3} />
       )}
     </StaffScreen>
   );
@@ -108,7 +120,16 @@ function MediaCard({ media: m, canPublish, onChanged, onProblem }: { media: Medi
             {m.filename}
           </Text>
           <View style={styles.badges}>
-            <Badge tone={m.status === 'active' ? 'success' : m.status === 'archived' ? 'neutral' : 'warning'}>{t(`stf.state.${m.status === 'active' ? 'live' : m.status}`)}</Badge>
+            {/* STF-36 tile status: "Ready" when usable, "Alt text" when it still needs one (N-SEL-15). */}
+            {m.status === 'archived' ? (
+              <Badge tone="neutral">{t('stf.state.archived')}</Badge>
+            ) : m.altText && m.rightsConfirmed ? (
+              <Badge tone="success" icon="check">
+                {t('media.ready')}
+              </Badge>
+            ) : (
+              <Badge tone="warning">{m.altText ? t('media.rightsShort') : t('media.altShort')}</Badge>
+            )}
             {m.inUse ? <Badge tone="info">{t('media.inUse', { count: m.inUse })}</Badge> : null}
           </View>
         </View>
@@ -119,7 +140,7 @@ function MediaCard({ media: m, canPublish, onChanged, onProblem }: { media: Medi
         </Text>
       ) : null}
       {!m.rightsConfirmed && m.status !== 'archived' ? (
-        <Banner tone="warning" title={t('media.rightsTitle')}>
+        <Banner tone="danger" title={t('media.rightsTitle')}>
           {t('media.rightsBody', { name: m.filename })}
         </Banner>
       ) : null}

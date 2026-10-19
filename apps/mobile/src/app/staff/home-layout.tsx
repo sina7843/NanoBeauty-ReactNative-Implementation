@@ -11,7 +11,8 @@ import { settingsQueryKey } from '../../settings/useSettings';
 import { problemOf, useStaffQuery, type SaveProblem } from '../../staff/api';
 import { PublishState } from '../../staff/Governance';
 import { SettingsBanners } from '../../staff/SettingsChrome';
-import { StaffScreen } from '../../staff/StaffScreen';
+import { EditorHeader } from '../../staff/EntityEditScreen';
+import { StaffLoad, StaffScreen } from '../../staff/StaffScreen';
 
 /**
  * `/staff/home-layout` — STF-34: up to two offers on Home, in order, and the rating line. "Save draft" never goes
@@ -66,7 +67,11 @@ export default function HomeLayout() {
   const choose = () => router.push('/staff/campaigns' as Href);
 
   return (
-    <StaffScreen title={t('stf.homeLayout')}>
+    <StaffScreen
+      title={t('stf.homeLayout')}
+      // N-SEL-2: the layout's state ("Draft" while a draft is saved, else Live) and the customer Home preview.
+      headerRight={v ? <EditorHeader state={waiting ? 'review' : v.draft ? 'draft' : 'live'} detail={t('stf.ownerOnly')} preview="/home" /> : undefined}
+    >
       <SettingsBanners problem={problem} message={message} notice={null} reload={() => (setEdit(null), setProblem(null), view.refetch())} />
       {f && v ? (
         <>
@@ -162,7 +167,7 @@ export default function HomeLayout() {
           </Dialog>
         </>
       ) : (
-        <Skeleton lines={5} media={false} />
+        <StaffLoad query={view} />
       )}
     </StaffScreen>
   );

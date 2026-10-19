@@ -4,7 +4,7 @@ import { Children, useEffect, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthProvider';
-import { Button, StaffBar } from '../components';
+import { Banner, Button, Skeleton, StaffBar } from '../components';
 import { t } from '../i18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { setStaffSection } from './section';
@@ -99,6 +99,28 @@ export function StaffScreen({
         ) : null}
       </KeyboardAvoidingView>
     </View>
+  );
+}
+
+/**
+ * The not-loaded-yet state of a staff screen: the skeleton while loading, and the standard error Banner with
+ * "Try again" when the request failed — never an endless skeleton (NG-ST-26).
+ */
+export function StaffLoad({ query, lines = 5 }: { query: { isError: boolean; refetch: () => unknown }; lines?: number }) {
+  return query.isError ? (
+    <Banner
+      tone="danger"
+      title={t('error.title')}
+      action={
+        <Button variant="secondary" size="sm" onPress={() => query.refetch()}>
+          {t('error.retry')}
+        </Button>
+      }
+    >
+      {t('error.body')}
+    </Banner>
+  ) : (
+    <Skeleton lines={lines} media={false} />
   );
 }
 

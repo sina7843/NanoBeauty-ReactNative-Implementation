@@ -1035,8 +1035,10 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
       const name = get('name');
       const category = get('category');
       const key = name.toLowerCase();
-      const base = { index, name, category, matchId: null as string | null, decision: j.decisions[String(index)] ?? null };
       const price = parsePrice(get('price'));
+      // TAB-07 table columns Price and Time (N-DS-11).
+      const minutesText = get('duration') ? Number.parseInt(get('duration'), 10) : NaN;
+      const base = { index, name, category, matchId: null as string | null, decision: j.decisions[String(index)] ?? null, price: price ? priceText(price) : null, minutes: Number.isFinite(minutesText) ? minutesText : null };
       if (!name || !category || !price) return { ...base, kind: 'invalid' as const, detail: !name ? 'No name' : !category ? 'No category' : 'Price not readable' };
       const mins = get('duration') ? Number.parseInt(get('duration'), 10) : null;
       if (name.length > 80 || category.length > 60 || get('description').length > 2000) return { ...base, kind: 'invalid' as const, detail: 'Text too long' };
@@ -1056,8 +1058,11 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
       return { ...base, matchId: live.id, kind: changes.length ? ('changed' as const) : ('unchanged' as const), detail: changes.join(', ') || null };
     });
     const dup = rows.filter((r) => r.kind === 'duplicate');
+    // STF-42 published: "IMP-0003", the import's place in the clinic's import history (N-SEL-21).
+    const [{ n }] = (await db.query<{ n: string }>('SELECT COUNT(*)::text AS n FROM catalog_imports WHERE created_at <= (SELECT created_at FROM catalog_imports WHERE id = $1)', [j.id])) as [{ n: string }];
     return {
       import: job,
+      reference: `IMP-${n.padStart(4, '0')}`,
       rows,
       counts: {
         new: rows.filter((r) => r.kind === 'new').length,

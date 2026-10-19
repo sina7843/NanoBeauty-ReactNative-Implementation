@@ -1104,6 +1104,14 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
       const [r] = await tx.query<{ n: string }>(`SELECT COALESCE(SUM(amount_cents), 0)::text AS n FROM refunds WHERE attempt_id = $1 AND status <> 'failed'`, [g.paid_attempt_id]);
       refunded = Number(r!.n);
     }
+    // STF-18 voided: "Voided 25 Sep by Naz. $100 refunded to the buyer's card." from the void's audit line (N-SEL-7).
+    const [v] = g.status === 'voided'
+      ? await tx.query<{ at: Date; by: string | null }>(
+          `SELECT e.at, NULLIF(TRIM(c.first_name), '') AS by FROM audit_entries e LEFT JOIN customers c ON c.id = e.actor_id
+            WHERE e.item = $1 AND e.field = 'status' AND e.new_value = 'voided' ORDER BY e.at DESC LIMIT 1`,
+          [`gift:${g.id}`],
+        )
+      : [];
     return {
       id: g.id,
       reference: `GC-${g.code_last4 ?? g.id.slice(0, 4).toUpperCase()}`,
@@ -1118,6 +1126,11 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
       claimed: !!g.claimed_at,
       voided: g.status === 'voided',
       refundableCents: g.paid_attempt_id && g.status !== 'voided' ? Math.max(0, Math.min(remaining, (g.order_amount ?? 0) - refunded)) : 0,
+      voidedAt: v?.at.toISOString() ?? null,
+      voidedBy: v?.by ?? null,
+      refundedCents: refunded,
+      boughtAt: (g as { created_at?: Date }).created_at?.toISOString() ?? null,
+      design: g.design ?? null,
     };
   }
 

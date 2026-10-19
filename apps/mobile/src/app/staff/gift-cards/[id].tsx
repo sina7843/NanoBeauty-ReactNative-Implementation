@@ -1,22 +1,26 @@
 import { staffGiftSchema, type StaffGift } from '@nano/contracts';
-import { space } from '@nano/design-tokens';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { newIdempotencyKey } from '../../../booking/visits';
-import { Banner, Button, Dialog, ListGroup, ListRow, Skeleton, Switch, Text, TextField, useToast } from '../../../components';
+import { Banner, Button, Dialog, GiftCard, ListGroup, ListRow, Skeleton, Switch, Text, TextField, useToast } from '../../../components';
 import { t } from '../../../i18n';
-import { money } from '../../../i18n/format';
+import { clinicDate, clinicDayTimeShort, money } from '../../../i18n/format';
+import { useSettings } from '../../../settings/useSettings';
 import { useStaffQuery, problemText } from '../../../staff/api';
 import { StaffScreen } from '../../../staff/StaffScreen';
 
 type Action = 'resend' | 'recipient' | 'void';
 
-/** `/staff/gift-cards/[id]` — STF-18: resend (new code), change recipient before it's claimed, void (Owner). */
-export default function GiftCard() {
+/**
+ * `/staff/gift-cards/[id]` — STF-18 (found, sent, voided): the GiftCard face, who bought it and when, then actions as
+ * rows with what each one does — resend (new code), change recipient before it's claimed, void (Owner). Opened from
+ * Value lookup, so Back goes there (N-SEL-7, NG-ST-24 a).
+ */
+export default function GiftCardActions() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const zone = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
   const toast = useToast();
   const queryClient = useQueryClient();
   const { session, me } = useAuth();
@@ -39,7 +43,9 @@ export default function GiftCard() {
       const next: StaffGift = staffGiftSchema.parse((await session.authed(`/v1/staff/gifts/${id}/${action}`, { method: 'POST', body })).body);
       queryClient.setQueryData(['staff', 'gift', id], next);
       queryClient.invalidateQueries({ queryKey: ['staff', 'gifts'] });
-      toast({ tone: 'success', message: t('gift.done') });
+      // Per-action outcome, truthfully: a resend is a text only (WAL-09 deviation).
+      const who = next.recipientName ?? t('gift.theRecipient');
+      toast({ tone: 'success', message: action === 'void' ? t('gift.voidedToast') : t('gift.sentAgain', { name: who }) });
       setOpen(null);
       setKey(newIdempotencyKey());
     } catch (e) {
@@ -50,37 +56,53 @@ export default function GiftCard() {
   }
 
   return (
-    <StaffScreen title={t('stf.giftCards')} back={{ to: '/staff/gift-cards', label: t('stf.giftCards') }}>
+    <StaffScreen title={t('gift.card')} back={{ to: '/staff/lookup', label: t('lookup.title') }}>
       {g ? (
         <>
-          <Text variant="titleLg">{g.reference}</Text>
-          {g.voided ? <Banner tone="warning" title={t('gift.voided')} /> : null}
+          <GiftCard
+            amount={g.originalCents / 100}
+            balance={g.remainingCents / 100}
+            recipient={g.recipientName}
+            status={g.voided ? (g.refundedCents ? 'refunded' : 'cancelled') : g.claimed ? 'claimed' : g.delivery === 'sent' ? 'sent' : g.delivery === 'scheduled' ? 'scheduled' : undefined}
+            code={g.reference}
+            design={g.design ?? undefined}
+          />
+          <Text variant="body" tone="inkMuted">
+            {[
+              g.buyerName ? (g.boughtAt ? t('gift.boughtBy', { name: g.buyerName, date: clinicDate(g.boughtAt, zone) }) : t('gift.boughtByName', { name: g.buyerName })) : null,
+              g.sentAt ? t('gift.sentOn', { when: clinicDayTimeShort(g.sentAt, zone) }) : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+          <Text variant="caption" tone="inkMuted">
+            {g.claimed ? t('gift.claimed') : t('gift.notClaimed')}
+          </Text>
+          {g.voided ? (
+            <Banner tone="danger" title={t('gift.voidedTitle')}>
+              {[
+                g.voidedAt ? t(g.voidedBy ? 'gift.voidedOnBy' : 'gift.voidedOn', { date: clinicDate(g.voidedAt, zone), name: g.voidedBy ?? '' }) : null,
+                g.refundedCents ? t('gift.refundedToBuyer', { amount: money(g.refundedCents / 100) }) : null,
+                t('gift.codeStops', { code: g.reference }),
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            </Banner>
+          ) : null}
           {g.delivery === 'failed' ? <Banner tone="warning" title={t('gift.delivery.failed')} /> : null}
           <ListGroup>
-            <ListRow title={t('gift.remaining')} value={money(g.remainingCents / 100)} chevron={false} />
-            <ListRow title={t('gift.original')} value={money(g.originalCents / 100)} chevron={false} />
-            <ListRow title={t('gift.recipient')} value={[g.recipientName, g.recipientPhoneMasked].filter(Boolean).join(' · ')} chevron={false} />
-            <ListRow title={t('gift.buyer')} value={g.buyerName ?? '—'} chevron={false} />
-            <ListRow title={t('gift.delivery')} value={g.claimed ? t('gift.claimed') : g.delivery ? t(`gift.delivery.${g.delivery}`) : '—'} chevron={false} />
+            <ListRow icon="user-circle" title={t('giftops.recipient')} value={[g.recipientName, g.recipientPhoneMasked].filter(Boolean).join(' · ') || '—'} chevron={false} />
           </ListGroup>
-          {!g.voided && !g.claimed ? (
-            <View style={styles.actions}>
-              <Button variant="secondary" onPress={() => setOpen('resend')}>
-                {t('gift.resend')}
-              </Button>
-              <Button variant="secondary" onPress={() => setOpen('recipient')}>
-                {t('gift.changeRecipient')}
-              </Button>
-            </View>
-          ) : null}
-          {!g.voided && canVoid ? (
-            <Button variant="tertiary" onPress={() => setOpen('void')}>
-              {t('gift.void')}
-            </Button>
+          {!g.voided ? (
+            <ListGroup header={t('gift.actions')}>
+              {!g.claimed ? <ListRow icon="paper-plane-tilt" title={t('gift.resend')} subtitle={t('gift.resendCaption')} onPress={() => setOpen('resend')} /> : null}
+              {!g.claimed ? <ListRow icon="pencil-simple" title={t('gift.changeRecipient')} subtitle={t('gift.beforeClaimed')} onPress={() => setOpen('recipient')} /> : null}
+              {canVoid ? <ListRow icon="prohibit" title={t('gift.void')} subtitle={t('gift.voidCaption')} destructive onPress={() => setOpen('void')} /> : null}
+            </ListGroup>
           ) : null}
         </>
       ) : gift.isError ? (
-        <Banner tone="danger" title={t('error.title')}>
+        <Banner tone="danger" title={t('error.title')} action={<Button variant="secondary" size="sm" onPress={() => gift.refetch()}>{t('error.retry')}</Button>}>
           {t('error.body')}
         </Banner>
       ) : (
@@ -127,4 +149,4 @@ export default function GiftCard() {
   );
 }
 
-const styles = StyleSheet.create({ actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] } });
+

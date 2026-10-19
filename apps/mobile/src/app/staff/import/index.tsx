@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
-import { Banner, Button, Chip, ListGroup, ListRow, Text } from '../../../components';
+import { Badge, Banner, Button, Chip, ListGroup, ListRow, Text } from '../../../components';
 import { t } from '../../../i18n';
 import { problemOf, problemText } from '../../../staff/api';
 import { StaffScreen } from '../../../staff/StaffScreen';
@@ -34,8 +34,9 @@ export default function ImportFile() {
       const created = await session.authed('/v1/staff/imports', { method: 'POST', body: { filename: file.name, csv } });
       setJob(importSchema.parse(created.body));
     } catch (e) {
+      // The server's own sentence for a file it can't read (NG-ST-13).
       const p = problemOf(e);
-      setError(p.kind === 'invalid' ? t('imp.missingBody') : t('error.body'));
+      setError(p.message ?? (p.kind === 'invalid' ? t('imp.missingBody') : t('error.body')));
     } finally {
       setBusy(false);
     }
@@ -63,8 +64,17 @@ export default function ImportFile() {
         ) : undefined
       }
     >
+      <Text variant="titleMd" accessibilityRole="header">
+        {t('imp.heading')}
+      </Text>
       <ListGroup header={t('imp.file')}>
-        <ListRow icon="receipt" title={job ? job.filename : t('imp.pick')} subtitle={job ? t('imp.rows', { count: job.rowCount }) : undefined} onPress={busy ? undefined : pick} />
+        <ListRow
+          icon="file-arrow-up"
+          title={job ? job.filename : t('imp.pick')}
+          subtitle={job ? `${t('imp.rows', { count: job.rowCount })} · ${t('imp.justNow')}` : undefined}
+          value={job ? t('imp.change') : undefined}
+          onPress={busy ? undefined : pick}
+        />
       </ListGroup>
       {busy ? <Banner tone="info" title={t('common.loading')} /> : null}
       {error ? <Banner tone="danger" title={t('error.title')}>{error}</Banner> : null}
@@ -73,7 +83,16 @@ export default function ImportFile() {
           <Text variant="headline">{t('imp.columns')}</Text>
           {FIELDS.map((f) => (
             <View key={f} style={styles.field}>
-              <Text variant="label">{t(`imp.field.${f}`)}</Text>
+              <View style={styles.fieldHead}>
+                <Text variant="label">{t(`imp.field.${f}`)}</Text>
+                {job.mapping[f] ? (
+                  <Badge tone="success" icon="check">
+                    {job.mapping[f]!}
+                  </Badge>
+                ) : (
+                  <Badge tone="danger">{t('imp.notMatched')}</Badge>
+                )}
+              </View>
               <View style={styles.chips}>
                 {job.header.map((h) => (
                   <Chip key={h} selected={job.mapping[f] === h} onPress={() => map(f, h)}>
@@ -91,7 +110,11 @@ export default function ImportFile() {
               {t('imp.missingBody')}
             </Banner>
           ))}
-          {!job.mapping.duration ? <Banner tone="info" title={t('imp.missingTitle', { field: t('imp.field.duration') })}>{t('imp.durationMissing')}</Banner> : null}
+          {!job.mapping.duration ? (
+            <Banner tone="warning" title={t('imp.durationTitle')}>
+              {t('imp.durationMissing')}
+            </Banner>
+          ) : null}
           <Text variant="caption" tone="inkMuted">
             {t('imp.nothingLive')}
           </Text>
@@ -103,5 +126,6 @@ export default function ImportFile() {
 
 const styles = StyleSheet.create({
   field: { gap: space['2'] },
+  fieldHead: { flexDirection: 'row', alignItems: 'center', gap: space['2'], flexWrap: 'wrap' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
 });

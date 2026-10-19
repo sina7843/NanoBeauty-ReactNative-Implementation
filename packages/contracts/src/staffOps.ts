@@ -236,7 +236,17 @@ export const matchCaseDetailSchema = z.object({
   sameName: z.boolean(),
 });
 
-export const inboxRowSchema = z.object({ id: z.string(), reference: z.string(), customer: z.string(), topic: z.string(), status: z.enum(['new', 'in_progress', 'waiting', 'done']), preview: z.string(), createdAt: isoTime });
+export const inboxRowSchema = z.object({
+  id: z.string(),
+  reference: z.string(),
+  customer: z.string(),
+  topic: z.string(),
+  /** NG-BV-12: the reference the customer asked about ("NB-20418"), when they came from a visit, booking or payment. */
+  about: z.string().nullable().optional(),
+  status: z.enum(['new', 'in_progress', 'waiting', 'done']),
+  preview: z.string(),
+  createdAt: isoTime,
+});
 /** STF-29 list: one status (or open = not done, all), newest first; `before` = the previous page's `next`. */
 export const inboxQuerySchema = z.object({
   status: z.enum(['new', 'in_progress', 'waiting', 'done', 'open', 'all']).default('open'),

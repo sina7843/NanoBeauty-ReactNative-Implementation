@@ -27,6 +27,8 @@ export default function MatchScreen() {
   const { status, session, refreshMe } = useAuth();
   const [result, setResult] = useState<MatchResult | null>(null);
   const [failed, setFailed] = useState(false);
+  /** NG-FE-17: the decision that failed; Try again re-sends it instead of reloading the match. */
+  const [failedDecision, setFailedDecision] = useState<'primary' | 'secondary' | null>(null);
   const [busy, setBusy] = useState<'primary' | 'secondary' | null>(null);
 
   const load = useCallback(
@@ -52,6 +54,7 @@ export default function MatchScreen() {
     if (!result || result.state === 'unavailable') return;
     const decision = CHOICES[result.state][which === 'primary' ? 0 : 1];
     setBusy(which);
+    setFailedDecision(null);
     try {
       const res = await session.authed('/v1/me/legacy-match/decision', { method: 'POST', body: { decision } });
       const { reference } = matchDecisionResponseSchema.parse(res.body);
@@ -64,7 +67,7 @@ export default function MatchScreen() {
         router.dismissTo({ pathname: '/support/contact', params: { reference } });
       } else goToNext('done');
     } catch {
-      setFailed(true);
+      setFailedDecision(which);
     } finally {
       setBusy(null);
     }
@@ -72,9 +75,28 @@ export default function MatchScreen() {
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: colors.bg }]}>
-      <ScrollView contentContainerStyle={styles.body}>
-        {failed ? (
-          <Banner tone="danger" title={t('error.title')} action={<Button variant="secondary" size="sm" onPress={() => { setFailed(false); load(); }}>{t('error.retry')}</Button>}>
+      {/* AUT-07 (not found) is vertically centred on its board (NG-FE-other b). */}
+      <ScrollView contentContainerStyle={[styles.body, result?.state === 'notfound' && styles.centered]}>
+        {failed || failedDecision ? (
+          <Banner
+            tone="danger"
+            title={t('error.title')}
+            action={
+              <Button
+                variant="secondary"
+                size="sm"
+                onPress={() => {
+                  if (failedDecision) void decide(failedDecision);
+                  else {
+                    setFailed(false);
+                    load();
+                  }
+                }}
+              >
+                {t('error.retry')}
+              </Button>
+            }
+          >
             {t('error.body')}
           </Banner>
         ) : null}
@@ -107,5 +129,6 @@ export default function MatchScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   body: { flexGrow: 1, gap: space['4'], paddingHorizontal: space['5'], paddingTop: space['8'], paddingBottom: space['6'] },
+  centered: { justifyContent: 'center' },
   loading: { flexDirection: 'row', gap: space['2'], alignItems: 'center' },
 });

@@ -6,9 +6,11 @@ import { useAuth } from '../../auth/AuthProvider';
 import { setReturnTo } from '../../auth/flow';
 import { AppointmentPass, Banner, Button, EmptyState, IconButton, ListGroup, ListRow, Screen, SegmentedControl, Skeleton, Text, useToast } from '../../components';
 import { NotSynced } from '../../booking/NotSynced';
-import { addVisitToCalendar, passStatus, syncNote, useVisits } from '../../booking/visits';
+import { addVisitToCalendar, byClock, passStatus, pastRowState, syncNote, useVisits } from '../../booking/visits';
 import { t } from '../../i18n';
 import { clinicDate, clinicDateLong, clinicDay, clinicTime } from '../../i18n/format';
+
+type Tab = 'upcoming' | 'past';
 import { useSettings } from '../../settings/useSettings';
 
 /** VIS-01 (upcoming, past, empty, guest, offline; synced / not synced). Every Home, Treatments and Visits screen carries one Book button (D28). */
@@ -57,16 +59,27 @@ export default function Visits() {
 function SignedIn() {
   const visits = useVisits();
   const zone = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
+  // NG-BV-7: the Upcoming/Past control stays at the top in every signed-in state, synced or not.
+  const [tab, setTab] = useState<Tab>('upcoming');
   if (visits.data) {
     const { data, source, savedAt } = visits.data;
+    const now = Date.now();
+    // NG-BV-8: a copy from another day names the day ("saved Tue 14 Oct, 9:41 am").
+    const sameDay = clinicDay(savedAt, zone, now) === clinicDay(new Date(now).toISOString(), zone, now);
     return (
       <>
         {source === 'cache' ? (
           <Banner tone="offline" title={t('offline.title')}>
-            {t('vis.offline', { time: clinicTime(savedAt, zone) })}
+            {sameDay ? t('vis.offline', { time: clinicTime(savedAt, zone) }) : t('vis.offlineDay', { day: clinicDay(savedAt, zone, now), time: clinicTime(savedAt, zone) })}
           </Banner>
         ) : null}
-        {data.sync === 'not_connected' ? <NotSynced /> : <Lists data={data} zone={zone} note={syncNote(data, source === 'cache', zone)} />}
+        <SegmentedControl
+          label={t('tab.visits')}
+          options={[t('vis.upcoming'), t('vis.past')]}
+          value={tab === 'upcoming' ? t('vis.upcoming') : t('vis.past')}
+          onChange={(v) => setTab(v === t('vis.past') ? 'past' : 'upcoming')}
+        />
+        {data.sync === 'not_connected' ? <NotSynced /> : <Lists data={data} zone={zone} tab={tab} now={now} note={syncNote(data, source === 'cache', zone)} />}
       </>
     );
   }
@@ -88,23 +101,24 @@ function SignedIn() {
   return <Skeleton lines={3} />;
 }
 
-function Lists({ data, zone, note }: { data: VisitsResponse; zone: string; note: string | null }) {
+function Lists({ data: raw, zone, note, tab, now }: { data: VisitsResponse; zone: string; note: string | null; tab: Tab; now: number }) {
   const router = useRouter();
   const toast = useToast();
   const address = useSettings().data?.data.clinic.address ?? t('pass.location');
-  const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming');
+  const data = byClock(raw, now);
   const open = (v: Visit) => router.push(`/visits/${v.id}` as Href);
   // Past list (VIS-01): grouped under a year header, so the date drops the year; "Done" / "Missed" / "Cancelled".
   const pastRow = (v: Visit) => {
     const date = clinicDate(v.startsAt, zone, Date.parse(v.startsAt));
     const when = v.professional ? t('vis.withPro', { date, pro: v.professional }) : date;
+    const row = pastRowState(v.status);
     return (
       <ListRow
         key={v.id}
-        icon={v.status === 'completed' ? 'check-circle' : 'calendar-x'}
+        icon={row.icon}
         title={v.serviceName}
         subtitle={v.detail ? `${v.detail} · ${when}` : when}
-        value={t(v.status === 'completed' ? 'status.done' : `status.${v.status}`)}
+        value={t(row.label)}
         onPress={() => open(v)}
       />
     );
@@ -118,12 +132,6 @@ function Lists({ data, zone, note }: { data: VisitsResponse; zone: string; note:
 
   return (
     <>
-      <SegmentedControl
-        label={t('tab.visits')}
-        options={[t('vis.upcoming'), t('vis.past')]}
-        value={tab === 'upcoming' ? t('vis.upcoming') : t('vis.past')}
-        onChange={(v) => setTab(v === t('vis.past') ? 'past' : 'upcoming')}
-      />
       {tab === 'upcoming' ? (
         next ? (
           <>

@@ -32,6 +32,8 @@ COPY --from=base /repo/packages packages
 RUN npm ci --workspace @nano/api --omit=dev && npm cache clean --force
 COPY --from=api-build /repo/apps/api/dist apps/api/dist
 COPY apps/api/migrations apps/api/migrations
+# WEB-01..04 serve the owner-supplied brand fonts from the API origin (D-QA-02, NG-API-7).
+COPY apps/mobile/assets/fonts apps/mobile/assets/fonts
 WORKDIR /repo/apps/api
 EXPOSE 4000
 # Forward-only migrations are idempotent; apply them on every start, then serve.

@@ -6,6 +6,7 @@ import { Badge, Chip, Screen, Skeleton, Text } from '../../components';
 import { ContentGate } from '../../content/ContentGate';
 import { useArticle } from '../../content/queries';
 import { t } from '../../i18n';
+import { useTheme } from '../../theme/ThemeProvider';
 
 /** `/support/[article]` — SUP-02 help article, from published content (cached for offline reading). */
 export default function SupportArticle() {
@@ -13,6 +14,7 @@ export default function SupportArticle() {
   const { article } = useLocalSearchParams<{ article: string }>();
   const query = useArticle(article);
   const [helped, setHelped] = useState(false);
+  const { colors } = useTheme();
   return (
     <>
       <Stack.Screen options={{ title: '', headerBackTitle: t('back.help') }} />
@@ -29,13 +31,16 @@ export default function SupportArticle() {
                   {p}
                 </Text>
               ))}
-              <View style={styles.helped}>
-                <Text variant="label">{t('sup.helped')}</Text>
+              {/* SUP-02: 1 px top rule, 8 px padding, "Did this help?" body 600 (N-TRT-6). */}
+              <View testID="article-helped" style={[styles.helped, { borderTopColor: colors.line }]}>
+                <Text variant="body" strong>
+                  {t('sup.helped')}
+                </Text>
                 <View style={styles.chips}>
                   <Chip selected={helped} onPress={() => setHelped(true)}>
                     {t('sup.yes')}
                   </Chip>
-                  <Chip onPress={() => router.push('/support/contact')}>{t('sup.no')}</Chip>
+                  <Chip onPress={() => router.push({ pathname: '/support/contact', params: { topic: a.title, back: t('back.help') } })}>{t('sup.no')}</Chip>
                 </View>
               </View>
             </>
@@ -47,6 +52,6 @@ export default function SupportArticle() {
 }
 
 const styles = StyleSheet.create({
-  helped: { gap: space['2'], marginTop: space['4'] },
+  helped: { gap: space['2'], paddingTop: space['2'], borderTopWidth: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
 });

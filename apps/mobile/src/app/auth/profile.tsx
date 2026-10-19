@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../auth/AuthProvider';
-import { goToNext } from '../../auth/flow';
+import { continueSignUp } from '../../auth/flow';
 import { useLeaveSignUp } from '../../auth/OnboardingGate';
 import { Banner, Button, Dialog, Text, TextField } from '../../components';
 import { t } from '../../i18n';
@@ -41,8 +41,7 @@ export default function ProfileScreen() {
         method: 'PUT',
         body: { firstName: first.trim(), lastName: last.trim(), email: email.trim() || null },
       });
-      await refreshMe();
-      goToNext(meSchema.parse(res.body).next);
+      continueSignUp(meSchema.parse(res.body).next, await refreshMe());
     } catch {
       setFailed(true);
     } finally {

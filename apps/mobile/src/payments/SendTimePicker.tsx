@@ -3,7 +3,7 @@ import { space } from '@nano/design-tokens';
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { Button, Text } from '../components';
-import { clinicDateTime } from '../i18n/format';
+import { clinicDayTime } from '../i18n/format';
 
 /**
  * Native date + time choice (WAL-09 "Send on", WAL-04 "Change send time"): iOS inline compact picker, Android the
@@ -48,7 +48,7 @@ export function SendTimePicker({ label, value, onChange, zone }: { label: string
     <View style={styles.group}>
       <Text variant="label">{label}</Text>
       <Button variant="secondary" icon="calendar-blank" onPress={pick}>
-        {clinicDateTime(value.toISOString(), zone)}
+        {clinicDayTime(value.toISOString(), zone)}
       </Button>
     </View>
   );

@@ -27,6 +27,27 @@ export function useVisits() {
 export const findVisit = (data: { upcoming: Visit[]; past: Visit[] } | undefined, id: string | undefined) =>
   data ? [...data.upcoming, ...data.past].find((v) => v.id === id) : undefined;
 
+/**
+ * NG-BV-8: a saved (or slow) copy is checked against the clock — a visit whose start has passed is never the next
+ * appointment; it moves to the top of Past (shown as not yet updated, NG-BV-18) until the clinic marks it.
+ */
+export function byClock<V extends Pick<Visit, 'startsAt'>>(data: { upcoming: V[]; past: V[] }, now: number): { upcoming: V[]; past: V[] } {
+  const upcoming = data.upcoming.filter((v) => Date.parse(v.startsAt) > now);
+  const stale = data.upcoming.filter((v) => Date.parse(v.startsAt) <= now).reverse();
+  return { upcoming, past: [...stale, ...data.past] };
+}
+
+/**
+ * VIS-01 past rows (NG-BV-18): completed → Done, no-show → Missed, cancelled → Cancelled; a past visit the clinic
+ * hasn't updated yet (still confirmed / pending / changed) reads "Awaiting clinic" with an hourglass, never Missed.
+ */
+export function pastRowState(status: VisitStatus): { icon: 'check-circle' | 'calendar-x' | 'hourglass-medium'; label: 'status.done' | 'status.noshow' | 'status.cancelled' | 'status.pending' } {
+  if (status === 'completed') return { icon: 'check-circle', label: 'status.done' };
+  if (status === 'noshow') return { icon: 'calendar-x', label: 'status.noshow' };
+  if (status === 'cancelled') return { icon: 'calendar-x', label: 'status.cancelled' };
+  return { icon: 'hourglass-medium', label: 'status.pending' };
+}
+
 /** A2: inside the free-change window, changes go to the clinic (VIS-02 late, VIS-06). */
 export function isLate(visit: Pick<Visit, 'startsAt'>, freeChangeHours: number, now: number): boolean {
   const start = Date.parse(visit.startsAt);

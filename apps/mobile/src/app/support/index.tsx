@@ -19,6 +19,7 @@ export default function SupportHub() {
   const reply = clinic?.supportReplyTime ?? null;
   const phone = clinic?.phone?.replace(/[^\d+]/g, '');
   const hours = hoursLabel(settings?.settings.clinicHours ?? null) ?? t('sup.hoursPending');
+  const askBody = settings ? (reply ? t('sup.askBody', { time: reply }) : t('sup.askBodyNoTime')) : null;
 
   return (
     <>
@@ -38,10 +39,11 @@ export default function SupportHub() {
           }
         </ContentGate>
 
-        {reply ? (
+        {/* NG-BV-13: always a contact route; without a published reply time the body names no time. */}
+        {askBody ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${t('sup.askTitle')} ${t('sup.askBody', { time: reply })}`}
+            accessibilityLabel={`${t('sup.askTitle')} ${askBody}`}
             onPress={() => router.push('/support/ask')}
             android_ripple={{ color: colors.surfacePressed, foreground: true }}
             style={({ pressed }) => [styles.ask, { backgroundColor: pressed ? colors.surfacePressed : colors.surfaceTint }]}
@@ -52,7 +54,7 @@ export default function SupportHub() {
                 {t('sup.askTitle')}
               </Text>
               <Text variant="caption" tone="onTint">
-                {t('sup.askBody', { time: reply })}
+                {askBody}
               </Text>
             </View>
             <Icon name="caret-right" size={20} tone="onTint" />
@@ -73,9 +75,10 @@ export default function SupportHub() {
                 {/* D-QA-06: sample clinic phone / hours carry the Sample badge (NG-X-2). */}
                 {settings?.settings.sample ? <SampleBadge /> : null}
               </View>
-              <View style={styles.inline}>
+              {/* SUP-01: the address is a muted caption with a 16 px pin (N-TRT-4). */}
+              <View style={styles.address}>
                 <Icon name="map-pin" size={16} tone="inkMuted" />
-                <Text variant="body" style={styles.flex}>
+                <Text variant="caption" tone="inkMuted" style={styles.flex}>
                   {clinic.address}
                 </Text>
               </View>
@@ -95,7 +98,17 @@ export default function SupportHub() {
                     </Button>
                   </View>
                 </View>
-              ) : null}
+              ) : (
+                // NG-BV-13 / D-QA-03: no phone yet → the in-app question form, never a dead end.
+                <>
+                  <Text variant="body" tone="inkMuted">
+                    {t('sup.noPhone')}
+                  </Text>
+                  <Button variant="secondary" icon="chat-circle-text" fullWidth onPress={() => router.push('/support/ask')}>
+                    {t('sup.askClinic')}
+                  </Button>
+                </>
+              )}
             </View>
           </>
         ) : null}
@@ -108,7 +121,8 @@ export default function SupportHub() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   inline: { flexDirection: 'row', alignItems: 'flex-start', gap: space['1'] },
+  address: { flexDirection: 'row', alignItems: 'center', gap: space['1'] },
   row: { flexDirection: 'row', gap: space['2'] },
   ask: { flexDirection: 'row', alignItems: 'center', gap: space['3'], padding: space['4'], borderRadius: radius.md, minHeight: 56 },
-  contact: { gap: space['2'], padding: space['4'], borderRadius: radius.lg, borderWidth: 1 },
+  contact: { gap: space['3'], padding: space['4'], borderRadius: radius.lg, borderWidth: 1 },
 });

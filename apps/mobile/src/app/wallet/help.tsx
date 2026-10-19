@@ -2,15 +2,18 @@ import { balanceHelpResponseSchema } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { SignInGate } from '../../auth/SignInGate';
-import { AsyncStatus, Banner, Button, Icon, Screen, Skeleton, Text, TextField } from '../../components';
+import { AsyncStatus, Banner, Button, OptionRow, Screen, Skeleton, Text, TextField } from '../../components';
 import { newIdempotencyKey } from '../../booking/visits';
 import { t } from '../../i18n';
 import { shown } from '../../payments/InstrumentView';
 import { useWallet } from '../../payments/queries';
-import { useTheme } from '../../theme/ThemeProvider';
+import { useSettings } from '../../settings/useSettings';
+
+/** WAL-12 sent: names what the clinic checks ("your gift card"; NG-WP-14). */
+const ITEM = { gift_card: 'help.item.gift', package: 'help.item.package', credit: 'help.item.credit', membership: 'help.item.membership' } as const;
 
 /** `/wallet/help?id=` — WAL-12 (form, sent; WALT 11). The clinic checks; the balance doesn't change meanwhile. */
 export default function BalanceHelp() {
@@ -28,8 +31,8 @@ export default function BalanceHelp() {
 
 function Form() {
   const router = useRouter();
-  const { colors } = useTheme();
   const { session } = useAuth();
+  const reply = useSettings().data?.data.clinic.supportReplyTime ?? null;
   const params = useLocalSearchParams<{ id?: string }>();
   const wallet = useWallet();
   const owned = wallet.data?.data.instruments.filter((i) => i.role === 'owner') ?? [];
@@ -41,6 +44,10 @@ function Form() {
   const [sent, setSent] = useState<string | null>(null);
   const [key] = useState(newIdempotencyKey);
   const selected = chosen ?? owned[0]?.id ?? null;
+  const sentItem = () => {
+    const kind = owned.find((i) => i.id === selected)?.kind;
+    return t(kind ? ITEM[kind] : 'help.item.balance');
+  };
 
   async function send() {
     if (expected.trim().length < 3) {
@@ -64,8 +71,26 @@ function Form() {
     return (
       <Screen topInset={false}>
         <AsyncStatus state="success" title={t('help.sentTitle')} reference={sent} actions={<Button size="lg" fullWidth onPress={() => router.dismissTo('/wallet')}>{t('help.back')}</Button>}>
-          {t('help.sentBody')}
+          {reply ? t('help.sentBody', { item: sentItem(), time: reply }) : t('help.sentBodyNoTime', { item: sentItem() })}
         </AsyncStatus>
+      </Screen>
+    );
+  }
+  // NG-WP-14: a Wallet that can't load shows the error with Try again, not a skeleton forever.
+  if (!wallet.data && wallet.isError) {
+    return (
+      <Screen topInset={false}>
+        <Banner
+          tone="danger"
+          title={t('error.title')}
+          action={
+            <Button variant="secondary" size="sm" onPress={() => wallet.refetch()}>
+              {t('error.retry')}
+            </Button>
+          }
+        >
+          {t('error.body')}
+        </Banner>
       </Screen>
     );
   }
@@ -85,30 +110,21 @@ function Form() {
         </Button>
       }
     >
-      <Text variant="label">{t('help.which')}</Text>
+      {/* WAL-12: title-lg heading and nb-provider radio rows (NG-WP-14, NG-WP-other b). */}
+      <Text variant="titleLg" accessibilityRole="header">
+        {t('help.which')}
+      </Text>
       <View style={styles.list} accessibilityRole="radiogroup">
         {owned.map((i) => {
-          const on = selected === i.id;
           const value = i.sessions ? t('wal.sessionsLeft', { remaining: i.sessions.remaining, total: i.sessions.total }) : shown(i);
           return (
-            <Pressable
+            <OptionRow
               key={i.id}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: on }}
-              accessibilityLabel={`${i.label}, ${t('help.shows', { value })}`}
+              title={i.kind === 'gift_card' && i.last4 ? `${i.label} •••• ${i.last4}` : i.label}
+              caption={t('help.shows', { value })}
+              selected={selected === i.id}
               onPress={() => setChosen(i.id)}
-              style={[styles.row, { borderColor: on ? colors.primary : colors.lineStrong, borderWidth: on ? 2 : 1 }]}
-            >
-              <Icon name={on ? 'check-circle' : 'wallet'} size={22} tone={on ? 'primary' : 'inkMuted'} fill={on} />
-              <View style={styles.flex}>
-                <Text variant="body" strong>
-                  {i.kind === 'gift_card' && i.last4 ? `${i.label} •••• ${i.last4}` : i.label}
-                </Text>
-                <Text variant="caption" tone="inkMuted">
-                  {t('help.shows', { value })}
-                </Text>
-              </View>
-            </Pressable>
+            />
           );
         })}
       </View>
@@ -139,5 +155,4 @@ function Form() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   list: { gap: space['2'] },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space['3'], minHeight: 64, paddingHorizontal: space['4'], paddingVertical: space['3'], borderRadius: 12 },
 });

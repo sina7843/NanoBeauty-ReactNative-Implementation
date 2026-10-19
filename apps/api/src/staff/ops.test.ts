@@ -456,7 +456,13 @@ describe('front desk operations (STF-23–30)', () => {
     const desk = await t.signIn(...DESK, 'Front desk');
     await t.req('POST', '/v1/support/questions', customer, { topic: 'Unwanted hair', channel: 'text', message: 'Is laser OK for tanned skin?', idempotencyKey: 'key-0001' });
     const [row] = (await t.req('GET', '/v1/staff/inbox', desk)).json().items;
-    expect(row).toMatchObject({ status: 'new', customer: 'Client' });
+    expect(row).toMatchObject({ status: 'new', customer: 'Client', about: null });
+    // NG-BV-12: a question asked from a visit keeps its reference for the clinic (STF-29 / STF-30).
+    await t.req('POST', '/v1/support/questions', customer, { topic: 'This visit', channel: 'text', message: 'Can I move it?', reference: 'NB-20418', idempotencyKey: 'key-0002' });
+    const about = (await t.req('GET', '/v1/staff/inbox', desk)).json().items.find((i: { about: string | null }) => i.about);
+    expect(about).toMatchObject({ topic: 'This visit', about: 'NB-20418' });
+    expect((await t.req('GET', `/v1/staff/inbox/${about.id}`, desk)).json()).toMatchObject({ about: 'NB-20418' });
+    expect((await t.req('POST', '/v1/support/questions', customer, { topic: 'x', channel: 'text', message: 'Bad ref', reference: '<script>', idempotencyKey: 'key-0003' })).statusCode).toBe(400);
     const reply = { message: 'Yes, after a patch test.', channel: 'text', idempotencyKey: 'reply-0001' };
     const thread = (await t.req('POST', `/v1/staff/inbox/${row.id}/replies`, desk, reply)).json();
     expect(thread).toMatchObject({ status: 'waiting', replies: [{ delivery: 'sent', channel: 'text' }] });

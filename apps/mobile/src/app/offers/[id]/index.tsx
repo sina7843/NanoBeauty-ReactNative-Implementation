@@ -1,7 +1,7 @@
 import type { Offer, OfferResponse } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
 import { Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Badge, Banner, Button, EmptyState, Icon, ListGroup, ListRow, OfferCard, PhotoFrame, Reveal, Screen, Skeleton, Text, TextLink } from '../../../components';
 import { ContentGate } from '../../../content/ContentGate';
@@ -9,7 +9,7 @@ import { imageFor } from '../../../content/images';
 import { effectiveState, useServerNow } from '../../../content/offerClock';
 import { useOffer } from '../../../content/queries';
 import { t } from '../../../i18n';
-import { clinicDate, clinicDateTime, money } from '../../../i18n/format';
+import { clinicDate, clinicDateAtTime, clinicDateTime, money } from '../../../i18n/format';
 import { useSettings } from '../../../settings/useSettings';
 import { analytics } from '../../../lib/analytics';
 import { resolveLink } from '../../../navigation/links';
@@ -19,6 +19,16 @@ export default function OfferScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const query = useOffer(id);
   const serverNow = useServerNow(query.data?.data.serverTime, query.data?.savedAt);
+  // NG-FE-other e: an offer that ends while open on the device asks the server once more, so OFR-04 can show the
+  // current offer (the server lists alternatives only for an ended offer).
+  const asked = useRef(false);
+  const data = query.data?.data;
+  const endedHere = !!data && data.offer.state !== 'expired' && effectiveState(data.offer, serverNow) === 'expired' && !data.alternatives.length;
+  useEffect(() => {
+    if (!endedHere || asked.current) return;
+    asked.current = true;
+    void query.refetch();
+  }, [endedHere, query]);
   return (
     <>
       <Stack.Screen options={{ title: '', headerBackTitle: t('tab.home') }} />
@@ -48,6 +58,7 @@ function Live({ offer, state }: { offer: Offer; state: Offer['state'] }) {
   return (
     <Screen
       topInset={false}
+      gap={space['3']}
       footer={
         <View style={styles.footer}>
           {live ? (
@@ -65,9 +76,10 @@ function Live({ offer, state }: { offer: Offer; state: Offer['state'] }) {
         </View>
       }
     >
-      <PhotoFrame source={imageFor(offer.photo)} alt={offer.title} ratio="16 / 9" />
+      {/* OFR-01 hero ratio by state (NG-FE-other d). */}
+      <PhotoFrame source={imageFor(offer.photo)} alt={offer.title} ratio={heroRatio(state, offer.audience)} />
       <View style={styles.heading}>
-        <View style={styles.row}>
+        <View style={[styles.row, styles.between]}>
           <Text variant="overline" tone="primary">
             {offer.eyebrow}
           </Text>
@@ -76,15 +88,15 @@ function Live({ offer, state }: { offer: Offer; state: Offer['state'] }) {
         <Text variant="titleLg" accessibilityRole="header">
           {offer.title}
         </Text>
-        <View style={styles.row}>
+        <View style={styles.when}>
           <Icon name="clock" size={16} />
-          <Text variant="body">
+          <Text variant="caption">
             {state === 'upcoming' ? t('offer.starts', { when: clinicDateTime(offer.startsAt, zone) }) : t('offer.ends', { when: clinicDateTime(offer.endsAt, zone) })}
           </Text>
         </View>
         {state === 'upcoming' ? (
           <Banner tone="info" title={t('offer.upcoming.title')}>
-            {t('offer.upcoming.body', { when: clinicDateTime(offer.startsAt, zone) })}
+            {t('offer.upcoming.body', { when: clinicDateAtTime(offer.startsAt, zone) })}
           </Banner>
         ) : null}
         {state === 'paused' ? (
@@ -156,8 +168,17 @@ function Ended({ data }: { data: OfferResponse }) {
   );
 }
 
+/** OFR-01: live 16/9, upcoming 16/4.4, paused 16/6, returning-audience 16/7. */
+function heroRatio(state: Offer['state'], audience: Offer['audience']): '16 / 4.4' | '16 / 6' | '16 / 7' | '16 / 9' {
+  if (state === 'upcoming') return '16 / 4.4';
+  if (state === 'paused') return '16 / 6';
+  return audience === 'returning' ? '16 / 7' : '16 / 9';
+}
+
 const styles = StyleSheet.create({
   heading: { gap: space['2'] },
+  between: { justifyContent: 'space-between' },
+  when: { flexDirection: 'row', alignItems: 'center', gap: space['1'] },
   row: { flexDirection: 'row', alignItems: 'center', gap: space['2'], flexWrap: 'wrap' },
   footer: { gap: space['2'] },
 });

@@ -78,6 +78,7 @@ function Detail({ visit, data, offline }: { visit: Visit; data: VisitsResponse; 
   const toast = useToast();
   const { bootstrap, settings, hours, upcoming, late, service } = useVisitState(visit, data);
   const zone = bootstrap?.clinic.timezone ?? 'America/Vancouver';
+  const careBefore = service ? careBeforeCount(service.care) : 0;
   const request = visit.openRequest;
 
   const calendar = async () => {
@@ -93,7 +94,8 @@ function Detail({ visit, data, offline }: { visit: Visit; data: VisitsResponse; 
         </Banner>
       ) : null}
       <AppointmentPass
-        service={visit.detail ? `${visit.serviceName} · ${visit.detail}` : visit.serviceName}
+        // VIS-02 / VIS-07: the pass title is the treatment only (NG-BV-other e).
+        service={visit.serviceName}
         date={clinicDay(visit.startsAt, zone)}
         time={clinicTime(visit.startsAt, zone)}
         provider={visit.professional}
@@ -123,11 +125,12 @@ function Detail({ visit, data, offline }: { visit: Visit; data: VisitsResponse; 
       ) : null}
 
       <ListGroup>
-        {upcoming && service?.care.length ? (
+        {/* NG-BV-other c: "1 step" / "{n} steps"; no row when nothing is due before the visit. */}
+        {upcoming && service && careBefore > 0 ? (
           <ListRow
             icon="calendar-check"
             title={t('visit.care')}
-            subtitle={t('visit.careSub', { count: careBeforeCount(service.care) })}
+            subtitle={careBefore === 1 ? t('visit.careSubOne') : t('visit.careSub', { count: careBefore })}
             onPress={() => router.push({ pathname: '/care/[visitId]', params: { visitId: visit.id, back: t('visit.title') } })}
           />
         ) : null}

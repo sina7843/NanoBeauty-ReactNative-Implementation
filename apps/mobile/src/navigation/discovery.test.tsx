@@ -1,10 +1,14 @@
 import type { Catalog, HomeContent, Offer } from '@nano/contracts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { join } from 'node:path';
+import { StyleSheet } from 'react-native';
 
 jest.mock('expo-application', () => ({ nativeApplicationVersion: '1.0.0', applicationId: 'com.nanobeauty.app.dev' }));
 jest.mock('../config/env', () => ({ getEnv: () => ({ appVariant: 'development', apiUrl: 'http://api.test' }) }));
+// Per-test clinic reply time and hours (read on every call).
+let mockReplyTime: string | null = '1 business day';
+let mockHours: unknown = null;
 jest.mock('../settings/useSettings', () => ({
   useSettings: () => ({
     data: {
@@ -15,10 +19,10 @@ jest.mock('../settings/useSettings', () => ({
           financingLine: { on: true, minCAD: 200 },
           paymentMethods: { card: true, applePay: false, googlePay: false, klarna: true, affirm: false },
           consultation: { priceCAD: 20, credited: true },
-          clinicHours: null,
+          clinicHours: mockHours,
           sample: true,
         },
-        clinic: { timezone: 'America/Vancouver', phone: null, parking: null, directionsUrl: null, address: '555 6th St #130', supportReplyTime: '1 business day' },
+        clinic: { timezone: 'America/Vancouver', phone: null, parking: null, directionsUrl: null, address: '555 6th St #130', supportReplyTime: mockReplyTime },
       },
     },
     isPending: false,
@@ -119,6 +123,8 @@ function scriptApi() {
 }
 
 beforeEach(async () => {
+  mockReplyTime = '1 business day';
+  mockHours = null;
   offline = false;
   promoBodies = [];
   await AsyncStorage.clear();
@@ -143,8 +149,9 @@ describe('guest discovery on the real screens (NANO-03)', () => {
     expect(await screen.findByText('Financing available: pay over time with Klarna')).toBeTruthy();
     expect(screen.getByLabelText('From $250')).toBeTruthy();
     expect(screen.getByText('Sample answers · clinic to approve')).toBeTruthy();
-    // No profile consent → names only, no profile link.
-    expect(screen.getByText('Nazanin (Naz)')).toBeTruthy();
+    // No profile consent → names only, no profile link; the known name, not "Nazanin (Naz)" (N-TRT-3).
+    expect(screen.getByText('Naz')).toBeTruthy();
+    expect(screen.queryByText('Nazanin (Naz)')).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Book this treatment' }));
     await waitFor(() => expect(router.getPathname()).toBe('/book/how-it-works'));
   });
@@ -255,6 +262,98 @@ describe('guest discovery on the real screens (NANO-03)', () => {
     renderRouter(APP_DIR, { initialUrl: '/legal/booking' });
     expect(await screen.findByText('Saved copy')).toBeTruthy();
     expect(screen.getByText('Sample deposit text.')).toBeTruthy();
+  });
+
+  it('NG-FE-8 / NG-FE-other f: a treatment without care, suitability or performers shows no empty list box', async () => {
+    renderRouter(APP_DIR, { initialUrl: '/treatments/svc_aw' });
+    expect(await screen.findByRole('button', { name: 'Book a consultation · $20' })).toBeTruthy();
+    expect(screen.queryByText('Preparation')).toBeNull();
+    expect(screen.queryByText('Who performs it')).toBeNull();
+  });
+
+  it('N-TRT-3 / NG-FE-other f: one "Who performs it" row with the known names', async () => {
+    catalog.professionals.push({ id: 'stf_maria', name: 'Maria Lopez', profile: null, sample: true });
+    catalog.services[0]!.professionals.push('stf_maria');
+    try {
+      renderRouter(APP_DIR, { initialUrl: '/treatments/svc_hifu' });
+      expect(await screen.findByText('Naz, Maria')).toBeTruthy();
+      expect(screen.getAllByText('Who performs it')).toHaveLength(1);
+    } finally {
+      catalog.professionals.pop();
+      catalog.services[0]!.professionals.pop();
+    }
+  });
+
+  it('N-TRT-2: TRT-07 "Ask the clinic" and SUP-02 "No, contact the clinic" carry their topic to SUP-03', async () => {
+    const first = renderRouter(APP_DIR, { initialUrl: '/treatments/svc_prp' });
+    fireEvent.press(await screen.findByRole('button', { name: 'Ask the clinic' }));
+    expect(await screen.findByText('Help with PRP Hair Treatment')).toBeTruthy();
+    first.unmount();
+    const article = { id: 'deposits', title: 'How do deposits work?', body: ['Some treatments need a deposit.'], sample: true };
+    const fetchBefore = global.fetch;
+    global.fetch = jest.fn(async (url: string, init: never) =>
+      url.endsWith('/v1/support/articles/deposits') ? new Response(JSON.stringify(article), { status: 200, headers: { 'content-type': 'application/json' } }) : (fetchBefore as (u: string, i: never) => Promise<Response>)(url, init),
+    ) as unknown as typeof fetch;
+    renderRouter(APP_DIR, { initialUrl: '/support/deposits' });
+    fireEvent.press(await screen.findByRole('button', { name: 'No, contact the clinic' }));
+    expect(await screen.findByText('Help with How do deposits work?')).toBeTruthy();
+  });
+
+  it('NG-BV-13 / N-TRT-5: with no reply time and no phone, SUP-01 still offers Ask us and the clinic question; no broken sentence', async () => {
+    mockReplyTime = null;
+    const first = renderRouter(APP_DIR, { initialUrl: '/support' });
+    expect(await screen.findByText('Not sure which treatment?')).toBeTruthy();
+    expect(screen.getByText('Ask us. A specialist will reply.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ask the clinic a question' })).toBeTruthy();
+    expect(screen.queryByText(/within \./)).toBeNull();
+    first.unmount();
+    renderRouter(APP_DIR, { initialUrl: '/support/ask' });
+    expect(await screen.findByText('A specialist will reply. This isn’t for urgent medical questions.')).toBeTruthy();
+  });
+
+  it('NG-BV-other f: SUP-04 heading is title-md and the intro a muted caption', async () => {
+    renderRouter(APP_DIR, { initialUrl: '/support/ask' });
+    const heading = await screen.findByText('Ask us about a treatment');
+    expect(StyleSheet.flatten(heading.props.style)).toMatchObject({ fontSize: 21 });
+    expect(StyleSheet.flatten(screen.getByText('A specialist replies within 1 business day. This isn’t for urgent medical questions.').props.style)).toMatchObject({ fontSize: 13 });
+  });
+
+  it('NG-BV-11: SUP-03 shows the open/closed banner after the card; empty weekly hours claim nothing', async () => {
+    mockHours = { weekly: [], closures: [] };
+    const first = renderRouter(APP_DIR, { initialUrl: '/support/contact' });
+    expect(await screen.findByText('Help with Nano Beauty')).toBeTruthy();
+    expect(screen.queryByText('The clinic is closed now')).toBeNull();
+    expect(screen.queryByText('The clinic is open now')).toBeNull();
+    first.unmount();
+    // Open every day, all day: the banner renders, and it is not inside the SupportContext card.
+    mockHours = { weekly: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, opens: '00:00', closes: '23:59' })), closures: [] };
+    renderRouter(APP_DIR, { initialUrl: '/support/contact' });
+    expect(await screen.findByText('The clinic is open now')).toBeTruthy();
+    expect(within(screen.getByTestId('support-context')).queryByText('The clinic is open now')).toBeNull();
+  });
+
+  it('N-TRT-6: SUP-02 "Did this help?" is a body-strong heading over a top rule', async () => {
+    const article = { id: 'deposits', title: 'How do deposits work?', body: ['Some treatments need a deposit.'], sample: true };
+    const fetchBefore = global.fetch;
+    global.fetch = jest.fn(async (url: string, init: never) =>
+      url.endsWith('/v1/support/articles/deposits') ? new Response(JSON.stringify(article), { status: 200, headers: { 'content-type': 'application/json' } }) : (fetchBefore as (u: string, i: never) => Promise<Response>)(url, init),
+    ) as unknown as typeof fetch;
+    renderRouter(APP_DIR, { initialUrl: '/support/deposits' });
+    const block = await screen.findByTestId('article-helped');
+    expect(StyleSheet.flatten(block.props.style)).toMatchObject({ borderTopWidth: 1, paddingTop: 8 });
+    expect(StyleSheet.flatten(screen.getByText('Did this help?').props.style)).toMatchObject({ fontSize: 15 });
+  });
+
+  it('NG-FE-other c / g: OFR-03 valid shows the CTA as its own button; TRT-07 lists similar treatments under a muted line', async () => {
+    const first = renderRouter(APP_DIR, { initialUrl: '/promo?offer=cmp_autumn_laser' });
+    fireEvent.changeText(await screen.findByLabelText('Promo code'), 'glow25');
+    fireEvent.press(screen.getByRole('button', { name: 'Apply code' }));
+    expect(await screen.findByText('GLOW25 applied')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Choose a package' })).toBeTruthy();
+    first.unmount();
+    renderRouter(APP_DIR, { initialUrl: '/treatments/svc_prp' });
+    expect(await screen.findByText('Similar treatments')).toBeTruthy();
+    expect(screen.getByText('Anti-wrinkle injections')).toBeTruthy();
   });
 
   it('an unknown or unpublished offer link lands on Home with the note, without retrying', async () => {

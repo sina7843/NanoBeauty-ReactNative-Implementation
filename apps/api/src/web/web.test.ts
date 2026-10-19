@@ -63,10 +63,41 @@ describe('web surfaces (WEB-01–04)', () => {
     expect(gift).toContain('id="newcode"'); // a way to get a new code (WEB-3)
     expect(gift).toContain('Gift card claimed'); // WEB-02 title (WEB-4)
     const del = (await app.inject('/delete')).body;
-    expect(del).toContain('We delete');
+    expect(del).toContain('What we delete');
     expect(del).toContain('class="danger"');
     expect(del).toContain('id="del-newcode"');
     const js = (await app.inject('/web/app.js')).body;
     expect(js).toContain('.catch(function () { return { ok: false, status: 0'); // a network failure never leaves the page stuck (WEB-3)
+  });
+
+  it('NG-API-7: logo, brand fonts, gift face colours and the WEB-01..04 board copy', async () => {
+    const app = await setup();
+    const gift = await app.inject('/gift/ABCD-EFGH-JK23');
+    expect(gift.body).toMatch(/<svg viewBox="100 880 2390 830" role="img" aria-label="Nano Beauty">/); // the logo, not a text wordmark
+    expect(gift.body).not.toContain('class="brand"');
+    expect(gift.headers['content-security-policy']).toContain("font-src 'self'");
+    expect(gift.body).toContain('Your mobile number');
+    expect(gift.body).toContain('We’ll text a code to add it to your account');
+    expect(gift.body).toContain('id="gift-note" hidden'); // the message card shows only with a message
+    expect(gift.body).toMatch(/<button class="tertiary" id="keep"/);
+    const css = (await app.inject('/web/app.css')).body;
+    expect(css).toContain("@font-face{font-family:'Sora'");
+    expect(css).toContain("@font-face{font-family:'Fraunces'");
+    expect(css).not.toMatch(/Georgia|-apple-system|Roboto/); // D-QA-02: no system fonts
+    const font = await app.inject('/web/fonts/Sora-Regular.ttf');
+    expect(font.statusCode).toBe(200);
+    expect(font.headers['content-type']).toBe('font/ttf');
+    expect((await app.inject('/web/fonts/..%2F..%2Fpackage.json')).statusCode).toBe(404);
+    const js = (await app.inject('/web/app.js')).body;
+    expect(js).toContain('#65568A'); // birthday face colour from the shared tokens
+    expect(js).toContain('That code doesn’t match. Try again or get a new code.');
+    expect(js).toContain("'Sent to '");
+    const del = (await app.inject('/delete')).body;
+    expect(del).toContain('What we delete');
+    expect(del).toContain('What we must keep');
+    expect(del).toContain('Mobile number on your account');
+    expect(del).toContain('Kept by law');
+    expect(del).toContain('The clinic confirms this period in its privacy policy.');
+    expect(del).toContain('class="badge-sample">Sample');
   });
 });

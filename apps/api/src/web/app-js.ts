@@ -1,6 +1,10 @@
 // Browser script for the two web pages (plain ES2017, no build step, no dependencies). Talks only to /v1 on the same
 // origin; never stores the gift code or the phone number.
+import { giftFaceDefault, giftFaces } from '@nano/design-tokens';
+
 export const APP_JS = String.raw`(function () {
+  // D-QA-05 colour faces, same as the app's GiftCard (WEB-01).
+  var FACES = ${JSON.stringify(giftFaces)}, FACE_DEFAULT = ${JSON.stringify(giftFaceDefault)};
   var body = document.body;
   var $ = function (id) { return document.getElementById(id); };
   var show = function (id, on) { var el = $(id); if (el) el.hidden = on === false; };
@@ -13,6 +17,9 @@ export const APP_JS = String.raw`(function () {
       .catch(function () { return { ok: false, status: 0, json: {} }; });
   }
   function errorText(r) {
+    var codeId = r.json && r.json.error && r.json.error.code;
+    // WEB-01 / WEB-03 error state: the board sentence, not the API's own wording.
+    if (codeId === 'code_wrong') return 'That code doesn’t match. Try again or get a new code.';
     if (r.status === 0) return 'We couldn’t reach Nano Beauty. Check your connection and try again.';
     if (r.status === 429) {
       var wait = r.json && r.json.error && r.json.error.retryAfterSeconds;
@@ -31,9 +38,14 @@ export const APP_JS = String.raw`(function () {
       if (!r.ok || r.json.state === 'notfound') return show('gone');
       if (r.json.state === 'claimed') return show('taken');
       var g = r.json;
-      $('gift-title').textContent = (g.recipientName ? g.recipientName + ', you' : 'You') + ' have a gift';
-      $('gift-message').textContent = g.message ? '“' + g.message + '”' : '';
-      $('gift-from').textContent = g.fromName ? 'From ' + g.fromName : '';
+      $('gift-title').textContent = g.recipientName ? g.recipientName + ', you have a gift' : 'You have a gift';
+      $('gift-face').style.background = (g.design && FACES[g.design]) || FACE_DEFAULT;
+      // The message card only when there is a message; "From Leila" under it.
+      if (g.message) {
+        $('gift-message').textContent = '“' + g.message + '”';
+        $('gift-from').textContent = g.fromName ? 'From ' + g.fromName : '';
+        show('gift-note');
+      }
       $('gift-amount').textContent = g.amountCents != null ? money(g.amountCents) : '';
       $('gift-ref').textContent = g.reference || '';
       body.dataset.ref = g.reference || '';
@@ -49,6 +61,7 @@ export const APP_JS = String.raw`(function () {
         if (!r.ok) return ($('gift-error').textContent = errorText(r));
         if (r.json.state !== 'valid') { hide('gift'); return show(r.json.state === 'claimed' ? 'taken' : 'gone'); }
         challenge = r.json.challenge.challengeId; phoneShown = r.json.challenge.sentTo;
+        $('otp-sent').textContent = phoneShown ? 'Sent to ' + phoneShown : '';
         hide('claim-start'); show('claim-confirm'); $('otp').focus();
       });
     });
@@ -58,15 +71,17 @@ export const APP_JS = String.raw`(function () {
         busy(f, false);
         if (!r.ok) return ($('gift-error').textContent = errorText(r));
         var amount = body.dataset.amount ? money(Number(body.dataset.amount)) : 'Your gift card';
-        $('claimed-ref').textContent = body.dataset.ref ? 'Reference ' + body.dataset.ref : '';
+        $('claimed-ref').textContent = body.dataset.ref || '';
+        if (!body.dataset.ref) hide('claimed-ref');
         $('claimed-text').textContent = amount + ' is ready to use at Nano Beauty. Show your code at the desk or sign in to the app with ' + phoneShown + '.';
         hide('gift'); show('claimed');
         api('/v1/settings').then(function (s) {
           if (!s.ok) return;
           var store = s.json.app && s.json.app.storeUrl;
           var safe = function (u) { return typeof u === 'string' && /^https:\/\//.test(u); };
-          if (store && safe(store.ios)) { $('ios').href = store.ios; show('ios'); }
-          if (store && safe(store.android)) { $('android').href = store.android; show('android'); }
+          // Store buttons only once the store links exist (the card stays hidden until then).
+          if (store && safe(store.ios)) { $('ios').href = store.ios; show('ios'); show('stores'); }
+          if (store && safe(store.android)) { $('android').href = store.android; show('android'); show('stores'); }
           $('address').textContent = s.json.clinic ? s.json.clinic.address : '';
         });
       });
@@ -81,7 +96,9 @@ export const APP_JS = String.raw`(function () {
       api('/v1/privacy/deletion/start', { phone: $('phone').value }).then(function (r) {
         busy(f, false);
         if (!r.ok) return ($('del-error').textContent = errorText(r));
-        challengeId = r.json.challengeId; hide('del-start'); show('del-confirm'); $('otp').focus();
+        challengeId = r.json.challengeId;
+        $('del-sent').textContent = r.json.sentTo ? 'Sent to ' + r.json.sentTo : '';
+        hide('del-start'); show('del-confirm'); $('otp').focus();
       });
     });
     $('del-newcode').addEventListener('click', function () { $('del-error').textContent = ''; $('otp').value = ''; hide('del-confirm'); show('del-start'); $('phone').focus(); });
@@ -95,10 +112,13 @@ export const APP_JS = String.raw`(function () {
           if (r.status === 404 || (r.json.error && (r.json.error.code === 'code_expired' || r.json.error.code === 'rate_limited'))) { hide('del-confirm'); show('del-start'); }
           return;
         }
-        $('reference').textContent = 'Reference ' + r.json.reference;
+        $('reference').textContent = r.json.reference;
+        $('done-text').textContent = 'We’ve received your request and sent a confirmation by text.';
         api('/v1/settings').then(function (s) {
           var days = s.ok ? s.json.settings.deletionGraceDays : null;
-          $('grace').textContent = 'Changed your mind? Sign in to the app' + (days ? ' within ' + days + ' days' : '') + ' to cancel the request.';
+          if (!days) return;
+          $('within').textContent = 'Within ' + days + ' days';
+          $('grace').textContent = 'Changed your mind? Sign in within ' + days + ' days to cancel the request. The clinic confirms this period in its privacy policy.';
         });
         hide('ask'); show('done');
       });

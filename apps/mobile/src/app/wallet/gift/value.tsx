@@ -46,7 +46,7 @@ export default function GiftValue() {
 
   return (
     <>
-      <Stack.Screen options={{ title: t('gift.title') }} />
+      <Stack.Screen options={{ title: t('gift.title'), headerBackTitle: t('wal.title') }} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Screen
           topInset={false}

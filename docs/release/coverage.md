@@ -12,8 +12,8 @@ None.
 |---|---|---|---|---|
 | `/` | ENT-01..04 | both | built | `apps/mobile/src/app/index.tsx` |
 | `/(tabs)/home` | HOM-01..03 | both | built | `apps/mobile/src/app/(tabs)/home.tsx` |
-| `/(tabs)/treatments` | TRT-01 | both | built | `apps/mobile/src/app/(tabs)/treatments.tsx` |
-| `/treatments/list` | TRT-02,TRT-03 | both | built | `apps/mobile/src/app/treatments/list.tsx` |
+| `/(tabs)/treatments` | TRT-01 | both | built | `apps/mobile/src/app/(tabs)/treatments/index.tsx` |
+| `/treatments/list` | TRT-02,TRT-03 | both | built | `apps/mobile/src/app/(tabs)/treatments/list.tsx` |
 | `/treatments/search` | TRT-04 | both | built | `apps/mobile/src/app/treatments/search.tsx` |
 | `/treatments/[id]` | TRT-05,TRT-07 | both | built | `apps/mobile/src/app/treatments/[id].tsx` |
 | `/professionals/[id]` | TRT-06 | both | built | `apps/mobile/src/app/professionals/[id].tsx` |

@@ -6,12 +6,11 @@ import { ContentGate } from '../../content/ContentGate';
 import { imageFor } from '../../content/images';
 import { useCatalog } from '../../content/queries';
 import { t } from '../../i18n';
+import { knownName } from '../../i18n/format';
 import { backTitleParam } from '../../navigation/headerOptions';
 import { OLD_LINK_HREF } from '../../navigation/routes';
 import { useSettings } from '../../settings/useSettings';
 
-/** "Nazanin (Naz)" → "Naz"; "Maria" → "Maria". */
-const shortName = (name: string) => /\(([^)]+)\)/.exec(name)?.[1] ?? name.split(' ')[0] ?? name;
 
 /** TRT-06 — only with the professional's written consent on file (C5); otherwise the link is treated as old. */
 export default function ProfessionalProfile() {
@@ -37,7 +36,7 @@ export default function ProfessionalProfile() {
                   fullWidth
                   onPress={() => router.push((mode === 'handoff' ? `/book/how-it-works?professional=${pro.id}` : `/book/professional?professional=${pro.id}`) as Href)}
                 >
-                  {t('pro.bookWith', { name: shortName(pro.name) })}
+                  {t('pro.bookWith', { name: knownName(pro.name) })}
                 </Button>
               }
             >

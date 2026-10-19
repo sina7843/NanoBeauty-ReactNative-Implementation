@@ -1,6 +1,7 @@
 import { radius, space } from '@nano/design-tokens';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
+import { money } from '../i18n/format';
 import { Text } from '../theme/Text';
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon, type IconName } from './Icon';
@@ -69,6 +70,79 @@ export function PaymentMethodRow({
 }
 
 /**
+ * PAY-01 / PAY-02 order summary on the page background (NG-WP-other c): overline kind ("Package" / "Gift card"),
+ * display-md amount ("$1,200"), caption muted ("SQT Bio-Microneedling · 4 sessions", "For Sara · sent by text").
+ */
+export function OrderSummary({ kind, amountCents, caption }: { kind: string; amountCents: number; caption: string }) {
+  return (
+    <View style={styles.summary} accessible accessibilityLabel={`${kind}, ${money(amountCents / 100)}, ${caption}`}>
+      <Text variant="overline" tone="inkMuted">
+        {kind}
+      </Text>
+      <Text variant="displayMd">{money(amountCents / 100)}</Text>
+      <Text variant="caption" tone="inkMuted">
+        {caption}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * nb-provider radio row (WAL-07 packages, WAL-12 balances; NG-WP-other b): no leading icon, title body-strong +
+ * caption muted, optional trailing value (body-strong, tabular), then the ring radio. Selected = 2 px primary border
+ * on the tint fill with a 7 px primary ring; disabled rows sit at 0.55 opacity.
+ */
+export function OptionRow({
+  title,
+  caption,
+  value,
+  selected,
+  disabled,
+  onPress,
+}: {
+  title: string;
+  caption?: string | null;
+  value?: string | null;
+  selected?: boolean;
+  disabled?: boolean;
+  onPress?: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ checked: !!selected, disabled: !!disabled }}
+      accessibilityLabel={[title, caption, value].filter(Boolean).join(', ')}
+      disabled={disabled}
+      onPress={onPress}
+      android_ripple={{ color: colors.surfacePressed, foreground: true }}
+      style={[
+        styles.row,
+        { backgroundColor: selected ? colors.surfaceTint : colors.surface, borderColor: selected ? colors.primary : colors.line, borderWidth: selected ? 2 : 1.5 },
+        disabled && styles.disabled,
+      ]}
+    >
+      <View style={styles.text}>
+        <Text variant="body" strong>
+          {title}
+        </Text>
+        {caption ? (
+          <Text variant="caption" tone="inkMuted">
+            {caption}
+          </Text>
+        ) : null}
+      </View>
+      {value ? (
+        <Text variant="body" strong style={styles.tabular}>
+          {value}
+        </Text>
+      ) : null}
+      <View testID="option-radio" style={[styles.radio, selected ? { borderWidth: 7, borderColor: colors.primary } : { borderWidth: 2, borderColor: colors.lineStrong }, { backgroundColor: colors.surface }]} />
+    </Pressable>
+  );
+}
+
+/**
  * Apple Pay / Google Pay button (`.nb-wpay`): black, logo + label, full width, 48 dp, inverted in dark mode. The
  * caller decides availability from the device and the server; an unavailable button is dimmed and inert.
  */
@@ -112,5 +186,8 @@ const styles = StyleSheet.create({
   icon: { width: 36, height: 36, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, gap: 2 },
   radio: { width: 22, height: 22, borderRadius: radius.full },
+  disabled: { opacity: 0.55 },
+  summary: { gap: space['1'] },
+  tabular: { fontVariant: ['tabular-nums'] },
   wpay: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%', height: 48, borderRadius: radius.full, borderWidth: 1 },
 });

@@ -404,13 +404,14 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
   // ---------- Support inbox (STF-29/30) ----------
 
   const INBOX_PAGE = 50;
-  type QuestionRow = { id: string; reference: string; customer_id: string; topic: string; channel: 'text' | 'email' | 'app'; message: string; status: 'new' | 'in_progress' | 'waiting' | 'done'; created_at: Date; first_name: string | null; last_name: string | null };
+  type QuestionRow = { id: string; reference: string; customer_id: string; topic: string; channel: 'text' | 'email' | 'app'; message: string; status: 'new' | 'in_progress' | 'waiting' | 'done'; created_at: Date; about_reference: string | null; first_name: string | null; last_name: string | null };
   const QUESTION_SQL = `SELECT q.*, c.first_name, c.last_name FROM support_questions q JOIN customers c ON c.id = q.customer_id`;
   const toRow = (q: QuestionRow) => ({
     id: q.id,
     reference: q.reference,
     customer: name(q.first_name, q.last_name) ?? 'Client',
     topic: q.topic,
+    about: q.about_reference,
     status: q.status,
     preview: q.message.slice(0, 120),
     createdAt: q.created_at.toISOString(),

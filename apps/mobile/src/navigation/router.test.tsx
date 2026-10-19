@@ -2,6 +2,14 @@ import { renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { join } from 'node:path';
 
 jest.mock('expo-application', () => ({ nativeApplicationVersion: '1.0.0', applicationId: 'com.nanobeauty.app.dev' }));
+// NG-FE-16: record which status-bar styles are drawn.
+const mockBars: string[] = [];
+jest.mock('expo-status-bar', () => ({
+  StatusBar: ({ style }: { style: string }) => {
+    mockBars.push(style);
+    return null;
+  },
+}));
 jest.mock('../config/env', () => ({ getEnv: () => ({ appVariant: 'development', apiUrl: null }) }));
 // No API in tests: by default settings are unavailable, so the documented hand-off default applies.
 // Tests can swap in a settings payload through mockSettings.
@@ -31,6 +39,22 @@ describe('navigation (real route tree)', () => {
     const router = renderRouter(APP_DIR, { initialUrl: '/this/link/is/old' });
     await waitFor(() => expect(router.getPathname()).toBe('/home'));
     expect(await screen.findByText('Link not found')).toBeTruthy();
+    // NG-FE-other i: the Main "Link not found" note has no dismiss X.
+    expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+  });
+
+  it('NG-FE-16: the plum splash draws light status-bar icons (light theme)', async () => {
+    mockBars.length = 0;
+    renderRouter(APP_DIR, { initialUrl: '/' });
+    // In the light theme only the entry's own bar is "light" (every other screen's bar is "dark").
+    await waitFor(() => expect(mockBars).toContain('light'));
+  });
+
+  it('NG-FE-7: the TRT-02 list keeps the tab bar with Treatments selected', async () => {
+    const router = renderRouter(APP_DIR, { initialUrl: '/treatments/list?category=laser' });
+    await waitFor(() => expect(router.getPathname()).toBe('/treatments/list'));
+    const tab = await screen.findByRole('tab', { name: 'Treatments' });
+    expect(tab.props.accessibilityState).toMatchObject({ selected: true });
   });
 
   it('in-app booking routes are unreachable in hand-off mode (D33)', async () => {

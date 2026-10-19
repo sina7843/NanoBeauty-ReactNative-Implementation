@@ -134,14 +134,23 @@ function ProfileFields({ c }: { c: Me['customer'] }) {
         </Button>
       }
     >
-      {failed ? (
-        <Banner tone="danger" title={t('prof.errorTitle')}>
-          {t('prof.errorBody')}
-        </Banner>
-      ) : null}
+      {/* ACC-02 (NG-WP-other f): First, Last, Mobile (phone icon + helper), Email (optional); the error Banner after
+          the fields; the note is an info Banner. */}
       <View style={styles.group}>
         <TextField label={t('prof.first')} value={first} onChangeText={setFirst} error={errors.first} autoComplete="given-name" textContentType="givenName" maxLength={60} />
         <TextField label={t('prof.last')} value={last} onChangeText={setLast} error={errors.last} autoComplete="family-name" textContentType="familyName" maxLength={60} />
+        <TextField
+          label={t('prof.phone')}
+          icon="phone"
+          value={phone}
+          onChangeText={setPhone}
+          error={errors.phone}
+          helper={phoneChanged ? t('prof.phoneHelpNew') : t('prof.phoneHelp')}
+          keyboardType="phone-pad"
+          autoComplete="tel"
+          textContentType="telephoneNumber"
+          maxLength={20}
+        />
         <TextField
           label={t('prof.email')}
           value={email}
@@ -154,21 +163,13 @@ function ProfileFields({ c }: { c: Me['customer'] }) {
           maxLength={254}
           optional
         />
-        <TextField
-          label={t('prof.phone')}
-          value={phone}
-          onChangeText={setPhone}
-          error={errors.phone}
-          helper={phoneChanged ? t('prof.phoneHelpNew') : t('prof.phoneHelp')}
-          keyboardType="phone-pad"
-          autoComplete="tel"
-          textContentType="telephoneNumber"
-          maxLength={20}
-        />
       </View>
-      <Text variant="caption" tone="inkMuted">
-        {t('prof.note')}
-      </Text>
+      {failed ? (
+        <Banner tone="danger" title={t('prof.errorTitle')}>
+          {t('prof.errorBody')}
+        </Banner>
+      ) : null}
+      <Banner tone="info">{t('prof.note')}</Banner>
       <Dialog
         visible={guard.asking}
         title={t('prof.discardTitle')}

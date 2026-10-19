@@ -76,6 +76,8 @@ export interface PaymentProvider {
   capabilities(): PaymentMethodId[];
   /** Whether financing can be offered for this amount at all. Never a promise of approval (PAY 04, PAY 12). */
   financingOffered(method: 'klarna' | 'affirm', amountCents: number): boolean;
+  /** The smallest amount financing is offered for, when the provider has one (PAY-01 "Available for purchases over $50"). */
+  financingMinimumCents?(method: 'klarna' | 'affirm'): number | null;
   createIntent(input: {
     idempotencyKey: string;
     amountCents: number;
@@ -289,6 +291,7 @@ export function createDevPayments(capabilities: PaymentMethodId[] = ['card', 'ap
     capabilities: () => capabilities,
     // Sample rule standing in for the provider's own eligibility (E4): financing from $50 to $10,000.
     financingOffered: (_method, amountCents) => amountCents >= 5000 && amountCents <= 1_000_000,
+    financingMinimumCents: () => 5000,
     async createIntent({ idempotencyKey, amountCents, method }) {
       const providerRef = `dev_pay_${digest(idempotencyKey)}`;
       if (!intents.has(providerRef)) intents.set(providerRef, { status: 'requires_action', amountCents, refunded: 0, method });

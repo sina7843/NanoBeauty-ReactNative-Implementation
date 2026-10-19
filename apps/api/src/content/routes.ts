@@ -266,9 +266,9 @@ export function registerContentRoutes(app: FastifyInstance, { now }: { now: () =
     const body = supportQuestionRequestSchema.parse(request.body);
     const reference = `SUP-${randomBytes(3).toString('hex').toUpperCase()}`;
     await db.query(
-      `INSERT INTO support_questions (reference, customer_id, topic, channel, message, idempotency_key, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (customer_id, idempotency_key) DO NOTHING`,
-      [reference, ctx.customerId, body.topic, body.channel, body.message, body.idempotencyKey, new Date(now()).toISOString()],
+      `INSERT INTO support_questions (reference, customer_id, topic, channel, message, idempotency_key, created_at, about_reference)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (customer_id, idempotency_key) DO NOTHING`,
+      [reference, ctx.customerId, body.topic, body.channel, body.message, body.idempotencyKey, new Date(now()).toISOString(), body.reference ?? null],
     );
     const [row] = await db.query<{ reference: string }>(
       'SELECT reference FROM support_questions WHERE customer_id = $1 AND idempotency_key = $2',

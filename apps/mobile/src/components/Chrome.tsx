@@ -92,6 +92,7 @@ export function Screen({
   scroll = true,
   topInset = true,
   tabbed = false,
+  gap,
 }: {
   title?: string;
   trailing?: ReactNode;
@@ -105,12 +106,14 @@ export function Screen({
   topInset?: boolean;
   /** true inside the tab navigator, where the TabBar already absorbs the bottom inset. */
   tabbed?: boolean;
+  /** Content gap when the board's differs from the default 16 (Main 20, OFR-01 12, OFR-03 20; NG-FE-other j). */
+  gap?: number;
 }) {
   const { colors, elevation } = useTheme();
   const insets = useSafeAreaInsets();
   const notice = useContext(ScreenNoticeContext);
   const body = (
-    <View style={styles.column}>
+    <View style={[styles.column, gap !== undefined && { gap }]}>
       {notice}
       {title || trailing ? (
         <View style={styles.header}>
@@ -147,7 +150,7 @@ export function Screen({
       ) : null}
       {/* Pushed-screen action bar: `.nb-phone__bottom.is-cta` (surface, top border, 12/20 padding). */}
       {footer ? (
-        <View style={[styles.footerBar, { backgroundColor: colors.surface, borderTopColor: colors.line, paddingBottom: space['3'] + (tabbed ? 0 : insets.bottom) }]}>
+        <View testID="screen-footer" style={[styles.footerBar, { backgroundColor: colors.surface, borderTopColor: colors.line, paddingBottom: space['3'] + (tabbed ? 0 : insets.bottom) }]}>
           <View style={styles.column}>{footer}</View>
         </View>
       ) : null}

@@ -10,6 +10,20 @@ export const opacity = {
   pressedOverlay: 0.08,
 } as const;
 
+/**
+ * bundle.js GIFT_TONES face colours (D-QA-05: colour faces until the clinic supplies artwork). Shared by the app's
+ * GiftCard / GiftDesignPicker and the WEB-01 gift page (NG-API-7); the app pairs each with its icon.
+ */
+export const giftFaces = {
+  birthday: '#65568A',
+  thanks: '#1F6A6E',
+  holiday: '#A8322D',
+  love: '#8A5A12',
+  congrats: '#463E55',
+  selfcare: '#3C5A8A',
+} as const;
+export const giftFaceDefault = '#463E55';
+
 /** tokens.json shadow `focus-ring`: a 2px ground gap, then a 2px solid focus colour (follows the radius). */
 export const focusRing = {
   width: 2,

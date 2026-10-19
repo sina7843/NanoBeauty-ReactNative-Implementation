@@ -182,6 +182,8 @@ export const historyItemSchema = z.object({
   reference: z.string().nullable(),
   /** Opens PAY-09 for purchases. */
   orderId: z.string().nullable(),
+  /** NG-WP-10: what the line is about, for its WAL-06 icon (gift card, package…); null for refunds. Optional for older servers. */
+  itemKind: z.enum(['gift_card', 'package', 'credit', 'membership']).nullable().optional(),
   createdAt: isoTime,
 });
 export const historyResponseSchema = z.array(historyItemSchema);

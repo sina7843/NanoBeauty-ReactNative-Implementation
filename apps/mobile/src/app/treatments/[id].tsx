@@ -24,7 +24,7 @@ import { ContentGate } from '../../content/ContentGate';
 import { imageFor } from '../../content/images';
 import { useCatalog } from '../../content/queries';
 import { t } from '../../i18n';
-import { clinicDate, money } from '../../i18n/format';
+import { clinicDate, knownName, money } from '../../i18n/format';
 import { priceLabel } from '../../booking/summary';
 import { OLD_LINK_HREF } from '../../navigation/routes';
 import { useSettings } from '../../settings/useSettings';
@@ -101,7 +101,7 @@ function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
 
   return (
     <Screen topInset={false} footer={footer}>
-      <PhotoFrame source={imageFor(service.photo)} alt={service.name} ratio={service.faq.length ? '16 / 9' : '16 / 10'} />
+      <PhotoFrame source={imageFor(service.photo)} alt={service.name} ratio={service.faq.length ? '16 / 5' : '16 / 10'} />
       <View style={styles.heading}>
         {category ? (
           <Text variant="overline" tone="inkMuted">
@@ -113,7 +113,7 @@ function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
         </Text>
         <View style={styles.meta}>
           {/* price=promo (NG-FE-9): server-computed from a live offer; "Offer ends 31 Oct" in clinic time. */}
-          <PriceTag {...service.price} endsAt={service.price.endsAt ? clinicDate(service.price.endsAt, zone) : undefined} size="lg" />
+          <PriceTag {...service.price} endsAt={service.price.endsAt ? clinicDate(service.price.endsAt, zone) : undefined} />
           {service.durationLabel ? (
             <View style={styles.inline}>
               <Icon name="clock" size={16} tone="inkMuted" />
@@ -134,7 +134,7 @@ function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
         {consult && settings ? (
           <View style={styles.inline}>
             {settings.sample ? <Badge tone="sample">{t('badge.sample')}</Badge> : null}
-            <Text variant="caption">
+            <Text variant="caption" tone="inkMuted">
               {settings.consultation.credited
                 ? t('trt.consultationCredited', { price: money(settings.consultation.priceCAD) })
                 : t('trt.consultation', { price: money(settings.consultation.priceCAD) })}
@@ -156,43 +156,37 @@ function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
 
       {service.description ? <Text variant="bodyLg">{service.description}</Text> : null}
 
-      <ListGroup>
-        {service.care.length ? (
-          <ListRow icon="calendar-check" title={t('trt.preparation')} subtitle={t('trt.preparationSub')} onPress={() => setCare(true)} />
-        ) : null}
-        {service.suitabilityArticle ? (
-          <ListRow
-            icon="first-aid-kit"
-            title={t('trt.suitability')}
-            subtitle={t('trt.suitabilitySub')}
-            onPress={() => router.push({ pathname: '/support/[article]', params: { article: service.suitabilityArticle! } })}
-          />
-        ) : null}
-        {/* Profiles only with consent on file (C5): one row per profile; otherwise names without a link. */}
-        {withProfile.length > 1
-          ? withProfile.map((p) => (
-              <ListRow
-                key={p.id}
-                icon="user-circle"
-                title={t('trt.performedBy')}
-                subtitle={p.name}
-                onPress={() => router.push({ pathname: '/professionals/[id]', params: { id: p.id, back: service.name } })}
-              />
-            ))
-          : performers.length ? (
-              <ListRow
-                icon="user-circle"
-                title={t('trt.performedBy')}
-                subtitle={performers.map((p) => p.name).join(', ')}
-                onPress={withProfile[0] ? () => router.push({ pathname: '/professionals/[id]', params: { id: withProfile[0]!.id, back: service.name } }) : undefined}
-              />
-            ) : null}
-      </ListGroup>
+      {/* NG-FE-8: the box only when it has a row. */}
+      {service.care.length || service.suitabilityArticle || performers.length ? (
+        <ListGroup>
+          {service.care.length ? (
+            <ListRow icon="calendar-check" title={t('trt.preparation')} subtitle={t('trt.preparationSub')} onPress={() => setCare(true)} />
+          ) : null}
+          {service.suitabilityArticle ? (
+            <ListRow
+              icon="first-aid-kit"
+              title={t('trt.suitability')}
+              subtitle={t('trt.suitabilitySub')}
+              onPress={() => router.push({ pathname: '/support/[article]', params: { article: service.suitabilityArticle! } })}
+            />
+          ) : null}
+          {/* One "Who performs it" row with the known names ("Naz, Maria"; N-TRT-3, NG-FE-other f). Profiles only with
+              consent on file (C5): the row opens the first profile, or is plain when none has one. */}
+          {performers.length ? (
+            <ListRow
+              icon="user-circle"
+              title={t('trt.performedBy')}
+              subtitle={performers.map((p) => knownName(p.name)).join(', ')}
+              onPress={withProfile[0] ? () => router.push({ pathname: '/professionals/[id]', params: { id: withProfile[0]!.id, back: service.name } }) : undefined}
+            />
+          ) : null}
+        </ListGroup>
+      ) : null}
 
       {service.faq.length ? (
         <View style={styles.faq}>
           {service.sample ? <Badge tone="sample">{t('trt.faqSample')}</Badge> : null}
-          <FAQBlock title={t('trt.faqTitle', { name: service.name })} items={service.faq} />
+          <FAQBlock title={t('trt.faqTitle', { name: service.name })} items={service.faq} defaultOpen={0} />
         </View>
       ) : null}
 
@@ -226,7 +220,7 @@ function NotBookable({ service, catalog }: { service: Service; catalog: Catalog 
     <Screen
       topInset={false}
       footer={
-        <Button size="lg" icon="chat-circle-text" fullWidth onPress={() => router.push('/support/contact')}>
+        <Button size="lg" icon="chat-circle-text" fullWidth onPress={() => router.push({ pathname: '/support/contact', params: { topic: service.name } })}>
           {t('trt.askClinic')}
         </Button>
       }
@@ -247,12 +241,18 @@ function NotBookable({ service, catalog }: { service: Service; catalog: Catalog 
           {t('trt.unavailable.body')}
         </Banner>
       ) : (
-        <Banner tone="info" title={t('trt.archived.title')}>
+        <Banner tone="neutral" title={t('trt.archived.title')}>
           {t('trt.archived.body')}
         </Banner>
       )}
+      {/* TRT-07: "Similar treatments" is a muted paragraph above a header-less group (NG-FE-other g). */}
       {similar.length ? (
-        <ListGroup header={t('trt.similar')}>
+        <Text variant="body" tone="inkMuted">
+          {t('trt.similar')}
+        </Text>
+      ) : null}
+      {similar.length ? (
+        <ListGroup>
           {similar.map((s) => (
             <ListRow
               key={s.id}

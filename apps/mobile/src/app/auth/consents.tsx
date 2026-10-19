@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../auth/AuthProvider';
-import { goToNext } from '../../auth/flow';
+import { continueSignUp } from '../../auth/flow';
 import { useLeaveSignUp } from '../../auth/OnboardingGate';
 import { Banner, Button, Dialog, ConsentRow, Text } from '../../components';
 import { t } from '../../i18n';
@@ -29,8 +29,7 @@ export default function ConsentsScreen() {
     setFailed(false);
     try {
       const res = await session.authed('/v1/me/consents', { method: 'POST', body: { terms, transactional: texts, marketing: offers } });
-      await refreshMe();
-      goToNext(meSchema.parse(res.body).next);
+      continueSignUp(meSchema.parse(res.body).next, await refreshMe());
     } catch {
       setFailed(true);
     } finally {

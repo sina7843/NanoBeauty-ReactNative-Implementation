@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Banner, Button, EmptyState, ListGroup, ListRow, Screen, SegmentedControl, Skeleton } from '../../components';
 import { t } from '../../i18n';
 import { clinicDateLong } from '../../i18n/format';
-import { centsExact, filterHistory, historyKind, useHistory, type HistoryFilter } from '../../payments/queries';
+import { centsExact, filterHistory, historyIcon, useHistory, type HistoryFilter } from '../../payments/queries';
 import { useSettings } from '../../settings/useSettings';
 
 /** `/wallet/history` — WAL-06 (WALT 08): purchases, refunds, redemptions and adjustments with references, by month. */
@@ -29,7 +29,7 @@ const value = (h: HistoryItem) =>
       ? `${h.sessions > 0 ? '+' : '−'}${Math.abs(h.sessions)}`
       : undefined;
 
-const ICON = { payment: 'receipt', refund: 'arrow-clockwise', move: 'wallet' } as const;
+
 
 function List() {
   const router = useRouter();
@@ -70,7 +70,7 @@ function List() {
           {items.map((h) => (
             <ListRow
               key={h.id}
-              icon={ICON[historyKind(h)]}
+              icon={historyIcon(h)}
               title={h.title}
               subtitle={[clinicDateLong(h.createdAt, zone), h.subtitle, h.reference].filter(Boolean).join(' · ')}
               value={value(h)}

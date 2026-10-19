@@ -17,10 +17,12 @@ export default function PhoneScreen() {
   const [phone, setPhone] = useState('');
   const [error, setError] = useState<string>();
   const [network, setNetwork] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function send() {
     setNetwork(false);
+    setFailed(false);
     if (!normalizePhone(phone)) {
       setError(t('aut.phone.invalid'));
       return;
@@ -34,6 +36,7 @@ export default function PhoneScreen() {
       router.push({ pathname: '/auth/code', params: { challengeId, sentTo, resendAt: resendAvailableAt, phone } });
     } else if (result.kind === 'invalid') setError(t('aut.phone.invalid'));
     else if (result.kind === 'network') setNetwork(true);
+    else if (result.kind === 'failed') setFailed(true);
     else if (result.kind === 'limited') router.push({ pathname: '/auth/code', params: { reason: 'limited' } });
     else setError(t('aut.retryIn', { seconds: result.seconds ?? 0 }));
   }
@@ -77,6 +80,12 @@ export default function PhoneScreen() {
           {network ? (
             <Banner tone="danger" title={t('aut.phone.networkTitle')}>
               {t('aut.phone.networkBody')}
+            </Banner>
+          ) : null}
+          {/* NG-FE-15: a server error isn't "No connection". */}
+          {failed ? (
+            <Banner tone="danger" title={t('error.title')}>
+              {t('error.body')}
             </Banner>
           ) : null}
           <Text variant="caption" tone="inkMuted">

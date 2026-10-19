@@ -19,14 +19,21 @@ export function moneyExact(amount: number): string {
   return CAD.format(amount).replace(/^CA\$/, '$');
 }
 
+/** A professional's known name: "Nazanin (Naz)" → "Naz", "Maria Lopez" → "Maria" (TRT-03 chips, TRT-05, TRT-06; N-TRT-3). */
+export const knownName = (name: string): string => /\(([^)]+)\)/.exec(name)?.[1]?.trim() || name.trim().split(/\s+/)[0] || name;
+
 const TZ_LABEL: Record<string, string> = { 'America/Vancouver': 'PT' };
 
-/** Clinic-local time in house style: "11 pm", "2:30 pm" (README content rules). */
+/** Clinic-local time in house style, minutes always shown: "11:00 am", "2:30 pm" (VIS-01, OFR-01, WAL-04; NG-WP-11). */
 export function clinicTime(iso: string, timeZone: string): string {
   const parts = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone }).formatToParts(new Date(iso));
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  const minute = get('minute');
-  return `${get('hour')}${minute === '00' ? '' : `:${minute}`} ${get('dayPeriod').toLowerCase()}`;
+  return `${get('hour')}:${get('minute')} ${get('dayPeriod').toLowerCase()}`;
+}
+
+/** "Wed 24 Dec, 9:00 am PT": gift send times (WAL-04 Sends, WAL-09 Send on, WAL-10, WAL-01; NG-WP-11). */
+export function clinicDayTime(iso: string, timeZone: string, now: number = Date.now()): string {
+  return `${clinicDay(iso, timeZone, now)}, ${clinicTime(iso, timeZone)} ${timeZoneLabel(timeZone)}`;
 }
 
 function dateParts(iso: string, timeZone: string, options: Intl.DateTimeFormatOptions) {
@@ -69,6 +76,11 @@ export function clinicDateTime(iso: string, timeZone: string, withYear = false):
   return `${withYear ? clinicDateLong(iso, timeZone) : clinicDate(iso, timeZone)}, ${clinicTime(iso, timeZone)} ${timeZoneLabel(timeZone)}`;
 }
 
+/** "1 Oct at 9:00 am PT": OFR-01 upcoming "buy from …" (NG-FE-other d). */
+export function clinicDateAtTime(iso: string, timeZone: string, now: number = Date.now()): string {
+  return `${clinicDate(iso, timeZone, now)} at ${clinicTime(iso, timeZone)} ${timeZoneLabel(timeZone)}`;
+}
+
 /** QueueItem "since": "12 min", "1 h", "3 d" (at least 1 min) between `iso` and `now`. */
 export function sinceLabel(iso: string, now: number = Date.now()): string {
   const min = Math.max(1, Math.floor((now - Date.parse(iso)) / 60_000));
@@ -83,6 +95,19 @@ export function savedWhen(iso: string, timeZone: string, now: number = Date.now(
   if (ms < 60_000) return t('time.justNow');
   if (ms < 24 * 3_600_000) return t('time.ago', { since: sinceLabel(iso, now) });
   return t('time.on', { date: clinicDate(iso, timeZone, now) });
+}
+
+/** ACC-04 message time: "12 min ago" / "2 h ago" the same clinic day, "yesterday", else "2 Oct" (NG-WP-other j). */
+export function messageWhen(iso: string, timeZone: string, now: number = Date.now()): string {
+  const day = (ms: number) => clinicDate(new Date(ms).toISOString(), timeZone, now);
+  if (day(Date.parse(iso)) === day(now)) return t('time.ago', { since: sinceLabel(iso, now) });
+  if (day(Date.parse(iso)) === day(now - 24 * 3_600_000)) return t('time.yesterday');
+  return clinicDate(iso, timeZone, now);
+}
+
+/** "Wed 15 Oct, 2:30 pm" (ACC-05 caption, no zone; NG-WP-other i). */
+export function clinicDayTimeShort(iso: string, timeZone: string, now: number = Date.now()): string {
+  return `${clinicDay(iso, timeZone, now)}, ${clinicTime(iso, timeZone)}`;
 }
 
 /** "25 Sep 2026" for a calendar date (YYYY-MM-DD) such as a policy update. */

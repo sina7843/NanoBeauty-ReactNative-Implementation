@@ -110,13 +110,8 @@ function Picker({ catalog, consultation, credited, query, browse }: { catalog: C
     (s) => s.status === 'live' && (!q || items.some((it) => it.serviceId === s.id) || [s.name, ...s.aliases].some((n) => n.toLowerCase().includes(q))),
   );
   return (
+    // BKG-01: "Treatments for this visit" is the group's screen-reader legend only (fieldset legend .nb-sr).
     <View style={styles.group} accessibilityLabel={t('bkg.legend')}>
-      <View style={styles.legend}>
-        <Text variant="label" style={styles.flex}>
-          {t('bkg.legend')}
-        </Text>
-        {live.some((s) => s.sample) ? <Badge tone="sample">{t('bkg.samplePrices')}</Badge> : null}
-      </View>
       {/* N-BKG-7: a search that matches nothing says so instead of leaving an empty box. */}
       {!live.length && q ? (
         <Text variant="caption" tone="inkMuted">
@@ -163,13 +158,16 @@ function Picker({ catalog, consultation, credited, query, browse }: { catalog: C
         })}
       </View>
       )}
-      {/* BKG-01 one: a plain primary label link (no caret). */}
+      {/* BKG-01 one: a plain primary label link (no caret), then the Sample prices badge, below the list. */}
       {browse ? (
-        <FocusPressable accessibilityRole="link" hitSlop={12} onPress={() => router.push('/treatments')} style={styles.browse}>
-          <Text variant="label" tone="primary">
-            {t('bkg.browseAll')}
-          </Text>
-        </FocusPressable>
+        <View style={styles.legend}>
+          <FocusPressable accessibilityRole="link" hitSlop={12} onPress={() => router.push('/treatments')} style={styles.browse}>
+            <Text variant="label" tone="primary">
+              {t('bkg.browseAll')}
+            </Text>
+          </FocusPressable>
+          {live.some((s) => s.sample) ? <Badge tone="sample">{t('bkg.samplePrices')}</Badge> : null}
+        </View>
       ) : null}
     </View>
   );

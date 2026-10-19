@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Screen, SupportContext } from '../../components';
+import { OpenNowBanner, Screen, SupportContext } from '../../components';
 import { hoursLabel, isOpenNow } from '../../content/clinic';
 import { t } from '../../i18n';
 import { backTitleParam } from '../../navigation/headerOptions';
@@ -31,10 +31,16 @@ export default function SupportContact() {
           hours={hoursLabel(hours) ?? t('sup.hoursPending')}
           response={reply ? t('sup.replies', { time: reply }) : undefined}
           phone={settings?.clinic.phone ?? null}
-          open={open}
-          onAsk={() => router.push('/support/ask')}
+          // NG-BV-12: the question keeps this screen's topic and reference; SUP-05 Done comes back here.
+          onAsk={() => {
+            const context = { ...(reference ? { reference } : {}), ...(topic ? { topic } : {}) };
+            const query = Object.entries(context).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+            router.push({ pathname: '/support/ask', params: { ...context, from: query ? `/support/contact?${query}` : '/support/contact' } });
+          }}
           sample={!!settings?.settings.sample}
         />
+        {/* SUP-03: the open/closed Banner sits below the card (NG-BV-11). */}
+        <OpenNowBanner open={open} />
       </Screen>
     </>
   );

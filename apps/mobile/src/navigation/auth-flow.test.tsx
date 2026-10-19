@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { router as expoRouter } from 'expo-router';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { join } from 'node:path';
 
 jest.mock('expo-application', () => ({ nativeApplicationVersion: '1.0.0', applicationId: 'com.nanobeauty.app.dev' }));
@@ -143,6 +144,54 @@ describe('sign-in flow on the real screens (AUT-01 → AUT-05)', () => {
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
   });
 
+  it('NG-FE-10: "Use a different number" goes back to the same phone screen, number kept; Close then leaves in one tap', async () => {
+    scriptApi({
+      'POST /v1/auth/otp/start': () => ({
+        status: 200,
+        body: { challengeId: '7b0a1f2e-3c4d-4e5f-8a9b-0c1d2e3f4a5b', sentTo: '(604) •••-••23', expiresAt: '2026-10-06T17:05:00.000Z', resendAvailableAt: '2026-10-06T17:00:30.000Z' },
+      }),
+    });
+    const router = renderRouter(APP_DIR, { initialUrl: '/home' });
+    await act(async () => expoRouter.push('/auth/phone'));
+    fireEvent.changeText(await screen.findByLabelText('Mobile number'), '(604) 555-0123');
+    fireEvent.press(screen.getByRole('button', { name: 'Send code' }));
+    expect(await screen.findByLabelText('Verification code')).toBeTruthy();
+    fireEvent.press(screen.getByText('Use a different number'));
+    await waitFor(() => expect(router.getPathname()).toBe('/auth/phone'));
+    expect(screen.getByDisplayValue('(604) 555-0123')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/home'));
+  });
+
+  it('NG-FE-14: the code screen without a challenge goes to the phone screen, not "Too many code attempts"', async () => {
+    const router = renderRouter(APP_DIR, { initialUrl: '/auth/code' });
+    await waitFor(() => expect(router.getPathname()).toBe('/auth/phone'));
+    expect(await screen.findByRole('button', { name: 'Send code' })).toBeTruthy();
+    expect(screen.queryByText('Too many code attempts')).toBeNull();
+  });
+
+  it('NG-FE-15: a server error is "Something went wrong", not "No connection" (AUT-01 and AUT-02)', async () => {
+    let verify = 0;
+    scriptApi({
+      'POST /v1/auth/otp/start': (body) =>
+        body.phone === '6045550199'
+          ? { status: 500, body: envelope('internal_error') }
+          : { status: 200, body: { challengeId: '7b0a1f2e-3c4d-4e5f-8a9b-0c1d2e3f4a5b', sentTo: '(604) •••-••23', expiresAt: '2026-10-06T17:05:00.000Z', resendAvailableAt: '2026-10-06T17:00:30.000Z' } },
+      'POST /v1/auth/otp/verify': () => (verify++, { status: 503, body: envelope('internal_error') }),
+    });
+    renderRouter(APP_DIR, { initialUrl: '/auth/phone' });
+    fireEvent.changeText(await screen.findByLabelText('Mobile number'), '6045550199');
+    fireEvent.press(screen.getByRole('button', { name: 'Send code' }));
+    expect(await screen.findByText('Something went wrong')).toBeTruthy();
+    expect(screen.queryByText('No connection')).toBeNull();
+    fireEvent.changeText(screen.getByLabelText('Mobile number'), '6045550123');
+    fireEvent.press(screen.getByRole('button', { name: 'Send code' }));
+    fireEvent.changeText(await screen.findByLabelText('Verification code'), '123456');
+    expect(await screen.findByText('Something went wrong')).toBeTruthy();
+    expect(screen.queryByText('No connection')).toBeNull();
+    expect(verify).toBe(1);
+  });
+
   it('429 without a wait shows the pause, never "try again in 0 seconds"', async () => {
     scriptApi({ 'POST /v1/auth/otp/start': () => ({ status: 429, body: envelope('rate_limited') }) });
     renderRouter(APP_DIR, { initialUrl: '/auth/phone' });
@@ -162,6 +211,50 @@ describe('unfinished sign-up is resumed (FE-1)', () => {
     const router = renderRouter(APP_DIR, { initialUrl: '/home' });
     expect(await screen.findByText('Welcome to Nano Beauty')).toBeTruthy();
     await waitFor(() => expect(router.getPathname()).toBe('/auth/consents'));
+  });
+
+  it('NG-FE-11: each sign-up step navigates exactly once', async () => {
+    await saveSession();
+    let step = 'consents';
+    scriptApi({
+      'GET /v1/me': () => ({ status: 200, body: me(step) }),
+      'POST /v1/me/consents': () => {
+        step = 'profile';
+        return { status: 200, body: me(step) };
+      },
+    });
+    const replace = jest.spyOn(expoRouter, 'replace');
+    try {
+      const router = renderRouter(APP_DIR, { initialUrl: '/auth/consents' });
+      expect(await screen.findByText('Welcome to Nano Beauty')).toBeTruthy();
+      fireEvent.press(screen.getByRole('checkbox', { name: 'I agree to the Terms of Service and Privacy Policy, Required' }));
+      fireEvent.press(screen.getByRole('checkbox', { name: 'Text me codes and appointment updates, Required' }));
+      replace.mockClear();
+      fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+      await waitFor(() => expect(router.getPathname()).toBe('/auth/profile'));
+      expect(replace.mock.calls.filter(([href]) => href === '/auth/profile')).toHaveLength(1);
+    } finally {
+      replace.mockRestore();
+    }
+  });
+
+  it('NG-FE-17: Try again after a failed decision re-sends the decision, it does not reload the match', async () => {
+    await saveSession();
+    let decisions = 0;
+    const calls = scriptApi({
+      'GET /v1/me': () => ({ status: 200, body: me('match') }),
+      'POST /v1/me/legacy-match': () => ({ status: 200, body: { state: 'matched', sample: true, items: [{ kind: 'credit', title: 'Clinic credit', value: '$40' }] } }),
+      'POST /v1/me/legacy-match/decision': (body) => {
+        expect(body).toEqual({ decision: 'looks_right' });
+        return ++decisions === 1 ? { status: 500, body: envelope('internal_error') } : { status: 200, body: { reference: 'NB-M1234ABCD', status: 'awaiting_clinic' } };
+      },
+    });
+    const router = renderRouter(APP_DIR, { initialUrl: '/auth/match' });
+    fireEvent.press(await screen.findByRole('button', { name: 'Looks right' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/home'));
+    expect(decisions).toBe(2);
+    expect(calls.filter((c) => c === 'POST /v1/me/legacy-match')).toHaveLength(1);
   });
 
   it('a deep link while the profile step is pending goes to the profile step', async () => {

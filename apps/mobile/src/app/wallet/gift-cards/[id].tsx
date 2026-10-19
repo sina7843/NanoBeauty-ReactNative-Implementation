@@ -7,7 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { Banner, Button, GiftCard as GiftFace, ListGroup, ListRow, Screen, Text, useToast } from '../../../components';
 import { t } from '../../../i18n';
-import { clinicDateTime } from '../../../i18n/format';
+import { clinicDayTime } from '../../../i18n/format';
 import { HelpLink, InstrumentGate, LedgerLines, sentGiftStatus } from '../../../payments/InstrumentView';
 import { centsExact, useReceipt } from '../../../payments/queries';
 import { SendTimePicker } from '../../../payments/SendTimePicker';
@@ -130,12 +130,12 @@ function Sent({ instrument: i, zone }: { instrument: Instrument; zone: string })
           <ListRow
             icon="clock"
             title={g.delivery === 'scheduled' ? t('gc.sends') : t('gc.sent')}
-            subtitle={g.delivery === 'scheduled' && g.sendAt ? clinicDateTime(g.sendAt, zone) : g.sentAt ? clinicDateTime(g.sentAt, zone) : undefined}
+            subtitle={g.delivery === 'scheduled' && g.sendAt ? clinicDayTime(g.sendAt, zone) : g.sentAt ? clinicDayTime(g.sentAt, zone) : undefined}
             chevron={false}
           />
         ) : null}
         <ListRow icon="chat-circle-text" title={t('gc.to')} subtitle={`${g.recipientName} · ${g.recipientPhoneMasked}`} chevron={false} />
-        {claimed ? <ListRow icon="check-circle" title={t('gc.claimed')} subtitle={clinicDateTime(g.claimedAt!, zone)} chevron={false} /> : null}
+        {claimed ? <ListRow icon="check-circle" title={t('gc.claimed')} subtitle={clinicDayTime(g.claimedAt!, zone)} chevron={false} /> : null}
         {g.orderId ? (
           <ListRow
             icon="receipt"

@@ -6,7 +6,7 @@ import { SignInGate } from '../auth/SignInGate';
 import { Pressable, StyleSheet } from 'react-native';
 import { Banner, Button, ListGroup, ListRow, Skeleton, Text, type GiftCardStatus, type IconName } from '../components';
 import { t } from '../i18n';
-import { clinicDate, clinicDateLong, clinicTime } from '../i18n/format';
+import { clinicDate, clinicDateLong, clinicDayTime } from '../i18n/format';
 import { OLD_LINK_HREF } from '../navigation/routes';
 import { cents, centsExact, useInstrument } from './queries';
 
@@ -76,7 +76,7 @@ export function sentGiftLine(i: Instrument, zone: string): string {
   if (status === 'refunded') return t('wal.giftRefunded', { name: g.recipientName });
   if (status === 'cancelled') return t('wal.giftCancelled', { name: g.recipientName });
   if (status === 'claimed') return t('wal.giftClaimed', { name: g.recipientName });
-  if (status === 'scheduled') return g.sendAt ? t('wal.giftScheduled', { date: `${clinicDateLong(g.sendAt, zone)}, ${clinicTime(g.sendAt, zone)}` }) : t('wal.giftFor', { name: g.recipientName });
+  if (status === 'scheduled') return g.sendAt ? t('wal.giftScheduled', { date: clinicDayTime(g.sendAt, zone) }) : t('wal.giftFor', { name: g.recipientName });
   if (g.delivery === 'failed') return t('wal.giftFailed', { name: g.recipientName });
   return t('wal.giftSent', { name: g.recipientName });
 }

@@ -1,17 +1,16 @@
 import { attemptSchema } from '@nano/contracts';
-import { radius, space } from '@nano/design-tokens';
+import { space } from '@nano/design-tokens';
 import { useQuery } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { SignInGate } from '../../auth/SignInGate';
-import { Badge, Banner, Button, Icon, Screen, Text, TextField } from '../../components';
+import { Badge, Banner, Button, Icon, OrderSummary, Screen, Text, TextField } from '../../components';
 import { t } from '../../i18n';
 import { savePendingPayment } from '../../payments/pendingPayment';
 import { cardErrors, tokenizeCard, type CardInput } from '../../payments/provider';
-import { centsExact, useOrder } from '../../payments/queries';
-import { useTheme } from '../../theme/ThemeProvider';
+import { centsExact, orderCaption, useOrder } from '../../payments/queries';
 
 /** While the bank's check is open the form polls the attempt; after this it hands over to PAY-08 "still checking". */
 const VERIFY_POLL_MS = 2000;
@@ -38,7 +37,6 @@ export default function PayCard() {
 function CardForm({ attemptId, orderId }: { attemptId: string; orderId: string }) {
   const router = useRouter();
   const { session } = useAuth();
-  const { colors } = useTheme();
   const order = useOrder(orderId).data;
   const [card, setCard] = useState<CardInput>({ number: '', expiry: '', cvc: '', postal: '' });
   const [errors, setErrors] = useState<ReturnType<typeof cardErrors>>({});
@@ -105,13 +103,7 @@ function CardForm({ attemptId, orderId }: { attemptId: string; orderId: string }
       }
     >
       {order ? (
-        <View style={[styles.summary, { backgroundColor: colors.surfaceTint }]} accessible>
-          <Text variant="overline" tone="onTint">
-            {order.kind === 'package' ? t('pkg.title') : t('gc.title')}
-          </Text>
-          <Text variant="amount">{centsExact(order.amountCents)}</Text>
-          <Text variant="body">{order.detail ? `${order.title} · ${order.detail}` : order.title}</Text>
-        </View>
+        <OrderSummary kind={order.kind === 'package' ? t('pkg.title') : t('gc.title')} amountCents={order.amountCents} caption={orderCaption(order)} />
       ) : null}
       <Badge tone="sample">{t('badge.sample')}</Badge>
       <Text variant="caption" tone="inkMuted">
@@ -162,6 +154,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   group: { gap: space['4'] },
   row: { flexDirection: 'row', gap: space['3'] },
-  summary: { gap: space['1'], padding: space['4'], borderRadius: radius.lg },
   secure: { flexDirection: 'row', gap: space['2'], alignItems: 'flex-start' },
 });

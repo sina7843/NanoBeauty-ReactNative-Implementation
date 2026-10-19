@@ -94,10 +94,12 @@ describe('orders and methods (PAY 05, PAY 12–14)', () => {
     const big = await t.order(token, PACKAGE);
     const m = methodsResponseSchema.parse((await t.req('GET', `/v1/orders/${big.id}/methods`, token)).json()).methods;
     expect(m.map((x) => x.method)).toEqual(['apple_pay', 'card', 'klarna', 'affirm']);
-    expect(m.find((x) => x.method === 'klarna')).toMatchObject({ available: true, note: 'Subject to approval by the provider' });
+    // NG-WP-other l: the PAY-01 board notes.
+    expect(m.find((x) => x.method === 'klarna')).toMatchObject({ available: true, note: '4 interest-free payments of $300' });
+    expect(m.find((x) => x.method === 'affirm')).toMatchObject({ available: true, note: 'Monthly payments, subject to approval' });
     const small = await t.order(token, gift({ amountCents: 3000 }), 'small-gift');
     const sm = methodsResponseSchema.parse((await t.req('GET', `/v1/orders/${small.id}/methods`, token)).json()).methods;
-    expect(sm.find((x) => x.method === 'affirm')).toMatchObject({ available: false, note: 'Not offered for this amount' });
+    expect(sm.find((x) => x.method === 'affirm')).toMatchObject({ available: false, note: 'Available for purchases over $50' });
     expect((await t.req('POST', `/v1/orders/${small.id}/attempts`, token, { method: 'klarna', idempotencyKey: 'klarna-small' })).statusCode).toBe(409);
     expect((await t.req('POST', `/v1/orders/${small.id}/attempts`, token, { method: 'google_pay', idempotencyKey: 'gpay-off' })).statusCode).toBe(409);
   });
@@ -352,6 +354,8 @@ describe('counter redemption and adjustments (WALT 07, 10, 15)', () => {
     expect((await t.req('GET', `/v1/staff/lookup?phone=${MARIA[0]}`, desk)).json().instruments[0].sessions.remaining).toBe(3);
     const history = historyResponseSchema.parse((await t.req('GET', '/v1/wallet/history', maria)).json());
     expect(history.map((h) => h.title)).toEqual(['Used at your visit', 'SQT Bio-Microneedling · 4 sessions']);
+    // NG-WP-10: each line says what it is about (WAL-06 icon).
+    expect(history.map((h) => h.itemKind)).toEqual(['package', 'package']);
     // Expired packages can't be used.
     t.clock.t += 400 * 24 * 3600_000;
     const desk2 = await t.signIn(...DESK);
@@ -502,6 +506,10 @@ describe('NANO-12 QA fixes', () => {
     const [scheduled] = await t.db.query<{ data: { when: string } }>(`SELECT data FROM notifications WHERE template = 'gift_scheduled'`);
     // WP-28 house style, clinic time; summer instant so the result does not depend on BC tz data (D-QA-13).
     expect(scheduled!.data.when).toBe('Thu 24 Jun, 9:00 am');
+    // NG-WP-10: a gift purchase is a gift-card line in WAL-06.
+    const giftLines = historyResponseSchema.parse((await t.req('GET', '/v1/wallet/history', maria)).json()).filter((h) => h.id.startsWith('order:'));
+    expect(giftLines.length).toBeGreaterThan(0);
+    expect(giftLines.every((h) => h.itemKind === 'gift_card')).toBe(true);
 
     const id = (await t.wallet(maria)).instruments.find((i) => i.gift?.delivery === 'sent')!.id;
     const owner = await t.signIn(...OWNER, 'Owner');

@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { loadPendingHandoff } from '../booking/pendingHandoff';
@@ -16,10 +17,16 @@ import { useTheme } from '../theme/ThemeProvider';
 /** `/` — ENT-01 splash and ENT-04 notification primer (ENT-02/03 are root-level gates). */
 export default function Entry() {
   const screen = useEntry();
+  const { scheme } = useTheme();
   // Update/maintenance are rendered by the root layout over everything; keep the splash underneath.
-  if (screen === null || screen === 'update' || screen === 'maintenance') return <Splash />;
-  if (screen === 'primer') return <NotificationPrimer />;
-  return <Resume />;
+  const primer = screen === 'primer';
+  return (
+    <>
+      {/* NG-FE-16: the plum splash (ENT-01) has light status-bar icons in both themes; ENT-04 follows the theme. */}
+      <StatusBar style={primer && scheme !== 'dark' ? 'dark' : 'light'} />
+      {primer ? <NotificationPrimer /> : screen === null || screen === 'update' || screen === 'maintenance' ? <Splash /> : <Resume />}
+    </>
+  );
 }
 
 /**

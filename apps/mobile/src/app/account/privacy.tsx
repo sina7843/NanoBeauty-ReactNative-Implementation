@@ -88,9 +88,12 @@ function Hub() {
           )}
         </View>
       ) : null}
+      {/* ACC-06 (NG-WP-other g): Request a copy, then Privacy policy; Delete my account in its own group. */}
       <ListGroup header={t('priv.data')}>
-        <ListRow icon="receipt" title={t('priv.policy')} onPress={() => router.push('/legal/privacy')} />
         <ListRow icon="receipt" title={t('priv.export')} onPress={() => router.push('/account/data-request')} />
+        <ListRow icon="receipt" title={t('priv.policy')} onPress={() => router.push('/legal/privacy')} />
+      </ListGroup>
+      <ListGroup>
         <ListRow icon="trash" title={t('priv.delete')} destructive onPress={() => router.push('/account/delete')} />
       </ListGroup>
     </>

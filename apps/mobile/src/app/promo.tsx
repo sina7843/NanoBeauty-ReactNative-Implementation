@@ -74,7 +74,7 @@ export default function PromoCode() {
   return (
     <>
       <Stack.Screen options={{ title: t('promo.title'), headerBackTitle: t('back.offer') }} />
-      <Screen topInset={false}>
+      <Screen topInset={false} gap={space['5']}>
         <Text variant="body" tone="inkMuted">
           {t('promo.intro')}
         </Text>
@@ -96,20 +96,18 @@ export default function PromoCode() {
           </Banner>
         ) : null}
         {result?.state === 'valid' ? (
-          <Banner
-            tone="success"
-            title={t('promo.applied', { code: result.code })}
-            action={
-              cta ? (
-                // FE-16: the same safe link handling as the offer page (unknown or mode-blocked links don't open blindly).
-                <Button fullWidth onPress={() => router.push(resolveLink(cta.href, settings?.settings.bookingMode) as Href)}>
-                  {cta.label}
-                </Button>
-              ) : undefined
-            }
-          >
-            {t('promo.appliedBody', { description: result.description ?? '' })}
-          </Banner>
+          <>
+            <Banner tone="success" title={t('promo.applied', { code: result.code })}>
+              {t('promo.appliedBody', { description: result.description ?? '' })}
+            </Banner>
+            {/* OFR-03 valid: the offer's CTA is its own full-width button below the banner (NG-FE-other c). */}
+            {cta ? (
+              // FE-16: the same safe link handling as the offer page (unknown or mode-blocked links don't open blindly).
+              <Button fullWidth onPress={() => router.push(resolveLink(cta.href, settings?.settings.bookingMode) as Href)}>
+                {cta.label}
+              </Button>
+            ) : null}
+          </>
         ) : (
           <View style={styles.actions}>
             <Button fullWidth loading={busy} disabled={!code.trim()} onPress={apply}>

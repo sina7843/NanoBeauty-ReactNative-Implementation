@@ -5,7 +5,7 @@ import { SignInGate } from '../../../auth/SignInGate';
 import { useInbox } from '../../../account/queries';
 import { Banner, Button, EmptyState, ListGroup, ListRow, Screen, Skeleton } from '../../../components';
 import { t } from '../../../i18n';
-import { clinicDate } from '../../../i18n/format';
+import { messageWhen } from '../../../i18n/format';
 import { inboxIcon, inboxSummary } from '../../../account/inbox';
 import { useSettings } from '../../../settings/useSettings';
 
@@ -51,7 +51,7 @@ function List() {
       key={m.id}
       icon={inboxIcon(m.href)}
       title={m.title}
-      subtitle={`${inboxSummary(m)} · ${clinicDate(m.createdAt, zone)}`}
+      subtitle={`${inboxSummary(m)} · ${messageWhen(m.createdAt, zone)}`}
       onPress={() => router.push(`/account/inbox/${m.id}` as Href)}
     />
   );

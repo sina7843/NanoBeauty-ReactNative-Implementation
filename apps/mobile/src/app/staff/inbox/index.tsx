@@ -46,7 +46,7 @@ export default function Inbox() {
                   key={m.id}
                   icon="chat-circle-text"
                   title={`${m.customer}: ${m.preview}`}
-                  subtitle={`${m.topic} · ${m.reference}`}
+                  subtitle={[m.topic, m.reference, m.about ? t('support.about', { reference: m.about }) : null].filter(Boolean).join(' · ')}
                   status={QUEUE[m.status]}
                   since={sinceLabel(m.createdAt)}
                   onPress={() => router.push(`/staff/inbox/${m.id}` as Href)}

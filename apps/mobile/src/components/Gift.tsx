@@ -1,4 +1,4 @@
-import { radius, space } from '@nano/design-tokens';
+import { giftFaceDefault, giftFaces, radius, space } from '@nano/design-tokens';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { Text } from '../theme/Text';
@@ -9,14 +9,14 @@ import { FocusPressable } from './press';
 
 /** bundle.js `GIFT_TONES`: colour + icon faces stay the v1 look until the clinic supplies artwork (D-QA-05). */
 export const GIFT_TONES: Record<string, readonly [string, IconName]> = {
-  birthday: ['#65568A', 'gift'],
-  thanks: ['#1F6A6E', 'sparkle'],
-  holiday: ['#A8322D', 'star'],
-  love: ['#8A5A12', 'sparkle'],
-  congrats: ['#463E55', 'star'],
-  selfcare: ['#3C5A8A', 'sparkle'],
+  birthday: [giftFaces.birthday, 'gift'],
+  thanks: [giftFaces.thanks, 'sparkle'],
+  holiday: [giftFaces.holiday, 'star'],
+  love: [giftFaces.love, 'sparkle'],
+  congrats: [giftFaces.congrats, 'star'],
+  selfcare: [giftFaces.selfcare, 'sparkle'],
 };
-const DEFAULT_TONE = ['#463E55', 'gift'] as const;
+const DEFAULT_TONE = [giftFaceDefault, 'gift'] as const;
 export const giftTone = (key: string): readonly [string, IconName] => GIFT_TONES[key] ?? DEFAULT_TONE;
 
 export interface GiftDesignOption {

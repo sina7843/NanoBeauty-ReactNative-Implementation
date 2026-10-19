@@ -54,6 +54,12 @@ export default function InboxThreadScreen() {
             </Text>
           </View>
           <Text variant="headline">{`${m.customer} · ${m.topic}`}</Text>
+          {/* NG-BV-12: the visit / booking the customer asked about. */}
+          {m.about ? (
+            <Text variant="body" tone="inkMuted">
+              {t('support.about', { reference: m.about })}
+            </Text>
+          ) : null}
           {me?.permissions.includes('customers.view') ? (
             <Button variant="tertiary" size="sm" onPress={() => router.push(`/staff/customers/${m.customerId}` as Href)}>
               {t('inbox.openProfile')}

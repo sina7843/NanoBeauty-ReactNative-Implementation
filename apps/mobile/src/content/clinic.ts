@@ -24,7 +24,8 @@ function clinicParts(now: number, timeZone: string) {
 
 /** SUP-03 open/closed — `null` when the clinic hasn't published hours (then no claim either way). */
 export function isOpenNow(hours: Hours | null, timeZone: string, now: number): boolean | null {
-  if (!hours) return null;
+  // NG-BV-11: no published weekly hours → no claim; closures alone don't prove the clinic is closed now.
+  if (!hours || hours.weekly.length === 0) return null;
   const { day, time, date } = clinicParts(now, timeZone);
   if (hours.closures.includes(date)) return false;
   return hours.weekly.some((h) => h.day === day && h.opens <= time && time < h.closes);

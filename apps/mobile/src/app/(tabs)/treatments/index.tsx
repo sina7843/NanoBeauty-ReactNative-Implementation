@@ -2,14 +2,14 @@ import type { Catalog } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
 import { useRouter, type Href } from 'expo-router';
 import { Image, Platform, StyleSheet, View } from 'react-native';
-import { Button, Chip, Icon, Screen, SearchField, Skeleton, Text } from '../../components';
-import { useColumns } from '../../components/grid';
-import { FocusPressable, OPACITY_PRESSED_OVERLAY } from '../../components/press';
-import { ContentGate } from '../../content/ContentGate';
-import { imageFor } from '../../content/images';
-import { useCatalog } from '../../content/queries';
-import { t } from '../../i18n';
-import { useTheme } from '../../theme/ThemeProvider';
+import { Button, Chip, Icon, Screen, SearchField, Skeleton, Text } from '../../../components';
+import { useColumns } from '../../../components/grid';
+import { FocusPressable, OPACITY_PRESSED_OVERLAY } from '../../../components/press';
+import { ContentGate } from '../../../content/ContentGate';
+import { imageFor } from '../../../content/images';
+import { useCatalog } from '../../../content/queries';
+import { t } from '../../../i18n';
+import { useTheme } from '../../../theme/ThemeProvider';
 
 const liveCategories = (data: Catalog) => data.categories.filter((c) => data.services.some((s) => s.categoryId === c.id && s.status === 'live'));
 

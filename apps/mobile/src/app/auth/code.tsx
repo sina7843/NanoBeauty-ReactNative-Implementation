@@ -1,12 +1,12 @@
 import { otpVerifyResponseSchema } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
-import { goToNext, startCode } from '../../auth/flow';
+import { continueSignUp, startCode } from '../../auth/flow';
 import { Banner, Button, EmptyState, OTPInput, Text, TextLink } from '../../components';
 import { useClinicCall } from '../../entry/GateScreens';
 import { t } from '../../i18n';
@@ -19,7 +19,9 @@ export default function CodeScreen() {
   const params = useLocalSearchParams<Params>();
   const [limited, setLimited] = useState(params.reason === 'limited');
   if (params.reason === 'expired') return <SessionExpired />;
-  if (limited || !params.challengeId) return <Limited />;
+  if (limited) return <Limited />;
+  // NG-FE-14: no challenge (bad deep link, lost params) isn't the "too many attempts" pause: ask for a code again.
+  if (!params.challengeId) return <Redirect href="/auth/phone" />;
   return <EnterCode params={params as Required<Params>} onLimited={() => setLimited(true)} />;
 }
 
@@ -30,6 +32,7 @@ function EnterCode({ params, onLimited }: { params: Required<Params>; onLimited:
   const [code, setCode] = useState('');
   const [error, setError] = useState<string>();
   const [network, setNetwork] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
@@ -47,6 +50,7 @@ function EnterCode({ params, onLimited }: { params: Required<Params>; onLimited:
       setError(message);
     } else if (result.kind === 'limited') onLimited();
     else if (result.kind === 'network') setNetwork(true);
+    else if (result.kind === 'failed') setFailed(true);
     else if (result.kind === 'wait') setError(t('aut.retryIn', { seconds: result.seconds ?? 0 }));
   }
 
@@ -54,11 +58,11 @@ function EnterCode({ params, onLimited }: { params: Required<Params>; onLimited:
     if (busy) return;
     setBusy(true);
     setNetwork(false);
+    setFailed(false);
     try {
       const res = await apiRequest('/v1/auth/otp/verify', { method: 'POST', body: { challengeId: challenge.id, code: value } });
       const session = otpVerifyResponseSchema.parse(res.body);
-      await completeSignIn(session);
-      goToNext(session.next);
+      continueSignUp(session.next, await completeSignIn(session));
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
       if (e.code === 'code_wrong') {
@@ -66,7 +70,8 @@ function EnterCode({ params, onLimited }: { params: Required<Params>; onLimited:
         setError(left === 1 ? t('aut.code.wrongOne') : t('aut.code.wrongMany', { count: left })); // digits kept
       } else if (e.code === 'code_expired') await resend(t('aut.code.expired'));
       else if (e.code === 'rate_limited') onLimited();
-      else setNetwork(true);
+      else if (e.code === 'network') setNetwork(true);
+      else setFailed(true); // NG-FE-15: a server error, not a lost connection
     } finally {
       setBusy(false);
     }
@@ -100,7 +105,13 @@ function EnterCode({ params, onLimited }: { params: Required<Params>; onLimited:
           {t('error.body')}
         </Banner>
       ) : null}
-      <TextLink onPress={() => router.replace('/auth/phone')}>{t('aut.code.otherNumber')}</TextLink>
+      {failed ? (
+        <Banner tone="danger" title={t('error.title')}>
+          {t('error.body')}
+        </Banner>
+      ) : null}
+      {/* NG-FE-10: back to the one AUT-01 (number still typed), never a second phone screen. */}
+      <TextLink onPress={() => (router.canGoBack() ? router.back() : router.replace('/auth/phone'))}>{t('aut.code.otherNumber')}</TextLink>
     </ScrollView>
   );
 }
@@ -140,8 +151,9 @@ function Limited() {
 function CenteredState({ children }: { children: React.ReactNode }) {
   const { colors } = useTheme();
   return (
-    <SafeAreaView edges={['bottom', 'left', 'right']} style={[styles.flex, { backgroundColor: colors.bg }]}>
-      <Stack.Screen options={{ title: '' }} />
+    <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={[styles.flex, { backgroundColor: colors.bg }]}>
+      {/* AUT-08 has no top bar: a full-screen centred state (NG-FE-other a). */}
+      <Stack.Screen options={{ headerShown: false }} />
       <View style={styles.centered}>{children}</View>
     </SafeAreaView>
   );

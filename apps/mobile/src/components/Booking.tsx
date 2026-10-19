@@ -219,7 +219,8 @@ export function AreaPicker({
 }) {
   const { colors } = useTheme();
   const total = areas.filter((a) => selected.includes(a.name)).reduce((sum, a) => sum + a.price, 0);
-  const atMax = selected.length >= Math.min(max, areas.length);
+  // DS bundle `t>=n`: "(maximum)" only once the visit's maximum is reached, so 3 of 4 is not "maximum" (NG-BV-other b).
+  const atMax = selected.length >= max;
   // `.nb-areas__grid`: repeat(2, minmax(0, 1fr)); an odd last tile stays half width.
   const { onLayout, cell } = useColumns(2, space['2'], '47%');
   const note =

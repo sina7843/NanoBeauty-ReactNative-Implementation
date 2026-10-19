@@ -1,12 +1,12 @@
 import { attemptSchema, type Attempt, type MethodOption } from '@nano/contracts';
-import { radius, space } from '@nano/design-tokens';
+import { space } from '@nano/design-tokens';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { SignInGate } from '../../auth/SignInGate';
-import { Banner, Button, Icon, PaymentMethodRow, Screen, Skeleton, Text, WalletPayButton } from '../../components';
+import { Banner, Button, Icon, OrderSummary, PaymentMethodRow, Screen, Skeleton, Text, WalletPayButton } from '../../components';
 import { newIdempotencyKey } from '../../booking/visits';
 import { t } from '../../i18n';
 import { analytics } from '../../lib/analytics';
@@ -14,9 +14,8 @@ import { useIsStackRoot } from '../../navigation/headerOptions';
 import { useIsOnline } from '../../lib/network';
 import { savePendingPayment } from '../../payments/pendingPayment';
 import { presentWalletPay } from '../../payments/provider';
-import { centsExact, useMethods } from '../../payments/queries';
+import { orderCaption, useMethods } from '../../payments/queries';
 import { useSettings } from '../../settings/useSettings';
-import { useTheme } from '../../theme/ThemeProvider';
 
 /** `/pay/method?order=` — PAY-01 (package, gift; none). Methods come from settings AND the provider (PAY 12–14). */
 export default function PayMethod() {
@@ -49,7 +48,6 @@ function Choose({ orderId }: { orderId: string | undefined }) {
   const router = useRouter();
   const online = useIsOnline();
   const { session } = useAuth();
-  const { colors } = useTheme();
   const phone = useSettings().data?.data.clinic.phone ?? null;
   const methods = useMethods(orderId);
   const [chosen, setChosen] = useState<MethodOption['method'] | null>(null);
@@ -129,33 +127,35 @@ function Choose({ orderId }: { orderId: string | undefined }) {
     <Screen
       topInset={false}
       footer={
-        rows.some((m) => m.available) ? (
+        available.length === 0 ? (
+          // PAY-01 none (NG-WP-other d): primary Call the clinic (or Ask the clinic without a phone), tertiary Try again.
+          <>
+            {digits ? (
+              <Button size="lg" icon="phone" fullWidth onPress={() => Linking.openURL(`tel:${digits}`).catch(() => undefined)}>
+                {t('pay.callClinic')}
+              </Button>
+            ) : (
+              <Button size="lg" icon="chat-circle-text" fullWidth onPress={() => router.push('/support/ask')}>
+                {t('sup.askClinic')}
+              </Button>
+            )}
+            <Button variant="tertiary" icon="arrow-clockwise" fullWidth onPress={() => methods.refetch()}>
+              {t('pay.tryAgain')}
+            </Button>
+          </>
+        ) : rows.some((m) => m.available) ? (
           <Button size="lg" fullWidth loading={busy !== null && busy === selected} disabled={!selected || offline || busy !== null} onPress={() => go(selected)}>
             {t('pay.continue')}
           </Button>
         ) : undefined
       }
     >
-      <View style={[styles.summary, { backgroundColor: colors.surfaceTint }]} accessible>
-        <Text variant="overline" tone="onTint">
-          {order.kind === 'package' ? t('pkg.title') : t('gc.title')}
-        </Text>
-        <Text variant="amount">{centsExact(order.amountCents)}</Text>
-        <Text variant="body">{order.detail ? `${order.title} · ${order.detail}` : order.title}</Text>
-      </View>
+      <OrderSummary kind={order.kind === 'package' ? t('pkg.title') : t('gc.title')} amountCents={order.amountCents} caption={orderCaption(order)} />
       {available.length === 0 ? (
         <>
           <Banner tone="warning" title={t('pay.noneTitle')}>
             {t('pay.noneBody')}
           </Banner>
-          {digits ? (
-            <Button variant="secondary" icon="phone" onPress={() => Linking.openURL(`tel:${digits}`).catch(() => undefined)}>
-              {t('pay.callClinic')}
-            </Button>
-          ) : null}
-          <Button variant="tertiary" icon="arrow-clockwise" onPress={() => methods.refetch()}>
-            {t('pay.tryAgain')}
-          </Button>
         </>
       ) : (
         <>
@@ -169,7 +169,9 @@ function Choose({ orderId }: { orderId: string | undefined }) {
           ) : null}
           {rows.length ? (
             <View style={styles.list} accessibilityRole="radiogroup" accessibilityLabel={wallet ? t('pay.orPayWith') : t('pay.payWith')}>
-              <Text variant="label">{wallet ? t('pay.orPayWith') : t('pay.payWith')}</Text>
+              <Text variant="overline" tone="inkMuted">
+                {wallet ? t('pay.orPayWith') : t('pay.payWith')}
+              </Text>
               {rows.map((m) => (
                 <PaymentMethodRow
                   key={m.method}
@@ -207,7 +209,6 @@ function Choose({ orderId }: { orderId: string | undefined }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  summary: { gap: space['1'], padding: space['4'], borderRadius: radius.lg },
   list: { gap: space['2'] },
   secure: { flexDirection: 'row', gap: space['2'], alignItems: 'flex-start' },
 });

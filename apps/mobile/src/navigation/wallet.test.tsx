@@ -1,7 +1,7 @@
 import type { Attempt, Instrument, MethodOption, Order } from '@nano/contracts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { join } from 'node:path';
 import { giftDraft } from '../payments/giftDraft';
 import { haptics } from '../platform/haptics';
@@ -193,7 +193,7 @@ describe('payment (PAY-01…09)', () => {
     expect(await screen.findByText('Saves $200 · use within 12 months')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Continue to payment' }));
     await waitFor(() => expect(router.getPathname()).toBe('/pay/method'));
-    expect(await screen.findByText('$1,200.00')).toBeTruthy();
+    expect(await screen.findByText('$1,200')).toBeTruthy(); // PAY-01 summary in display-md, whole dollars (NG-WP-other c)
     fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(router.getPathname()).toBe('/pay/card'));
     fireEvent.changeText(await screen.findByLabelText('Card number'), '4242 4242 4242 4242');
@@ -517,5 +517,104 @@ describe('NANO-13 payment layout (N-PAY-3, N-PAY-4)', () => {
     expect(await screen.findByText('Payment received')).toBeTruthy();
     // N-PAY-3: the result's actions are in the pinned footer, not inside the status block.
     expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
+  });
+});
+
+describe('NANO-13 phase 3b: wallet and payment', () => {
+  const history = (id: string, itemKind: string | null) => ({ id, title: id, subtitle: 'Card', amountCents: -1000, sessions: null, reference: null, orderId: null, itemKind: itemKind as never, createdAt: '2026-07-14T17:00:00.000Z' });
+
+  it('NG-WP-10: WAL-06 icons follow the item (gift, package, refund, other)', async () => {
+    const { historyIcon } = jest.requireActual('../payments/queries') as typeof import('../payments/queries');
+    expect(historyIcon(history('order:1', 'gift_card'))).toBe('gift');
+    expect(historyIcon(history('order:2', 'package'))).toBe('package');
+    expect(historyIcon(history('refund:3', null))).toBe('arrow-clockwise');
+    expect(historyIcon(history('ledger:4', 'credit'))).toBe('receipt');
+  });
+
+  it('NG-WP-14: WAL-12 shows the error with Try again when the Wallet can’t load; a gift card help names it', async () => {
+    await signIn();
+    let fail = true;
+    const gift = { ...pkg, id: '7b5c3e1a-4d2f-4a6b-9c8d-7e6f5a4b3c2d', kind: 'gift_card' as const, label: 'Gift card', sessions: null, balanceCents: 9500, last4: '4821' };
+    scriptApi({
+      'GET /v1/wallet': () => (fail ? { status: 500, body: envelope('internal_error') } : { status: 200, body: { instruments: [gift], asOf: '2026-10-06T17:00:00.000Z' } }),
+      'POST /v1/wallet/help': () => ({ status: 200, body: { reference: 'BH-1A2B3C' } }),
+    });
+    renderRouter(APP_DIR, { initialUrl: '/wallet/help' });
+    expect(await screen.findByText('Something went wrong', {}, { timeout: 8000 })).toBeTruthy();
+    fail = false;
+    fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Which balance looks wrong?')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /^Gift card •••• 4821/ })).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText('What did you expect?'), 'I thought it had $115 left');
+    fireEvent.press(screen.getByRole('button', { name: 'Send to the clinic' }));
+    expect(await screen.findByText('We’re checking your gift card against our records and will text you within 1 business day.')).toBeTruthy();
+  });
+
+  it('NG-WP-8: WAL-10 shows the recipient once as "Sara · (604) 555-0157"', async () => {
+    await signIn();
+    scriptApi();
+    giftDraft.set({ design: 'birthday', amountCents: 10000, recipientName: 'Sara', recipientPhone: '(604) 555-0157', message: '', sendAt: null });
+    renderRouter(APP_DIR, { initialUrl: '/wallet/gift/review' });
+    expect(await screen.findByText('Sara · (604) 555-0157')).toBeTruthy();
+    expect(screen.queryByText(/^To Sara/)).toBeNull();
+    expect(screen.getByLabelText('Total, $100.00')).toBeTruthy();
+  });
+
+  it('NG-WP-other b: WAL-07 "Back soon" keeps its price and can’t be chosen', async () => {
+    await signIn();
+    scriptApi({
+      'GET /v1/packages': () => ({
+        status: 200,
+        body: [
+          { id: 'pkg_sqt_4', name: 'SQT Bio-Microneedling · 4 sessions', serviceId: 'svc_sqt', sessions: 4, priceCents: 120000, regularCents: null, validityMonths: null, status: 'live', terms: [], sample: true },
+          { id: 'pkg_leg', name: 'Full leg and feet · 6 sessions', serviceId: 'svc_laser', sessions: 6, priceCents: 135000, regularCents: null, validityMonths: null, status: 'unavailable', terms: [], sample: true },
+        ],
+      }),
+    });
+    renderRouter(APP_DIR, { initialUrl: '/wallet/buy-package' });
+    const row = await screen.findByRole('radio', { name: 'Full leg and feet · 6 sessions, Back soon, $1,350' });
+    expect(row.props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  it('NG-WP-other c / d: PAY-01 summary and the none-state footer', async () => {
+    await signIn();
+    scriptApi({ [METHODS]: () => methods([]) });
+    renderRouter(APP_DIR, { initialUrl: `/pay/method?order=${ORDER_ID}` });
+    expect(await screen.findByLabelText('Package, $1,200, SQT Bio-Microneedling · 4 sessions')).toBeTruthy();
+    const footer = screen.getByTestId('screen-footer');
+    expect(within(footer).getByRole('button', { name: 'Call the clinic' })).toBeTruthy();
+    expect(within(footer).getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  it('NG-WP-other e: PAY-09 offers "Share or save PDF" in the footer', async () => {
+    await signIn();
+    scriptApi({
+      [`GET /v1/receipts/${ORDER_ID}`]: () => ({
+        status: 200,
+        body: { orderId: ORDER_ID, reference: 'PAY-88213', orderReference: 'NB-O-1A2B3C', status: 'paid', lines: [{ label: 'Package', amountCents: 120000 }], taxIncludedCents: 5714, totalCents: 120000, methodLabel: 'Visa •••• 4242', paidAt: '2026-10-06T17:00:00.000Z', refunds: [], sample: true },
+      }),
+    });
+    renderRouter(APP_DIR, { initialUrl: `/pay/receipt/${ORDER_ID}` });
+    expect(await screen.findByText('PAY-88213')).toBeTruthy();
+    expect(within(screen.getByTestId('screen-footer')).getByRole('button', { name: 'Share or save PDF' })).toBeTruthy();
+  });
+
+  it('NG-WP-other k: WAL-11 claimed has no footer button, only the clinic help', async () => {
+    await signIn();
+    scriptApi({ 'POST /v1/gifts/lookup': () => ({ status: 200, body: { state: 'claimed', amountCents: null, recipientName: null, fromName: null, message: null, design: null, reference: 'GC-5520' } }) });
+    renderRouter(APP_DIR, { initialUrl: '/wallet/claim' });
+    fireEvent.changeText(await screen.findByLabelText('Gift code'), 'ABCDEFGH5520');
+    fireEvent.press(screen.getByRole('button', { name: 'Check code' }));
+    expect(await screen.findByText('Already claimed')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.queryByTestId('screen-footer')).toBeNull();
+  });
+
+  it('NG-WP-11: WAL-04 Sends reads with the weekday, minutes and zone', async () => {
+    await signIn();
+    const summer = { ...sentGift, gift: { ...sentGift.gift!, sendAt: '2027-07-23T16:00:00.000Z' } };
+    scriptApi({ [`GET /v1/wallet/instruments/${summer.id}`]: () => ({ status: 200, body: { instrument: summer, lines: [], terms: [] } }) });
+    renderRouter(APP_DIR, { initialUrl: `/wallet/gift-cards/${summer.id}` });
+    expect(await screen.findByText(/^Fri 23 Jul( 2027)?, 9:00 am PT$/)).toBeTruthy();
   });
 });

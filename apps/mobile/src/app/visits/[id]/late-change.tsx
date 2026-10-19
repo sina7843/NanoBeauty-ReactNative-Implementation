@@ -46,7 +46,8 @@ function Late({ visit, data, offline }: { visit: Visit; data: VisitsResponse; of
       <Text variant="titleLg" accessibilityRole="header">
         {late ? t('late.heading', { hours }) : t('late.early.heading')}
       </Text>
-      <Text variant="body" tone="inkMuted">
+      {/* VIS-06: the late body is default ink (NG-BV-other d). */}
+      <Text variant="body" tone={late ? undefined : 'inkMuted'}>
         {late ? t('late.body') : t('late.early.body', { hours })}
       </Text>
       {!late && upcoming ? (
@@ -63,7 +64,7 @@ function Late({ visit, data, offline }: { visit: Visit; data: VisitsResponse; of
       {late && settings ? (
         <ListGroup>
           <ListRow icon="calendar-x" title={t('late.ifCancel')} subtitle={outcomeText(settings.lateCancelOutcome, visit.depositCAD)} chevron={false} />
-          <ListRow icon="warning-circle" title={t('late.ifMiss')} subtitle={outcomeText(settings.noShowOutcome, visit.depositCAD)} chevron={false} />
+          <ListRow icon="prohibit" title={t('late.ifMiss')} subtitle={outcomeText(settings.noShowOutcome, visit.depositCAD)} chevron={false} />
         </ListGroup>
       ) : null}
       <SupportContext
@@ -72,7 +73,8 @@ function Late({ visit, data, offline }: { visit: Visit; data: VisitsResponse; of
         hours={hoursLabel(settings?.clinicHours ?? null) ?? t('sup.hoursPending')}
         response={bootstrap?.clinic.supportReplyTime ? t('sup.replies', { time: bootstrap.clinic.supportReplyTime }) : undefined}
         phone={bootstrap?.clinic.phone ?? null}
-        onAsk={() => router.push('/support/ask')}
+        // NG-BV-12: the question carries the visit reference; SUP-05 Done comes back here.
+        onAsk={() => router.push({ pathname: '/support/ask', params: { reference: visit.ref, topic: t('visit.topic'), from: `/visits/${visit.id}/late-change` } })}
         sample={!!settings?.sample}
       />
       {sent ? (

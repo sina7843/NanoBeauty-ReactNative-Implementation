@@ -11,6 +11,26 @@ export function setReturnTo(href: Href | null) {
   returnTo = href;
 }
 
+/**
+ * BV-4: a guest's unsent form (the Ask us question) carried across the sign-in detour, in memory only. Taken back once
+ * by the screen it belongs to; dropped with `returnTo` when sign-in is cancelled (N-TRT-7).
+ */
+let carried: { href: string; value: unknown } | null = null;
+export function carryDraft(href: string, value: unknown) {
+  carried = { href, value };
+}
+export function takeDraft<T>(href: string): T | null {
+  const value = carried?.href === href ? (carried.value as T) : null;
+  carried = null;
+  return value;
+}
+
+/** N-TRT-7: the sign-in modal closed without signing in — forget where to resume and any carried draft. */
+export function cancelResume() {
+  returnTo = null;
+  carried = null;
+}
+
 export const STEP_HREF: Record<Exclude<NextStep, 'done'>, '/auth/consents' | '/auth/profile' | '/auth/match'> = {
   consents: '/auth/consents',
   profile: '/auth/profile',
@@ -28,6 +48,16 @@ export function onboardingRedirect(next: NextStep | undefined, pathname: string)
   return step;
 }
 
+/**
+ * NG-FE-11: after a step the caller re-reads /v1/me; OnboardingGate replaces the screen when the refreshed `me.next`
+ * names a pending step, so the caller navigates only when sign-up is done or /v1/me couldn't be read (the gate then
+ * can't see the step). Each step transition happens once.
+ */
+export function continueSignUp(next: NextStep, refreshed: { next: NextStep } | null) {
+  if (refreshed && refreshed.next !== 'done') return;
+  goToNext(refreshed?.next ?? next);
+}
+
 /** AUT-03 → AUT-04 → AUT-05…07 → back to where the person was (Home by default). */
 export function goToNext(next: NextStep) {
   if (next === 'done') {
@@ -37,7 +67,7 @@ export function goToNext(next: NextStep) {
   } else router.replace(STEP_HREF[next]);
 }
 
-export type StartResult = { ok: true; challenge: OtpStartResponse } | { ok: false; kind: 'invalid' | 'network' | 'limited' | 'wait'; seconds?: number };
+export type StartResult = { ok: true; challenge: OtpStartResponse } | { ok: false; kind: 'invalid' | 'network' | 'failed' | 'limited' | 'wait'; seconds?: number };
 
 /** POST /v1/auth/otp/start with errors mapped to AUT-01/AUT-08 states. */
 export async function startCode(phone: string): Promise<StartResult> {
@@ -53,6 +83,7 @@ export async function startCode(phone: string): Promise<StartResult> {
       const seconds = error.info.retryAfterSeconds;
       return seconds && seconds <= RESEND_SECONDS ? { ok: false, kind: 'wait', seconds } : { ok: false, kind: 'limited', seconds };
     }
-    return { ok: false, kind: 'network' };
+    // NG-FE-15: only a real connection failure is "No connection"; a server error is the generic error.
+    return { ok: false, kind: error.code === 'network' ? 'network' : 'failed' };
   }
 }

@@ -287,3 +287,31 @@ describe('account deletion (ACC-08…10)', () => {
     expect(router.getPathname()).toBe('/account/delete');
   });
 });
+
+describe('NANO-13 phase 3b: account (NG-WP-other f, i)', () => {
+  it('ACC-02 fields are First name, Last name, Mobile number, Email; the note is an info banner', async () => {
+    scriptApi();
+    renderRouter(APP_DIR, { initialUrl: '/account/profile' });
+    await screen.findByLabelText('First name');
+    const tree = JSON.stringify(screen.toJSON());
+    const at = ['"First name"', '"Last name"', '"Mobile number"', '"Email'].map((l) => tree.indexOf(l));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(screen.getByText('We only ask for what we need to book you. No medical details are stored in the app.')).toBeTruthy();
+  });
+
+  it('ACC-05 for a visit message shows the visit pass, See preparation steps and Need to change it?', async () => {
+    const id = 'a1111111-1111-4111-8111-111111111111';
+    const msg = { id: '11', title: 'Your visit is tomorrow', body: 'Please arrive 10 minutes early.', href: `/visits/${id}`, hrefLabel: 'See your visit', createdAt: '2026-10-06T17:00:00.000Z', read: true };
+    const v = { id, ref: 'NB-20418', source: 'fresha_sync', serviceId: 'svc_hifu', serviceName: '12D HIFU', detail: null, professional: 'Naz', startsAt: new Date(Date.now() + 86_400_000).toISOString(), durationMin: 60, status: 'confirmed', depositCAD: null, openRequest: null };
+    scriptApi({
+      'GET /v1/me/inbox/11': () => ({ status: 200, body: msg }),
+      'GET /v1/visits': () => ({ status: 200, body: { sync: 'synced', syncedAt: new Date().toISOString(), upcoming: [v], past: [], freshaUrl: null, serverTime: new Date().toISOString() } }),
+    });
+    const router = renderRouter(APP_DIR, { initialUrl: '/account/inbox/11' });
+    expect(await screen.findByRole('button', { name: 'See preparation steps' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'See your visit' })).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Need to change it?' }));
+    await waitFor(() => expect(router.getPathname()).toBe(`/visits/${id}`));
+  });
+});

@@ -2,6 +2,7 @@ import { space } from '@nano/design-tokens';
 import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Share, StyleSheet, View } from 'react-native';
 import { ApiError } from '../../../api/client';
+import { useAuth } from '../../../auth/AuthProvider';
 import { SignInGate } from '../../../auth/SignInGate';
 import { Badge, Banner, Button, Card, ListGroup, ListRow, Logo, Screen, Skeleton, Text } from '../../../components';
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -18,6 +19,7 @@ export default function ReceiptScreen() {
   const router = useRouter();
   // N-PAY-1: opened from the Wallet, PAY-09 is the payment modal's first screen (no iOS back); its back is "Wallet".
   const root = useIsStackRoot();
+  const { status } = useAuth();
   return (
     <>
       <Stack.Screen
@@ -32,11 +34,13 @@ export default function ReceiptScreen() {
             : undefined,
         }}
       />
-      <Screen topInset={false}>
-        <SignInGate>
-          <Receipt orderId={id} />
-        </SignInGate>
-      </Screen>
+      {status === 'signedIn' ? (
+        <Receipt orderId={id} />
+      ) : (
+        <Screen topInset={false}>
+          <SignInGate>{null}</SignInGate>
+        </Screen>
+      )}
     </>
   );
 }
@@ -48,12 +52,16 @@ function Receipt({ orderId }: { orderId: string | undefined }) {
   const zone = clinic?.timezone ?? 'America/Vancouver';
   if (receipt.error instanceof ApiError && receipt.error.code === 'not_found') return <Redirect href={OLD_LINK_HREF} />;
   if (!receipt.data) {
-    return receipt.isError ? (
-      <Banner tone="danger" title={t('error.title')} action={<Button variant="secondary" size="sm" onPress={() => receipt.refetch()}>{t('error.retry')}</Button>}>
-        {t('error.body')}
-      </Banner>
-    ) : (
-      <Skeleton lines={5} media={false} />
+    return (
+      <Screen topInset={false}>
+        {receipt.isError ? (
+          <Banner tone="danger" title={t('error.title')} action={<Button variant="secondary" size="sm" onPress={() => receipt.refetch()}>{t('error.retry')}</Button>}>
+            {t('error.body')}
+          </Banner>
+        ) : (
+          <Skeleton lines={5} media={false} />
+        )}
+      </Screen>
     );
   }
   const r = receipt.data;
@@ -76,7 +84,20 @@ function Receipt({ orderId }: { orderId: string | undefined }) {
     </View>
   );
   return (
-    <>
+    <Screen
+      topInset={false}
+      // PAY-09: "Share or save PDF" and "Something's wrong? Get help" sit in the fixed footer (NG-WP-other e).
+      footer={
+        <>
+          <Button variant="secondary" icon="arrow-square-out" fullWidth onPress={() => Share.share({ message: text }).catch(() => undefined)}>
+            {t('rcpt.share')}
+          </Button>
+          <Button variant="tertiary" fullWidth onPress={() => router.push({ pathname: '/support/contact', params: { reference: r.reference, topic: t('pay.topic') } })}>
+            {t('rcpt.wrong')}
+          </Button>
+        </>
+      }
+    >
       <Card>
         <View style={styles.head}>
           <Logo height={26} />
@@ -116,13 +137,7 @@ function Receipt({ orderId }: { orderId: string | undefined }) {
           </Text>
         </View>
       ) : null}
-      <Button variant="secondary" icon="arrow-square-out" fullWidth onPress={() => Share.share({ message: text }).catch(() => undefined)}>
-        {t('rcpt.share')}
-      </Button>
-      <Button variant="tertiary" fullWidth onPress={() => router.push({ pathname: '/support/contact', params: { reference: r.reference, topic: t('pay.topic') } })}>
-        {t('rcpt.wrong')}
-      </Button>
-    </>
+    </Screen>
   );
 }
 

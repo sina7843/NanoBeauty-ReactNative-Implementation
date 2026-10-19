@@ -245,7 +245,8 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
       reference: o.reference,
       kind: o.kind,
       title: orderTitle(o, p?.name ?? null),
-      detail: o.kind === 'gift' ? (o.gift!.sendAt ? 'Sends at the chosen time, by text' : 'Sends now, by text') : null,
+      // PAY-01/02 caption (NG-WP-other c): "For Sara · sent by text"; a package's name already carries "· 4 sessions".
+      detail: o.kind === 'gift' ? `For ${o.gift!.recipientName} · sent by text${o.gift!.sendAt ? ' at the chosen time' : ''}` : null,
       amountCents: o.amount_cents,
       status: o.status,
       createdAt: o.created_at.toISOString(),
@@ -635,7 +636,11 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
       .map((m) => {
         if (m !== 'klarna' && m !== 'affirm') return { method: m, available: true, note: null };
         const offered = pay.financingOffered(m, o.amount_cents);
-        return { method: m, available: offered, note: offered ? 'Subject to approval by the provider' : 'Not offered for this amount' };
+        // PAY-01 notes (WP-18, NG-WP-other l): Klarna "4 interest-free payments of $300", Affirm "Monthly payments,
+        // subject to approval"; below the provider's minimum "Available for purchases over $50".
+        if (offered) return { method: m, available: true, note: m === 'klarna' ? `4 interest-free payments of ${money(Math.round(o.amount_cents / 4))}` : 'Monthly payments, subject to approval' };
+        const min = pay.financingMinimumCents?.(m) ?? null;
+        return { method: m, available: false, note: min !== null && o.amount_cents < min ? `Available for purchases over ${money(min)}` : 'Not offered for this amount' };
       });
     return { order: await toOrder(o), methods };
   });
@@ -816,8 +821,8 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
          JOIN payment_attempts a ON a.id = r.attempt_id JOIN orders o ON o.id = a.order_id WHERE o.customer_id = $1`,
       [customerId],
     );
-    const moves = await db.query<{ id: string; label: string; kind: string; amount_cents: number | null; sessions: number | null; reference: string | null; created_at: Date; ilabel: string }>(
-      `SELECT l.id::text AS id, l.label, l.kind, l.amount_cents, l.sessions, l.reference, l.created_at, w.label AS ilabel FROM ledger_entries l
+    const moves = await db.query<{ id: string; label: string; kind: string; amount_cents: number | null; sessions: number | null; reference: string | null; created_at: Date; ilabel: string; ikind: 'credit' | 'package' | 'gift_card' | 'membership' }>(
+      `SELECT l.id::text AS id, l.label, l.kind, l.amount_cents, l.sessions, l.reference, l.created_at, w.label AS ilabel, w.kind AS ikind FROM ledger_entries l
          JOIN wallet_instruments w ON w.id = l.instrument_id
         WHERE w.customer_id = $1 AND l.kind NOT IN ('purchase', 'refund')`,
       [customerId],
@@ -831,6 +836,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
         sessions: null,
         reference: o.reference,
         orderId: o.id,
+        itemKind: o.kind === 'gift' ? ('gift_card' as const) : ('package' as const),
         createdAt: (o.paid_at ?? o.created_at).toISOString(),
       })),
       ...refunds.map((r) => ({
@@ -841,6 +847,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
         sessions: null,
         reference: r.reference,
         orderId: r.order_id,
+        itemKind: null,
         createdAt: r.created_at.toISOString(),
       })),
       ...moves.map((m) => ({
@@ -851,6 +858,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
         sessions: m.sessions,
         reference: m.reference,
         orderId: null,
+        itemKind: m.ikind,
         createdAt: m.created_at.toISOString(),
       })),
     ];

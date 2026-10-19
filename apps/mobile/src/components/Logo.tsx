@@ -1,7 +1,6 @@
-import { primitive } from '@nano/design-tokens';
+import { LOGO_PATHS, primitive } from '@nano/design-tokens';
 import Svg, { G, Path, Rect } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeProvider';
-import { LOGO_PATHS } from './logo-paths';
 
 const LOCKUP_MIN_HEIGHT = 28;
 

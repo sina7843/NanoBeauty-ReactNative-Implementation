@@ -162,6 +162,8 @@ export const supportQuestionRequestSchema = z.object({
   topic: z.string().trim().min(1).max(60),
   channel: z.enum(['text', 'email', 'app']),
   message: z.string().trim().min(3).max(1000),
+  /** NG-BV-12: the visit / booking / payment reference the question is about (SUP-03, VIS-06, BKG-09). */
+  reference: z.string().regex(/^[A-Z0-9-]{4,24}$/).optional(),
   /** Same key on a retry → same reference, no duplicate question. */
   idempotencyKey: z.string().min(8).max(64),
 });

@@ -446,7 +446,7 @@ export function registerAccountRoutes(app: FastifyInstance, { now, kit }: { now:
     return toDeletion(row);
   });
 
-  // WEB-03 contract (Google Play web deletion route; the page itself ships in NANO-11). Same code limits as sign-in.
+  // WEB-03 contract (Google Play web deletion route, page served at /delete by web/routes.ts). Same code limits as sign-in.
   app.post('/v1/privacy/deletion/start', throttled, async (request) => {
     const { phone } = webDeletionStartSchema.parse(request.body);
     return kit.startCode(phone, 'deletion');

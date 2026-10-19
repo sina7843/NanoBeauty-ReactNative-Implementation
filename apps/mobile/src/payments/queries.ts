@@ -55,6 +55,14 @@ export type HistoryFilter = 'all' | 'payments' | 'refunds';
 export function historyKind(h: Pick<HistoryItem, 'id'>): 'payment' | 'refund' | 'move' {
   return h.id.startsWith('order:') ? 'payment' : h.id.startsWith('refund:') ? 'refund' : 'move';
 }
+/** PAY-01/02/03 summary caption: the gift's "For Sara · sent by text", else the package name (NG-WP-other c). */
+export const orderCaption = (o: { kind: 'package' | 'gift'; title: string; detail: string | null }) => (o.kind === 'gift' && o.detail ? o.detail : o.title);
+
+/** WAL-06 (NG-WP-10): gift card → gift, package → package, refund → arrow-clockwise, anything else → receipt. */
+export function historyIcon(h: Pick<HistoryItem, 'id' | 'itemKind'>): 'gift' | 'package' | 'arrow-clockwise' | 'receipt' {
+  if (historyKind(h) === 'refund') return 'arrow-clockwise';
+  return h.itemKind === 'gift_card' ? 'gift' : h.itemKind === 'package' ? 'package' : 'receipt';
+}
 export function filterHistory<T extends Pick<HistoryItem, 'id'>>(items: T[], filter: HistoryFilter): T[] {
   if (filter === 'all') return items;
   const kind = filter === 'payments' ? 'payment' : 'refund';

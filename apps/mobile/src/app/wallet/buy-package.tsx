@@ -1,18 +1,17 @@
 import type { Package } from '@nano/contracts';
-import { radius, space } from '@nano/design-tokens';
+import { space } from '@nano/design-tokens';
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { SignInGate } from '../../auth/SignInGate';
-import { Badge, Banner, Button, Icon, ListGroup, ListRow, Screen, Skeleton, Text } from '../../components';
+import { Badge, Banner, Button, ListGroup, ListRow, OptionRow, Screen, Skeleton, Text } from '../../components';
 import { newIdempotencyKey } from '../../booking/visits';
 import { ContentGate } from '../../content/ContentGate';
 import { usePackages } from '../../content/queries';
 import { t } from '../../i18n';
 import { createOrder } from '../../payments/checkout';
 import { cents } from '../../payments/queries';
-import { useTheme } from '../../theme/ThemeProvider';
 
 /** `/wallet/buy-package` — WAL-07 (WALT 05). Prices, savings and validity come from the server's package list. */
 export default function BuyPackage() {
@@ -32,7 +31,6 @@ export default function BuyPackage() {
 function Choose({ list }: { list: Package[] }) {
   const router = useRouter();
   const { session } = useAuth();
-  const { colors } = useTheme();
   const live = list.filter((p) => p.status === 'live');
   const [chosen, setChosen] = useState<string | null>(live[0]?.id ?? null);
   const [busy, setBusy] = useState(false);
@@ -78,29 +76,17 @@ function Choose({ list }: { list: Package[] }) {
           ]
             .filter(Boolean)
             .join(' · ');
+          // WAL-07 (NG-WP-other b): nb-provider radio rows; "Back soon" is the caption, the price stays, the row is disabled.
           return (
-            <Pressable
+            <OptionRow
               key={p.id}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: on, disabled: !live }}
-              accessibilityLabel={[p.name, sub, live ? cents(p.priceCents) : t('buy.backSoon')].filter(Boolean).join(', ')}
+              title={p.name}
+              caption={live ? (sub ? sub.charAt(0).toUpperCase() + sub.slice(1) : null) : t('buy.backSoon')}
+              value={cents(p.priceCents)}
+              selected={on}
               disabled={!live}
               onPress={() => setChosen(p.id)}
-              style={[styles.row, { borderColor: on ? colors.primary : colors.lineStrong, borderWidth: on ? 2 : 1, opacity: live ? 1 : 0.5 }]}
-            >
-              <Icon name={on ? 'check-circle' : 'package'} size={22} tone={on ? 'primary' : 'inkMuted'} fill={on} />
-              <View style={styles.flex}>
-                <Text variant="body" strong>
-                  {p.name}
-                </Text>
-                {sub ? (
-                  <Text variant="caption" tone="inkMuted">
-                    {sub.charAt(0).toUpperCase() + sub.slice(1)}
-                  </Text>
-                ) : null}
-              </View>
-              {live ? <Text variant="body">{cents(p.priceCents)}</Text> : <Badge tone="neutral">{t('buy.backSoon')}</Badge>}
-            </Pressable>
+            />
           );
         })}
       </View>
@@ -136,6 +122,5 @@ function Choose({ list }: { list: Package[] }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   list: { gap: space['2'] },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space['3'], minHeight: 64, paddingHorizontal: space['4'], paddingVertical: space['3'], borderRadius: radius.md },
   inline: { flexDirection: 'row', alignItems: 'center', gap: space['2'] },
 });

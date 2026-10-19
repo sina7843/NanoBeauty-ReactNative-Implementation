@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack, type ErrorBoundaryProps } from 'expo-router';
+import { Stack, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import { getFocusedRouteNameFromRoute } from 'expo-router/react-navigation';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -67,6 +67,7 @@ function Navigator() {
   }, [colors.bg]);
   const devTools = getEnv().appVariant !== 'production';
   const gate = useHardGate();
+  const pathname = usePathname();
   const { status, me } = useAuth();
   // FE-1: while sign-up is unfinished the sign-in modal can't be swiped away.
   const onboarding = status === 'signedIn' && !!me && me.next !== 'done';
@@ -100,7 +101,8 @@ function Navigator() {
         <Stack.Screen name="dev" options={{ headerShown: false }} redirect={!devTools} />
         <Stack.Screen name="+not-found" options={{ headerShown: false }} />
       </Stack>
-      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      {/* The entry route draws its own bar (light icons on the plum ENT-01 splash in both themes; NG-FE-16). */}
+      {pathname === '/' ? null : <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />}
     </View>
   );
 }

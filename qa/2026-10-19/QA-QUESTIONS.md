@@ -1,0 +1,13 @@
+# QA round 3 — open questions (NANO-13)
+
+Questions the fix pass could not settle from the boards, D-QA-* decisions or the brief. Each names the item it
+blocks; the item stays `partly fixed` until the answer lands. Answers go into `qa/2026-10-19/DECISIONS.md`.
+
+| ID | Item | Question | What ships now | Asked |
+| --- | --- | --- | --- | --- |
+| Q-3b-1 | NG-API-7 | WEB-01…04 boards draw a browser address bar (lock + `app.nanobeautystar.com/gift` / `/delete`) inside the page. On a real web page the browser shows the URL itself; drawing it in the page imitates browser chrome and names a domain that isn't confirmed (spec 3). Should the page draw it? | Not drawn. Logo, fonts, gift face colour, copy, rows, timeline and Sample note follow the boards. The code step is one 6-digit field, not the segmented OTPInput. | 2026-10-19 |
+| Q-3b-2 | NG-BV-18 | A past visit the clinic hasn't updated yet (still confirmed / pending in the sync) — VIS-01 has only Done / Missed. The app now shows it with an hourglass and the existing status word "Awaiting clinic" (truth first: never Missed, never Confirmed). OK to ship, and add a docs/deviations.md row? | "Awaiting clinic" + hourglass; no deviations row until confirmed. | 2026-10-19 |
+| Q-3b-3 | NG-BV-other (a) | BKG-01 row subtitle on the board is "{detail} · 60 min" ("Lower face · 60 min"). The catalogue service has no detail field, only `durationLabel` ("60 to 90 min"). Add a detail field to the catalogue, or keep the duration label? | Duration label only (consultation: "30 min · credited to your treatment", laser: "Choose areas next"). | 2026-10-19 |
+| Q-3b-4 | NG-WP-11 | The app now uses one send-time style "Wed 24 Dec, 9:00 am PT" (WAL-04/09/10, WAL-01). NTF-08 (the gift-scheduled notice) shows "24 Dec at 9:00 am" (no weekday, no zone) and the server sends "Thu 24 Dec, 9:00 am" (D-N12-A9). Which wins for the notification? | Notification unchanged (D-N12-A9). | 2026-10-19 |
+| Q-3b-5 | NG-WP-other (a) | WAL-04 (role sent) links "Something's wrong with this gift card" to WAL-12. Balance help only accepts value in the person's own Wallet; a sent, unclaimed gift isn't the sender's, so WAL-12 can't take it (the API answers 404). Route the sender to SUP-03 "Help with a gift card" (today), or extend balance help to sent gifts? | Owner view → WAL-12; sender view → SUP-03. | 2026-10-19 |
+| Q-3b-6 | N-TRT-5, NG-BV-13, NG-WP-14 (D-N13-22) | Copy review: without a published reply time the board sentences drop only the time clause ("Ask us. A specialist will reply.", "A specialist will reply. This isn't for urgent medical questions.", "We'll reply by text. You can also see the reply in Inbox."). Alternatively STF-31 could require a reply time. | The copy above. | 2026-10-19 |

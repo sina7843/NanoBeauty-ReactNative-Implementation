@@ -1,13 +1,14 @@
 import type { Catalog, Instrument, Visit } from '@nano/contracts';
 import type { Href } from 'expo-router';
 import { radius, space } from '@nano/design-tokens';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { useCallback } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useInbox } from '../../account/queries';
 import { useAuth } from '../../auth/AuthProvider';
 import { NotSynced } from '../../booking/NotSynced';
 import { bookableService } from '../../booking/summary';
-import { addVisitToCalendar, careBeforeCount, useVisits } from '../../booking/visits';
+import { addVisitToCalendar, byClock, careBeforeCount, useVisits } from '../../booking/visits';
 import {
   AppointmentPass,
   Banner,
@@ -48,6 +49,16 @@ export default function Home() {
   const online = useIsOnline();
   const { status, me } = useAuth();
   const { notice } = useLocalSearchParams<{ notice?: string }>();
+  // NG-FE-other i: the Main "Link not found" note has no dismiss X; it clears when Home loses focus.
+  const navigation = useNavigation();
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        if (notice) navigation.setParams({ notice: undefined } as never);
+      },
+      [notice, navigation],
+    ),
+  );
   const home = useHomeContent();
   const catalog = useCatalog();
   const settings = useSettings().data?.data;
@@ -59,7 +70,9 @@ export default function Home() {
   const mode = settings?.settings.bookingMode ?? 'handoff';
   // HOM-03: no upcoming visit but a finished one → the Last visit card with Book again (and no floating Book).
   const visits = visitsQuery.data?.data;
-  const lastVisit = signedIn && visits && visits.sync !== 'not_connected' && !visits.upcoming.length ? visits.past.find((v) => v.status === 'completed') : undefined;
+  // NG-BV-8: a visit whose start has passed is never the next one (a saved copy may be days old).
+  const clocked = visits ? byClock(visits, Date.now()) : undefined;
+  const lastVisit = signedIn && visits && clocked && visits.sync !== 'not_connected' && !clocked.upcoming.length ? clocked.past.find((v) => v.status === 'completed') : undefined;
 
   // Server state, moved toward "expired" by the server clock while Home stays open (PROMO 09).
   const serverNow = useServerNow(home.data?.data.serverTime, home.data?.savedAt);
@@ -68,9 +81,18 @@ export default function Home() {
     .filter((o) => o.state !== 'expired');
   const concerns = (catalog.data?.data.concerns ?? []).filter((c) => c.homeRank !== null).sort((a, b) => a.homeRank! - b.homeRank!);
 
+  const offlineBanner =
+    online === false ? (
+      <Banner tone="offline" title={t('offline.title')}>
+        {signedIn ? signedInOffline(visitsSavedAt, zone) : t('home.offlineBody')}
+      </Banner>
+    ) : null;
+
   return (
     <Screen
       tabbed
+      // Content gaps per board: Main 20, HOM-02 16 (NG-FE-other j).
+      gap={signedIn ? undefined : space['5']}
       fab={
         signedIn && !lastVisit ? (
           <Button icon="calendar-plus" onPress={() => router.push('/book/service')}>
@@ -95,13 +117,10 @@ export default function Home() {
         ) : null}
       </View>
 
-      {online === false ? (
-        <Banner tone="offline" title={t('offline.title')}>
-          {signedIn ? signedInOffline(visitsSavedAt, zone) : t('home.offlineBody')}
-        </Banner>
-      ) : null}
+      {/* Guest Main keeps the offline banner above the hero; signed in it follows the greeting (HOM-02 offline). */}
+      {signedIn ? null : offlineBanner}
       {notice === 'oldlink' ? (
-        <Banner tone="info" title={t('link.notFound.title')} onDismiss={() => router.setParams({ notice: undefined })}>
+        <Banner tone="info" title={t('link.notFound.title')}>
           {t('link.notFound.body')}
         </Banner>
       ) : null}
@@ -113,6 +132,7 @@ export default function Home() {
               {t('home.welcomeBack', { name: me.customer.firstName })}
             </Text>
           ) : null}
+          {offlineBanner}
           <NextVisit zone={zone} compact={online === false} eyebrow={mode === 'inapp' ? t('pass.nextVisit') : t('pass.fresha')} catalog={catalog.data?.data} />
           {lastVisit ? <LastVisit visit={lastVisit} zone={zone} mode={mode} catalog={catalog.data?.data} /> : null}
           <YourValue />
@@ -230,7 +250,8 @@ function NextVisit({ zone, compact, eyebrow, catalog }: { zone: string; compact:
   const visits = useVisits().data?.data;
   if (!visits) return null;
   if (visits.sync === 'not_connected') return <NotSynced freshaUrl={visits.freshaUrl} />;
-  const next = visits.upcoming[0];
+  // NG-BV-8: checked against the clock, like VIS-01.
+  const next = byClock(visits, Date.now()).upcoming[0];
   if (!next) return null;
   const open = () => router.push(`/visits/${next.id}` as Href);
   // HOM-02 care reminder: the steps before this visit, from the treatment's care plan (same count as VIS-02).

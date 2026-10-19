@@ -3,12 +3,13 @@ import { space } from '@nano/design-tokens';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Chip, EmptyState, Reveal, Screen, SegmentedControl, ServiceCard, Sheet, Skeleton, Text } from '../../components';
-import { activeFilterCount, EMPTY_FILTERS, emptyCause, filterServices, type DurationFilter, type Filters, type PriceGroup } from '../../catalog/search';
-import { ContentGate } from '../../content/ContentGate';
-import { useCatalog } from '../../content/queries';
-import { t } from '../../i18n';
-import { useTheme } from '../../theme/ThemeProvider';
+import { Button, Chip, EmptyState, Reveal, Screen, SegmentedControl, ServiceCard, Sheet, Skeleton, Text } from '../../../components';
+import { activeFilterCount, EMPTY_FILTERS, emptyCause, filterServices, type DurationFilter, type Filters, type PriceGroup } from '../../../catalog/search';
+import { ContentGate } from '../../../content/ContentGate';
+import { useCatalog } from '../../../content/queries';
+import { t } from '../../../i18n';
+import { knownName } from '../../../i18n/format';
+import { useTheme } from '../../../theme/ThemeProvider';
 
 const PRICE_OPTIONS: [PriceGroup, 'filters.fixed' | 'filters.range' | 'filters.consult'][] = [
   ['fixed', 'filters.fixed'],
@@ -46,6 +47,7 @@ export default function TreatmentList() {
       <Stack.Screen options={{ title, headerBackTitle: t('tab.treatments') }} />
       <Screen
         topInset={false}
+        tabbed
         fab={
           <Button icon="calendar-plus" onPress={() => router.push('/book/service')}>
             {t('home.bookShort')}
@@ -194,7 +196,7 @@ function FilterSheet({
               <FilterGroup label={t('filters.professional')}>
                 {usedPros.map((p) => (
                   <Chip key={p.id} selected={draft.professionals.includes(p.id)} onPress={() => toggle('professionals', p.id)}>
-                    {p.name}
+                    {knownName(p.name)}
                   </Chip>
                 ))}
               </FilterGroup>

@@ -16,6 +16,7 @@ import { openAndWaitForReturn } from '../../platform/browser';
 import { newIdempotencyKey } from '../../booking/visits';
 import { useCatalog } from '../../content/queries';
 import { t } from '../../i18n';
+import { useModalClose } from '../../navigation/modalClose';
 import { analytics } from '../../lib/analytics';
 import { useIsOnline } from '../../lib/network';
 import { useSettings } from '../../settings/useSettings';
@@ -26,9 +27,10 @@ import { useSettings } from '../../settings/useSettings';
  */
 export default function FreshaHandoff() {
   const { status } = useAuth();
+  const close = useModalClose();
   return (
     <>
-      <Stack.Screen options={{ title: t('bkg.title') }} />
+      <Stack.Screen options={{ title: t('bkg.title'), ...close }} />
       {status === 'signedIn' ? (
         <Handoff />
       ) : (
@@ -134,8 +136,19 @@ function Handoff() {
         </Banner>
       ) : null}
       {problem === 'notConfigured' ? (
-        <Banner tone="info" title={t('fresha.title')}>
-          {t('fresha.notConfigured')}
+        // NG-BV-14: the notice doesn't repeat the heading and only says "call" when there is a Call button.
+        <Banner
+          tone="info"
+          title={t('fresha.notConfigured.title')}
+          action={
+            digits ? undefined : (
+              <Button variant="secondary" size="sm" onPress={() => router.push('/support/ask')}>
+                {t('sup.askClinic')}
+              </Button>
+            )
+          }
+        >
+          {digits ? t('fresha.notConfigured.call') : t('fresha.notConfigured.ask')}
         </Banner>
       ) : null}
       {problem === 'removed' ? (

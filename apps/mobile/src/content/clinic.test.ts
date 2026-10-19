@@ -21,6 +21,8 @@ describe('isOpenNow (SUP-03)', () => {
   it('respects closures and makes no claim without published hours', () => {
     expect(isOpenNow({ ...hours, closures: ['2026-10-16'] }, 'America/Vancouver', Date.parse('2026-10-16T17:30:00Z'))).toBe(false);
     expect(isOpenNow(null, 'America/Vancouver', Date.now())).toBeNull();
+    // NG-BV-11: no published weekly hours claims nothing, even with closures listed.
+    expect(isOpenNow({ weekly: [], closures: ['2026-10-16'] }, 'America/Vancouver', Date.parse('2026-10-16T17:30:00Z'))).toBeNull();
   });
 });
 

@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { basket } from './basket';
 import { clearPendingHandoff, loadPendingHandoff, RESUME_WINDOW_MS, savePendingHandoff } from './pendingHandoff';
 import { summarize } from './summary';
-import { careBeforeCount, careProgress, isLate, lateBannerText, outcomeText, passStatus, syncNote } from './visits';
+import { byClock, careBeforeCount, careProgress, isLate, lateBannerText, outcomeText, passStatus, pastRowState, syncNote } from './visits';
 
 const svc = (over: Partial<Service>): Service => ({
   id: 'x',
@@ -156,5 +156,23 @@ describe('visit display rules (NANO-12)', () => {
     // 16 Oct 11 pm in Toronto is 03:00Z on the 17th: still the visit day.
     expect(states('2026-10-17T03:00:00Z')).toEqual(['done', 'now', undefined, undefined]);
     expect(states('2026-10-18T15:00:00Z')).toEqual(['done', 'done', 'now', undefined]);
+  });
+});
+
+describe('visits against the clock (NG-BV-8, NG-BV-18)', () => {
+  it('a passed upcoming visit moves to the top of Past', () => {
+    const now = Date.parse('2026-07-14T20:00:00Z');
+    const v = (id: string, startsAt: string) => ({ id, startsAt });
+    const out = byClock({ upcoming: [v('a', '2026-07-13T18:00:00Z'), v('b', '2026-07-14T19:00:00Z'), v('c', '2026-07-20T18:00:00Z')], past: [v('p', '2026-06-01T18:00:00Z')] }, now);
+    expect(out.upcoming.map((x) => x.id)).toEqual(['c']);
+    expect(out.past.map((x) => x.id)).toEqual(['b', 'a', 'p']);
+  });
+
+  it('past rows: Done, Missed, Cancelled, and "Awaiting clinic" for one the clinic hasn’t updated', () => {
+    expect(pastRowState('completed')).toEqual({ icon: 'check-circle', label: 'status.done' });
+    expect(pastRowState('noshow')).toEqual({ icon: 'calendar-x', label: 'status.noshow' });
+    expect(pastRowState('cancelled')).toEqual({ icon: 'calendar-x', label: 'status.cancelled' });
+    expect(pastRowState('confirmed')).toEqual({ icon: 'hourglass-medium', label: 'status.pending' });
+    expect(pastRowState('pending')).toEqual({ icon: 'hourglass-medium', label: 'status.pending' });
   });
 });

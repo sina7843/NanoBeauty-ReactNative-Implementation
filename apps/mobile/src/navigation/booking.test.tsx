@@ -2,7 +2,8 @@ import type { Catalog, HandoffStatus, Visit, VisitsResponse } from '@nano/contra
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
-import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { router as appRouter } from 'expo-router';
+import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { join } from 'node:path';
 import { basket } from '../booking/basket';
 import { goToNext, setReturnTo } from '../auth/flow';
@@ -11,6 +12,8 @@ import { clinicDate } from '../i18n/format';
 jest.mock('expo-application', () => ({ nativeApplicationVersion: '1.0.0', applicationId: 'com.nanobeauty.app.dev' }));
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn(async () => ({ type: 'dismiss' })) }));
 jest.mock('../config/env', () => ({ getEnv: () => ({ appVariant: 'development', apiUrl: 'http://api.test' }) }));
+// Per-test clinic phone (null = the clinic hasn't published one); read on every call.
+let mockClinicPhone: string | null = '604-555-0100';
 jest.mock('../settings/useSettings', () => ({
   useSettings: () => ({
     data: {
@@ -25,7 +28,7 @@ jest.mock('../settings/useSettings', () => ({
           ratingLine: { on: false, source: 'Fresha' },
           sample: true,
         },
-        clinic: { timezone: 'America/Vancouver', phone: '604-555-0100', address: '555 6th St #130', supportReplyTime: '1 business day' },
+        clinic: { timezone: 'America/Vancouver', phone: mockClinicPhone, address: '555 6th St #130', supportReplyTime: '1 business day' },
       },
     },
     isPending: false,
@@ -127,6 +130,7 @@ async function signIn() {
 }
 
 beforeEach(async () => {
+  mockClinicPhone = '604-555-0100';
   await AsyncStorage.clear();
   await SecureStore.deleteItemAsync('nano.session.v2');
   basket.clear();
@@ -266,7 +270,10 @@ describe('Visits (BOOK 08, 18, 19) on the real screens', () => {
     const router = renderRouter(APP_DIR, { initialUrl: '/visits' });
     fireEvent.press(await screen.findByRole('button', { name: 'Open Fresha' }));
     await waitFor(() => expect(router.getPathname()).toBe('/book/fresha'));
-    expect(await screen.findByText('Online booking isn’t set up yet. Call the clinic to book.')).toBeTruthy();
+    // NG-BV-14: the notice doesn't repeat the heading; with a phone it says to call and the Call button is there.
+    expect(await screen.findByText('Online booking isn’t set up yet')).toBeTruthy();
+    expect(screen.getByText('Call the clinic to book.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Call the clinic instead' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Continue to Fresha' })).toBeDisabled();
   });
 
@@ -546,5 +553,176 @@ describe('NANO-13 phase 3a: signed-in Home (HOM-02 / HOM-03)', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Book again' }));
     await waitFor(() => expect(router.getPathname()).toBe('/book/how-it-works'));
     await waitFor(() => expect(basket.get()).toEqual([{ serviceId: 'svc_hifu' }]));
+  });
+});
+
+describe('NANO-13 phase 3b: booking, visits and Ask us', () => {
+  const handoffStatus = (body: Record<string, unknown>) => ({ [`GET /v1/bookings/handoffs/${HANDOFF_ID}`]: () => ({ status: 200, body }) });
+  const count = (wanted: string) => calls.filter(({ key }) => key === wanted).length;
+
+  it('NG-BV-10: "not visible" without a check time never reads "at . "; Go to Visits clears the basket and refreshes Visits', async () => {
+    await signIn();
+    basket.ensure('svc_hifu');
+    scriptApi({ ...handoffStatus({ state: 'notvisible', visit: null, checkAgainAt: null }), 'GET /v1/visits': () => ({ status: 200, body: visits() }) });
+    const router = renderRouter(APP_DIR, { initialUrl: `/book/fresha-return?handoff=${HANDOFF_ID}` });
+    expect(await screen.findByText('Fresha confirmed it, but it can take up to 15 minutes to show in Visits. Don’t book again.')).toBeTruthy();
+    expect(screen.queryByText(/at \. /)).toBeNull();
+    await waitFor(() => expect(basket.get()).toEqual([]));
+    const before = count('GET /v1/visits');
+    // NG-BV-9: the button sits in the fixed bottom bar.
+    fireEvent.press(within(screen.getByTestId('screen-footer')).getByRole('button', { name: 'Go to Visits' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/visits'));
+    await waitFor(() => expect(count('GET /v1/visits')).toBeGreaterThan(before));
+  });
+
+  it('NG-BV-9: BKG-09 "not yet" has the help card in the body and Check again in the footer', async () => {
+    await signIn();
+    scriptApi(handoffStatus({ state: 'notyet', visit: null, checkAgainAt: null }));
+    renderRouter(APP_DIR, { initialUrl: `/book/fresha-return?handoff=${HANDOFF_ID}` });
+    expect(await screen.findByText('We couldn’t confirm yet')).toBeTruthy();
+    expect(screen.getByText('Help with this booking')).toBeTruthy();
+    expect(within(screen.getByTestId('screen-footer')).getByRole('button', { name: 'Check again' })).toBeTruthy();
+  });
+
+  it('NG-BV-14: no Fresha link and no clinic phone → ask the clinic instead of "call"', async () => {
+    await signIn();
+    mockClinicPhone = null;
+    await AsyncStorage.setItem('nano.booking.howItWorksDismissed', '1');
+    scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits({ freshaUrl: null }) }) });
+    const router = renderRouter(APP_DIR, { initialUrl: '/book/fresha' });
+    expect(await screen.findByText('Online booking isn’t set up yet')).toBeTruthy();
+    expect(screen.queryByText(/Call the clinic/)).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Ask the clinic a question' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/support/ask'));
+  });
+
+  it('NG-BV-5: BKG-12 as the first screen of the booking modal has a Close that leaves it', async () => {
+    await signIn();
+    scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits({ sync: 'not_connected', syncedAt: null, upcoming: [], past: [] }) }) });
+    const router = renderRouter(APP_DIR, { initialUrl: '/visits' });
+    fireEvent.press(await screen.findByRole('button', { name: 'Open Fresha' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/book/how-it-works'));
+    fireEvent.press(await screen.findByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/visits'));
+  });
+
+  it('NG-BV-7: not synced keeps the Upcoming/Past control', async () => {
+    await signIn();
+    scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits({ sync: 'not_connected', syncedAt: null, upcoming: [], past: [] }) }) });
+    renderRouter(APP_DIR, { initialUrl: '/visits' });
+    expect(await screen.findByText('Your bookings are in Fresha')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Upcoming' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Past' })).toBeTruthy();
+  });
+
+  it('NG-BV-8 / NG-BV-18: a visit whose start has passed is never the next one; in Past it reads "Awaiting clinic", not Missed', async () => {
+    await signIn();
+    const stale = visit({ id: 'e5555555-5555-4555-8555-555555555555', ref: 'NB-20001', serviceName: 'Laser Hair Removal', startsAt: inDays(-1) });
+    const missed = visit({ id: 'f6666666-6666-4666-8666-666666666666', ref: 'NB-19000', serviceName: 'Facial', startsAt: inDays(-60), status: 'noshow' });
+    scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits({ upcoming: [stale, visit({})], past: [visits().past[0]!, missed] }) }) });
+    renderRouter(APP_DIR, { initialUrl: '/visits' });
+    expect(await screen.findByText('Next appointment')).toBeTruthy();
+    expect(screen.getByText('12D HIFU')).toBeTruthy();
+    expect(screen.queryByText('Laser Hair Removal')).toBeNull();
+    fireEvent.press(screen.getByRole('tab', { name: 'Past' }));
+    expect(await screen.findByText('Laser Hair Removal')).toBeTruthy();
+    expect(screen.getByText('Awaiting clinic')).toBeTruthy();
+    expect(screen.getByText('Done')).toBeTruthy();
+    expect(screen.getByText('Missed')).toBeTruthy();
+    expect(screen.queryByText('Confirmed')).toBeNull();
+  });
+
+  it('NG-BV-8: an offline copy from another day names the day', async () => {
+    await signIn();
+    await AsyncStorage.setItem('nano.private.visits', JSON.stringify({ etag: null, savedAt: inDays(-2), data: visits() }));
+    global.fetch = jest.fn(async () => {
+      throw new TypeError('Network request failed');
+    }) as unknown as typeof fetch;
+    renderRouter(APP_DIR, { initialUrl: '/visits' });
+    expect(await screen.findByText(/^Showing visits saved (Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d+ [A-Z][a-z]{2}( \d{4})?, \d+:\d{2} [ap]m\. Changes need a connection\.$/)).toBeTruthy();
+  });
+
+  it('NG-BV-other c / e and NG-BV-9: "1 step before your visit", the pass title is the treatment only, VIS-05 actions in the footer', async () => {
+    await signIn();
+    const gone = visit({ id: 'd4444444-4444-4444-8444-444444444444', status: 'cancelled' });
+    scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits({ upcoming: [visit({}), gone] }) }) });
+    const first = renderRouter(APP_DIR, { initialUrl: '/visits/a1111111-1111-4111-8111-111111111111' });
+    expect(await screen.findByText('1 step before your visit')).toBeTruthy();
+    expect(screen.queryByText('12D HIFU · Full face')).toBeNull();
+    first.unmount();
+    renderRouter(APP_DIR, { initialUrl: `/visits/${gone.id}/cancelled` });
+    expect(await screen.findByText('Visit cancelled')).toBeTruthy();
+    const footer = screen.getByTestId('screen-footer');
+    expect(within(footer).getByRole('button', { name: 'Book another time' })).toBeTruthy();
+    expect(within(footer).getByRole('button', { name: 'Back to visits' })).toBeTruthy();
+  });
+
+  it('NG-BV-12: Ask the clinic from VIS-06 keeps the visit reference; Done on SUP-05 returns to VIS-06', async () => {
+    await signIn();
+    mockClinicPhone = null;
+    const late = visit({ startsAt: new Date(Date.now() + 2 * 3_600_000).toISOString() });
+    scriptApi({
+      'GET /v1/visits': () => ({ status: 200, body: visits({ upcoming: [late] }) }),
+      'GET /v1/support': () => ({ status: 200, body: { articles: [], askTopics: ['Unwanted hair'] } }),
+      'POST /v1/support/questions': () => ({ status: 200, body: { reference: 'SUP-1A2B3C' } }),
+    });
+    const router = renderRouter(APP_DIR, { initialUrl: `/visits/${late.id}/late-change` });
+    fireEvent.press(await screen.findByRole('button', { name: 'Ask the clinic a question' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/support/ask'));
+    expect(await screen.findByText('About NB-20418')).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText('Your question'), 'Can I move it to Friday?');
+    fireEvent.press(screen.getByRole('button', { name: 'Send question' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/support/ask/sent'));
+    const post = calls.find(({ key }) => key === 'POST /v1/support/questions')!;
+    expect(post.body).toMatchObject({ reference: 'NB-20418', topic: 'This visit' });
+    fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(router.getPathname()).toBe(`/visits/${late.id}/late-change`));
+  });
+
+  it('N-TRT-7: closing sign-in forgets the Ask us draft and where to return', async () => {
+    scriptApi({ 'GET /v1/support': () => ({ status: 200, body: { articles: [], askTopics: ['Unwanted hair'] } }) });
+    const router = renderRouter(APP_DIR, { initialUrl: '/support/ask' });
+    fireEvent.changeText(await screen.findByLabelText('Your question'), 'Is laser OK for tanned skin?');
+    fireEvent.press(screen.getByRole('button', { name: 'Send question' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/auth/phone'));
+    await act(async () => appRouter.back()); // the sign-in modal is closed without signing in
+    await waitFor(() => expect(router.getPathname()).toBe('/support/ask'));
+    await act(async () => appRouter.replace('/home'));
+    await act(async () => appRouter.push('/support/ask'));
+    await waitFor(() => expect(router.getPathname()).toBe('/support/ask'));
+    expect(screen.queryByDisplayValue('Is laser OK for tanned skin?')).toBeNull();
+    // A later, unrelated sign-in doesn't jump to Ask us.
+    await act(async () => goToNext('done'));
+    await waitFor(() => expect(router.getPathname()).toBe('/home'));
+  });
+
+  it('NG-BV-other a: BKG-01 legend is screen-reader only; the Sample prices badge sits with the browse link in state one', async () => {
+    await signIn();
+    scriptApi({});
+    renderRouter(APP_DIR, { initialUrl: '/book/service?service=svc_hifu' });
+    expect(await screen.findByRole('link', { name: 'Browse all treatments' })).toBeTruthy();
+    expect(screen.queryByText('Treatments for this visit')).toBeNull();
+    expect(screen.getByLabelText('Treatments for this visit')).toBeTruthy();
+    expect(screen.getByText('Sample prices')).toBeTruthy();
+    fireEvent.press(screen.getByRole('checkbox', { name: /^Laser Hair Removal/ }));
+    expect(await screen.findByTestId('basket-total')).toBeTruthy();
+    expect(screen.queryByText('Sample prices')).toBeNull();
+  });
+
+  it('N-TRT-8: CAR-01 shows an error with retry while the catalogue is unknown, never "Clinic to write"', async () => {
+    await signIn();
+    scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits() }), 'GET /v1/catalog': () => ({ status: 500, body: envelope('internal_error') }) });
+    renderRouter(APP_DIR, { initialUrl: '/care/a1111111-1111-4111-8111-111111111111' });
+    expect(await screen.findByText('Something went wrong', {}, { timeout: 8000 })).toBeTruthy();
+    expect(screen.queryByText('Clinic to write')).toBeNull();
+  });
+
+  it('NG-BV-8: Home never shows a passed visit as the next one', async () => {
+    await signIn();
+    const stale = visit({ id: 'e5555555-5555-4555-8555-555555555555', serviceName: 'Laser Hair Removal', startsAt: inDays(-1) });
+    scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits({ upcoming: [stale, visit({})] }) }) });
+    renderRouter(APP_DIR, { initialUrl: '/home' });
+    expect(await screen.findByText('12D HIFU')).toBeTruthy();
+    expect(screen.queryByText('Laser Hair Removal')).toBeNull();
   });
 });

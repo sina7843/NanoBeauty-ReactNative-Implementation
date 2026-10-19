@@ -78,7 +78,7 @@ function Leave({ attempt, order: orderId, name }: { attempt: string; order: stri
         {t('pay.provider.body', { provider: name })}
       </Text>
       <ListGroup>
-        {order ? <ListRow icon="package" title={order.detail ? `${order.title} · ${order.detail}` : order.title} value={centsExact(order.amountCents)} chevron={false} /> : null}
+        {order ? <ListRow icon="package" title={order.title} value={centsExact(order.amountCents)} chevron={false} /> : null}
         <ListRow icon="clock" title={t('pay.provider.nothing', { provider: name })} chevron={false} />
       </ListGroup>
       <Text variant="caption" tone="inkMuted">

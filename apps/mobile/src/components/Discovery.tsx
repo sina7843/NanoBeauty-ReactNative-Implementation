@@ -287,7 +287,6 @@ export function SupportContext({
   hours,
   response,
   phone,
-  open,
   onAsk,
   sample,
 }: {
@@ -297,8 +296,6 @@ export function SupportContext({
   response?: string;
   /** Clinic number; Call/Text are hidden until it exists (docs/deviations.md). */
   phone: string | null;
-  /** Open now? Only claimed when hours exist; leave undefined/null otherwise. */
-  open?: boolean | null;
   /** Opens the in-app question form (/support/ask). Shown as the fallback when there is no phone. */
   onAsk?: () => void;
   /** D-QA-06: the clinic's phone / hours are sample values (`settings.sample`) → Sample badge (NG-X-2). */
@@ -307,7 +304,7 @@ export function SupportContext({
   const { colors } = useTheme();
   const digits = phone?.replace(/[^\d+]/g, '');
   return (
-    <View style={[styles.support, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+    <View testID="support-context" style={[styles.support, { backgroundColor: colors.surface, borderColor: colors.line }]}>
       <View style={styles.supportTop}>
         <Text variant="overline" tone="inkMuted" style={styles.flex}>
           {t('support.helpWith', { topic })}
@@ -351,13 +348,18 @@ export function SupportContext({
       <Text variant="caption" tone="inkMuted">
         {response ? `${hours} · ${response}` : hours}
       </Text>
-      {open != null ? (
-        <Banner tone={open ? 'success' : 'info'} title={t(open ? 'support.open.title' : 'support.closed.title')}>
-          {t(open ? 'support.open.body' : 'support.closed.body')}
-        </Banner>
-      ) : null}
       <UrgentLine />
     </View>
+  );
+}
+
+/** SUP-03 open/closed Banner, BELOW the SupportContext card (NG-BV-11). Nothing is claimed without published hours. */
+export function OpenNowBanner({ open }: { open: boolean | null }) {
+  if (open == null) return null;
+  return (
+    <Banner tone={open ? 'success' : 'info'} title={t(open ? 'support.open.title' : 'support.closed.title')}>
+      {t(open ? 'support.open.body' : 'support.closed.body')}
+    </Banner>
   );
 }
 

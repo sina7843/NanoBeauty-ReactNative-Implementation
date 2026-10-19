@@ -14,33 +14,35 @@ export default function VisitCancelled() {
   const { id } = useLocalSearchParams<{ id: string }>();
   return (
     <>
-      <Stack.Screen options={{ title: t('cancelled.title') }} />
-      <VisitGate id={id}>{(visit) => <Cancelled visit={visit} />}</VisitGate>
+      {/* VIS-05 is a full-screen status: no top bar, buttons in the fixed bottom bar (NG-BV-9). */}
+      <Stack.Screen options={{ headerShown: false }} />
+      <VisitGate id={id} topInset footer={(visit) => (visit.status === 'cancelled' ? <Actions visit={visit} /> : undefined)}>
+        {(visit) => <Cancelled visit={visit} />}
+      </VisitGate>
+    </>
+  );
+}
+
+function Actions({ visit }: { visit: Visit }) {
+  const router = useRouter();
+  return (
+    <>
+      <Button size="lg" fullWidth onPress={() => router.push(visit.serviceId ? { pathname: '/book/service', params: { service: visit.serviceId } } : '/book/service')}>
+        {t('cancelled.again')}
+      </Button>
+      <Button fullWidth variant="tertiary" onPress={() => router.replace('/visits')}>
+        {t('cancelled.back')}
+      </Button>
     </>
   );
 }
 
 function Cancelled({ visit }: { visit: Visit }) {
-  const router = useRouter();
   const zone = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
   if (visit.status !== 'cancelled') return <Redirect href={`/visits/${visit.id}` as Href} />;
-  // VIS-05: AsyncStatus success with the reference, primary "Book another time", tertiary "Back to visits".
+  // VIS-05: AsyncStatus success with the reference; "Book another time" / "Back to visits" sit in the footer.
   return (
-    <AsyncStatus
-      state="success"
-      title={t('cancelled.title')}
-      reference={visit.ref}
-      actions={
-        <>
-          <Button size="lg" fullWidth onPress={() => router.push(visit.serviceId ? { pathname: '/book/service', params: { service: visit.serviceId } } : '/book/service')}>
-            {t('cancelled.again')}
-          </Button>
-          <Button fullWidth variant="tertiary" onPress={() => router.replace('/visits')}>
-            {t('cancelled.back')}
-          </Button>
-        </>
-      }
-    >
+    <AsyncStatus state="success" title={t('cancelled.title')} reference={visit.ref}>
       {t('cancelled.body', { service: visit.serviceName, date: clinicDay(visit.startsAt, zone) })}
     </AsyncStatus>
   );

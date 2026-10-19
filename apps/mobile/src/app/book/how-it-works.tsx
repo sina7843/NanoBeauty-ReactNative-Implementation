@@ -8,6 +8,7 @@ import { basket, useBasket } from '../../booking/basket';
 import { bookableService, summarize } from '../../booking/summary';
 import { useCatalog } from '../../content/queries';
 import { t } from '../../i18n';
+import { useModalClose } from '../../navigation/modalClose';
 import { useTheme } from '../../theme/ThemeProvider';
 
 const DISMISSED_KEY = 'nano.booking.howItWorksDismissed';
@@ -25,6 +26,7 @@ export default function HowItWorks() {
   const catalogQuery = useCatalog();
   const catalog = catalogQuery.data?.data;
   const items = useBasket();
+  const close = useModalClose();
   // NG-BV-1: only a live treatment enters the basket (a hidden one would make Fresha's hand-off fail).
   const adding = !!catalog && !!bookableService(catalog, service) && !items.some((i) => i.serviceId === service);
 
@@ -62,7 +64,7 @@ export default function HowItWorks() {
 
   return (
     <>
-      <Stack.Screen options={{ title: t('bkg.title') }} />
+      <Stack.Screen options={{ title: t('bkg.title'), ...close }} />
       <Screen
         topInset={false}
         footer={

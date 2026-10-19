@@ -26,6 +26,13 @@ export const backTitleParam = (back: string | string[] | undefined): string | un
   typeof back === 'string' && back.length > 0 && back.length <= 40 && !/[\n<>]/.test(back) ? back : undefined;
 
 /**
+ * NG-BV-12: where SUP-05 "Done" returns (`from` search param, e.g. "/visits/v1/late-change"). Only an in-app path
+ * (one leading slash, plain URL characters, short) is accepted; anything else falls back to the caller's default.
+ */
+export const returnPathParam = (from: string | string[] | undefined): string | undefined =>
+  typeof from === 'string' && from.length <= 200 && /^\/(?![/\\])[A-Za-z0-9/_\-?=&%.]*$/.test(from) ? from : undefined;
+
+/**
  * True on the first screen of a nested (modal) stack, where iOS shows no back button: the screen then draws its own
  * board back button (PAY-01 "Review", PAY-09 "Wallet"; N-PAY-1).
  */

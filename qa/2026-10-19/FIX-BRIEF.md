@@ -1277,7 +1277,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **'Ask the clinic' / 'No, contact the clinic' open SUP-03 without a topic** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — TRT-07 'Ask the clinic' passes topic = treatment name, SUP-02 'No, contact the clinic' topic = article title (+ back 'Help'); TRT-04 keeps the general topic as the brief allows (discovery.test N-TRT-2).
 - **Screens:** TRT-07, TRT-04, SUP-02
 - **Design:** canvas/TRT-07.dc.html, canvas/SUP-02.dc.html, design-system/components/SupportContext/README.md
 - **Expected:** SUP-03 carries the context ('Help with this visit' etc.) so the person doesn't explain from scratch (SupportContext README).
@@ -1290,7 +1290,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Professional names show the full 'Nazanin (Naz)'** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — shared `knownName()` in i18n/format.ts ('Nazanin (Naz)' → 'Naz'); used by TRT-03 chips, TRT-05 'Who performs it' ('Naz, Maria') and TRT-06 (format.test, discovery.test N-TRT-3).
 - **Screens:** TRT-03, TRT-05
 - **Design:** canvas/TRT-03.dc.html, canvas/TRT-05.dc.html
 - **Expected:** TRT-03 Professional chips 'Naz', 'Maria', 'Anna'; TRT-05 'Who performs it' subtitle 'Naz, Maria'.
@@ -1303,7 +1303,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Contact card address uses body ink** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — SUP-01 address is a muted caption with the 16 px map-pin, card gap 12.
 - **Screens:** SUP-01
 - **Design:** canvas/SUP-01.dc.html
 - **Expected:** Address line is a muted caption with a 16 px map-pin icon.
@@ -1316,7 +1316,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Blank reply time leaves broken sentences on Ask us and Question sent** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — SUP-04/SUP-05 (and SUP-01, WAL-12) use reply-time-free sentences when `supportReplyTime` is null (D-N13-22; copy review Q-3b-6; discovery.test NG-BV-13 / N-TRT-5).
 - **Screens:** SUP-04, SUP-05
 - **Design:** canvas/SUP-04.dc.html, canvas/SUP-05.dc.html
 - **Expected:** 'A specialist replies within 1 business day…' / 'We’ll reply by text within 1 business day…'
@@ -1329,7 +1329,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **'Did this help?' block styling** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — block has a 1 px top rule (line) + 8 px padding, heading Text body strong (discovery.test N-TRT-6).
 - **Screens:** SUP-02
 - **Design:** canvas/SUP-02.dc.html
 - **Expected:** Block separated by a 1 px top border with 8 px padding; 'Did this help?' is body weight 600.
@@ -1342,7 +1342,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Cancelled sign-in leaves a stale Ask us draft and returnTo** · Low · Round 3 (new) · confidence: Likely
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — the draft moved to auth/flow.ts `carryDraft/takeDraft`; the auth layout calls `cancelResume()` when the modal closes without signing in (draft + returnTo dropped) (D-N13-23; booking.test N-TRT-7).
 - **Screens:** SUP-04
 - **Design:** canvas/SUP-04.dc.html
 - **Expected:** BV-4 draft is restored once after sign-in and otherwise forgotten.
@@ -1355,7 +1355,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Care screen shows the 'Clinic to write' empty state while the catalogue is loading** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — CAR-01 content sits in a ContentGate on the catalogue (skeleton, error + retry); 'Clinic to write' only for a loaded treatment without steps (booking.test N-TRT-8).
 - **Screens:** CAR-01
 - **Design:** canvas/CAR-01.dc.html
 - **Expected:** Timeline of the treatment's care steps (or a loading skeleton until known).
@@ -1368,7 +1368,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Web pages still differ from the boards** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [ ] **Status:** partly fixed: logo SVG (shared LOGO_PATHS), Fraunces/Sora @font-face from /web/fonts (CSP font-src 'self'), gift face colour, recipient title, message card only with a message + 'From …', helper, 'Sent to …', board wrong-code sentence, tertiary 'Just keep the code', WEB-02 status + reference + store buttons (shown when links exist; deviations row), WEB-03 two rows + 'Mobile number on your account', WEB-04 three-step timeline + Sample note, stale NANO-11 rows fixed (D-N13-24; web.test NG-API-7). Left: the boards' in-page browser address bar (Q-3b-1); the code step is a single field, not the segmented OTPInput.
 - **Screens:** WEB-01..04
 - **Design:** canvas/WEB-01.dc.html (state=ready/code/error), WEB-02.dc.html, WEB-03.dc.html (state=phone/code/error), WEB-04.dc.html
 - **Expected:** WEB-01..04 (D-QA-05 gift face, D-QA-02 brand fonts): Logo (height 34) instead of a text wordmark; Fraunces for headings (title-lg) and Sora for body; lock + 'app.nanobeautystar.com/gift' address caption; WEB-01 'Sara, you have a gift', GiftCard face in the chosen design colour, message card with accent-italic message and caption 'From Leila' (hidden when there is no message), field 'Your mobile number' helper 'We’ll text a code to add it to your account', OTP 'Sent to …', wrong code 'That code doesn’t match. Try again or get a new code.', 'Just keep the code' as a TERTIARY button; WEB-02 AsyncStatus 'Gift card claimed' + reference, '$100 is ready to use at Nano Beauty. Show your code at the desk or sign in to the app with (604) 555-0188.', headline 'Book and track it in the app' with secondary icon buttons 'Get the app for iPhone' (apple-logo) / 'Get the app for Android' (google-logo) and the address caption; WEB-03 title-lg 'Delete your account', ListRows 'What we delete' / 'Your profile, sign-in, saved details and messages' (trash) and 'What we must keep' / 'Receipts and treatment records, as the law requires' (receipt), field 'Mobile number on your account', destructive 'Request deletion'; WEB-04 AsyncStatus 'Deletion requested' + 'DEL-…', CareTimeline 'Today' 'Request received' (done) / 'Within 30 days' 'Account and personal details deleted' 'You’ll get a text when it’s done' / 'Kept by law' 'Receipts and treatment records' 'Stored securely, not used for marketing', Sample badge + 'Changed your mind? Sign in within 30 days to cancel the request. The clinic confirms this period in its privacy policy.'
@@ -1382,7 +1382,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **"Not visible" leaves the basket and stale Visits; copy can read "at . "** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — 'notvisible' clears the hand-off and basket and refreshes Visits like 'confirmed'; leave() also invalidates visits; no check time → 'ret.notvisible.bodyNoTime' (booking.test NG-BV-10).
 - **Screens:** BKG-09
 - **Design:** canvas/BKG-09.dc.html (state=notvisible)
 - **Expected:** BKG-09 notvisible 'Go to Visits' leaves the hand-off cleanly: basket cleared, Visits refetched. Copy: 'Fresha confirmed it, but it can take up to 15 minutes to show in Visits. We’ll check again at 2:45 pm. Don’t book again.' - and without a check time: '… to show in Visits. Don’t book again.' (never 'at . ').
@@ -1396,7 +1396,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Open/closed banner inside the card; empty weekly hours claim "closed"** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Banner removed from SupportContext; `OpenNowBanner` renders after the card on SUP-03; `isOpenNow` returns null for empty weekly hours (clinic.test, discovery.test NG-BV-11).
 - **Screens:** SUP-03
 - **Design:** canvas/SUP-03.dc.html (state=closed/open)
 - **Expected:** SUP-03: the open/closed Banner sits BELOW the SupportContext card (closed: tone info 'The clinic is closed now' / 'Texts sent after hours are answered the next business morning.'; open: tone success 'The clinic is open now' / 'Usually replies within an hour during clinic hours.'). With no published weekly hours nothing is claimed.
@@ -1410,7 +1410,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Ask fallback drops the visit/booking reference** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — contract `reference` on the question (+ `about` on STF-29/30 rows, migration 0014); SUP-03 / VIS-06 / BKG-09 push topic, reference and `from`; SUP-04 shows 'About NB-…' and sends it; SUP-05 Done → `from` (validated by `returnPathParam`) (D-N13-23; ops.test, booking.test NG-BV-12, headerOptions.test).
 - **Screens:** SUP-03/04/05, VIS-06, BKG-09
 - **Design:** canvas/SUP-03.dc.html, canvas/SUP-04.dc.html, canvas/SUP-05.dc.html, canvas/VIS-06.dc.html, canvas/BKG-09.dc.html (state=notyet)
 - **Expected:** The 'Ask the clinic a question' fallback keeps the context: from SUP-03/VIS-06/BKG-09 the question form is prefilled with the topic and the reference (e.g. 'NB-20418'), and the question sent to staff carries that reference. SUP-05 'Done' returns to where the person came from (the visit / booking / help screen), not always SUP-01.
@@ -1424,7 +1424,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **No contact route when reply time and phone are missing** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — SUP-01 always shows the Ask us card (no-time copy) and, without a phone, 'Ask the clinic a question' in the contact card (D-N13-22; discovery.test).
 - **Screens:** SUP-01
 - **Design:** canvas/SUP-01.dc.html, canvas/SUP-04.dc.html, canvas/SUP-05.dc.html
 - **Expected:** SUP-01 always offers a contact route: the 'Not sure which treatment?' / 'Ask us. A specialist replies within 1 business day.' card links to SUP-04 even when the reply time is not set (copy without the time), and 'Contact the clinic' offers 'Ask the clinic a question' when there is no phone. SUP-04/05 copy never prints an empty '{time}'.
@@ -1438,7 +1438,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Not-configured banner repeats the heading and says "Call the clinic" with no Call button** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — banner title 'Online booking isn’t set up yet'; body 'Call the clinic to book.' only with a phone, else 'Send the clinic a question…' + 'Ask the clinic a question' action (booking.test NG-BV-14).
 - **Screens:** BKG-08
 - **Design:** canvas/BKG-08.dc.html (mode=handoff)
 - **Expected:** BKG-08: h1 'Book with Fresha', body 'Nano Beauty takes bookings through Fresha. It takes about a minute.', primary 'Continue to Fresha' (icon-after arrow-square-out) and tertiary phone button 'Call the clinic instead'. When Fresha is not configured, the notice must not repeat the heading and must only tell people to call when a Call button exists.
@@ -1452,7 +1452,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Past visits still "confirmed" look missed** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [ ] **Status:** partly fixed: past rows map completed → Done, noshow → Missed, cancelled → Cancelled, not-yet-updated → hourglass + existing 'Awaiting clinic' (`pastRowState`; booking.test). Left: tech-team OK for the label and its deviations row (Q-3b-2).
 - **Screens:** VIS-01
 - **Design:** canvas/VIS-01.dc.html (state=past)
 - **Expected:** VIS-01 past list rows: completed -> icon check-circle, value 'Done'; no-show -> icon calendar-x, value 'Missed'. A past visit the sync still reports as confirmed/pending must not look missed or confirmed.
@@ -1466,7 +1466,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **No Back/Close when the booking modal opens on these screens** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — `useModalClose()` (navigation/modalClose.tsx) draws a 'Close' on BKG-12 / BKG-08 when they are the booking modal's first screen; back leaves the modal (booking.test NG-BV-5). Device check (iOS swipe / Android back) remains part of the QA gate.
 - **Screens:** BKG-12, BKG-08
 - **Design:** canvas/BKG-12.dc.html (TopBar back-label Back), canvas/BKG-08.dc.html
 - **Expected:** Every first screen of the booking modal has a visible way out: BKG-12 TopBar 'Book' with back label 'Back'/Close, BKG-08 TopBar 'Book' back 'Back'. When BKG-12 or BKG-08 is the first screen of the modal (opened from NotSynced 'Open Fresha', VIS-02 'Change in Fresha', HOM-03 'Book again'), it shows a Close that dismisses the modal.
@@ -1480,7 +1480,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Upcoming/Past control hidden** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — tab state and SegmentedControl lifted into SignedIn, shown above NotSynced and the lists (booking.test NG-BV-7).
 - **Screens:** VIS-01 not synced
 - **Design:** canvas/VIS-01.dc.html (sync=notsynced)
 - **Expected:** VIS-01 not synced (handoff, sync=notsynced): the Upcoming/Past SegmentedControl stays at the top (shown for every signed-in state), then the 'Your bookings are in Fresha' card with 'Open Fresha'.
@@ -1494,7 +1494,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Saved copy not checked against the clock** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — 'vis.offlineDay' names the day for an older copy; `byClock()` moves passed upcoming visits to Past on VIS-01 and Home (booking.test NG-BV-8, booking/booking.test).
 - **Screens:** VIS-01 offline
 - **Design:** canvas/VIS-01.dc.html (state=offline)
 - **Expected:** VIS-01 offline: Banner 'You’re offline' / 'Showing visits saved at 9:41 am. Changes need a connection.' - for a copy from another day it must name the day ('saved Tue 14 Oct, 9:41 am'); a saved visit whose start time has passed is never shown as the next/upcoming appointment.
@@ -1508,7 +1508,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Status-screen buttons inline instead of a fixed footer** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — BKG-09 confirmed/notvisible/checking are headerless with the button in the Screen footer; notyet keeps its documented header Close (D-N12-E2) with Check again in the footer after the help card; VIS-05 headerless with both buttons in the footer (Screen footer testID 'screen-footer'; booking.test).
 - **Screens:** BKG-09, VIS-05
 - **Design:** canvas/BKG-09.dc.html (state=checking/confirmed/notyet/notvisible), canvas/VIS-05.dc.html
 - **Expected:** BKG-09 and VIS-05 are full-screen status screens with NO top bar; their buttons sit in a fixed bottom bar: BKG-09 confirmed 'Done', notyet 'Check again' (icon arrow-clockwise) under the SupportContext 'Help with this booking', notvisible 'Go to Visits'; VIS-05 'Book another time' (primary) + tertiary 'Back to visits'.
@@ -1522,7 +1522,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Smaller drifts** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [ ] **Status:** partly fixed: (a) legend screen-reader only, Sample prices badge with the browse link in state one; (b) AreaPicker '(maximum)' only at max; (c) '1 step' / no row for 0; (d) VIS-06 prohibit + ink body; (e) pass title service only; (f) SUP-04 title-md + muted caption; (g) done in phase 1 (D-N13-01) (booking/components/discovery tests). Left: BKG-01 '{detail} · 60 min' subtitle — the catalogue has no per-service detail (Q-3b-3).
 - **Screens:** BKG-01, BKG-10, VIS-02/06, SUP-04
 - **Design:** canvas/BKG-01.dc.html (state=one/several), BKG-10.dc.html (set=men), VIS-02.dc.html, VIS-06.dc.html, VIS-07.dc.html, SUP-04.dc.html
 - **Expected:** Sub-points: (a) BKG-01: the legend 'Treatments for this visit' is screen-reader only (fieldset legend .nb-sr); the 'Sample prices' badge sits BELOW the list next to the label link 'Browse all treatments' (state one); row subtitles '{detail} · 60 min', per-area 'Choose areas next', consultation '30 min · credited to your treatment'; the caption 'Pick one or more. We’ll fit them into one visit.' and the browse link/badge only in state one (empty basket); (b) AreaPicker total reads '{n} of {max} areas (maximum)' only when n >= max (DS `t>=n`), so men 3/3 of max 4 reads '3 of 4 areas'; (c) VIS-02 care row 'Preparation and aftercare' / '2 steps before your visit' pluralised ('1 step', no row for 0); (d) VIS-06 'If you miss the visit' icon prohibit, and the late body in default ink; (e) VIS-02/VIS-07 pass title is the service only ('12D HIFU'), not 'service · detail'; (f) SUP-04 heading title-md 'Ask us about a treatment' and intro as caption muted 'A specialist replies within 1 business day. This isn’t for urgent medical questions.'; (g) sample visit NB-20533 time must not depend on tz data (D-QA-13).
@@ -1536,7 +1536,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **"Use a different number" leaves two phone screens** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — 'Use a different number' goes back (router.back) to the same AUT-01, number kept (auth-flow.test NG-FE-10).
 - **Screens:** AUT-02
 - **Design:** canvas/AUT-02.dc.html, canvas/AUT-01.dc.html
 - **Expected:** AUT-02 'Use a different number' returns to the one AUT-01 phone screen (with the number still typed); the modal stack never holds two phone screens, so Close dismisses in one tap.
@@ -1550,7 +1550,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Each onboarding step may navigate twice** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — `continueSignUp()`: after a step the caller navigates only for 'done' or when /v1/me could not be read; OnboardingGate owns step-to-step replaces (auth-flow.test NG-FE-11).
 - **Screens:** AUT-03/04
 - **Design:** canvas/AUT-03.dc.html, canvas/AUT-04.dc.html
 - **Expected:** AUT-03 -> AUT-04 -> AUT-05..07: each step transition happens exactly once (one replace per step).
@@ -1564,7 +1564,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Opening the code screen without a challenge says "Too many code attempts"** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — no challengeId → Redirect to /auth/phone; only `limited` shows AUT-08 (auth-flow.test NG-FE-14).
 - **Screens:** AUT-02
 - **Design:** canvas/AUT-02.dc.html, canvas/AUT-08.dc.html (state=limited)
 - **Expected:** AUT-02 opened without a challenge (bad deep link / lost params) is not the 'Too many code attempts' AUT-08 limited state; it goes back to AUT-01 to request a code.
@@ -1578,7 +1578,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Server errors show as "No connection"** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — startCode maps only `network` to 'network', else 'failed'; AUT-01/02 show 'Something went wrong' for server errors (auth-flow.test NG-FE-15).
 - **Screens:** AUT-01/02
 - **Design:** canvas/AUT-01.dc.html (state=network), canvas/AUT-02.dc.html
 - **Expected:** Truth-first errors: only a real connection failure shows 'No connection' / 'We couldn’t reach Nano Beauty. Check your connection and try again; no code was sent.'; a server error (5xx/unknown code) shows the generic Banner 'Something went wrong' / 'Please try again.'.
@@ -1592,7 +1592,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Dark status-bar icons on the plum splash in light mode** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — the entry route draws its own StatusBar (light on the plum splash, themed on ENT-04); the root bar is omitted on '/' (router.test NG-FE-16).
 - **Screens:** ENT-01
 - **Design:** canvas/ENT-01.dc.html
 - **Expected:** ENT-01 splash is plum (surface-brand) with the light logo; status-bar icons are light in both themes while the splash shows.
@@ -1606,7 +1606,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Retry after a failed decision reloads the match** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — the failed decision is kept; Try again re-sends it, load errors still reload (auth-flow.test NG-FE-17).
 - **Screens:** AUT-05..07
 - **Design:** canvas/AUT-05.dc.html, canvas/AUT-06.dc.html, canvas/AUT-07.dc.html
 - **Expected:** AUT-05..07 decision failure: the error Banner's 'Try again' re-sends the same decision (Looks right / Not me / etc.), it does not reload the match.
@@ -1620,7 +1620,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **iOS back labels likely "(tabs)" or "Back"** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — by N-TRT-1 in phase 3a (D-N13-21): (tabs) title = focused tab, TRT-05/07 'Treatments', OFR-01/04 'Home', OFR-03 'Offer', TRT-06 the treatment (headerOptions.test tabsBackTitle). iOS simulator screenshot remains part of the QA gate.
 - **Screens:** TRT, OFR
 - **Design:** canvas/TRT-05.dc.html (back-label Treatments), canvas/OFR-01.dc.html (back-label Home), canvas/OFR-03.dc.html (back-label Offer), canvas/OFR-04.dc.html
 - **Expected:** iOS back labels follow the boards: TRT-05/TRT-07 'Treatments', TRT-06 'Treatments' (or the treatment), OFR-01/OFR-04 'Home', OFR-03 'Offer', never '(tabs)' or a blank/'Back' label.
@@ -1634,7 +1634,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Treatment list has no tab bar** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — (tabs)/treatments is a Stack folder (index + list, initialRouteName index); /treatments/list keeps the TabBar, TRT-05 stays a root screen (router.test NG-FE-7).
 - **Screens:** TRT-02
 - **Design:** canvas/TRT-02.dc.html (TabBar value=treatments)
 - **Expected:** TRT-02 treatment list shows the TabBar (value 'treatments') under the list.
@@ -1648,7 +1648,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Empty bordered box when a treatment has no detail rows** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — the ListGroup renders only with at least one row (discovery.test NG-FE-8).
 - **Screens:** TRT-05
 - **Design:** canvas/TRT-05.dc.html (view=standard)
 - **Expected:** TRT-05: the bordered ListGroup (Preparation / Is it right for me? / Who performs it) appears only when it has at least one row; no empty box.
@@ -1662,7 +1662,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Smaller screen drifts** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — (a) AUT-08 headerless; (b) AUT-07 centred; (c) OFR-03 CTA below the banner; (d) OFR-01 caption time line, badge right, hero ratio by state, 'buy from 1 Oct at 9:00 am PT' (`clinicDateAtTime`); (e) an offer ending on the device refetches once for alternatives; (f) PriceTag md, hero 16/5 with FAQ, consultation caption muted, FAQ first open, one 'Who performs it' row; (g) archived Banner neutral + muted 'Similar treatments'; (h) HOM-02 offline banner after the greeting; (i) oldlink banner without dismiss (clears on blur); (j) Screen `gap` prop: Main 20, OFR-01 12, OFR-03 20; (k) ENT-02 deviations row corrected (discovery/router/format tests).
 - **Screens:** AUT-07/08, OFR-01/03/04, TRT-05/07, HOM-02, Main
 - **Design:** canvas/AUT-07.dc.html, AUT-08.dc.html (state=expired/limited), OFR-01.dc.html (state=live/upcoming/paused/returning), OFR-03.dc.html (state=valid/invalid), OFR-04.dc.html, TRT-05.dc.html (view=faq/perarea, price=consultation), TRT-07.dc.html (state=archived), HOM-02.dc.html (state=offline), Main.dc.html (state=oldlink)
 - **Expected:** Sub-points: (a) AUT-08 has no top bar - full screen centred EmptyState; (b) AUT-07 (AccountMatch state notfound) is vertically centred (board container justify-content:center); (c) OFR-03 valid: Banner success 'GLOW25 applied' / '15% off … You'll see the discount before you pay.' and BELOW it a separate full-width primary Button 'Choose a package' (not inside the banner); invalid states: 'Apply code' button then caption link 'See current offers'; (d) OFR-01: time line is a caption with clock 16 ('Ends 31 Oct, 11:59 pm PT' / 'Starts 1 Oct, 9:00 am PT'); Sample badge on its own after the overline; hero ratio by state live 16/9, upcoming 16/4.4, paused 16/6, returning 16/7; upcoming banner 'You can see what’s included now and buy from 1 Oct at 9:00 am PT.'; (e) OFR-04: when an offer expires while open on the device, still show the 'Current offer' OfferCard; (f) TRT-05: PriceTag default size (md, headline), hero ratio 16/5 in FAQ view and 16/10 otherwise, per-area ListRow 'Choose your areas' / 'From $50 per area · see a running total' with chevron, consultation caption muted with Sample badge 'Consultation $20, credited to your treatment', FAQ first item open, one 'Who performs it' row with names joined ('Naz, Maria'); (g) TRT-07 archived: Banner tone neutral 'No longer offered'; 'Similar treatments' is a muted body paragraph above a header-less ListGroup; (h) HOM-02 offline: greeting first, then the offline Banner, then the compact pass (guest Main keeps its own banner position); (i) Main oldlink Banner 'Link not found' / 'That link is old or no longer available, so we brought you Home.' has no dismiss X; (j) screen content gaps per board: Main 20, HOM-02 16, OFR-01 14 (use 12), OFR-03 20, OFR-04/TRT-05/TRT-07 16; (k) docs/deviations.md:9 ENT-02 row says Android falls back to market://details but GateScreens.tsx:42 uses https://play.google.com/store/apps/details?id=….
@@ -1676,7 +1676,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **History icons not per item type** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — `itemKind` on history items (contract + API: orders gift → gift_card / package, ledger → instrument kind, refunds null); WAL-06 `historyIcon()` gift/package/arrow-clockwise/receipt (wallet.test API + mobile NG-WP-10).
 - **Screens:** WAL-06
 - **Design:** canvas/WAL-06.dc.html
 - **Expected:** WAL-06 history icons per item type: gift card purchase/use -> 'gift', package -> 'package', deposit/other payment -> 'receipt', refund -> 'arrow-clockwise'.
@@ -1690,7 +1690,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Gift send-time formats inconsistent, no weekday, app vs notifications differ** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [ ] **Status:** partly fixed: clinicTime always shows minutes; `clinicDayTime()` 'Wed 24 Dec, 9:00 am PT' on WAL-04 Sends/Sent/Claimed, WAL-01, WAL-09 picker, WAL-10 (format.test, wallet.test NG-WP-11). Left: the NTF-08 notification format (board '24 Dec at 9:00 am' vs app house style) (Q-3b-4).
 - **Screens:** WAL-01, WAL-04, WAL-09
 - **Design:** canvas/WAL-04.dc.html (role=sent: 'Wed 24 Dec, 9:00 am PT'), canvas/WAL-01.dc.html, canvas/WAL-09.dc.html
 - **Expected:** One house style for send times everywhere (app and notifications): 'Wed 24 Dec, 9:00 am PT' - weekday, day, month, minutes always shown, zone label; boards also show '11:00 am' (VIS-01), '9:00 am PT' (OFR-01).
@@ -1704,7 +1704,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Wallet load error shows a skeleton forever** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — wallet error → danger Banner with Try again; heading title-lg; sent body names the item ('your gift card'…) and the reply time (D-N13-22 when unset); nb-provider OptionRow rows (wallet.test NG-WP-14).
 - **Screens:** WAL-12
 - **Design:** canvas/WAL-12.dc.html (state=form, state=sent)
 - **Expected:** WAL-12 'Balance help': heading title-lg 'Which balance looks wrong?'; if the Wallet can't load, show the standard error Banner with Retry (not a skeleton forever); sent state AsyncStatus 'Sent to the clinic' / 'We’re checking your gift card against our records and will text you within 1 business day.' naming the chosen item ('your gift card', 'your package', 'your clinic credit').
@@ -1718,7 +1718,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Review repeats "To"** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — WAL-10 key/value summary card ('Sara · (604) 555-0157' once, new key 'gift.recipientLine', which also ends the NG-ST-2 key collision), hairline, Total headline + amount (wallet.test NG-WP-8).
 - **Screens:** WAL-10
 - **Design:** canvas/WAL-10.dc.html
 - **Expected:** WAL-10 review is a key/value summary: rows 'To' -> 'Sara · (604) 555-0157', 'Message' -> '“Happy birthday! Treat yourself.”', 'Sends' -> 'Now, by text', 'Expiry' -> 'None', then a divider and 'Total' (headline) -> '$100' (amount style). No repeated 'To'.
@@ -1732,7 +1732,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Smaller drifts** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [ ] **Status:** partly fixed: (b) shared `OptionRow` on WAL-07 (Back soon caption, price kept, disabled) and WAL-12; (c) shared `OrderSummary` (overline, display-md, caption; API gift caption 'For Sara · sent by text'), 'Or pay with' overline; (d) PAY-01 none footer Call / Ask + Try again; (e) 'Share or save PDF' + footer; (f) ACC-02 order, phone icon, error after fields, info Banner; (g) ACC-06 order + own Delete group; (h) WAL-08 back 'Wallet'; (i) ACC-05 visit pass + See preparation steps + Need to change it?, caption 'Wed 15 Oct, 2:30 pm', no title; (j) ACC-04 '2 h ago' / 'yesterday' (`messageWhen`); (k) WAL-11 footer per state, serif italic message; (l) financing notes from the board (wallet/components/account/API tests). (a) Resend icon was already paper-plane-tilt; the receipt keeps '$100.00' as the WAL-04 board shows (D-N13-12). Left: the sender's 'Something's wrong' link stays on SUP-03 because WAL-12 cannot take a sent gift (Q-3b-5).
 - **Screens:** WAL-04/07/08/11/12, PAY-01/02/09, ACC-02/04/05/06
 - **Design:** canvas/WAL-04.dc.html, WAL-07.dc.html, WAL-08.dc.html, WAL-11.dc.html (state=valid/invalid/claimed/notfound), WAL-12.dc.html, PAY-01.dc.html (ctx=deposit/package/none), PAY-02.dc.html, PAY-09.dc.html, ACC-02.dc.html (state=view/phone/error), ACC-04.dc.html, ACC-05.dc.html, ACC-06.dc.html
 - **Expected:** Sub-points: (a) WAL-04 sent: Resend button icon paper-plane-tilt; 'Something’s wrong with this gift card' caption link opens WAL-12 (balance help), receipt value '$100'; (b) WAL-07 and WAL-12 option rows are `.nb-provider` radio rows: title body-strong + caption muted, trailing price (WAL-07) then a trailing `.nb-radio` (22 dp, 2 px line-strong ring; selected 7 px primary ring), selected row border 2 px primary + surface-tint background, no leading icon; WAL-07 'Back soon' is the caption and the price stays ('$1,350'), row disabled at opacity 0.55; (c) PAY-01/PAY-02 summary: overline ('Deposit'/'Package'/'Gift card'), display-md amount ('$1,200'), caption ('SQT Bio-Microneedling · 4 sessions', 'For Sara · sent by text', '12D HIFU · Thu 16 Oct, 2:30 pm'), on the page background, not a tinted panel; 'Or pay with'/'Pay with' as overline; (d) PAY-01 none state: footer primary 'Call the clinic' (icon phone) + tertiary 'Try again' (arrow-clockwise); without a phone, primary 'Ask the clinic a question'; (e) PAY-09 secondary button 'Share or save PDF' (icon arrow-square-out) and tertiary 'Something’s wrong? Get help' in the footer; (f) ACC-02 field order First name, Last name, Mobile number (icon phone, helper 'Changing it sends a new code to the new number.'), Email (optional); error Banner 'We couldn’t save' after the fields; info Banner 'We only ask for what we need to book you. No medical details are stored in the app.'; (g) ACC-06: 'Your choices' (Consents icon list-checks, Notifications bell), 'Your data' (Request a copy of my data icon receipt, then Privacy policy), and Delete my account (trash, destructive) in its own group; (h) WAL-08 back label 'Wallet'; (i) ACC-05: caption 'Wed 15 Oct, 2:30 pm' (weekday), title-lg title, body-lg, compact AppointmentPass linking to VIS-02, secondary 'See preparation steps' (calendar-check) -> CAR-01, tertiary 'Need to change it?' -> VIS-02, header title empty; (j) ACC-04 subtitles end with relative time ('2 h ago', 'yesterday', then '2 Oct'); groups 'New' / 'Earlier'; (k) WAL-11 per state: valid footer 'Add to my Wallet', invalid footer 'Try again', claimed/notfound no footer button but SupportContext 'Help with a gift card'; message in serif italic; (l) WP-18 financing notes: Klarna '4 interest-free payments of $300' (package), Affirm 'Monthly payments, subject to approval', unavailable 'Available for purchases over $100'.

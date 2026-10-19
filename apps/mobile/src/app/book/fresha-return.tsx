@@ -1,7 +1,7 @@
 import { handoffStatusSchema, type HandoffStatus } from '@nano/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { SignInGate } from '../../auth/SignInGate';
@@ -25,11 +25,33 @@ const POLL_MS = 3000;
  */
 export default function FreshaReturn() {
   const { handoff } = useLocalSearchParams<{ handoff?: string }>();
+  const { status } = useAuth();
   return (
     <>
       <Stack.Screen options={{ title: '', headerBackVisible: false, gestureEnabled: false }} />
-      <Screen topInset={false}>
-        <SignInGate>{handoff && UUID.test(handoff) ? <Check id={handoff} /> : <Stale />}</SignInGate>
+      {status !== 'signedIn' ? (
+        <Screen topInset={false}>
+          <SignInGate>{null}</SignInGate>
+        </Screen>
+      ) : handoff && UUID.test(handoff) ? (
+        <Check id={handoff} />
+      ) : (
+        <Stale />
+      )}
+    </>
+  );
+}
+
+/**
+ * NG-BV-9: BKG-09 is a full-screen status with no top bar; its one button sits in the fixed bottom bar. "Not yet"
+ * keeps its header Close (D-N12-E2, docs/deviations.md).
+ */
+function StatusScreen({ footer, header = false, children }: { footer?: ReactNode; header?: boolean; children: ReactNode }) {
+  return (
+    <>
+      <Stack.Screen options={{ headerShown: header }} />
+      <Screen topInset={!header} footer={footer}>
+        {children}
       </Screen>
     </>
   );
@@ -63,7 +85,8 @@ function Check({ id }: { id: string }) {
 
   useEffect(() => {
     if (!state || state === 'checking') return;
-    if (state === 'confirmed') {
+    // NG-BV-10: "not visible" is booked too — the hand-off is finished either way.
+    if (state === 'confirmed' || state === 'notvisible') {
       // Guideline 06: one success haptic, only once Fresha's evidence confirms the booking.
       if (!buzzed.current) haptics.confirmed();
       buzzed.current = true;
@@ -83,6 +106,7 @@ function Check({ id }: { id: string }) {
 
   const leave = (to: '/home' | '/visits') => {
     clearPendingHandoff();
+    queryClient.invalidateQueries({ queryKey: ['visits'] });
     router.dismissTo(to);
   };
   const support = (
@@ -91,7 +115,8 @@ function Check({ id }: { id: string }) {
       hours={hoursLabel(settings?.settings.clinicHours ?? null) ?? t('sup.hoursPending')}
       response={settings?.clinic.supportReplyTime ? t('sup.replies', { time: settings.clinic.supportReplyTime }) : undefined}
       phone={settings?.clinic.phone ?? null}
-      onAsk={() => router.push('/support/ask')}
+      // NG-BV-12: the question keeps the context and Done returns to this check.
+      onAsk={() => router.push({ pathname: '/support/ask', params: { topic: t('ret.topic'), from: `/book/fresha-return?handoff=${id}` } })}
       sample={!!settings?.settings.sample}
     />
   );
@@ -104,42 +129,48 @@ function Check({ id }: { id: string }) {
         : t('ret.confirmed.bodyNoPro', { date: clinicDay(v.startsAt, zone), time: clinicTime(v.startsAt, zone) })
       : undefined;
     return (
-      <AsyncStatus
-        state="success"
-        title={t('ret.confirmed.title')}
-        reference={v?.ref}
-        actions={
+      <StatusScreen
+        footer={
           <Button size="lg" fullWidth onPress={() => router.dismissTo('/home')}>
             {t('ret.done')}
           </Button>
         }
       >
-        {body}
-      </AsyncStatus>
+        <AsyncStatus state="success" title={t('ret.confirmed.title')} reference={v?.ref}>
+          {body}
+        </AsyncStatus>
+      </StatusScreen>
     );
   }
   if (state === 'notvisible') {
     const at = status.data!.checkAgainAt;
     return (
       // Fresha confirmed it (success), it just isn't readable yet (BKG-09 notvisible).
-      <AsyncStatus
-        state="success"
-        title={t('ret.notvisible.title')}
-        reference={status.data!.visit?.ref ?? t('ret.freshaRef')}
-        actions={
+      <StatusScreen
+        footer={
           <Button size="lg" fullWidth onPress={() => leave('/visits')}>
             {t('ret.goVisits')}
           </Button>
         }
       >
-        {t('ret.notvisible.body', { time: at ? clinicTime(at, zone) : '' })}
-      </AsyncStatus>
+        <AsyncStatus state="success" title={t('ret.notvisible.title')} reference={status.data!.visit?.ref ?? t('ret.freshaRef')}>
+          {/* NG-BV-10: without a check time the sentence leaves it out (never "at . "). */}
+          {at ? t('ret.notvisible.body', { time: clinicTime(at, zone) }) : t('ret.notvisible.bodyNoTime')}
+        </AsyncStatus>
+      </StatusScreen>
     );
   }
   // "Not yet" also covers a failed check: no evidence either way, so never "booked" and never "failed".
   if (state === 'notyet' || status.isError) {
     return (
-      <>
+      <StatusScreen
+        header
+        footer={
+          <Button size="lg" fullWidth icon="arrow-clockwise" loading={status.isFetching} onPress={() => status.refetch()}>
+            {t('ret.checkAgain')}
+          </Button>
+        }
+      >
         {/* The only way out besides "Check again" (BKG-09 has one button): a header Close, as on the booking modal. */}
         <Stack.Screen
           options={{
@@ -150,24 +181,18 @@ function Check({ id }: { id: string }) {
             ),
           }}
         />
-        <AsyncStatus
-          state="timeout"
-          title={t('ret.notyet.title')}
-          actions={
-            <Button size="lg" fullWidth icon="arrow-clockwise" loading={status.isFetching} onPress={() => status.refetch()}>
-              {t('ret.checkAgain')}
-            </Button>
-          }
-        >
+        <AsyncStatus state="timeout" title={t('ret.notyet.title')}>
           {t('ret.notyet.body')}
         </AsyncStatus>
         {support}
-      </>
+      </StatusScreen>
     );
   }
   return (
-    <AsyncStatus state="pending" title={t('ret.checking.title')}>
-      {t('ret.checking.body')}
-    </AsyncStatus>
+    <StatusScreen>
+      <AsyncStatus state="pending" title={t('ret.checking.title')}>
+        {t('ret.checking.body')}
+      </AsyncStatus>
+    </StatusScreen>
   );
 }

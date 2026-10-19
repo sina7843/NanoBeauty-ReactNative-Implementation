@@ -7,7 +7,7 @@ import { apiRequest, ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { SignInGate } from '../../auth/SignInGate';
 import { AsyncStatus, Banner, Button, GiftCard, Screen, SupportContext, Text, TextField } from '../../components';
-import { hoursLabel, isOpenNow } from '../../content/clinic';
+import { hoursLabel } from '../../content/clinic';
 import { t } from '../../i18n';
 import { analytics } from '../../lib/analytics';
 import { giftCodeTooShort } from '../../payments/giftDraft';
@@ -39,7 +39,6 @@ function ClaimForm() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const settings = useSettings().data?.data;
-  const [now] = useState(() => Date.now());
 
   async function check() {
     // WP-14: a short or partly typed code is a field error, not "we couldn't find it".
@@ -88,7 +87,6 @@ function ClaimForm() {
       reference={reference}
       hours={hoursLabel(settings?.settings.clinicHours ?? null) ?? t('sup.hoursPending')}
       phone={settings?.clinic.phone ?? null}
-      open={settings ? isOpenNow(settings.settings.clinicHours ?? null, settings.clinic.timezone, now) : null}
       onAsk={() => router.push('/support/ask')}
       sample={!!settings?.settings.sample}
     />
@@ -106,14 +104,16 @@ function ClaimForm() {
   return (
     <Screen
       topInset={false}
+      // WAL-11 (NG-WP-other k): valid → Add to my Wallet; invalid (too short) → Try again; claimed / not found → no
+      // footer button, the SupportContext is the way on.
       footer={
-        found && found.state !== 'valid' ? (
-          <Button size="lg" fullWidth onPress={() => setFound(null)}>
-            {t('claim.tryAgain')}
+        found?.state === 'valid' ? (
+          <Button size="lg" fullWidth loading={busy} onPress={claim}>
+            {t('claim.add')}
           </Button>
-        ) : (
-          <Button size="lg" fullWidth loading={busy} onPress={found ? claim : check}>
-            {found ? t('claim.add') : t('claim.check')}
+        ) : found ? undefined : (
+          <Button size="lg" fullWidth loading={busy} onPress={check}>
+            {error === t('claim.short') ? t('claim.tryAgain') : t('claim.check')}
           </Button>
         )
       }
@@ -126,7 +126,7 @@ function ClaimForm() {
             code={code.trim().toUpperCase()}
             design={found.design ?? undefined}
           />
-          {found.message ? <Text variant="bodyLg">{`“${found.message}”`}</Text> : null}
+          {found.message ? <Text variant="accentItalic">{`“${found.message}”`}</Text> : null}
         </>
       ) : null}
       <TextField

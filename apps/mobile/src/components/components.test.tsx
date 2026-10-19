@@ -12,6 +12,7 @@ import { Banner } from './Banner';
 import { ContentGate } from '../content/ContentGate';
 import { Text } from '../theme/Text';
 import { AppointmentPass, AreaPicker, ServiceBasket } from './Booking';
+import { OptionRow, OrderSummary } from './Payment';
 import { Screen } from './Chrome';
 import { Button, IconButton, TextLink } from './Button';
 import { OfferCard, SupportContext, timeLeft } from './Discovery';
@@ -503,5 +504,34 @@ describe('NANO-13 phase 3a', () => {
       node = node.parent;
     }
     expect(inColumn).toBe(true);
+  });
+});
+
+describe('NANO-13 phase 3b components', () => {
+  it('NG-BV-other b: AreaPicker says "(maximum)" only at the visit maximum, not when every area of a short set is picked', () => {
+    const areas = [{ name: 'Beard', price: 75 }, { name: 'Neck', price: 50 }, { name: 'Chest', price: 90 }];
+    const props = { areas, set: 'men' as const, onSet: jest.fn(), onToggle: jest.fn(), max: 4 };
+    const { unmount } = renderThemed(<AreaPicker {...props} selected={['Beard', 'Neck', 'Chest']} />);
+    expect(screen.getByText('3 of 4 areas')).toBeTruthy();
+    expect(screen.queryByText('3 of 4 areas (maximum)')).toBeNull();
+    unmount();
+    renderThemed(<AreaPicker {...props} areas={[...areas, { name: 'Back', price: 90 }]} selected={['Beard', 'Neck', 'Chest', 'Back']} />);
+    expect(screen.getByText('4 of 4 areas (maximum)')).toBeTruthy();
+  });
+
+  it('NG-WP-other b: OptionRow is a radio with a trailing value; disabled rows are inert', () => {
+    const onPress = jest.fn();
+    renderThemed(<OptionRow title="Full leg and feet" caption="Back soon" value="$1,350" disabled onPress={onPress} />);
+    const row = screen.getByRole('radio', { name: 'Full leg and feet, Back soon, $1,350' });
+    expect(row.props.accessibilityState).toMatchObject({ checked: false, disabled: true });
+    fireEvent.press(row);
+    expect(onPress).not.toHaveBeenCalled();
+    expect(screen.getByTestId('option-radio')).toBeTruthy();
+  });
+
+  it('NG-WP-other c: OrderSummary reads overline, whole-dollar amount and caption', () => {
+    renderThemed(<OrderSummary kind="Gift card" amountCents={10000} caption="For Sara · sent by text" />);
+    expect(screen.getByLabelText('Gift card, $100, For Sara · sent by text')).toBeTruthy();
+    expect(screen.getByText('$100')).toBeTruthy();
   });
 });

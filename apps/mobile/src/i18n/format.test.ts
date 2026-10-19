@@ -1,5 +1,5 @@
 import { t } from './index';
-import { clinicDate, clinicDateLong, clinicDateTime, clinicDay, clinicTime, money, savedAtLabel, moneyExact, timeZoneLabel } from './format';
+import { clinicDate, clinicDateAtTime, clinicDateLong, clinicDateTime, clinicDay, clinicDayTime, clinicDayTimeShort, clinicTime, knownName, messageWhen, money, savedAtLabel, moneyExact, timeZoneLabel } from './format';
 
 describe('formatting', () => {
   it('formats CAD without cents for whole dollars (D-QA-11)', () => {
@@ -11,7 +11,9 @@ describe('formatting', () => {
   });
 
   it('formats clinic-local times in house style', () => {
-    expect(clinicTime('2026-10-07T06:00:00Z', 'America/Vancouver')).toBe('11 pm');
+    // NG-WP-11: minutes are always shown ("11:00 pm", "9:00 am"), as on VIS-01, OFR-01 and WAL-04.
+    expect(clinicTime('2026-10-07T06:00:00Z', 'America/Vancouver')).toBe('11:00 pm');
+    expect(clinicTime('2026-07-24T16:00:00Z', 'America/Vancouver')).toBe('9:00 am');
     expect(clinicTime('2026-10-16T21:30:00Z', 'America/Vancouver')).toBe('2:30 pm');
     expect(timeZoneLabel('America/Vancouver')).toBe('PT');
   });
@@ -50,5 +52,31 @@ describe('savedAtLabel (HOM-02 / WAL-01 offline, N-PAY-7)', () => {
     const now = Date.parse('2026-07-14T20:00:00.000Z'); // 1 pm PT
     expect(savedAtLabel('2026-07-14T16:41:00.000Z', 'America/Vancouver', now)).toBe('today, 9:41 am');
     expect(savedAtLabel('2026-07-12T16:41:00.000Z', 'America/Vancouver', now)).toBe('12 Jul, 9:41 am');
+  });
+});
+
+describe('NANO-13 phase 3b helpers', () => {
+  const zone = 'America/Vancouver';
+  it('N-TRT-3: the known name is the bracketed one, else the first name', () => {
+    expect(knownName('Nazanin (Naz)')).toBe('Naz');
+    expect(knownName('Maria Lopez')).toBe('Maria');
+    expect(knownName('Anna')).toBe('Anna');
+  });
+
+  it('NG-WP-11: gift send times read "Fri 24 Jul, 9:00 am PT" (summer instant, D-QA-13)', () => {
+    const now = Date.parse('2026-07-01T12:00:00Z');
+    expect(clinicDayTime('2026-07-24T16:00:00Z', zone, now)).toBe('Fri 24 Jul, 9:00 am PT');
+    expect(clinicDayTimeShort('2026-07-24T21:30:00Z', zone, now)).toBe('Fri 24 Jul, 2:30 pm');
+  });
+
+  it('NG-FE-other d: OFR-01 upcoming reads "1 Aug at 9:00 am PT"', () => {
+    expect(clinicDateAtTime('2026-08-01T16:00:00Z', zone, Date.parse('2026-07-01T12:00:00Z'))).toBe('1 Aug at 9:00 am PT');
+  });
+
+  it('NG-WP-other j: ACC-04 times are relative the same day, "yesterday", then the date', () => {
+    const now = Date.parse('2026-07-14T20:00:00Z'); // 1 pm PT
+    expect(messageWhen('2026-07-14T18:00:00Z', zone, now)).toBe('2 h ago');
+    expect(messageWhen('2026-07-13T18:00:00Z', zone, now)).toBe('yesterday');
+    expect(messageWhen('2026-07-02T18:00:00Z', zone, now)).toBe('2 Jul');
   });
 });

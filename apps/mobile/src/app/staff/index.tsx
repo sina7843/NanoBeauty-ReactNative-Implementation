@@ -29,6 +29,8 @@ const SECTIONS: { title: StringKey; items: Item[] }[] = [
     items: [
       { label: 'stf.services', href: '/staff/services', icon: 'list-checks', needs: ['content.draft'] },
       { label: 'stf.categories', href: '/staff/taxonomy', icon: 'sliders-horizontal', needs: ['content.draft'] },
+      // STF-40 FAQ lives on each service; the tile opens the service list to pick one.
+      { label: 'stf.faq', href: '/staff/services', icon: 'question', needs: ['content.draft'] },
       { label: 'stf.media', href: '/staff/media', icon: 'image', needs: ['content.draft'] },
       { label: 'stf.import', href: '/staff/import', icon: 'file-arrow-up', needs: ['content.draft'] },
       { label: 'stf.supportContent', href: '/staff/support-content', icon: 'note-pencil', needs: ['content.draft'] },
@@ -39,8 +41,8 @@ const SECTIONS: { title: StringKey; items: Item[] }[] = [
     items: [
       { label: 'stf.campaigns', href: '/staff/campaigns', icon: 'megaphone', needs: ['selling.draft'] },
       { label: 'stf.packages', href: '/staff/packages', icon: 'package', needs: ['selling.draft'] },
-      { label: 'stf.giftCards', href: '/staff/gift-cards', icon: 'gift', needs: ['giftcard.actions'] },
-      { label: 'stf.giftSettings', href: '/staff/gift-cards/settings', icon: 'credit-card', needs: ['giftcard.settings'] },
+      // One "Gift cards" tile opens STF-17; a single card's actions (STF-18) are reached from Value lookup (N-STF-1).
+      { label: 'stf.giftCards', href: '/staff/gift-cards/settings', icon: 'gift', needs: ['giftcard.settings'] },
       { label: 'stf.promoCodes', href: '/staff/promo-codes', icon: 'ticket', needs: ['selling.draft'] },
       { label: 'stf.homeLayout', href: '/staff/home-layout', icon: 'house', needs: ['selling.draft'] },
       { label: 'stf.push', href: '/staff/push', icon: 'bell', needs: ['push.send'] },
@@ -78,7 +80,11 @@ function Tile({ label, icon, count, onPress }: { label: string; icon: IconName; 
     >
       <View style={styles.tileTop}>
         <Icon name={icon} size={20} tone="primary" />
-        {count === undefined ? null : <Text variant="headline">{String(count)}</Text>}
+        {count === undefined ? null : (
+          <Text variant="headline" tone="inkDisplay">
+            {String(count)}
+          </Text>
+        )}
       </View>
       <Text variant="caption" strong>
         {label}
@@ -144,6 +150,7 @@ const styles = StyleSheet.create({
   section: { gap: space['2'] },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
   // Three per row: (100% − two 8 pt gaps) / 3.
-  tile: { flexBasis: '31%', flexGrow: 1, maxWidth: '33%', minHeight: 72, gap: space['1'], padding: space['3'], borderRadius: radius.lg, borderWidth: 1, overflow: 'hidden' },
+  // STF-01 tile: radius.md, padding 10 / 8 / 10 / 10.
+  tile: { flexBasis: '31%', flexGrow: 1, maxWidth: '33%', minHeight: 72, gap: space['1'], paddingTop: 10, paddingRight: 8, paddingBottom: 10, paddingLeft: 10, borderRadius: radius.md, borderWidth: 1, overflow: 'hidden' },
   tileTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
 });

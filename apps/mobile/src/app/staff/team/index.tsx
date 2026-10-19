@@ -6,7 +6,9 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 import { useAuth } from '../../../auth/AuthProvider';
-import { Badge, Banner, Button, Chip, ListGroup, ListRow, Skeleton, Text, TextField, useToast } from '../../../components';
+import { Badge, Banner, Button, Chip, ListGroup, ListRow, RoleBadge, Skeleton, Text, TextField, useToast } from '../../../components';
+import { clinicDate } from '../../../i18n/format';
+import { useSettings } from '../../../settings/useSettings';
 import { t } from '../../../i18n';
 import { problemOf, useStaffQuery, problemText } from '../../../staff/api';
 import { StaffScreen } from '../../../staff/StaffScreen';
@@ -18,6 +20,7 @@ export default function Team() {
   const queryClient = useQueryClient();
   const { session } = useAuth();
   const q = useStaffQuery(['team'], '/v1/staff/team', z.array(teamMemberSchema));
+  const zone = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
   const [inviting, setInviting] = useState(false);
   const [phone, setPhone] = useState('');
   const [roles, setRoles] = useState<string[]>(['Front desk']);
@@ -34,15 +37,26 @@ export default function Team() {
       setPhone('');
       toast({ tone: 'success', message: t('team.invited') });
     } catch (e) {
+      // The server's own sentence ("This person already has access. Change their roles instead.", NG-ST-13).
       const p = problemOf(e);
-      setError(p.kind === 'invalid' ? t('aut.phone.invalid') : problemText(e));
+      setError(p.message ?? (p.kind === 'invalid' ? t('aut.phone.invalid') : problemText(e)));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <StaffScreen title={t('team.title')}>
+    <StaffScreen
+      title={t('team.title')}
+      tabletFooter
+      footer={
+        inviting ? undefined : (
+          <Button icon="plus" fullWidth onPress={() => setInviting(true)}>
+            {t('team.invite')}
+          </Button>
+        )
+      }
+    >
       <Text variant="body" tone="inkMuted">
         {t('team.intro')}
       </Text>
@@ -52,17 +66,23 @@ export default function Team() {
             <View key={m.id}>
               <ListRow
                 title={m.name ?? m.phoneMasked}
-                subtitle={[m.name ? m.phoneMasked : null, m.roles.join(' + ') || null].filter(Boolean).join(' · ')}
+                subtitle={[m.name ? m.phoneMasked : null, m.status === 'invited' && m.invitedAt ? t('team.invitedOn', { date: clinicDate(m.invitedAt, zone) }) : null].filter(Boolean).join(' · ') || undefined}
                 onPress={() => router.push(`/staff/team/${encodeURIComponent(m.id)}` as Href)}
               />
-              {m.status !== 'active' ? (
-                <View style={styles.badge}>
-                  <Badge tone={m.status === 'invited' ? 'info' : 'neutral'}>{m.status === 'invited' ? t('team.invited') : t('team.removed')}</Badge>
-                </View>
-              ) : null}
+              {/* STF-13: RoleBadge per role; an invite reads "Invited" in warning (N-STF-14). */}
+              <View style={styles.badge}>
+                {m.status === 'invited' ? <Badge tone="warning">{t('team.invited')}</Badge> : m.status === 'removed' ? <Badge tone="neutral">{t('team.removed')}</Badge> : null}
+                {(m.status === 'removed' ? [] : m.roles).map((r) => (
+                  <RoleBadge key={r} role={r} />
+                ))}
+              </View>
             </View>
           ))}
         </ListGroup>
+      ) : q.isError ? (
+        <Banner tone="danger" title={t('error.title')} action={<Button variant="secondary" size="sm" onPress={() => q.refetch()}>{t('error.retry')}</Button>}>
+          {t('error.body')}
+        </Banner>
       ) : (
         <Skeleton lines={4} media={false} />
       )}
@@ -89,18 +109,13 @@ export default function Team() {
             {t('team.inviteSend')}
           </Button>
         </View>
-      ) : (
-        <Button icon="user-gear" onPress={() => setInviting(true)}>
-          {t('team.invite')}
-        </Button>
-      )}
-      {q.isError ? <Banner tone="danger" title={t('error.title')} /> : null}
+      ) : null}
     </StaffScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  badge: { alignItems: 'flex-start', paddingHorizontal: space['4'], paddingBottom: space['2'] },
+  badge: { flexDirection: 'row', flexWrap: 'wrap', gap: space['1'], paddingHorizontal: space['4'], paddingBottom: space['2'] },
   form: { gap: space['3'] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
 });

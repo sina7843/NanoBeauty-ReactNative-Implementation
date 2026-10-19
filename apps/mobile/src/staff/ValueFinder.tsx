@@ -3,28 +3,43 @@ import { space } from '@nano/design-tokens';
 import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { z } from 'zod';
 import { useAuth } from '../auth/AuthProvider';
 import { newIdempotencyKey } from '../booking/visits';
-import { Banner, Button, Card, Dialog, EmptyState, ListGroup, ListRow, SegmentedControl, Text, TextField, useToast } from '../components';
+import { AsyncStatus, Banner, Button, Card, Dialog, EmptyState, ListGroup, ListRow, SearchField, SegmentedControl, Text, TextField, useToast } from '../components';
 import { t } from '../i18n';
 import { money } from '../i18n/format';
 import { ApiError } from '../api/client';
+import { useSettings } from '../settings/useSettings';
 import { problemOf, problemText } from './api';
+import { IntField } from './IntField';
+import { MoneyField } from './MoneyField';
 import { humanize } from './readable';
 
-const valueOf = (i: Instrument) => (i.sessions ? t('redeem.left', { left: `${i.sessions.remaining}/${i.sessions.total}` }) : money((i.balanceCents ?? 0) / 100));
-/** STF-11 gift row: "$100 of $100 · for Sara M." */
-const giftValue = (i: Instrument) =>
-  i.kind === 'gift_card' && i.gift?.amountCents != null
-    ? [t('lookup.giftOf', { balance: money((i.balanceCents ?? 0) / 100), amount: money(i.gift.amountCents / 100) }), i.gift.recipientName ? t('lookup.giftFor', { name: i.gift.recipientName }) : null].filter(Boolean).join(' · ')
-    : valueOf(i);
 /** An unclaimed gift card is used at the desk only with its code (D-N12-A1, NG-API-1). */
 const needsCode = (i: Instrument) => i.kind === 'gift_card' && !!i.gift && !i.gift.claimedAt;
+/** Nobody's Wallet shows an unclaimed gift, so nobody is notified (NG-ST-10). */
+const inAWallet = (i: Instrument) => !needsCode(i);
 export type SearchBy = 'phone' | 'reference';
 
+/** "Mar 2027" in the clinic's zone. */
+const monthYear = (iso: string, tz: string) => new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: tz }).format(new Date(iso));
+
+/** STF-11 value row subtitle and value column (N-STF-12): gift "$100 of $100 · for Sara M.", package "2 left · expires Mar 2027", credit "$25". */
+export function valueRow(i: Instrument, tz: string): { subtitle?: string; value?: string } {
+  const state = i.status !== 'active' ? humanize(i.status) : null;
+  if (i.sessions) return { subtitle: [t('redeem.leftN', { n: i.sessions.remaining }), i.expiresAt ? t('redeem.expires', { when: monthYear(i.expiresAt, tz) }) : null, state].filter(Boolean).join(' · ') };
+  if (i.kind === 'gift_card' && i.gift?.amountCents != null)
+    return { subtitle: [t('lookup.giftOf', { balance: money((i.balanceCents ?? 0) / 100), amount: money(i.gift.amountCents / 100) }), i.gift.recipientName ? t('lookup.giftFor', { name: i.gift.recipientName }) : null, state].filter(Boolean).join(' · ') };
+  return { subtitle: state ?? undefined, value: money((i.balanceCents ?? 0) / 100) };
+}
+
+type Done = { title: string; body: string; reference: string };
+
 /**
- * STF-11 lookup and STF-25 counter redemption. Nothing is subtracted on the phone: the staff member confirms, the
- * server writes the ledger entry, and the receipt shows the balance the server returned (no optimistic decrement).
+ * STF-11 lookup and STF-25 counter redemption (found / notenough / done, NG-ST-23). Nothing is subtracted on the
+ * phone: the staff member confirms, the server writes the ledger entry and returns its reference, and the done
+ * state shows the balance the server returned (no optimistic decrement).
  */
 export function ValueFinder({
   redeem,
@@ -37,6 +52,7 @@ export function ValueFinder({
   initialBy?: SearchBy;
 }) {
   const { session, me } = useAuth();
+  const tz = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
   const can = (p: string) => !!me?.permissions.includes(p as never);
   const toast = useToast();
   const [q, setQ] = useState(initialQuery ?? '');
@@ -47,12 +63,13 @@ export function ValueFinder({
   const [result, setResult] = useState<ReturnType<typeof lookupResponseSchema.parse> | null>(null);
   const [searching, setSearching] = useState(false);
   const [picked, setPicked] = useState<Instrument | null>(null);
-  const [qty, setQty] = useState('');
+  const [sessions, setSessions] = useState<number | null>(1);
+  const [due, setDue] = useState<number | null>(null);
   const [reference, setReference] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [key, setKey] = useState(newIdempotencyKey);
-  const [receipt, setReceipt] = useState<{ used: string; after: Instrument } | null>(null);
+  const [done, setDone] = useState<Done | null>(null);
 
   useEffect(() => {
     if (initialQuery) find();
@@ -63,7 +80,7 @@ export function ValueFinder({
     const term = q.trim();
     if (!term) return;
     setSearching(true);
-    setReceipt(null);
+    setDone(null);
     setPicked(null);
     try {
       const param = by === 'phone' ? `phone=${encodeURIComponent(term)}` : `code=${encodeURIComponent(term)}`;
@@ -77,10 +94,28 @@ export function ValueFinder({
     }
   }
 
-  const n = Number(qty.replace(/[$,\s]/g, ''));
+  function nextClient() {
+    setDone(null);
+    setResult(null);
+    setPicked(null);
+    setQ('');
+    setSearched(null);
+    setCode('');
+    setDue(null);
+    setSessions(1);
+    setReference('');
+  }
+
+  const balance = (picked?.balanceCents ?? 0) / 100;
+  const dueCents = due === null ? 0 : Math.round(due * 100);
+  const short = !!picked && !picked.sessions && due !== null && dueCents > (picked.balanceCents ?? 0);
+  // Not enough on the card: use what's there; the rest is paid by card at the desk.
+  const useCents = picked?.sessions ? 0 : short ? (picked?.balanceCents ?? 0) : dueCents;
   const codeOk = !picked || !needsCode(picked) || code.trim().length >= 6;
-  const valid = picked && codeOk && Number.isFinite(n) && n > 0 && (picked.sessions ? Number.isInteger(n) && n <= picked.sessions.remaining : Math.round(n * 100) <= (picked.balanceCents ?? 0));
-  const what = picked?.sessions ? (n === 1 ? t('redeem.oneSession') : t('redeem.nSessions', { count: n })) : money(n);
+  const valid = !!picked && codeOk && (picked.sessions ? sessions !== null && sessions >= 1 && sessions <= picked.sessions.remaining : useCents > 0);
+  const what = picked?.sessions ? t('redeem.nSessions', { count: sessions ?? 0 }) : money(useCents / 100);
+  const owner = result?.customer?.relation === 'buyer' ? null : (result?.customer?.name?.split(' ')[0] ?? null);
+  const policy = picked && inAWallet(picked) ? t('redeem.policy') : t('redeem.policyUnclaimed');
 
   async function confirm() {
     if (!picked || !valid) return;
@@ -88,29 +123,49 @@ export function ValueFinder({
     try {
       const body = {
         instrumentId: picked.id,
-        ...(picked.sessions ? { sessions: n } : { amountCents: Math.round(n * 100) }),
+        ...(picked.sessions ? { sessions } : { amountCents: useCents }),
         ...(reference.trim() ? { reference: reference.trim() } : {}),
         // The code the person at the desk presented (searched by reference, or typed in for this card).
         ...(needsCode(picked) && code.trim() ? { code: code.trim() } : {}),
         idempotencyKey: key,
       };
-      const after = instrumentSchema.parse((await session.authed('/v1/staff/redemptions', { method: 'POST', body })).body);
-      setReceipt({ used: what, after });
+      const after = instrumentSchema.extend({ reference: z.string() }).parse((await session.authed('/v1/staff/redemptions', { method: 'POST', body })).body);
+      const left = after.sessions ? t('redeem.nSessions', { count: after.sessions.remaining }) : money((after.balanceCents ?? 0) / 100);
+      setDone({
+        title: picked.sessions ? t('redeem.doneSession', { count: sessions ?? 1 }) : t('redeem.doneAmount', { amount: money(useCents / 100) }),
+        body: inAWallet(picked) && owner ? t('redeem.doneBody', { name: owner, left }) : t('redeem.doneLeft', { left }),
+        reference: after.reference,
+      });
       setResult((r) => (r ? { ...r, instruments: r.instruments.map((i) => (i.id === after.id ? after : i)) } : r));
       setPicked(null);
-      setQty('');
-      setReference('');
       setKey(newIdempotencyKey());
     } catch (e) {
       // Same key on retry: a lost response can't redeem twice. The server's own sentence when it gives one
       // ("Enter the gift card code…", "That code doesn't match…", "Another staff member must…").
       const p = problemOf(e);
       if (e instanceof ApiError && e.code === 'forbidden') toast({ tone: 'warning', message: p.message ?? t('redeem.self') });
-      else toast({ tone: 'danger', message: p.kind === 'conflict' ? t('redeem.conflict') : problemText(e) });
+      else toast({ tone: 'danger', message: p.kind === 'conflict' ? (p.message ?? t('redeem.conflict')) : problemText(e) });
     } finally {
       setBusy(false);
       setConfirming(false);
     }
+  }
+
+  if (done) {
+    return (
+      <AsyncStatus
+        state="success"
+        title={done.title}
+        reference={done.reference}
+        actions={
+          <Button variant="secondary" fullWidth onPress={nextClient}>
+            {t('redeem.next')}
+          </Button>
+        }
+      >
+        {done.body}
+      </AsyncStatus>
+    );
   }
 
   return (
@@ -121,27 +176,15 @@ export function ValueFinder({
         value={by === 'phone' ? t('lookup.phone') : t('lookup.reference')}
         onChange={(v) => setBy(v === t('lookup.phone') ? 'phone' : 'reference')}
       />
-      <TextField
-        label={by === 'phone' ? t('lookup.phoneField') : t('lookup.referenceField')}
+      <SearchField
         value={q}
         onChangeText={setQ}
-        autoCapitalize={by === 'phone' ? 'none' : 'characters'}
+        placeholder={by === 'phone' ? t('lookup.phoneField') : t('lookup.referenceField')}
         keyboardType={by === 'phone' ? 'phone-pad' : 'default'}
-        returnKeyType="search"
-        onSubmitEditing={find}
+        capitalize={by === 'phone' ? 'none' : 'characters'}
+        onSubmit={find}
       />
-      <Button variant="secondary" loading={searching} onPress={find}>
-        {t('redeem.search')}
-      </Button>
-      {receipt ? (
-        <Card>
-          <Text variant="overline" tone="inkMuted">
-            {t('redeem.receipt')}
-          </Text>
-          <Text variant="titleLg">{receipt.after.label}</Text>
-          <Text variant="body">{`−${receipt.used} · ${valueOf(receipt.after)}`}</Text>
-        </Card>
-      ) : null}
+      {searching ? <Text variant="caption" tone="inkMuted">{t('common.loading')}</Text> : null}
       {result && !result.customer && !result.instruments.length ? (
         // ST-15: not found is not the same as "found, nothing to redeem".
         <EmptyState icon="magnifying-glass" title={t('lookup.notFound')}>
@@ -160,19 +203,30 @@ export function ValueFinder({
         </ListGroup>
       ) : null}
       {result && (result.customer || result.instruments.length) ? (
-        <ListGroup header={t('lookup.value')} footer={result.instruments.length ? undefined : t('lookup.noValue')}>
+        <ListGroup header={redeem ? t('redeem.choose') : t('lookup.value')} footer={result.instruments.length ? undefined : t('lookup.noValue')}>
           {result.instruments.map((i) => {
             const giftLink = !redeem && i.kind === 'gift_card' && can('giftcard.actions');
             const pick = redeem && i.status === 'active';
+            const row = valueRow(i, tz);
             return (
               <ListRow
                 key={i.id}
                 icon={i.kind === 'gift_card' ? 'gift' : i.sessions ? 'package' : 'wallet'}
                 title={i.label}
-                subtitle={[giftValue(i), i.status !== 'active' ? humanize(i.status) : null, i.last4 ? `GC-${i.last4}` : null].filter(Boolean).join(' · ')}
-                value={giftLink ? t('lookup.actions') : undefined}
+                subtitle={row.subtitle}
+                value={pick ? (i.sessions ? t('redeem.useOne') : t('redeem.useAmount')) : giftLink ? t('lookup.actions') : row.value}
                 chevron={pick || giftLink}
-                onPress={pick ? () => setPicked(i) : giftLink ? () => router.push(`/staff/gift-cards/${i.id}` as Href) : undefined}
+                onPress={
+                  pick
+                    ? () => {
+                        setPicked(i);
+                        setSessions(1);
+                        setDue(null);
+                      }
+                    : giftLink
+                      ? () => router.push(`/staff/gift-cards/${i.id}` as Href)
+                      : undefined
+                }
               />
             );
           })}
@@ -186,22 +240,36 @@ export function ValueFinder({
       {redeem && picked ? (
         <Card>
           <Text variant="headline">{picked.label}</Text>
-          <Text variant="caption" tone="inkMuted">
-            {valueOf(picked)}
-          </Text>
           <View style={styles.gap}>
-            <TextField label={picked.sessions ? t('redeem.sessions') : t('redeem.amount')} value={qty} onChangeText={setQty} keyboardType={picked.sessions ? 'number-pad' : 'decimal-pad'} />
-            {needsCode(picked) && searched?.by !== 'reference' ? (
-              <TextField label={t('redeem.giftCode')} value={code} onChangeText={setCode} maxLength={40} autoCapitalize="characters" />
-            ) : null}
+            {picked.sessions ? (
+              <IntField label={t('redeem.sessions')} value={sessions} min={1} max={picked.sessions.remaining} required onValue={(n, ok) => setSessions(ok ? n : null)} />
+            ) : (
+              <MoneyField label={t('redeem.due')} dollars={due} onDollars={setDue} />
+            )}
+            {needsCode(picked) && searched?.by !== 'reference' ? <TextField label={t('redeem.giftCode')} value={code} onChangeText={setCode} maxLength={40} autoCapitalize="characters" /> : null}
             <TextField label={t('redeem.reference')} value={reference} onChangeText={setReference} maxLength={40} autoCapitalize="characters" />
-            <Button disabled={!valid} onPress={() => setConfirming(true)}>
-              {t('redeem.confirm')}
+            {short ? (
+              <Banner tone="warning" title={t('redeem.notEnoughTitle')}>
+                {t('redeem.notEnough', { have: money(balance), rest: money((dueCents - (picked.balanceCents ?? 0)) / 100) })}
+              </Banner>
+            ) : null}
+            {/* BookingSummary rows: what is used and what is left after (STF-25 found). */}
+            {valid ? (
+              <ListGroup footer={policy}>
+                <ListRow title={t('redeem.using')} value={picked.sessions ? t('redeem.usingSessions', { what, label: picked.label }) : what} chevron={false} />
+                <ListRow
+                  title={t('redeem.leftAfter')}
+                  value={picked.sessions ? t('redeem.ofTotal', { left: picked.sessions.remaining - (sessions ?? 0), total: picked.sessions.total }) : money(((picked.balanceCents ?? 0) - useCents) / 100)}
+                  chevron={false}
+                />
+              </ListGroup>
+            ) : null}
+            <Button fullWidth disabled={!valid} onPress={() => setConfirming(true)}>
+              {short ? t('redeem.useAndRest', { have: money(balance) }) : t('redeem.useWhat', { what })}
             </Button>
           </View>
         </Card>
       ) : null}
-      {redeem && !result ? <Banner tone="info" title={t('redeem.confirmBody')} /> : null}
       <Dialog
         visible={confirming}
         title={t('redeem.confirmTitle', { what, label: picked?.label ?? '' })}
@@ -212,7 +280,7 @@ export function ValueFinder({
         onCancel={() => setConfirming(false)}
       >
         <Text variant="body" tone="inkMuted">
-          {t('redeem.confirmBody')}
+          {picked && inAWallet(picked) ? t('redeem.confirmBody') : t('redeem.confirmBodyUnclaimed')}
         </Text>
       </Dialog>
     </>

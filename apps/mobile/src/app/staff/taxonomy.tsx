@@ -1,30 +1,37 @@
-import { categoryRowSchema, staffServiceRowSchema, type CategoryRow } from '@nano/contracts';
+import { categoryRowSchema, staffServiceRowSchema, type CategoryRow, type StaffServiceRow } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 import { useAuth } from '../../auth/AuthProvider';
-import { Banner, Button, Chip, ConfirmDialog, Dialog, ListGroup, ListRow, Skeleton, Text, TextField, useToast } from '../../components';
+import { Banner, Button, ConfirmDialog, Dialog, ListGroup, ListRow, PermissionNotice, Sheet, Skeleton, TextField, useToast } from '../../components';
 import { t } from '../../i18n';
-import { useStaffQuery, problemText } from '../../staff/api';
+import { ActionSheet, MoreButton, type SheetAction } from '../../staff/ActionSheet';
+import { permissionPhrase, problemText, useStaffQuery } from '../../staff/api';
+import { defaultAffects, type ConfirmKind } from '../../staff/EntityList';
 import { StaffScreen } from '../../staff/StaffScreen';
+import { useTheme } from '../../theme/ThemeProvider';
 
 /**
- * `/staff/taxonomy` — STF-04: rename, move a treatment, archive an empty category (D36). A category with
- * treatments shows the blocked state; the API refuses it too.
+ * `/staff/taxonomy` — STF-04 (list, rename, move, blocked): each category has a "More actions" sheet (Rename,
+ * Archive / Delete / Restore, D36); a category with treatments shows the blocked state, and each treatment moves
+ * through the "Move {name} to…" sheet (N-STF-8). Roles that can't change categories read the list only (NG-ST-other f).
  */
 export default function Taxonomy() {
   const toast = useToast();
   const queryClient = useQueryClient();
+  const { colors } = useTheme();
   const { session, me } = useAuth();
   const canPublish = !!me?.permissions.includes('content.publish');
   const cats = useStaffQuery(['categories'], '/v1/staff/categories', z.array(categoryRowSchema));
   const services = useStaffQuery(['services', 'all', ''], '/v1/staff/services?filter=all', z.array(staffServiceRowSchema));
   const [rename, setRename] = useState<{ row: CategoryRow; name: string } | null>(null);
   const [creating, setCreating] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<{ kind: 'archive' | 'restore' | 'delete'; row: CategoryRow } | null>(null);
+  const [confirm, setConfirm] = useState<{ kind: ConfirmKind; row: CategoryRow } | null>(null);
   const [blocked, setBlocked] = useState<CategoryRow | null>(null);
+  const [menu, setMenu] = useState<CategoryRow | null>(null);
+  const [moving, setMoving] = useState<StaffServiceRow | null>(null);
   const [busy, setBusy] = useState(false);
 
   const refresh = () => Promise.all([queryClient.invalidateQueries({ queryKey: ['staff', 'categories'] }), queryClient.invalidateQueries({ queryKey: ['staff', 'services'] })]);
@@ -42,50 +49,54 @@ export default function Taxonomy() {
     }
   }
 
-  async function move(serviceId: string, version: number, categoryId: string) {
-    if (await call(`/v1/staff/services/${serviceId}/move`, { version, categoryId })) setBlocked(null);
+  async function move(s: StaffServiceRow, categoryId: string) {
+    setMoving(null);
+    if (await call(`/v1/staff/services/${s.id}/move`, { version: s.version, categoryId })) {
+      const left = (services.data ?? []).filter((x) => x.categoryName === blocked?.name && x.id !== s.id).length;
+      if (!left) setBlocked(null);
+    }
   }
+
+  const actionsFor = (c: CategoryRow): SheetAction[] =>
+    c.archived
+      ? [{ label: t('stf.restore'), icon: 'arrow-counter-clockwise', onPress: () => setConfirm({ kind: 'restore', row: c }) }]
+      : [
+          { label: t('cat.rename'), icon: 'pencil-simple', onPress: () => setRename({ row: c, name: c.name }) },
+          c.treatments
+            ? { label: t('cat.moveTreatments'), icon: 'arrows-down-up', onPress: () => setBlocked(c) }
+            : c.deletable
+              ? { label: t('stf.delete'), icon: 'trash', destructive: true, onPress: () => setConfirm({ kind: 'delete', row: c }) }
+              : { label: t('stf.archive'), icon: 'archive', destructive: true, onPress: () => setConfirm({ kind: 'archive', row: c }) },
+        ];
+  const current = moving ? (cats.data ?? []).find((c) => c.name === moving.categoryName) : undefined;
 
   return (
     <StaffScreen title={t('cat.title')}>
+      {!canPublish ? <PermissionNotice action={permissionPhrase('content.publish')} role={me?.roles.join(' + ') || '—'} /> : null}
       {cats.data ? (
         <ListGroup>
           {cats.data.map((c) => (
-            <View key={c.id}>
-              <ListRow
-                title={c.name}
-                subtitle={c.archived ? t('stf.archived') : c.treatments ? t('cat.count', { count: c.treatments }) : t('cat.empty')}
-                chevron={false}
-                onPress={canPublish && !c.archived ? () => setRename({ row: c, name: c.name }) : undefined}
-              />
-              {canPublish ? (
-                <View style={styles.rowActions}>
-                  {c.archived ? (
-                    <Button variant="tertiary" size="sm" onPress={() => setConfirm({ kind: 'restore', row: c })}>
-                      {t('stf.restore')}
-                    </Button>
-                  ) : (
-                    <>
-                      <Button variant="tertiary" size="sm" onPress={() => setRename({ row: c, name: c.name })}>
-                        {t('cat.rename')}
-                      </Button>
-                      <Button variant="tertiary" size="sm" onPress={() => (c.treatments ? setBlocked(c) : setConfirm({ kind: c.deletable ? 'delete' : 'archive', row: c }))}>
-                        {c.deletable ? t('stf.delete') : t('stf.archive')}
-                      </Button>
-                    </>
-                  )}
-                </View>
-              ) : null}
+            <View key={c.id} style={styles.row}>
+              <View style={styles.flex}>
+                <ListRow title={c.name} subtitle={c.archived ? t('stf.archived') : c.treatments ? t('cat.count', { count: c.treatments }) : t('cat.empty')} chevron={false} />
+              </View>
+              {canPublish ? <MoreButton name={c.name} onPress={() => setMenu(c)} /> : null}
             </View>
           ))}
         </ListGroup>
+      ) : cats.isError ? (
+        <Banner tone="danger" title={t('error.title')} action={<Button variant="secondary" size="sm" onPress={() => cats.refetch()}>{t('error.retry')}</Button>}>
+          {t('error.body')}
+        </Banner>
       ) : (
         <Skeleton lines={5} media={false} />
       )}
       {canPublish ? (
-        <Button icon="pencil-simple" onPress={() => setCreating('')}>
-          {t('cat.new')}
-        </Button>
+        <View style={styles.start}>
+          <Button variant="tertiary" icon="plus" onPress={() => setCreating('')}>
+            {t('cat.new')}
+          </Button>
+        </View>
       ) : null}
 
       {blocked ? (
@@ -93,25 +104,36 @@ export default function Taxonomy() {
           <Banner tone="warning" title={t('cat.blockedTitle', { name: blocked.name })}>
             {t('cat.blockedBody', { count: blocked.treatments })}
           </Banner>
-          {(services.data ?? [])
-            .filter((s) => s.categoryName === blocked.name)
-            .map((s) => (
-              <View key={s.id} style={styles.move}>
-                <Text variant="label">{t('cat.move', { name: s.name })}</Text>
-                <View style={styles.chips}>
-                  {(cats.data ?? [])
-                    .filter((c) => c.id !== blocked.id && !c.archived)
-                    .map((c) => (
-                      <Chip key={c.id} onPress={() => move(s.id, s.version, c.id)}>
-                        {c.name}
-                      </Chip>
-                    ))}
-                </View>
-              </View>
-            ))}
+          <ListGroup>
+            {(services.data ?? [])
+              .filter((s) => s.categoryName === blocked.name)
+              .map((s) => (
+                <ListRow key={s.id} title={s.name} value={t('cat.moveShort')} onPress={() => setMoving(s)} />
+              ))}
+          </ListGroup>
         </View>
       ) : null}
 
+      <ActionSheet title={menu?.name ?? null} actions={menu ? actionsFor(menu) : []} onClose={() => setMenu(null)} />
+      <Modal visible={!!moving} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setMoving(null)}>
+        <View style={[styles.flex, { backgroundColor: colors.surfaceRaised }]}>
+          <ScrollView contentContainerStyle={styles.grow}>
+            <Sheet title={t('cat.move', { name: moving?.name ?? '' })} onClose={() => setMoving(null)}>
+              <ListGroup>
+                {(cats.data ?? [])
+                  .filter((c) => !c.archived)
+                  .map((c) =>
+                    c.id === current?.id ? (
+                      <ListRow key={c.id} title={c.name} subtitle={t('cat.now')} value={t('cat.current')} chevron={false} />
+                    ) : (
+                      <ListRow key={c.id} title={c.name} disabled={busy} onPress={() => moving && move(moving, c.id)} />
+                    ),
+                  )}
+              </ListGroup>
+            </Sheet>
+          </ScrollView>
+        </View>
+      </Modal>
       <Dialog
         visible={!!rename}
         title={t('cat.rename')}
@@ -123,7 +145,7 @@ export default function Taxonomy() {
           if (rename && (await call(`/v1/staff/categories/${rename.row.id}`, { version: rename.row.version, name: rename.name }, 'PUT'))) setRename(null);
         }}
       >
-        <TextField label={t('cat.name')} helper={t('cat.renameHelp')} value={rename?.name ?? ''} onChangeText={(v) => setRename((r) => (r ? { ...r, name: v } : r))} maxLength={60} />
+        <TextField label={t('cat.renameLabel', { name: rename?.row.name ?? '' })} helper={t('cat.renameHelp')} value={rename?.name ?? ''} onChangeText={(v) => setRename((r) => (r ? { ...r, name: v } : r))} maxLength={60} />
       </Dialog>
       <Dialog
         visible={creating !== null}
@@ -142,6 +164,7 @@ export default function Taxonomy() {
         visible={!!confirm}
         kind={confirm?.kind ?? 'archive'}
         item={confirm?.row.name ?? ''}
+        affects={confirm ? defaultAffects(confirm.kind) : []}
         loading={busy}
         onCancel={() => setConfirm(null)}
         onConfirm={async () => {
@@ -153,8 +176,9 @@ export default function Taxonomy() {
 }
 
 const styles = StyleSheet.create({
-  rowActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: space['2'], paddingHorizontal: space['4'], paddingBottom: space['2'] },
+  flex: { flex: 1 },
+  grow: { flexGrow: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingRight: space['2'] },
+  start: { alignItems: 'flex-start' },
   blocked: { gap: space['3'] },
-  move: { gap: space['2'] },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
 });

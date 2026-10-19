@@ -222,6 +222,8 @@ export const requestDetailSchema = z.object({
   late: z.boolean(),
   lateRule: z.string(),
   freshaUrl: z.string().nullable(),
+  /** Status changes as audit lines, newest first (STF-24 done, NG-ST-24 b). */
+  history: z.array(z.object({ actor: z.string(), action: z.string(), at: isoTime })).optional(),
 });
 export type RequestDetail = z.infer<typeof requestDetailSchema>;
 

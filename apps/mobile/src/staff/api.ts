@@ -7,6 +7,7 @@ import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { t, type StringKey } from '../i18n';
 import { en } from '../i18n/en';
+import { staffSection } from './section';
 
 /** Staff permissions that open the workspace (D34). Customers have none, so the workspace never appears for them. */
 export const STAFF_PERMISSIONS: Permission[] = PERMISSIONS.filter((p) => p !== 'value.adjust' && p !== 'payments.refund');
@@ -18,7 +19,8 @@ export const isStaff = (permissions: readonly string[] | undefined) => !!permiss
  */
 export function goDenied(error: unknown) {
   if (error instanceof ApiError && error.code === 'forbidden' && error.info.missingPermission) {
-    router.replace({ pathname: '/staff/denied', params: { permission: error.info.missingPermission } });
+    const section = staffSection();
+    router.replace({ pathname: '/staff/denied', params: { permission: error.info.missingPermission, ...(section ? { section } : {}) } });
     return true;
   }
   return false;

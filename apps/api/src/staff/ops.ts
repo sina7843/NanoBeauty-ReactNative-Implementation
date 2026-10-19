@@ -301,8 +301,34 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
       [id],
     );
     if (!r) throw new HttpError(404, 'not_found', 'Request not found.');
-    const { settings } = await clinicTz();
+    const { settings, tz } = await clinicTz();
     const [{ n }] = (await db.query<{ n: string }>(`SELECT COUNT(*)::text AS n FROM visits WHERE customer_id = $1 AND status = 'completed'`, [r.customer_id])) as [{ n: string }];
+    // STF-24 done: who handled it, as an audit line ("Naz moved it in Fresha to Tue 6 Oct, 10:00 and marked the request done").
+    const when = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: tz })
+      .format(r.starts_at)
+      .replace(/^(\w+) (\d+ \w+),? /, '$1 $2, ');
+    const handoff = settings.bookingMode !== 'inapp';
+    const steps = await db.query<{ by: string | null; new_value: string; at: Date }>(
+      `SELECT NULLIF(TRIM(c.first_name), '') AS by, e.new_value, e.at FROM audit_entries e LEFT JOIN customers c ON c.id = e.actor_id
+        WHERE e.item = $1 AND e.field = 'status' ORDER BY e.at DESC LIMIT 10`,
+      [`visit_request:${r.id}`],
+    );
+    const verb = (to: string) =>
+      to === 'done'
+        ? handoff
+          ? `moved it in Fresha to ${when} and marked the request done`
+          : r.type === 'cancel'
+            ? 'cancelled the visit and marked the request done'
+            : `marked the request done`
+        : to === 'approved'
+          ? r.type === 'cancel'
+            ? 'approved the cancellation'
+            : `approved and moved to ${when}`
+          : to === 'declined'
+            ? 'declined the request'
+            : to === 'call_needed'
+              ? 'asked for a call'
+              : 'started on it';
     const late = isLate(r.starts_at, r.created_at, settings.freeChangeHours);
     const outcome = r.type === 'cancel' ? settings.lateCancelOutcome : settings.lateChangeOutcome;
     return {
@@ -319,6 +345,7 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
         ? `Asked less than ${settings.freeChangeHours} hours before the visit: ${outcomeText[outcome]}.`
         : `Asked more than ${settings.freeChangeHours} hours before the visit: free to ${r.type === 'cancel' ? 'cancel' : 'change'}.`,
       freshaUrl: integrations.fresha.handoffUrl(),
+      history: steps.map((s) => ({ actor: s.by ?? 'Staff', action: verb(s.new_value), at: s.at.toISOString() })),
     };
   });
 

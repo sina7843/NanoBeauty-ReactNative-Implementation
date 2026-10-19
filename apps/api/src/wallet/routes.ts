@@ -1020,7 +1020,10 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
           });
         }
       }
-      return toInstrument(row, (await ledgerSums(tx, [row.id])).get(row.id), STAFF, t);
+      // STF-25 done: "Session used · RED-2041". The reference is the ledger line's id, so a retried request (same
+      // idempotency key) gets the same reference back (NG-ST-23).
+      const [line] = await tx.query<{ id: string }>('SELECT id::text FROM ledger_entries WHERE instrument_id = $1 AND idempotency_key = $2', [row.id, key]);
+      return { ...toInstrument(row, (await ledgerSums(tx, [row.id])).get(row.id), STAFF, t), reference: `RED-${line!.id.padStart(4, '0')}` };
     });
     return result;
   });

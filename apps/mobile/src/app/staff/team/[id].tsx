@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 import { useAuth } from '../../../auth/AuthProvider';
-import { Badge, Banner, Button, Dialog, Skeleton, Switch, Text, useToast } from '../../../components';
+import { Badge, Banner, Button, Dialog, RoleBadge, Skeleton, Switch, Text, useToast } from '../../../components';
 import { t } from '../../../i18n';
 import { clinicDate } from '../../../i18n/format';
 import { useSettings } from '../../../settings/useSettings';
@@ -29,7 +29,18 @@ export default function TeamMember() {
   const [problem, setProblem] = useState<string | null>(null);
   const back = { to: '/staff/team' as Href, label: t('team.title') };
 
-  if (!q.data) return <StaffScreen title={t('team.member')} back={back}>{<Skeleton lines={4} media={false} />}</StaffScreen>;
+  if (!q.data)
+    return (
+      <StaffScreen title={t('team.member')} back={back}>
+        {q.isError ? (
+          <Banner tone="danger" title={t('error.title')} action={<Button variant="secondary" size="sm" onPress={() => q.refetch()}>{t('error.retry')}</Button>}>
+            {t('error.body')}
+          </Banner>
+        ) : (
+          <Skeleton lines={4} media={false} />
+        )}
+      </StaffScreen>
+    );
   if (!member) return <Redirect href="/staff/team" />;
   // Removed: "Give access again" starts from the roles they had (NG-ST-25).
   const current = roles ?? (member.status === 'removed' ? (member.lastRoles ?? []) : member.roles);
@@ -57,8 +68,15 @@ export default function TeamMember() {
         {member.phoneMasked}
       </Text>
       {member.status !== 'active' ? <Badge tone={member.status === 'invited' ? 'warning' : 'neutral'}>{member.status === 'invited' ? t('team.invited') : t('team.removed')}</Badge> : null}
+      {member.status === 'invited' ? (
+        <View style={styles.badges}>
+          {member.roles.map((r) => (
+            <RoleBadge key={r} role={r} />
+          ))}
+        </View>
+      ) : null}
       {member.status === 'removed' ? (
-        <Banner tone="info" title={t('team.accessRemoved')}>
+        <Banner tone="neutral" title={t('team.accessRemoved')}>
           {member.removedAt
             ? t(member.removedBy ? 'team.removedOnBy' : 'team.removedOn', { date: clinicDate(member.removedAt, zone), name: member.removedBy ?? '' })
             : t('team.removedNote')}
@@ -127,7 +145,7 @@ export default function TeamMember() {
       {problem ? <Banner tone="danger" title={problem} /> : null}
       {member.status !== 'removed' ? (
         <Button variant="destructive" onPress={() => setConfirm(true)}>
-          {member.status === 'invited' ? t('team.revoke') : t('team.remove')}
+          {t('team.remove')}
         </Button>
       ) : null}
       <Dialog
@@ -154,4 +172,5 @@ export default function TeamMember() {
 
 const styles = StyleSheet.create({
   group: { gap: space['2'] },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space['1'] },
 });

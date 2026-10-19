@@ -5,18 +5,22 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
-import { Badge, Banner, Button, Dialog, ListGroup, ListRow, Skeleton, Text, TextField, useToast } from '../../../components';
+import { AppointmentPass, Badge, Banner, Button, Card, Dialog, ListGroup, ListRow, Skeleton, Text, TextField, useToast } from '../../../components';
 import { t } from '../../../i18n';
-import { clinicDate, clinicTime } from '../../../i18n/format';
+import { clinicDayTimeShort, clinicTime, savedAtLabel, sinceLabel } from '../../../i18n/format';
 import { useSettings } from '../../../settings/useSettings';
 import { useStaffQuery, problemText } from '../../../staff/api';
-import { StaffScreen } from '../../../staff/StaffScreen';
+import { AuditEntry } from '../../../staff/Governance';
+import { FooterRow, StaffScreen } from '../../../staff/StaffScreen';
 
 type To = 'in_progress' | 'approved' | 'declined' | 'call_needed' | 'done';
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
- * `/staff/requests/[id]` — STF-24. Hand-off mode: the app can't move a Fresha booking, so staff move it in Fresha
- * and then mark the request done. The customer hears the outcome only after staff record it.
+ * `/staff/requests/[id]` — STF-24 (pending / done, hand-off / in-app). Hand-off mode: the app can't move a Fresha
+ * booking, so staff move it in Fresha and then mark the request done; the customer hears the outcome only then.
+ * Layout per the board (N-STF-18): banner "Booked in Fresha", the current booking as an AppointmentPass, a "Request"
+ * group, actions in the footer with Mark as done primary; once handled, the audit line says who did what.
  */
 export default function RequestDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -49,53 +53,73 @@ export default function RequestDetail() {
     }
   }
 
+  const footer = r && open ? (
+    <>
+      {!handoff && r.status !== 'approved' ? (
+        <Button fullWidth loading={busy === 'approved'} onPress={() => move('approved')}>
+          {t('req.approve')}
+        </Button>
+      ) : null}
+      {r.freshaUrl ? (
+        <Button variant="secondary" fullWidth iconAfter="arrow-square-out" onPress={() => Linking.openURL(r.freshaUrl!)}>
+          {t('req.openFresha')}
+        </Button>
+      ) : null}
+      {/* ST-6: in hand-off mode nothing can be moved from here; Mark as done is the main action. */}
+      <Button variant={handoff || r.status === 'approved' ? 'primary' : 'secondary'} fullWidth loading={busy === 'done'} onPress={() => move('done')}>
+        {t('req.markDone')}
+      </Button>
+      {r.status !== 'approved' ? (
+        <FooterRow>
+          <Button variant="secondary" fullWidth onPress={() => setDeclining(true)}>
+            {t('req.decline')}
+          </Button>
+          <Button variant="secondary" icon="phone" fullWidth disabled={r.status === 'call_needed'} onPress={() => setCalling(true)}>
+            {t('req.callNeeded')}
+          </Button>
+        </FooterRow>
+      ) : null}
+    </>
+  ) : undefined;
+
   return (
-    <StaffScreen title={t('req.title')} back={{ to: '/staff/today', label: t('stf.today') }}>
+    <StaffScreen title={t('req.title')} back={{ to: '/staff/today', label: t('stf.today') }} footer={footer} tabletFooter>
       {r ? (
         <>
           <View style={styles.row}>
-            <Badge tone={r.status === 'done' ? 'success' : r.status === 'declined' ? 'neutral' : 'info'}>{t(`req.status.${r.status}`)}</Badge>
+            <Badge tone={r.status === 'done' ? 'success' : r.status === 'declined' ? 'neutral' : r.status === 'submitted' ? 'primary' : 'info'}>{t(`req.status.${r.status}`)}</Badge>
             {r.late ? <Badge tone="warning">{t('today.late')}</Badge> : null}
           </View>
           <Text variant="titleLg">{t(r.type === 'cancel' ? 'req.cancel' : 'req.change')}</Text>
-          <Text variant="body">“{r.message}”</Text>
-          {handoff && open ? <Banner tone="info" title={t('req.handoff')} /> : null}
-          <Banner tone={r.late ? 'warning' : 'info'} title={r.lateRule} />
-          <ListGroup>
-            <ListRow title={r.customer.name} subtitle={`${r.customer.phone} · ${t('req.pastVisits', { count: r.customer.pastVisits })}`} chevron={false} />
-            <ListRow title={r.visit.service} subtitle={[`${clinicDate(r.visit.at, tz)} ${clinicTime(r.visit.at, tz)}`, r.visit.professional, r.visit.ref].filter(Boolean).join(' · ')} chevron={false} />
+          {handoff && open ? (
+            <Banner tone="info" title={t('req.handoffTitle')}>
+              {t('req.handoff')}
+            </Banner>
+          ) : null}
+          <AppointmentPass
+            compact
+            eyebrow={t('req.currentBooking')}
+            service={r.visit.service}
+            date={clinicDayTimeShort(r.visit.at, tz).split(',')[0] ?? ''}
+            time={clinicTime(r.visit.at, tz)}
+            provider={r.visit.professional ?? undefined}
+            status={open ? 'pending' : r.type === 'cancel' && r.status === 'done' ? 'cancelled' : 'confirmed'}
+          />
+          <ListGroup header={t('req.group')}>
+            <ListRow icon="user-circle" title={r.customer.name} subtitle={`${r.customer.phone} · ${t('req.pastVisits', { count: r.customer.pastVisits })}`} chevron={false} />
+            <ListRow icon="chat-circle-text" title={`“${r.message}”`} subtitle={t('req.sentAgo', { since: sinceLabel(r.createdAt) })} chevron={false} />
+            <ListRow icon="clock" title={r.lateRule} chevron={false} />
           </ListGroup>
-          {open ? (
-            <View style={styles.actions}>
-              {/* ST-6: in hand-off mode nothing can be moved from here, so the customer must not be told "approved" first. */}
-              {!handoff && r.status !== 'approved' ? (
-                <Button loading={busy === 'approved'} onPress={() => move('approved')}>
-                  {t('req.approve')}
-                </Button>
-              ) : null}
-              {r.freshaUrl ? (
-                <Button variant="secondary" icon="arrow-square-out" onPress={() => Linking.openURL(r.freshaUrl!)}>
-                  {t('req.openFresha')}
-                </Button>
-              ) : null}
-              <Button variant="secondary" loading={busy === 'done'} onPress={() => move('done')}>
-                {t('req.markDone')}
-              </Button>
-              {r.status !== 'approved' ? (
-                <>
-                  <Button variant="tertiary" disabled={r.status === 'call_needed'} onPress={() => setCalling(true)}>
-                    {t('req.callNeeded')}
-                  </Button>
-                  <Button variant="tertiary" onPress={() => setDeclining(true)}>
-                    {t('req.decline')}
-                  </Button>
-                </>
-              ) : null}
-            </View>
+          {r.history?.length && !open ? (
+            <Card>
+              {r.history.slice(0, 1).map((h) => (
+                <AuditEntry key={h.at} actor={h.actor} action={h.action} item={`visit_request:${r.id}`} itemName="" reason={null} time={capitalize(savedAtLabel(h.at, tz))} last />
+              ))}
+            </Card>
           ) : null}
         </>
       ) : detail.isError ? (
-        <Banner tone="danger" title={t('error.title')}>
+        <Banner tone="danger" title={t('error.title')} action={<Button variant="secondary" size="sm" onPress={() => detail.refetch()}>{t('error.retry')}</Button>}>
           {t('error.body')}
         </Banner>
       ) : (
@@ -132,5 +156,4 @@ export default function RequestDetail() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: space['2'], flexWrap: 'wrap' },
-  actions: { gap: space['2'] },
 });

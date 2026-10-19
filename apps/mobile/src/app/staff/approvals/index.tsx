@@ -1,16 +1,22 @@
 import { approvalsResponseSchema } from '@nano/contracts';
+import { space } from '@nano/design-tokens';
 import { useRouter, type Href } from 'expo-router';
-import { Banner, Button, EmptyState, ListGroup, ListRow, Skeleton } from '../../../components';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Banner, Button, Card, EmptyState, Skeleton, Text } from '../../../components';
 import { t } from '../../../i18n';
-import { clinicDateTime } from '../../../i18n/format';
+import { savedAtLabel } from '../../../i18n/format';
 import { useAuth } from '../../../auth/AuthProvider';
 import { useSettings } from '../../../settings/useSettings';
 import { useStaffQuery } from '../../../staff/api';
+import { ApprovalItem, approvalKind, AuditEntry } from '../../../staff/Governance';
 import { StaffScreen } from '../../../staff/StaffScreen';
 
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 /**
- * `/staff/approvals` — STF-08 (waiting, empty). The queue holds Editors' submissions and, with a second approver on,
- * Owners' price changes; otherwise the Owner publishes directly after a confirm step (D35).
+ * `/staff/approvals` — STF-08 (waiting, empty): ApprovalItem cards (kind, change, "Submitted by Maria · Today 09:12",
+ * "Second approval") and "Recently published" as an AuditEntry timeline (N-STF-10). The queue holds Editors'
+ * submissions and, with a second approver on, Owners' price changes (D35).
  */
 export default function Approvals() {
   const router = useRouter();
@@ -45,28 +51,44 @@ export default function Approvals() {
             </Banner>
           ) : null}
           {q.data.waiting.length ? (
-            <ListGroup header={t('appr.waiting', { count: q.data.waiting.length })}>
+            <View style={styles.group}>
+              <Text variant="overline" tone="inkMuted" accessibilityRole="header">
+                {t(q.data.secondApprover ? 'appr.waitingSecond' : 'appr.waiting', { count: q.data.waiting.length })}
+              </Text>
               {q.data.waiting.map((a) => (
-                <ListRow
-                  key={a.id}
-                  title={a.itemName}
-                  subtitle={`${a.summary} · ${t('appr.by', { name: a.submittedBy })}`}
-                  onPress={() => router.push(`/staff/approvals/${a.id}` as Href)}
-                />
+                <Pressable key={a.id} accessibilityRole="button" accessibilityLabel={`${a.itemName}, ${a.summary}`} onPress={() => router.push(`/staff/approvals/${a.id}` as Href)}>
+                  <ApprovalItem
+                    kind={approvalKind(a)}
+                    name={a.itemName}
+                    summary={a.summary}
+                    by={a.submittedBy}
+                    at={capitalize(savedAtLabel(a.createdAt, zone))}
+                    risk={q.data.secondApprover && a.fields.length > 0}
+                  />
+                </Pressable>
               ))}
-            </ListGroup>
+            </View>
           ) : (
             <EmptyState icon="check-circle" title={t('appr.empty')} />
           )}
           {q.data.recent.length ? (
-            <ListGroup header={t('appr.recent')}>
-              {q.data.recent.map((r) => (
-                <ListRow key={`${r.item}-${r.at}`} title={r.item} subtitle={`${t('appr.by', { name: r.by })} · ${clinicDateTime(r.at, zone)}`} chevron={false} />
-              ))}
-            </ListGroup>
+            <View style={styles.group}>
+              <Text variant="overline" tone="inkMuted" accessibilityRole="header">
+                {t('appr.recent')}
+              </Text>
+              <Card>
+                {q.data.recent.map((r, i) => (
+                  <AuditEntry key={`${r.item}-${r.at}`} actor={r.by} action={t('appr.verbPublished')} item={r.item} itemName={r.item} reason={null} time={capitalize(savedAtLabel(r.at, zone))} last={i === q.data!.recent.length - 1} />
+                ))}
+              </Card>
+            </View>
           ) : null}
         </>
       )}
     </StaffScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  group: { gap: space['2'] },
+});

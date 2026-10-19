@@ -1,5 +1,6 @@
 import { radius, space } from '@nano/design-tokens';
-import type { EntityRow } from '@nano/contracts';
+import type { Approval, EntityRow } from '@nano/contracts';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Badge, Card, Icon, Reveal, Text, type IconName, type Tone } from '../components';
 import { t, type StringKey } from '../i18n';
@@ -33,11 +34,39 @@ export function PublishState({ state, phase }: { state: EntityRow['state']; phas
   );
 }
 
+/** The ApprovalItem overline: what kind of change ("Price", "Offer terms") or the item type ("Campaign"). */
+export function approvalKind(a: Pick<Approval, 'fields' | 'itemType'>): string | undefined {
+  const field = a.fields[0];
+  if (field === 'price' || field === 'offerTerms' || field === 'policy') return t(`appr.kind.${field}`);
+  return auditItemName(`${a.itemType}:`).type ?? undefined;
+}
+
 /**
  * DS-12 ApprovalItem: what changed (before → after in the `.nb-diff` muted panel), who asked (STF-09). `risk` (a
  * high-risk change while the second approver is on) swaps the header badge for "Second approval" (N-DS-8).
  */
-export function ApprovalItem({ name, summary, by, kind, risk }: { name: string; summary: string; by: string; kind?: string; risk?: boolean }) {
+export function ApprovalItem({
+  name,
+  summary,
+  by,
+  at,
+  kind,
+  risk,
+  result,
+  children,
+}: {
+  name: string;
+  summary: string;
+  by: string;
+  /** Already formatted ("Today 09:12"): "Submitted by Maria · Today 09:12" (N-STF-10/11). */
+  at?: string;
+  kind?: string;
+  risk?: boolean;
+  /** MOT-07: after a decision the badge changes in place — Live "Just now" or Changes requested "Sent back". */
+  result?: 'published' | 'sentBack';
+  /** Actions inside the card (Request changes / Approve, or the reason field). */
+  children?: ReactNode;
+}) {
   const { colors } = useTheme();
   // One `.nb-diff__row` per "Label: from → to" line; any other summary is shown as plain text.
   const parsed = summary.split('\n').map(splitDiff);
@@ -52,7 +81,19 @@ export function ApprovalItem({ name, summary, by, kind, risk }: { name: string; 
         ) : (
           <View />
         )}
-        {risk ? (
+        {result === 'published' ? (
+          <Reveal key="published" speed="state">
+            <Badge tone="success" icon="check">
+              {t('appr.justNow')}
+            </Badge>
+          </Reveal>
+        ) : result === 'sentBack' ? (
+          <Reveal key="sentBack" speed="state">
+            <Badge tone="warning" icon="arrow-counter-clockwise">
+              {t('appr.sentBackBadge')}
+            </Badge>
+          </Reveal>
+        ) : risk ? (
           <Badge tone="warning" icon="shield-check">
             {t('appr.second')}
           </Badge>
@@ -89,8 +130,9 @@ export function ApprovalItem({ name, summary, by, kind, risk }: { name: string; 
         <Text variant="body">{summary}</Text>
       )}
       <Text variant="caption" tone="inkMuted">
-        {t('appr.by', { name: by })}
+        {at ? t('appr.submittedAt', { name: by, at }) : t('appr.by', { name: by })}
       </Text>
+      {children ? <View style={styles.actions}>{children}</View> : null}
     </Card>
   );
 }
@@ -166,6 +208,7 @@ export function AuditEntry({
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space['2'] },
+  actions: { gap: space['2'], marginTop: space['2'] },
   // `.nb-diff`: surface-muted panel, radius-sm, padding 12; each row dt/dd 2 apart, dd items 4 apart.
   diff: { gap: space['2'], padding: space['3'], borderRadius: radius.sm },
   diffRow: { gap: 2 },

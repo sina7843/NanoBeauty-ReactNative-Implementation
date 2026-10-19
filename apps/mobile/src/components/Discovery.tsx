@@ -167,12 +167,19 @@ export function SearchField({
   placeholder = t('search.placeholder'),
   autoFocus,
   onFocus,
+  onSubmit,
+  keyboardType,
+  capitalize = 'none',
 }: {
   value: string;
   onChangeText: (v: string) => void;
   placeholder?: string;
   autoFocus?: boolean;
   onFocus?: () => void;
+  /** Search on Enter (STF-11 lookup, N-STF-12). */
+  onSubmit?: () => void;
+  keyboardType?: 'default' | 'phone-pad';
+  capitalize?: 'none' | 'characters';
 }) {
   const { colors, type } = useTheme();
   const [focused, setFocused] = useState(false);
@@ -195,7 +202,9 @@ export function SearchField({
         accessibilityLabel={placeholder}
         autoFocus={autoFocus}
         autoCorrect={false}
-        autoCapitalize="none"
+        autoCapitalize={capitalize}
+        keyboardType={keyboardType}
+        onSubmitEditing={onSubmit}
         returnKeyType="search"
         style={[type('body'), styles.searchInput, { fontSize: 16, lineHeight: 22, color: colors.ink }]}
       />

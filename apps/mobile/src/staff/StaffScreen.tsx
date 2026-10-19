@@ -1,12 +1,13 @@
 import { radius, space } from '@nano/design-tokens';
 import { router, type Href } from 'expo-router';
-import { Children, type ReactNode } from 'react';
+import { Children, useEffect, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthProvider';
 import { Button, StaffBar } from '../components';
 import { t } from '../i18n';
 import { useTheme } from '../theme/ThemeProvider';
+import { setStaffSection } from './section';
 
 /** D39: long forms switch to two columns at 768 pt (iOS) / 600 dp (Android): form left, preview and actions right. */
 export const TABLET_MIN = Platform.OS === 'ios' ? 768 : 600;
@@ -46,6 +47,9 @@ export function StaffScreen({
   const { me } = useAuth();
   const tablet = useTablet();
   const role = me?.roles.length ? me.roles.join(' + ') : '—';
+  useEffect(() => {
+    if (back !== null) setStaffSection(title);
+  }, [title, back]);
   const head =
     back || headerRight ? (
       <View style={styles.back}>

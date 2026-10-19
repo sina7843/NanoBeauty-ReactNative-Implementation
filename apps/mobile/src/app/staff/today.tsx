@@ -1,6 +1,6 @@
 import { todaySchema } from '@nano/contracts';
 import { useRouter, type Href } from 'expo-router';
-import { Banner, Button, ListGroup, ListRow, QueueItem, Skeleton, Text, type QueueStatus } from '../../components';
+import { Banner, Button, EmptyState, ListGroup, ListRow, QueueItem, Skeleton, Text, type QueueStatus } from '../../components';
 import { t, type StringKey } from '../../i18n';
 import { clinicDate, clinicTime, sinceLabel } from '../../i18n/format';
 import { useSettings } from '../../settings/useSettings';
@@ -37,7 +37,13 @@ export default function Today() {
               <ListRow key={v.id} title={`${clinicTime(v.at, tz)} · ${v.customer}`} subtitle={[v.service, v.professional, visitStatus(v.status)].filter(Boolean).join(' · ')} chevron={false} />
             ))}
           </ListGroup>
-          <ListGroup header={t('today.requests', { count: d.requests.length })} footer={d.requests.length ? undefined : t('today.noRequests')}>
+          {/* STF-23 empty: "Nothing waiting" (N-STF-17). */}
+          {d.requests.length === 0 ? (
+            <EmptyState icon="tray" title={t('today.nothingWaiting')}>
+              {t('today.noRequests')}
+            </EmptyState>
+          ) : null}
+          <ListGroup header={d.requests.length ? t('today.requests', { count: d.requests.length }) : undefined}>
             {d.requests.map((r) => (
               <QueueItem
                 key={r.id}

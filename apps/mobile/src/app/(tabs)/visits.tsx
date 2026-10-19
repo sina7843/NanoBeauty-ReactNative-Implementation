@@ -10,8 +10,9 @@ import { addVisitToCalendar, byClock, passStatus, pastRowState, syncNote, useVis
 import { t } from '../../i18n';
 import { clinicDate, clinicDateLong, clinicDay, clinicTime } from '../../i18n/format';
 
-type Tab = 'upcoming' | 'past';
 import { useSettings } from '../../settings/useSettings';
+
+type Tab = 'upcoming' | 'past';
 
 /** VIS-01 (upcoming, past, empty, guest, offline; synced / not synced). Every Home, Treatments and Visits screen carries one Book button (D28). */
 export default function Visits() {
@@ -61,9 +62,9 @@ function SignedIn() {
   const zone = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
   // NG-BV-7: the Upcoming/Past control stays at the top in every signed-in state, synced or not.
   const [tab, setTab] = useState<Tab>('upcoming');
+  const [now] = useState(() => Date.now());
   if (visits.data) {
     const { data, source, savedAt } = visits.data;
-    const now = Date.now();
     // NG-BV-8: a copy from another day names the day ("saved Tue 14 Oct, 9:41 am").
     const sameDay = clinicDay(savedAt, zone, now) === clinicDay(new Date(now).toISOString(), zone, now);
     return (

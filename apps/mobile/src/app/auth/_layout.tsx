@@ -10,7 +10,9 @@ export default function AuthLayout() {
   const { colors } = useTheme();
   const { status } = useAuth();
   const signedIn = useRef(status === 'signedIn');
-  signedIn.current = status === 'signedIn';
+  useEffect(() => {
+    signedIn.current = status === 'signedIn';
+  }, [status]);
   // N-TRT-7: closing the modal without signing in drops the resume target and any carried draft, so a later fresh
   // Ask us doesn't restore an old question and a later unrelated sign-in doesn't jump to it.
   useEffect(() => () => {

@@ -31,9 +31,11 @@ const untraced = ids.filter((id) => !traced.has(id));
 // ---------- routes ----------
 const routes = JSON.parse(read('apps/mobile/src/navigation/routes.json'));
 const appDir = 'apps/mobile/src/app';
+// Expo Router groups such as `(tabs)` don't appear in the URL: /treatments/list lives in (tabs)/treatments/list.tsx.
 const fileFor = (route) => {
-  const base = join(appDir, route === '/' ? 'index' : route);
-  return [`${base}.tsx`, join(base, 'index.tsx')].find((p) => existsSync(join(root, p))) ?? null;
+  const name = route === '/' ? 'index' : route;
+  const bases = [join(appDir, name), join(appDir, '(tabs)', name)];
+  return bases.flatMap((base) => [`${base}.tsx`, join(base, 'index.tsx')]).find((p) => existsSync(join(root, p))) ?? null;
 };
 const rows = routes.map((r) => {
   if (r.route.startsWith('https://')) return { ...r, status: 'web (NANO-11 host)', file: null };

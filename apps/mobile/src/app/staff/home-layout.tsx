@@ -5,7 +5,7 @@ import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
-import { Banner, Button, Dialog, EmptyState, IconButton, ListGroup, ListRow, moveItem, ReorderList, Skeleton, Switch, Text, useToast } from '../../components';
+import { Banner, Button, Dialog, EmptyState, IconButton, ListGroup, ListRow, moveItem, ReorderList, Switch, Text, useToast } from '../../components';
 import { t } from '../../i18n';
 import { settingsQueryKey } from '../../settings/useSettings';
 import { problemOf, useStaffQuery, type SaveProblem } from '../../staff/api';

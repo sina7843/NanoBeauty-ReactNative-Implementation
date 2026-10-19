@@ -29,6 +29,8 @@ const PUBLIC = [
   /^\/v1\/privacy\/deletion\/(start|confirm|:token)$/,
   /^\/v1\/payments\/webhook$/,
   /^\/v1\/dev\/otp$/,
+  // NG-DOC-5 mock-data helpers: dev-only like the OTP sink (DEV_OTP_SINK is refused outside development).
+  /^\/v1\/dev\/(staff-role|gift-code)$/,
 ];
 const UUID = '3f2c1b8e-1a2b-4c3d-8e9f-0123456789ab';
 

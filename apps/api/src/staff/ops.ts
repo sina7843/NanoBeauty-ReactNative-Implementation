@@ -81,7 +81,11 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
       if (added.length) {
         const visits = await tx.query<{ starts_at: Date }>(`SELECT starts_at FROM visits WHERE status IN ('confirmed', 'pending', 'changed') AND starts_at > $1`, [iso(now())]);
         const day = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: tz });
-        for (const v of visits) if (added.includes(day(v.starts_at))) (affected++, days.add(day(v.starts_at)));
+        for (const v of visits) {
+          if (!added.includes(day(v.starts_at))) continue;
+          affected++;
+          days.add(day(v.starts_at));
+        }
       }
       // NG-ST-24 c: booked visits on a new closure are a warning to act on, not part of the green "saved" notice.
       const on = [...days].map((d) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`))).join(', ');
@@ -122,6 +126,9 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
   });
 
   app.put('/v1/staff/settings/gifts', pre('giftcard.settings'), async (request) => {
+    const range = (request.body as { gift?: { customRangeCAD?: unknown } } | null)?.gift?.customRangeCAD;
+    if (Array.isArray(range) && typeof range[0] === 'number' && typeof range[1] === 'number' && range[1] <= range[0])
+      throw new HttpError(400, 'validation_failed', 'Must be more than the minimum', { field: 'gift.customRangeCAD.1' });
     const body = giftSettingsUpdateSchema.parse(request.body);
     const [min, max] = body.gift.customRangeCAD;
     // NG-ST-5 / NG-ST-18: each refusal names the field it is about, so STF-17 shows it there.

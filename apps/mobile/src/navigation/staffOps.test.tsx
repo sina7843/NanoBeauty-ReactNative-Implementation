@@ -116,22 +116,30 @@ describe('counter redemption (STF-25): confirm → ledger → receipt', () => {
     scriptApi({
       'GET /v1/staff/lookup?phone=6045550123': () => ({ status: 200, body: { customer: { id: 'c2', name: 'Maria L.', phoneMasked: '(604) •••-••23' }, instruments: [pkg(3)] } }),
       // The server is the authority: it says 1 left, not the 2 a phone-side subtraction would show.
-      'POST /v1/staff/redemptions': () => ({ status: 200, body: pkg(1) }),
+      'POST /v1/staff/redemptions': () => ({ status: 200, body: { ...pkg(1), reference: 'RED-0041' } }),
     });
     renderRouter(APP_DIR, { initialUrl: '/staff/redeem' });
-    fireEvent.changeText(await screen.findByLabelText('Mobile number'), '6045550123');
-    fireEvent.press(screen.getByRole('button', { name: 'Find' }));
+    const search = await screen.findByLabelText('Mobile number');
+    fireEvent.changeText(search, '6045550123');
+    fireEvent(search, 'submitEditing');
+    expect(await screen.findByText('Choose what to use')).toBeTruthy();
     fireEvent.press(await screen.findByText('SQT · 4 sessions'));
     fireEvent.changeText(await screen.findByLabelText('Sessions to use'), '1');
-    fireEvent.press(screen.getByRole('button', { name: 'Confirm' }));
+    expect(screen.getByText('Left after')).toBeTruthy();
+    expect(screen.getByText('The client sees this in Wallet right away.')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Use 1 session' }));
     expect(await screen.findByText('Use 1 session from SQT · 4 sessions?')).toBeTruthy();
     expect(calls.some((c) => c.key === 'POST /v1/staff/redemptions')).toBe(false);
     const confirm = screen.getAllByRole('button', { name: 'Confirm' });
     fireEvent.press(confirm[confirm.length - 1]!);
     await waitFor(() => expect(calls.find((c) => c.key === 'POST /v1/staff/redemptions')?.body).toMatchObject({ instrumentId: pkg(3).id, sessions: 1 }));
     expect(calls.find((c) => c.key === 'POST /v1/staff/redemptions')!.body.idempotencyKey).toEqual(expect.any(String));
-    expect(await screen.findByText('Receipt')).toBeTruthy();
-    expect(screen.getByText('−1 session · 1/4 left')).toBeTruthy();
+    // The done state shows what the server returned (1 left), never a phone-side subtraction.
+    expect(await screen.findByText('Session used')).toBeTruthy();
+    expect(screen.getByText('RED-0041')).toBeTruthy();
+    expect(screen.getByText('Maria has 1 session left. They’ll see it in Wallet.')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Next client' }));
+    expect(await screen.findByLabelText('Mobile number')).toBeTruthy();
   });
 });
 
@@ -154,18 +162,21 @@ describe('NANO-13 phase 1 staff fixes', () => {
     me = { roles: ['Front desk'], permissions: DESK };
     scriptApi({
       'GET /v1/staff/lookup?code=NB7K2Q94ABCD': () => ({ status: 200, body: { customer: { id: 'c9', name: 'Leila K.', phoneMasked: '(604) •••-••99', relation: 'buyer' }, instruments: [gift] } }),
-      'POST /v1/staff/redemptions': () => ({ status: 200, body: { ...gift, balanceCents: 7500 } }),
+      'POST /v1/staff/redemptions': () => ({ status: 200, body: { ...gift, balanceCents: 7500, reference: 'RED-0042' } }),
     });
     renderRouter(APP_DIR, { initialUrl: '/staff/redeem' });
     fireEvent.press(await screen.findByRole('tab', { name: 'Reference' }));
-    fireEvent.changeText(await screen.findByLabelText('Gift card reference'), 'NB7K2Q94ABCD');
-    fireEvent.press(screen.getByRole('button', { name: 'Find' }));
+    const search = await screen.findByLabelText('Gift card reference');
+    fireEvent.changeText(search, 'NB7K2Q94ABCD');
+    fireEvent(search, 'submitEditing');
     expect(await screen.findByText('Bought by')).toBeTruthy();
-    expect(screen.getByText(/^\$100(\.00)? of \$100(\.00)? · for Sara M\. · GC-7K2Q$/)).toBeTruthy();
+    expect(screen.getByText('$100 of $100 · for Sara M.')).toBeTruthy();
     expect(calls.some((c) => c.key === 'GET /v1/staff/lookup?code=NB7K2Q94ABCD')).toBe(true);
     fireEvent.press(screen.getByText('Gift card'));
-    fireEvent.changeText(await screen.findByLabelText('Amount to use ($)'), '25');
-    fireEvent.press(screen.getByRole('button', { name: 'Confirm' }));
+    fireEvent.changeText(await screen.findByLabelText('Amount due (CAD)'), '25');
+    // NG-ST-10: nobody's Wallet holds an unclaimed gift, so nobody is told.
+    expect(screen.getByText('This gift card isn’t in anyone’s Wallet yet, so no one is notified.')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Use $25' }));
     const confirm = await screen.findAllByRole('button', { name: 'Confirm' });
     fireEvent.press(confirm[confirm.length - 1]!);
     await waitFor(() => expect(calls.find((c) => c.key === 'POST /v1/staff/redemptions')?.body).toMatchObject({ instrumentId: gift.id, amountCents: 2500, code: 'NB7K2Q94ABCD' }));
@@ -175,8 +186,9 @@ describe('NANO-13 phase 1 staff fixes', () => {
     me = { roles: ['Front desk'], permissions: DESK };
     scriptApi({ 'GET /v1/staff/lookup?phone=6045550199': () => ({ status: 200, body: { customer: null, instruments: [] } }) });
     renderRouter(APP_DIR, { initialUrl: '/staff/lookup' });
-    fireEvent.changeText(await screen.findByLabelText('Mobile number'), '6045550199');
-    fireEvent.press(screen.getByRole('button', { name: 'Find' }));
+    const search = await screen.findByLabelText('Mobile number');
+    fireEvent.changeText(search, '6045550199');
+    fireEvent(search, 'submitEditing');
     expect(await screen.findByText('Nothing found')).toBeTruthy();
     expect(calls.some((c) => c.key === 'GET /v1/staff/lookup?phone=6045550199')).toBe(true);
   });
@@ -190,7 +202,7 @@ describe('NANO-13 phase 1 staff fixes', () => {
     });
     renderRouter(APP_DIR, { initialUrl: '/staff/inbox' });
     expect(await screen.findByText(/A new question/)).toBeTruthy();
-    fireEvent.press(screen.getByRole('tab', { name: 'Waiting' }));
+    fireEvent.press(screen.getByRole('togglebutton', { name: 'Waiting on client' }));
     expect(await screen.findByText(/A waiting question/)).toBeTruthy();
     expect(calls.some((c) => c.key === 'GET /v1/staff/inbox?status=waiting')).toBe(true);
   });
@@ -299,7 +311,7 @@ describe('selling editors (STF-15/16, D35)', () => {
       'POST /v1/staff/packages/pkg_winter/submit': () => ({ status: 200, body: entity({ version: 6, state: 'review' }) }),
     });
     renderRouter(APP_DIR, { initialUrl: '/staff/packages/pkg_winter' });
-    fireEvent.changeText(await screen.findByLabelText('Price ($)'), '800');
+    fireEvent.changeText(await screen.findByLabelText('Price (CAD)'), '800');
     expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(calls.find((c) => c.key === 'PUT /v1/staff/packages/pkg_winter/draft')?.body).toMatchObject({ version: 4, draft: { priceCents: 80000 } }));
@@ -349,7 +361,9 @@ describe('settings change behaviour without a rebuild (STF-32)', () => {
     renderRouter(APP_DIR, { initialUrl: '/staff/settings/rules' });
     expect(await screen.findByText('In-app booking needs a booking connection that doesn’t exist yet.')).toBeTruthy();
     fireEvent.changeText(screen.getByLabelText('Free change window (hours)'), '24');
-    fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    // N-SEL-12: the edit shows as an unsaved change before saving.
+    expect(await screen.findByText('1 unsaved change')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Save rules' }));
     await waitFor(() => expect(calls.find((c) => c.key === 'PUT /v1/staff/settings/rules')?.body).toMatchObject({ version: 7, settings: { freeChangeHours: 24, bookingMode: 'handoff' } }));
     expect(await screen.findByText('Someone else saved this while you were editing')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Review their changes' })).toBeTruthy();
@@ -360,8 +374,8 @@ describe('push and reports (STF-35/37)', () => {
   it('push can’t be scheduled when nobody opted in', async () => {
     scriptApi({ 'GET /v1/staff/push': () => ({ status: 200, body: { audience: 0, messages: [] } }) });
     renderRouter(APP_DIR, { initialUrl: '/staff/push' });
-    expect(await screen.findByText('Nobody has said yes to offers yet, so there’s no one to send to.')).toBeTruthy();
-    fireEvent.changeText(screen.getByLabelText('Message'), 'Winter glow is back.');
+    expect(await screen.findByText('No one to send to')).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText('Text'), 'Winter glow is back.');
     expect(screen.getByRole('button', { name: 'Schedule' })).toBeDisabled();
   });
 
@@ -387,11 +401,11 @@ describe('push and reports (STF-35/37)', () => {
     renderRouter(APP_DIR, { initialUrl: '/staff/reports' });
     expect(await screen.findByText('Bookings are made in Fresha and there is no read-back yet.')).toBeTruthy();
     expect(screen.getByText('12')).toBeTruthy();
-    expect(screen.getByText('+20%')).toBeTruthy();
+    expect(screen.getByText(/\+20%/)).toBeTruthy();
     expect(screen.getByText('2 · $250')).toBeTruthy();
     expect(screen.getByText('Campaign results')).toBeTruthy();
     expect(screen.getByText('HALLO26 × 38')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Last month' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Last month' })).toBeTruthy();
   });
 
   it('reports show the empty sentence when nothing happened yet (N-SEL-16)', async () => {

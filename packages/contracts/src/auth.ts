@@ -158,4 +158,6 @@ export const staffMatchCaseSchema = z.object({
 export const staffMatchResolutionSchema = z.object({
   outcome: z.enum(['confirmed', 'rejected']),
   reason: z.string().trim().min(3).max(500),
+  /** NG-ST-20: confirm a case that is only partly the same (e.g. ID checked in person); the reason is the record. */
+  override: z.boolean().optional(),
 });

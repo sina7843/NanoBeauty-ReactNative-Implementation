@@ -183,8 +183,12 @@ describe('lists and archive rules (STF-02, STF-04, STF-39)', () => {
   it('archive asks first (STF-39) and sends the row version', async () => {
     scriptApi({ 'POST /v1/staff/services/svc_hifu/archive': () => ({ status: 200, body: service({ state: 'archived', version: 4 }) }) });
     renderRouter(APP_DIR, { initialUrl: '/staff/services' });
+    // N-STF-3: row actions live in the "More actions" sheet.
+    fireEvent.press(await screen.findByRole('button', { name: 'More actions for 12D HIFU' }));
     fireEvent.press(await screen.findByRole('button', { name: 'Archive' }));
     expect(await screen.findByText('Archive 12D HIFU?')).toBeTruthy();
+    // NG-ST-24 h: the dialog says what archiving affects.
+    expect(screen.getByText('Old links show “no longer offered”')).toBeTruthy();
     const archive = screen.getAllByRole('button', { name: 'Archive' });
     fireEvent.press(archive[archive.length - 1]!);
     await waitFor(() => expect(calls.find((c) => c.key === 'POST /v1/staff/services/svc_hifu/archive')?.body).toEqual({ version: 3 }));
@@ -193,10 +197,13 @@ describe('lists and archive rules (STF-02, STF-04, STF-39)', () => {
   it('a category with treatments shows the blocked state with a way to move them', async () => {
     scriptApi();
     renderRouter(APP_DIR, { initialUrl: '/staff/taxonomy' });
-    const archive = await screen.findAllByRole('button', { name: 'Archive' });
-    fireEvent.press(archive[0]!);
+    fireEvent.press(await screen.findByRole('button', { name: 'More actions for Skin tightening' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Move its treatments' }));
     expect(await screen.findByText('“Skin tightening” isn’t empty')).toBeTruthy();
-    expect(screen.getByText('Move 12D HIFU to…')).toBeTruthy();
+    // N-STF-8: each treatment moves through the "Move … to…" sheet, the current category marked.
+    fireEvent.press(screen.getByText('12D HIFU'));
+    expect(await screen.findByText('Move 12D HIFU to…')).toBeTruthy();
+    expect(screen.getByText('Current')).toBeTruthy();
   });
 });
 
@@ -265,14 +272,22 @@ describe('team and audit (STF-12/13)', () => {
     scriptApi({
       'GET /v1/staff/audit?days=7': () => ({
         status: 200,
-        body: [{ id: '1', actor: 'Naz Staff', roles: 'Owner', item: 'service:svc_hifu', field: 'price', oldValue: '$250', newValue: '$320', reason: 'published', device: null, at: '2026-10-06T17:00:00.000Z' }],
+        body: [
+          { id: '1', actor: 'Naz Staff', roles: 'Owner', item: 'service:svc_hifu', field: 'priceCents', oldValue: '25000', newValue: '32000', reason: 'published', device: null, at: '2026-10-06T17:00:00.000Z' },
+          { id: '2', actor: 'Maria Staff', roles: 'Editor', item: 'service:svc_hifu', itemName: '12D HIFU', action: 'edited', field: 'draft.durationMin', oldValue: '60', newValue: '75', reason: 'End date must match the terms', device: null, at: '2026-10-06T16:00:00.000Z' },
+        ],
       }),
     });
     renderRouter(APP_DIR, { initialUrl: '/staff/audit' });
     // ST-24: readable item names, not raw keys.
     expect(await screen.findByText('Naz Staff Treatment · Hifu')).toBeTruthy();
     expect(screen.queryByText(/service:svc_hifu/)).toBeNull();
+    // NG-ST-14: values in human form, the old one struck; the server's own reasons ("published") aren't shown.
     expect(screen.getByText('Price: $250 → $320')).toBeTruthy();
-    expect(screen.getByText('Reason: “published”')).toBeTruthy();
+    expect(screen.queryByText('Reason: “published”')).toBeNull();
+    // N-STF-13: the item's real name and the verb.
+    expect(screen.getByText('Maria Staff edited 12D HIFU')).toBeTruthy();
+    expect(screen.getByText('Duration: 60 min → 75 min')).toBeTruthy();
+    expect(screen.getByText('Reason: “End date must match the terms”')).toBeTruthy();
   });
 });

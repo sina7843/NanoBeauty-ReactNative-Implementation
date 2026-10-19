@@ -242,7 +242,8 @@ describe('unfinished sign-up is resumed (FE-1)', () => {
     await saveSession();
     let decisions = 0;
     const calls = scriptApi({
-      'GET /v1/me': () => ({ status: 200, body: me('match') }),
+      // Once the decision is recorded the server reports sign-up as finished.
+      'GET /v1/me': () => ({ status: 200, body: me(decisions >= 2 ? 'done' : 'match') }),
       'POST /v1/me/legacy-match': () => ({ status: 200, body: { state: 'matched', sample: true, items: [{ kind: 'credit', title: 'Clinic credit', value: '$40' }] } }),
       'POST /v1/me/legacy-match/decision': (body) => {
         expect(body).toEqual({ decision: 'looks_right' });

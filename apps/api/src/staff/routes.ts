@@ -677,7 +677,7 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
       [iso(now() - q.days * DAY), q.person ?? null, q.item ?? null],
     );
     // No-op lines ("State: live → live") are history noise, not changes (NG-ST-14).
-    const kept = rows.filter((r) => !(r.field && r.old_value !== null && r.old_value === r.new_value));
+    const kept = rows.filter((r) => !((r.field === 'state' || r.field === 'status') && r.old_value !== null && r.old_value === r.new_value));
     const names = await itemNames(kept.map((r) => r.item));
     return kept.map((r) => ({
       id: r.id,

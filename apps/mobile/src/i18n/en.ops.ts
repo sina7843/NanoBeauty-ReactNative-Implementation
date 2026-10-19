@@ -799,4 +799,5 @@ export const enOps = {
   'imp.col.status': 'Status',
   'stf.phase.expired': 'Expired',
   'inbox.prefers': 'prefers {channel}',
+  'stf.atLeast': 'Enter {min} or more',
 } as const;

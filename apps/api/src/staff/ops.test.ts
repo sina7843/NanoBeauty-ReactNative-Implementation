@@ -19,7 +19,7 @@ const EDITOR = ['7785550122', '+17785550122'] as const;
 const DESK = ['7785550100', '+17785550100'] as const;
 const CUSTOMER = ['6045550123', '+16045550123'] as const;
 
-export async function opsSetup() {
+export async function opsSetup(opts: { sampleLegacy?: boolean } = {}) {
   const db = await openDb(process.env.TEST_DATABASE_URL);
   await migrate(db);
   await db.exec(
@@ -27,7 +27,7 @@ export async function opsSetup() {
   );
   await db.exec(`UPDATE app_settings SET settings = jsonb_set(settings, '{secondApprover,on}', 'false') WHERE id = 1;`);
   const clock = { t: Date.parse('2026-10-06T17:00:00Z') };
-  const dev = createDevIntegrations({ now: () => clock.t });
+  const dev = createDevIntegrations({ now: () => clock.t, sampleLegacy: opts.sampleLegacy });
   const app = buildApp({ config: { NODE_ENV: 'test', LOG_LEVEL: 'silent' }, db, integrations: dev.integrations, auth: { now: () => clock.t, devOtpSink: dev.otpSink } });
   close = () => app.close();
   const req = (method: 'GET' | 'POST' | 'PUT', url: string, token?: string, payload?: object) =>
@@ -252,7 +252,7 @@ describe('selling items share the draft model (STF-05/07/15/16, D35/D36)', () =>
     expect(s.highRiskChanges).toEqual(['policy']);
     await t.req('POST', '/v1/staff/policies/booking/publish', owner, { version: s.version });
     const after = await t.entity(owner, 'policies', 'booking');
-    expect(after.facts.map((f) => f.value)).toEqual(['Clearer change window', 'First version']);
+    expect((after.history ?? []).map((h) => h.note)).toEqual(['Clearer change window', 'First version']);
     const customer = (await t.req('GET', '/v1/policies/booking')).json();
     expect(customer.version).toBe('v2');
     expect(customer.sections[0].body).toBe('Change up to 48 hours before.');
@@ -562,7 +562,6 @@ describe('gift-card staff actions (STF-18)', () => {
 
 // ---------- NANO-13 phase 4 (QA round 3) ----------
 
-type T = Awaited<ReturnType<typeof opsSetup>>;
 const pkgDraft = (over: Record<string, unknown> = {}) => ({
   name: 'Winter glow x3',
   serviceId: 'svc_hifu',
@@ -627,7 +626,8 @@ describe('NANO-13 phase 4: staff editors tell the truth about what is missing', 
     const owner = await t.signIn(...OWNER, 'Owner');
     const list = (await t.req('GET', '/v1/staff/campaigns', owner)).json() as { id: string; phase: string | null }[];
     const live = list.find((c) => c.phase);
-    if (!live) return; // No published seed campaign in this database.
+    expect(live).toBeTruthy();
+    if (!live) return;
     const view = entitySchema.parse((await t.req('GET', `/v1/staff/campaigns/${live.id}`, owner)).json());
     expect(view.phase).toBe(live.phase);
   });
@@ -678,13 +678,12 @@ describe('NANO-13 phase 4: front desk', () => {
     const t = await opsSetup();
     const customer = await t.signIn(...CUSTOMER);
     const desk = await t.signIn(...DESK, 'Front desk');
+    const owner = await t.signIn(...OWNER, 'Owner');
     const [c] = await t.db.query<{ id: string }>('SELECT id FROM customers WHERE phone_e164 = $1', [CUSTOMER[1]]);
     void customer;
-    const [w] = await t.db.query<{ id: string }>(
-      `INSERT INTO wallet_instruments (customer_id, kind, label, status, created_at) VALUES ($1, 'credit', 'Clinic credit', 'active', now()) RETURNING id`,
-      [c!.id],
-    );
-    await t.db.query(`INSERT INTO ledger_entries (instrument_id, kind, amount_cents, label, idempotency_key, created_at) VALUES ($1, 'issue', 4000, 'Credit', 'seed-1', now())`, [w!.id]);
+    // Credit the way the clinic issues it (STF-11 adjustment), so the instrument is real.
+    expect((await t.req('POST', '/v1/staff/adjustments', owner, { customerId: c!.id, amountCents: 4000, label: 'Late cancellation credit', reason: 'Sample data', idempotencyKey: 'adjust-key-01' })).statusCode).toBe(200);
+    const [w] = await t.db.query<{ id: string }>(`SELECT id FROM wallet_instruments WHERE customer_id = $1 AND kind = 'credit'`, [c!.id]);
     const body = { instrumentId: w!.id, amountCents: 1500, idempotencyKey: 'redeem-key-01' };
     const first = await t.req('POST', '/v1/staff/redemptions', desk, body);
     expect(first.statusCode).toBe(200);
@@ -696,30 +695,30 @@ describe('NANO-13 phase 4: front desk', () => {
     const t = await opsSetup();
     const customer = await t.signIn(...CUSTOMER);
     const desk = await t.signIn(...DESK, 'Front desk');
-    await t.req('POST', '/v1/support/questions', customer, { topic: 'Laser', message: 'Can I shave before laser?', idempotencyKey: 'q-key-0001' });
-    await t.req('POST', '/v1/support/questions', customer, { topic: 'Gift card', message: 'Where is my code?', idempotencyKey: 'q-key-0002' });
+    expect((await t.req('POST', '/v1/support/questions', customer, { topic: 'Laser', channel: 'text', message: 'Can I shave before laser?', idempotencyKey: 'q-key-0001' })).statusCode).toBe(200);
+    expect((await t.req('POST', '/v1/support/questions', customer, { topic: 'Gift card', channel: 'text', message: 'Where is my code?', idempotencyKey: 'q-key-0002' })).statusCode).toBe(200);
     const hits = (await t.req('GET', '/v1/staff/inbox?status=all&q=shave', desk)).json();
     expect(hits.items.map((i: { topic: string }) => i.topic)).toEqual(['Laser']);
     expect(hits.total).toBe(1);
   });
 
   it('NG-ST-20: an account match that is only partly the same can’t be confirmed', async () => {
-    const t = await opsSetup();
+    const t = await opsSetup({ sampleLegacy: true });
     const owner = await t.signIn(...OWNER, 'Owner');
     // The sample legacy record for this number is "Maria Chen"; the new account says otherwise.
     await t.signIn(...CUSTOMER);
     await t.db.query(`UPDATE customers SET first_name = 'Jordan', last_name = 'Lee' WHERE phone_e164 = $1`, [CUSTOMER[1]]);
     const [c] = await t.db.query<{ id: string }>('SELECT id FROM customers WHERE phone_e164 = $1', [CUSTOMER[1]]);
     const [m] = await t.db.query<{ id: string }>(
-      `INSERT INTO legacy_match_cases (customer_id, reference, status, decision, state, created_at) VALUES ($1, 'LM-TEST', 'awaiting_clinic', 'not_me', 'review', now()) RETURNING id`,
+      `INSERT INTO legacy_match_cases (customer_id, reference, status, decision, state) VALUES ($1, 'LM-TEST', 'awaiting_clinic', 'ask_clinic', 'mismatch') RETURNING id`,
       [c!.id],
-    ).catch(() => [] as { id: string }[]);
-    if (!m) return; // The case table shape differs in this database; the app-side check still applies.
-    const detail = (await t.req('GET', `/v1/staff/match-cases/${m.id}`, owner)).json();
-    if (!detail.fields?.length) return; // Old app not connected here.
+    );
+    const detail = (await t.req('GET', `/v1/staff/match-cases/${m!.id}`, owner)).json();
+    expect(detail.fields.map((f: { field: string; verdict: string }) => `${f.field}:${f.verdict}`)).toEqual(['phone:same', 'name:different', 'email:missing', expect.stringMatching(/^balance:/)]);
     expect(detail.partial).toBe(true);
-    const res = await t.req('POST', `/v1/staff/match-cases/${m.id}/resolve`, owner, { outcome: 'confirmed', reason: 'Looks right' });
+    const res = await t.req('POST', `/v1/staff/match-cases/${m!.id}/resolve`, owner, { outcome: 'confirmed', reason: 'Looks right' });
     expect(res.statusCode).toBe(409);
+    expect(res.json().error.message).toBe('Some details differ. Call the client before you match.');
   });
 });
 
@@ -728,15 +727,17 @@ describe('NANO-13 phase 4: push and reports', () => {
     const t = await opsSetup();
     const owner = await t.signIn(...OWNER, 'Owner');
     const customer = await t.signIn(...CUSTOMER);
-    await t.req('PUT', '/v1/account/consents', customer, { marketing: true }).catch(() => undefined);
+    expect((await t.req('PUT', '/v1/me/preferences', customer, { reminders: true, aftercare: true, marketing: true })).statusCode).toBe(200);
     const draft = (await t.req('POST', '/v1/staff/push', owner, { text: 'Winter glow is back.', opens: '/home', sendAt: null, draft: true, idempotencyKey: 'push-draft-01' })).json();
     expect(draft.status).toBe('draft');
     const sendAt = new Date(Date.parse('2026-10-06T17:00:00Z') + 2 * 86_400_000).toISOString();
     const edited = await t.req('PUT', `/v1/staff/push/${draft.id}`, owner, { text: 'Winter glow is back now.', opens: '/home', sendAt, scheduled: true, version: draft.version });
-    if (edited.statusCode === 409) return; // Nobody opted in on this database.
     expect(edited.json()).toMatchObject({ status: 'scheduled', text: 'Winter glow is back now.' });
     const list = (await t.req('GET', '/v1/staff/push', owner)).json();
+    expect(list.audience).toBe(1);
     expect(Array.isArray(list.segments)).toBe(true);
+    // A category with no past clients isn't offered as an audience.
+    expect(list.segments).toEqual([]);
   });
 
   it('NG-ST-24 g: reports use clinic-month periods and return four tiles with six bars', async () => {

@@ -331,7 +331,10 @@ describe('legacy account match (AUTH 11)', () => {
     await t.grant(MARIA.e164, 'Front desk');
     const [pending] = (await t.get('/v1/staff/match-cases', desk.accessToken)).json();
     expect(pending.reference).toBe(asked.reference);
-    const resolved = await t.post(`/v1/staff/match-cases/${pending.id}/resolve`, { outcome: 'confirmed', reason: 'ID checked at desk' }, desk.accessToken);
+    // NG-ST-20: the names differ, so a plain confirm is refused; confirming needs the explicit override.
+    const partial = await t.post(`/v1/staff/match-cases/${pending.id}/resolve`, { outcome: 'confirmed', reason: 'ID checked at desk' }, desk.accessToken);
+    expect(partial.statusCode).toBe(409);
+    const resolved = await t.post(`/v1/staff/match-cases/${pending.id}/resolve`, { outcome: 'confirmed', reason: 'ID checked at desk', override: true }, desk.accessToken);
     expect(resolved.json()).toMatchObject({ status: 'confirmed', valueMoved: false });
     expect((await t.post(`/v1/staff/match-cases/${pending.id}/resolve`, { outcome: 'rejected', reason: 'again' }, desk.accessToken)).statusCode).toBe(409);
     const audit = await t.db.query<{ item: string; new_value: string; reason: string }>('SELECT item, new_value, reason FROM audit_entries');

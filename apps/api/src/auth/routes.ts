@@ -352,7 +352,7 @@ export function registerAuthRoutes(app: FastifyInstance, { now, devOtpSink }: Au
 
   app.post('/v1/staff/match-cases/:id/resolve', { preHandler: requirePermission('accountMatch.resolve') }, async (request) => {
     const { id } = z.object({ id: z.uuid() }).parse(request.params);
-    const { outcome, reason } = staffMatchResolutionSchema.parse(request.body);
+    const { outcome, reason, override } = staffMatchResolutionSchema.parse(request.body);
     const ctx = auth(request);
     const t = iso(now());
     // Decision and audit entry commit together; a failed audit write leaves the case open for a retry.
@@ -368,7 +368,7 @@ export function registerAuthRoutes(app: FastifyInstance, { now, devOtpSink }: Au
       }
       if (current.status !== 'awaiting_clinic') throw new HttpError(409, 'conflict', 'This case was already resolved.');
       // NG-ST-20: only partly the same (a detail differs) is never matched from the app.
-      if (outcome === 'confirmed') {
+      if (outcome === 'confirmed' && !override) {
         const [c] = await tx.query<{ first_name: string | null; last_name: string | null; phone_e164: string; email: string | null }>('SELECT first_name, last_name, phone_e164, email FROM customers WHERE id = $1', [current.customer_id]);
         const found = await integrations.legacy.findByPhone(c!.phone_e164);
         const name = [c!.first_name, c!.last_name].filter(Boolean).join(' ') || null;

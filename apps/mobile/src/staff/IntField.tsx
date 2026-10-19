@@ -30,10 +30,12 @@ export function IntField({
   max?: number;
 } & Omit<TextFieldProps, 'value' | 'onChangeText' | 'keyboardType'>) {
   const [raw, setRaw] = useState(value === null || value === undefined ? '' : String(value));
-  const [last, setLast] = useState<number | null | undefined>(value);
-  if ((value ?? null) !== (last ?? null)) {
-    setLast(value);
-    setRaw(value === null || value === undefined ? '' : String(value));
+  // Follow the parent only when its value really changes (Load the latest, a saved draft). A rejected entry leaves the
+  // parent's value where it was, so the typed text stays with its error.
+  const [seen, setSeen] = useState<number | null | undefined>(value);
+  if ((value ?? null) !== (seen ?? null)) {
+    setSeen(value);
+    if (parseInt10(raw) !== (value ?? null)) setRaw(value === null || value === undefined ? '' : String(value));
   }
   const n = parseInt10(raw);
   const own =
@@ -44,7 +46,9 @@ export function IntField({
           ? t('stf.required')
           : undefined
         : (min !== undefined && n < min) || (max !== undefined && n > max)
-          ? t('stf.between', { min: min ?? 0, max: max ?? n })
+          ? max === undefined
+            ? t('stf.atLeast', { min: min ?? 0 })
+            : t('stf.between', { min: min ?? 0, max })
           : undefined;
   return (
     <TextField
@@ -56,7 +60,6 @@ export function IntField({
         setRaw(text);
         const next = parseInt10(text);
         const ok = next !== undefined && !(next === null && required) && !(next !== null && ((min !== undefined && next < min) || (max !== undefined && next > max)));
-        if (next !== undefined) setLast(next);
         onValue(next ?? null, ok);
       }}
     />

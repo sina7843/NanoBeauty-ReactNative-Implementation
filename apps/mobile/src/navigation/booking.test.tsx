@@ -478,7 +478,7 @@ describe('NANO-13 phase 3a: booking and visits (hand-off mode)', () => {
     scriptApi({});
     renderRouter(APP_DIR, { initialUrl: '/book/service?service=svc_hifu' });
     expect(await screen.findByText('Pick one or more. We’ll fit them into one visit.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Browse all treatments' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Browse all treatments' })).toBeTruthy();
     expect(screen.queryByTestId('basket-total')).toBeNull();
     fireEvent.press(screen.getByRole('checkbox', { name: /^Laser Hair Removal/ }));
     expect(await screen.findByTestId('basket-total')).toBeTruthy();
@@ -588,8 +588,11 @@ describe('NANO-13 phase 3b: booking, visits and Ask us', () => {
     await signIn();
     mockClinicPhone = null;
     await AsyncStorage.setItem('nano.booking.howItWorksDismissed', '1');
-    scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits({ freshaUrl: null }) }) });
-    const router = renderRouter(APP_DIR, { initialUrl: '/book/fresha' });
+    scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits({ sync: 'not_connected', syncedAt: null, upcoming: [], past: [], freshaUrl: null }) }) });
+    // Visits learns there is no Fresha link, so BKG-08 says so up front (BV-5).
+    const router = renderRouter(APP_DIR, { initialUrl: '/visits' });
+    fireEvent.press(await screen.findByRole('button', { name: 'Open Fresha' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/book/fresha'));
     expect(await screen.findByText('Online booking isn’t set up yet')).toBeTruthy();
     expect(screen.queryByText(/Call the clinic/)).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Ask the clinic a question' }));

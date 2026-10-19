@@ -8,7 +8,8 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { newIdempotencyKey } from '../../../booking/visits';
 import { Badge, Banner, Button, Card, SegmentedControl, Skeleton, Text, TextField, useToast } from '../../../components';
 import { t } from '../../../i18n';
-import { calendarDate } from '../../../i18n/format';
+import { clinicDate } from '../../../i18n/format';
+import { useSettings } from '../../../settings/useSettings';
 import { problemText, useStaffQuery } from '../../../staff/api';
 import { StaffScreen } from '../../../staff/StaffScreen';
 
@@ -27,6 +28,18 @@ export default function InboxThreadScreen() {
   const [busy, setBusy] = useState(false);
   const m = thread.data;
   const via = channel ?? m?.channel ?? 'text';
+  const tz = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
+  // STF-30 failed: the latest reply didn't go through (N-STF-23).
+  const last = m?.replies.at(-1);
+  const failed = last?.delivery === 'failed';
+  const tone = failed ? 'danger' : m?.status === 'new' ? 'primary' : m?.status === 'in_progress' ? 'warning' : m?.status === 'waiting' ? 'info' : 'success';
+
+  /** "Send by email instead": the same text again by email, with a new idempotency key. */
+  async function resendByEmail() {
+    if (!last) return;
+    const next = await call(`/v1/staff/inbox/${id}/replies`, 'POST', { message: last.message, channel: 'email', idempotencyKey: newIdempotencyKey() });
+    if (next) toast({ tone: 'success', message: t('inbox.sentEmail') });
+  }
 
   async function call(path: string, method: 'POST' | 'PUT', body: object) {
     setBusy(true);
@@ -48,9 +61,9 @@ export default function InboxThreadScreen() {
       {m ? (
         <>
           <View style={styles.row}>
-            <Badge tone={m.status === 'done' ? 'success' : 'info'}>{t(`inbox.status.${m.status}`)}</Badge>
+            <Badge tone={tone}>{failed ? t('inbox.notSent') : t(`inbox.status.${m.status}`)}</Badge>
             <Text variant="caption" tone="inkMuted">
-              {m.reference} · {calendarDate(m.createdAt.slice(0, 10))}
+              {m.reference} · {clinicDate(m.createdAt, tz)}
             </Text>
           </View>
           <Text variant="headline">{`${m.customer} · ${m.topic}`}</Text>
@@ -74,12 +87,28 @@ export default function InboxThreadScreen() {
                 {`${r.by} · ${t(`inbox.channel.${r.channel}`)}`}
               </Text>
               <Text variant="body">{r.message}</Text>
-              {r.delivery === 'failed' ? <Banner tone="warning" title={t('inbox.failed')} /> : r.delivery === 'pending' ? <Banner tone="info" title={t('inbox.pending')} /> : null}
+              {r.delivery === 'pending' ? <Banner tone="info" title={t('inbox.pending')} /> : null}
             </Card>
           ))}
+          {failed ? (
+            <Banner
+              tone="danger"
+              title={t('inbox.notDelivered')}
+              action={
+                last?.channel !== 'email' ? (
+                  <Button variant="secondary" size="sm" loading={busy} onPress={resendByEmail}>
+                    {t('inbox.byEmail')}
+                  </Button>
+                ) : undefined
+              }
+            >
+              {t('inbox.notDeliveredBody')}
+            </Banner>
+          ) : null}
           <SegmentedControl label={t('inbox.via')} options={CHANNELS.map((c) => t(`inbox.channel.${c}`))} value={t(`inbox.channel.${via}`)} onChange={(v) => setChannel(CHANNELS.find((c) => t(`inbox.channel.${c}`) === v)!)} />
           <TextField label={t('inbox.reply')} value={message} onChangeText={setMessage} multiline maxLength={2000} />
           <Button
+            icon="paper-plane-tilt"
             loading={busy}
             disabled={message.trim().length < 2}
             onPress={async () => {

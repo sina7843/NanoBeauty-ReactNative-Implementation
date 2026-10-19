@@ -3,7 +3,9 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../../auth/AuthProvider';
-import { Banner, Button, EmptyState, ListGroup, QueueItem, SegmentedControl, Skeleton, type QueueStatus } from '../../../components';
+import { Banner, Button, Chip, EmptyState, ListGroup, QueueItem, SearchField, Skeleton, type QueueStatus } from '../../../components';
+import { space } from '@nano/design-tokens';
+import { StyleSheet, View } from 'react-native';
 import { t } from '../../../i18n';
 import { sinceLabel } from '../../../i18n/format';
 import { goDenied } from '../../../staff/api';
@@ -22,10 +24,12 @@ export default function Inbox() {
   const router = useRouter();
   const { status, session } = useAuth();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('new');
+  const [q, setQ] = useState('');
+  const term = q.trim();
   const list = useInfiniteQuery({
-    queryKey: ['staff', 'inbox', filter],
+    queryKey: ['staff', 'inbox', filter, term],
     queryFn: async ({ pageParam }) =>
-      inboxPageSchema.parse((await session.authed(`/v1/staff/inbox?status=${filter}${pageParam ? `&before=${encodeURIComponent(pageParam)}` : ''}`)).body),
+      inboxPageSchema.parse((await session.authed(`/v1/staff/inbox?status=${filter}${term ? `&q=${encodeURIComponent(term)}` : ''}${pageParam ? `&before=${encodeURIComponent(pageParam)}` : ''}`)).body),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.next,
     enabled: status === 'signedIn',
@@ -36,7 +40,15 @@ export default function Inbox() {
   const items = list.data?.pages.flatMap((p) => p.items);
   return (
     <StaffScreen title={t('stf.inbox')}>
-      <SegmentedControl label={t('stf.inbox')} options={FILTERS.map((f) => t(LABEL[f]))} value={t(LABEL[filter])} onChange={(v) => setFilter(FILTERS.find((f) => t(LABEL[f]) === v)!)} />
+      {/* STF-29: search above the status chips (N-STF-22, N-STF-2). */}
+      <SearchField value={q} onChangeText={setQ} placeholder={t('inbox.search')} />
+      <View style={styles.chips}>
+        {FILTERS.map((f) => (
+          <Chip key={f} icon={filter === f ? 'check' : undefined} selected={filter === f} onPress={() => setFilter(f)}>
+            {t(LABEL[f])}
+          </Chip>
+        ))}
+      </View>
       {items ? (
         items.length ? (
           <>
@@ -60,10 +72,16 @@ export default function Inbox() {
             ) : null}
           </>
         ) : (
-          <EmptyState title={t('inbox.empty')} />
+          term ? (
+            <EmptyState icon="magnifying-glass" title={t('stf.nothingHere')} />
+          ) : (
+            <EmptyState icon="tray" title={t('inbox.clearTitle')}>
+              {t('inbox.clearBody')}
+            </EmptyState>
+          )
         )
       ) : list.isError ? (
-        <Banner tone="danger" title={t('error.title')}>
+        <Banner tone="danger" title={t('error.title')} action={<Button variant="secondary" size="sm" onPress={() => list.refetch()}>{t('error.retry')}</Button>}>
           {t('error.body')}
         </Banner>
       ) : (
@@ -72,3 +90,5 @@ export default function Inbox() {
     </StaffScreen>
   );
 }
+
+const styles = StyleSheet.create({ chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] } });

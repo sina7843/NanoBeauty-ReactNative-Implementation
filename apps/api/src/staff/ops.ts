@@ -7,7 +7,9 @@ import {
   inboxStatusSchema,
   maskPhone,
   normalizePhone,
+  GIFT_DESIGN_KEYS,
   pushCreateSchema,
+  pushUpdateSchema,
   replySchema,
   rulesUpdateSchema,
   versionedSchema,
@@ -28,6 +30,8 @@ import { notify } from '../visits/routes';
 import { walletFor } from '../wallet/routes';
 import { effectiveBookingMode } from '../bookingGate';
 import { diffFields, iso, staffKit } from './kit';
+import { compareRecords } from './matchCompare';
+import { periodRange } from './periods';
 
 const DAY = 24 * 3600_000;
 const name = (first: string | null, last: string | null) => [first, last].filter(Boolean).join(' ') || null;
@@ -66,26 +70,30 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
     const body = clinicUpdateSchema.parse(request.body);
     return db.transaction(async (tx) => {
       const before = await lockSettings(tx, body.version);
-      const clinic = { ...before.clinic, address: body.address, phone: body.phone, parking: body.parking, supportReplyTime: body.supportReplyTime };
+      const clinic = { ...before.clinic, address: body.address, phone: body.phone, textLine: body.textLine ?? null, parking: body.parking, supportReplyTime: body.supportReplyTime };
       const version = await saveSettings(tx, request, before, { ...before, clinic, settings: { ...before.settings, clinicHours: body.clinicHours } }, 'clinic info');
       // STF-31: a new closure doesn't move anyone's booking; staff see who is affected and move them in Fresha.
       const tz = String(before.clinic.timezone ?? 'America/Vancouver');
       const closures = new Set(body.clinicHours?.closures ?? []);
       const added = [...closures].filter((d) => !(before.settings.clinicHours?.closures ?? []).includes(d));
       let affected = 0;
+      const days = new Set<string>();
       if (added.length) {
         const visits = await tx.query<{ starts_at: Date }>(`SELECT starts_at FROM visits WHERE status IN ('confirmed', 'pending', 'changed') AND starts_at > $1`, [iso(now())]);
         const day = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: tz });
-        affected = visits.filter((v) => added.includes(day(v.starts_at))).length;
+        for (const v of visits) if (added.includes(day(v.starts_at))) (affected++, days.add(day(v.starts_at)));
       }
+      // NG-ST-24 c: booked visits on a new closure are a warning to act on, not part of the green "saved" notice.
+      const on = [...days].map((d) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`))).join(', ');
+      const warning = affected ? `${affected} visit${affected > 1 ? 's are' : ' is'} booked on ${on}. Closing doesn’t cancel them; contact each client first.` : null;
       const notice = added.length
         ? affected
-          ? `${affected} visit${affected > 1 ? 's are' : ' is'} booked on a new closed day. Closing doesn’t cancel them; contact each client first.`
+          ? 'Saved. Customers see the closure now.'
           : integrations.fresha.isConnected()
             ? 'No booked visits fall on the new closure.'
             : 'Bookings live in Fresha: check for visits on the new closure there.'
         : 'Support hub and contact pages show the new details now.';
-      return { version, notice };
+      return { version, notice, warning };
     });
   });
 
@@ -116,12 +124,16 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
   app.put('/v1/staff/settings/gifts', pre('giftcard.settings'), async (request) => {
     const body = giftSettingsUpdateSchema.parse(request.body);
     const [min, max] = body.gift.customRangeCAD;
-    if (body.gift.presetsCAD.some((p) => p < min || p > max)) throw new HttpError(400, 'validation_failed', 'Preset amounts must be inside the custom range.');
+    // NG-ST-5 / NG-ST-18: each refusal names the field it is about, so STF-17 shows it there.
+    if (max <= min) throw new HttpError(400, 'validation_failed', 'Must be more than the minimum', { field: 'gift.customRangeCAD.1' });
+    if (body.gift.presetsCAD.some((p) => p < min || p > max)) throw new HttpError(400, 'validation_failed', 'Preset amounts must be inside the custom range.', { field: 'gift.presetsCAD' });
+    if (!body.gift.designs.length) throw new HttpError(400, 'validation_failed', 'Keep at least one design', { field: 'gift.designs' });
+    if (body.gift.designs.some((d) => !(GIFT_DESIGN_KEYS as readonly string[]).includes(d))) throw new HttpError(400, 'validation_failed', 'Unknown design', { field: 'gift.designs' });
     return db.transaction(async (tx) => {
       const before = await lockSettings(tx, body.version);
       const settings = { ...before.settings, gift: { ...body.gift, expiry: null }, giftRefundDays: body.giftRefundDays };
       const version = await saveSettings(tx, request, before, { ...before, settings }, 'gift card settings');
-      return { version, notice: 'Cards already sold keep the amount and terms they were bought with.' };
+      return { version, notice: 'New purchases use these settings.' };
     });
   });
 
@@ -356,8 +368,9 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
     const phone = normalizePhone(q);
     const digits = q.replace(/\D/g, '');
     const term = q.toLowerCase();
-    const rows = await db.query<{ id: string; first_name: string | null; last_name: string | null; phone_e164: string; last_visit: Date | null }>(
-      `SELECT c.id, c.first_name, c.last_name, c.phone_e164, (SELECT MAX(starts_at) FROM visits v WHERE v.customer_id = c.id AND v.starts_at <= $4) AS last_visit
+    const rows = await db.query<{ id: string; first_name: string | null; last_name: string | null; phone_e164: string; last_visit: Date | null; check: boolean }>(
+      `SELECT c.id, c.first_name, c.last_name, c.phone_e164, (SELECT MAX(starts_at) FROM visits v WHERE v.customer_id = c.id AND v.starts_at <= $4) AS last_visit,
+              EXISTS (SELECT 1 FROM legacy_match_cases m WHERE m.customer_id = c.id AND m.status = 'awaiting_clinic') AS check
          FROM customers c
         WHERE c.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM staff_roles s WHERE s.customer_id = c.id)
           AND ($1 = '' OR c.phone_e164 = $2 OR (length($3) >= 4 AND c.phone_e164 LIKE '%' || $3)
@@ -365,7 +378,8 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
         ORDER BY c.updated_at DESC LIMIT 30`,
       [term, phone ?? '', digits, iso(now())],
     );
-    return rows.map((c) => ({ id: c.id, name: name(c.first_name, c.last_name), phone: maskPhone(c.phone_e164), lastVisit: c.last_visit?.toISOString() ?? null }));
+    // STF-26 "Check match": an old-app record may be this person's (NG-ST-24 d).
+    return rows.map((c) => ({ id: c.id, name: name(c.first_name, c.last_name), phone: maskPhone(c.phone_e164), lastVisit: c.last_visit?.toISOString() ?? null, match: c.check ? ('check' as const) : ('none' as const) }));
   });
 
   app.get('/v1/staff/customers/:id', pre('customers.view'), async (request): Promise<CustomerProfile> => {
@@ -409,8 +423,8 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
   // STF-28: the clinic compares the new account with the old app's record. Read-only; nothing moves here.
   app.get('/v1/staff/match-cases/:id', pre('accountMatch.resolve'), async (request) => {
     const { id } = z.object({ id: z.uuid() }).parse(request.params);
-    const [m] = await db.query<{ id: string; reference: string; status: string; decision: string; phone_e164: string; first_name: string | null; last_name: string | null }>(
-      `SELECT m.id, m.reference, m.status, m.decision, c.phone_e164, c.first_name, c.last_name FROM legacy_match_cases m JOIN customers c ON c.id = m.customer_id WHERE m.id = $1`,
+    const [m] = await db.query<{ id: string; reference: string; status: string; decision: string; phone_e164: string; first_name: string | null; last_name: string | null; email: string | null }>(
+      `SELECT m.id, m.reference, m.status, m.decision, c.phone_e164, c.first_name, c.last_name, c.email FROM legacy_match_cases m JOIN customers c ON c.id = m.customer_id WHERE m.id = $1`,
       [id],
     );
     if (!m) throw new HttpError(404, 'not_found', 'Case not found.');
@@ -425,6 +439,7 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
       newRecord: { name: fullName, phone: maskPhone(m.phone_e164) },
       oldRecord: record ? { name: `${record.firstName} ${record.lastName}`, phone: maskPhone(m.phone_e164), items: record.items } : null,
       sameName: !!record && (fullName ?? '').trim().toLowerCase() === `${record.firstName} ${record.lastName}`.toLowerCase(),
+      ...compareRecords(record, { name: fullName, phoneMasked: maskPhone(m.phone_e164), email: m.email }),
     };
   });
 
@@ -461,14 +476,16 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
 
   // STF-29: filtered by the server and paged newest first, so an old open question is never cut off (NG-ST-11).
   app.get('/v1/staff/inbox', pre('inbox.manage'), async (request) => {
-    const { status, before } = inboxQuerySchema.parse(request.query);
+    const { status, before, q: term } = inboxQuerySchema.extend({ q: z.string().trim().max(60).default('') }).parse(request.query);
     const where = status === 'open' ? `q.status <> 'done'` : status === 'all' ? 'true' : 'q.status = $1';
-    const args: unknown[] = [status];
+    // STF-29 "Search messages": customer name, topic, message, or the reference it is about (N-STF-22).
+    const search = `AND ($2::text = '' OR position(lower($2) in lower(CONCAT(c.first_name, ' ', c.last_name, ' ', q.topic, ' ', q.message, ' ', q.reference, ' ', COALESCE(q.about_reference, '')))) > 0)`;
+    const args: unknown[] = [status, term];
     const [cursorAt, cursorId] = before ? before.split('|') : [];
-    const page = cursorAt && cursorId ? `AND (q.created_at, q.id) < ($2::timestamptz, $3::uuid)` : '';
+    const page = cursorAt && cursorId ? `AND (q.created_at, q.id) < ($3::timestamptz, $4::uuid)` : '';
     if (page) args.push(cursorAt, cursorId);
-    const rows = await db.query<QuestionRow>(`${QUESTION_SQL} WHERE ($1::text IS NOT NULL) AND ${where} ${page} ORDER BY q.created_at DESC, q.id DESC LIMIT ${INBOX_PAGE + 1}`, args);
-    const [{ n }] = (await db.query<{ n: string }>(`SELECT count(*)::text AS n FROM support_questions q WHERE ($1::text IS NOT NULL) AND ${where}`, [status])) as [{ n: string }];
+    const rows = await db.query<QuestionRow>(`${QUESTION_SQL} WHERE ($1::text IS NOT NULL) AND ${where} ${search} ${page} ORDER BY q.created_at DESC, q.id DESC LIMIT ${INBOX_PAGE + 1}`, args);
+    const [{ n }] = (await db.query<{ n: string }>(`SELECT count(*)::text AS n FROM support_questions q JOIN customers c ON c.id = q.customer_id WHERE ($1::text IS NOT NULL) AND ${where} ${search}`, [status, term])) as [{ n: string }];
     const items = rows.slice(0, INBOX_PAGE);
     const last = items[items.length - 1];
     return { items: items.map(toRow), next: rows.length > INBOX_PAGE && last ? `${last.created_at.toISOString()}|${last.id}` : null, total: Number(n) };
@@ -533,35 +550,95 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
   const AUDIENCE_SQL = `SELECT COUNT(*)::text AS n FROM (
       SELECT DISTINCT ON (k.customer_id) k.customer_id, k.granted FROM consents k JOIN customers c ON c.id = k.customer_id
        WHERE k.purpose = 'marketing' AND c.deleted_at IS NULL ORDER BY k.customer_id, k.recorded_at DESC, k.id DESC) latest WHERE granted`;
-  const audience = async (tx: Queryable) => Number(((await tx.query<{ n: string }>(AUDIENCE_SQL)) as [{ n: string }])[0].n);
-  type PushRow = { id: string; text: string; opens: string; send_at: Date; audience_count: number; status: 'scheduled' | 'cancelled' | 'sent'; version: number };
-  const toPush = (p: PushRow) => ({ id: p.id, text: p.text, opens: p.opens, sendAt: p.send_at.toISOString(), audienceCount: p.audience_count, status: p.status, version: p.version });
+  // N-SEL-14: a category narrows the opted-in people to those with a completed visit for a treatment in it.
+  const PAST_CLIENT_SQL = `EXISTS (SELECT 1 FROM visits v JOIN services s ON s.id = v.service_id WHERE v.customer_id = latest.customer_id AND v.status = 'completed' AND s.category_id = $1)`;
+  const audience = async (tx: Queryable, category: string | null = null) =>
+    Number(
+      ((await (category
+        ? tx.query<{ n: string }>(AUDIENCE_SQL.replace(/WHERE granted$/, `WHERE granted AND ${PAST_CLIENT_SQL}`), [category])
+        : tx.query<{ n: string }>(AUDIENCE_SQL))) as [{ n: string }])[0].n,
+    );
+  type PushRow = { id: string; text: string; opens: string; send_at: Date; audience_count: number; audience_category: string | null; status: 'draft' | 'scheduled' | 'cancelled' | 'sent'; sent_count: number | null; version: number };
+  const toPush = (p: PushRow) => ({
+    id: p.id,
+    text: p.text,
+    opens: p.opens,
+    sendAt: p.send_at.toISOString(),
+    audienceCount: p.audience_count,
+    audienceCategory: p.audience_category,
+    status: p.status,
+    sentCount: p.sent_count,
+    version: p.version,
+  });
+  /** ST-4 send-time rules shared by create and edit: never "send now" by accident. */
+  function checkSendAt(body: { sendAt: string | null; scheduled?: boolean; draft?: boolean }, t: number): number {
+    const sendAt = body.sendAt ? Date.parse(body.sendAt) : t;
+    if (body.draft) return sendAt;
+    // A scheduled message with no time is malformed (400); a time already gone or too far ahead is a business
+    // refusal (409, D-N12-C1, NG-API-9).
+    if (body.scheduled && !body.sendAt) throw new HttpError(400, 'validation_failed', 'Choose a send time in the future.');
+    if (body.scheduled && sendAt <= t) throw new HttpError(409, 'conflict', 'Choose a send time in the future.');
+    if (sendAt < t - 60_000 || sendAt > t + 90 * DAY) throw new HttpError(409, 'conflict', 'Choose a send time within the next 90 days.');
+    return sendAt;
+  }
 
-  app.get('/v1/staff/push', pre('push.send'), async () => ({
-    audience: await audience(db),
-    messages: (await db.query<PushRow>('SELECT * FROM push_messages ORDER BY send_at DESC LIMIT 50')).map(toPush),
-  }));
+  app.get('/v1/staff/push', pre('push.send'), async () => {
+    const cats = await db.query<{ id: string; name: string }>('SELECT id, name FROM categories WHERE NOT archived ORDER BY sort, name');
+    const segments = [];
+    for (const c of cats) {
+      const count = await audience(db, c.id);
+      if (count) segments.push({ categoryId: c.id, name: c.name, count });
+    }
+    return {
+      audience: await audience(db),
+      segments,
+      messages: (await db.query<PushRow>(`SELECT * FROM push_messages WHERE status <> 'cancelled' OR send_at > $1 ORDER BY send_at DESC LIMIT 50`, [iso(now() - 30 * DAY)])).map(toPush),
+    };
+  });
 
   app.post('/v1/staff/push', pre('push.send'), async (request) => {
     const body = pushCreateSchema.parse(request.body);
     const t = now();
-    const sendAt = body.sendAt ? Date.parse(body.sendAt) : t;
-    // ST-4: a scheduled message with no time is malformed (400); a time already gone or too far ahead is a business
-    // refusal (409, D-N12-C1, NG-API-9). Neither ever becomes "send now".
-    if (body.scheduled && !body.sendAt) throw new HttpError(400, 'validation_failed', 'Choose a send time in the future.');
-    if (body.scheduled && sendAt <= t) throw new HttpError(409, 'conflict', 'Choose a send time in the future.');
-    if (sendAt < t - 60_000 || sendAt > t + 90 * DAY) throw new HttpError(409, 'conflict', 'Choose a send time within the next 90 days.');
+    const sendAt = checkSendAt(body, t);
+    const category = body.audienceCategory ?? null;
     return db.transaction(async (tx) => {
       const [dup] = await tx.query<PushRow>('SELECT * FROM push_messages WHERE idempotency_key = $1', [body.idempotencyKey]);
       if (dup) return toPush(dup);
-      const n = await audience(tx);
-      if (!n) throw new HttpError(409, 'conflict', 'Nobody has said yes to offers yet, so there is no one to send this to.');
+      const n = await audience(tx, category);
+      if (!n && !body.draft) throw new HttpError(409, 'conflict', 'Nobody has said yes to offers yet, so there is no one to send this to.');
+      const status = body.draft ? 'draft' : 'scheduled';
       const [p] = await tx.query<PushRow>(
-        `INSERT INTO push_messages (text, opens, send_at, audience_count, status, created_by, idempotency_key, created_at) VALUES ($1, $2, $3, $4, 'scheduled', $5, $6, $7) RETURNING *`,
-        [body.text, body.opens, iso(Math.max(sendAt, t)), n, auth(request).customerId, body.idempotencyKey, iso(t)],
+        `INSERT INTO push_messages (text, opens, send_at, audience_count, audience_category, status, created_by, idempotency_key, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+        [body.text, body.opens, iso(Math.max(sendAt, t)), n, category, status, auth(request).customerId, body.idempotencyKey, iso(t)],
       );
-      await audit(tx, request, `push:${p!.id}`, 'status', null, 'scheduled', `${n} opted-in customers`);
+      await audit(tx, request, `push:${p!.id}`, 'status', null, status, `${n} opted-in customers`);
       return toPush(p!);
+    });
+  });
+
+  // STF-35 scheduled: "You can edit until then." A draft can be edited, scheduled or sent the same way.
+  app.put('/v1/staff/push/:id', pre('push.send'), async (request) => {
+    const { id } = z.object({ id: z.uuid() }).parse(request.params);
+    const body = pushUpdateSchema.parse(request.body);
+    const t = now();
+    const sendAt = checkSendAt(body, t);
+    const category = body.audienceCategory ?? null;
+    return db.transaction(async (tx) => {
+      const [p] = await tx.query<PushRow>('SELECT * FROM push_messages WHERE id = $1 FOR UPDATE', [id]);
+      if (!p) throw new HttpError(404, 'not_found', 'Message not found.');
+      if (p.version !== body.version) throw conflict();
+      if (p.status !== 'scheduled' && p.status !== 'draft') throw new HttpError(409, 'conflict', 'This message was already sent or cancelled.');
+      const n = await audience(tx, category);
+      if (!n && !body.draft) throw new HttpError(409, 'conflict', 'Nobody has said yes to offers yet, so there is no one to send this to.');
+      const status = body.draft ? 'draft' : 'scheduled';
+      const [after] = await tx.query<PushRow>(
+        `UPDATE push_messages SET text = $2, opens = $3, send_at = $4, audience_count = $5, audience_category = $6, status = $7, version = version + 1 WHERE id = $1 RETURNING *`,
+        [id, body.text, body.opens, iso(Math.max(sendAt, t)), n, category, status],
+      );
+      for (const c of diffFields({ text: p.text, opens: p.opens, sendAt: p.send_at.toISOString(), audienceCategory: p.audience_category }, { text: body.text, opens: body.opens, sendAt: iso(Math.max(sendAt, t)), audienceCategory: category }))
+        await audit(tx, request, `push:${id}`, c.field, c.old, c.new, 'edited');
+      if (p.status !== status) await audit(tx, request, `push:${id}`, 'status', p.status, status, null);
+      return toPush(after!);
     });
   });
 
@@ -572,7 +649,7 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
       const [p] = await tx.query<PushRow>('SELECT * FROM push_messages WHERE id = $1 FOR UPDATE', [id]);
       if (!p) throw new HttpError(404, 'not_found', 'Message not found.');
       if (p.version !== version) throw conflict();
-      if (p.status !== 'scheduled') throw new HttpError(409, 'conflict', 'Only a scheduled message can be cancelled.');
+      if (p.status !== 'scheduled' && p.status !== 'draft') throw new HttpError(409, 'conflict', 'Only a scheduled message can be cancelled.');
       const [after] = await tx.query<PushRow>(`UPDATE push_messages SET status = 'cancelled', version = version + 1 WHERE id = $1 RETURNING *`, [id]);
       await audit(tx, request, `push:${id}`, 'status', 'scheduled', 'cancelled', null);
       return toPush(after!);
@@ -582,29 +659,56 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
   // ---------- Reports (STF-37): real server data only; what we can't measure says so ----------
 
   app.get('/v1/staff/reports', pre('reports.view'), async (request): Promise<Reports> => {
-    const { period } = z.object({ period: z.enum(['week', 'month', 'all']).default('month') }).parse(request.query);
+    const { period } = z.object({ period: z.enum(['this_month', 'last_month', 'year']).default('this_month') }).parse(request.query);
     const t = now();
-    const from = period === 'all' ? null : iso(t - (period === 'week' ? 7 : 30) * DAY);
-    const since = from ?? '1970-01-01T00:00:00Z';
-    const one = async (sql: string) => Number(((await db.query<{ n: string }>(sql, [since])) as [{ n: string }])[0].n);
+    const { tz } = await clinicTz();
+    // NG-ST-24 g: clinic-zone periods, the same span before (for the change), and six buckets for the bars.
+    const range = periodRange(period, t, tz);
+    const from = iso(range.from);
+    const since = from;
+    const until = iso(range.to);
+    const between = async (sql: string, a: number, b: number) => Number(((await db.query<{ n: string }>(sql, [iso(a), iso(b)])) as [{ n: string }])[0].n);
     const sales = async (kind: 'gift' | 'package') => {
-      const [r] = await db.query<{ n: string; cents: string }>(`SELECT COUNT(*)::text AS n, COALESCE(SUM(amount_cents), 0)::text AS cents FROM orders WHERE kind = $2 AND paid_at >= $1`, [since, kind]);
+      const [r] = await db.query<{ n: string; cents: string }>(`SELECT COUNT(*)::text AS n, COALESCE(SUM(amount_cents), 0)::text AS cents FROM orders WHERE kind = $3 AND paid_at >= $1 AND paid_at < $2`, [since, until, kind]);
       return { count: Number(r!.n), cents: Number(r!.cents) };
     };
     const connected = integrations.fresha.isConnected();
-    const campaigns = await db.query<{ id: string; title: string }>(`SELECT id, title FROM campaigns WHERE published_at IS NOT NULL AND ends_at >= $1 ORDER BY starts_at DESC LIMIT 20`, [since]);
+    const TILE_SQL = {
+      bookingsStarted: `SELECT COUNT(*)::text AS n FROM booking_handoffs WHERE created_at >= $1 AND created_at < $2`,
+      bookingsCompleted: `SELECT COUNT(*)::text AS n FROM visits WHERE status = 'completed' AND starts_at >= $1 AND starts_at < $2`,
+      giftCards: `SELECT COUNT(*)::text AS n FROM orders WHERE kind = 'gift' AND paid_at >= $1 AND paid_at < $2`,
+      packages: `SELECT COUNT(*)::text AS n FROM orders WHERE kind = 'package' AND paid_at >= $1 AND paid_at < $2`,
+    } as const;
+    const tiles = await Promise.all(
+      (Object.keys(TILE_SQL) as (keyof typeof TILE_SQL)[]).map(async (key) => {
+        if (key === 'bookingsCompleted' && !connected) return { key, value: null, previous: null, bars: [], unavailable: 'Bookings are made in Fresha and there is no read-back yet, so completed visits can’t be counted here.' };
+        const sql = TILE_SQL[key];
+        return {
+          key,
+          value: await between(sql, range.from, range.to),
+          previous: await between(sql, range.prev.from, range.prev.to),
+          bars: await Promise.all(range.buckets.map((b) => between(sql, b.from, b.to))),
+          unavailable: null,
+        };
+      }),
+    );
+    const campaigns = await db.query<{ id: string; title: string; code: string | null; uses: string }>(
+      `SELECT c.id, c.title, p.code, (SELECT COUNT(*)::text FROM promo_redemptions r WHERE r.code = p.code AND r.redeemed_at >= $1 AND r.redeemed_at < $2) AS uses
+         FROM campaigns c LEFT JOIN promo_codes p ON p.campaign_id = c.id
+        WHERE c.published_at IS NOT NULL AND c.ends_at >= $1 AND c.starts_at < $2 ORDER BY c.starts_at DESC LIMIT 20`,
+      [since, until],
+    );
     const notMeasured = { value: null, unavailable: 'Not measured yet: offer views and taps are recorded once analytics is on (NANO-09).' };
     return {
       period,
       from,
-      bookingsStarted: { value: await one(`SELECT COUNT(*)::text AS n FROM booking_handoffs WHERE created_at >= $1`), unavailable: null },
-      bookingsCompleted: connected
-        ? { value: await one(`SELECT COUNT(*)::text AS n FROM visits WHERE status = 'completed' AND starts_at >= $1`), unavailable: null }
-        : { value: null, unavailable: 'Bookings are made in Fresha and there is no read-back yet, so completed visits can’t be counted here.' },
+      bookingsStarted: { value: tiles[0]!.value, unavailable: null },
+      bookingsCompleted: { value: tiles[1]!.value, unavailable: tiles[1]!.unavailable },
+      tiles,
       giftCards: await sales('gift'),
       packages: await sales('package'),
-      refundsCents: await one(`SELECT COALESCE(SUM(amount_cents), 0)::text AS n FROM refunds WHERE status = 'succeeded' AND updated_at >= $1`),
-      promoCodes: (await db.query<{ code: string; n: string }>(`SELECT code, COUNT(*)::text AS n FROM promo_redemptions WHERE redeemed_at >= $1 GROUP BY code ORDER BY COUNT(*) DESC`, [since])).map((p) => ({
+      refundsCents: await between(`SELECT COALESCE(SUM(amount_cents), 0)::text AS n FROM refunds WHERE status = 'succeeded' AND updated_at >= $1 AND updated_at < $2`, range.from, range.to),
+      promoCodes: (await db.query<{ code: string; n: string }>(`SELECT code, COUNT(*)::text AS n FROM promo_redemptions WHERE redeemed_at >= $1 AND redeemed_at < $2 GROUP BY code ORDER BY COUNT(*) DESC`, [since, until])).map((p) => ({
         code: p.code,
         uses: Number(p.n),
       })),
@@ -614,6 +718,7 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
         views: notMeasured,
         taps: notMeasured,
         bookings: { value: null, unavailable: 'Bookings happen in Fresha, so they can’t be linked to an offer.' },
+        promo: c.code ? { code: c.code, uses: Number(c.uses) } : null,
       })),
     };
   });

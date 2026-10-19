@@ -1,53 +1,131 @@
+import { GIFT_DESIGN_KEYS } from '@nano/contracts';
+import { space } from '@nano/design-tokens';
 import { useState } from 'react';
-import { Banner, Button, Skeleton, TextField } from '../../../components';
-import { t } from '../../../i18n';
+import { StyleSheet, View } from 'react-native';
+import { Button, Chip, Dialog, FormSection, GiftDesignPicker, SettingRow, Skeleton, Text } from '../../../components';
+import { t, type StringKey } from '../../../i18n';
+import { money } from '../../../i18n/format';
+import { EditorHeader } from '../../../staff/EntityEditScreen';
+import { MoneyField } from '../../../staff/MoneyField';
 import { SettingsBanners } from '../../../staff/SettingsChrome';
 import { StaffScreen } from '../../../staff/StaffScreen';
 import { useSettingsSave } from '../../../staff/useSettingsSave';
 
-const nums = (v: string) => v.split(',').map((x) => Number(x.trim())).filter((n) => Number.isFinite(n) && n > 0);
+type Form = { presets: number[]; min: number | null; max: number | null; hidden: string[]; refundDays: number };
 
-/** `/staff/gift-cards/settings` — STF-17. Amounts, designs and refund window; expiry is locked off (BC law). */
+/**
+ * `/staff/gift-cards/settings` — STF-17 (ready, invalid, offline, saved, savefailed): Preset amounts as chips with
+ * Add, Custom amount Minimum / Maximum (checked here and by the server, NG-ST-5), Designs as the customer
+ * GiftDesignPicker where a tap hides a face (NG-ST-18), Terms with Expiry locked off (BC law) and the refund window
+ * stepper. Unknown design keys can't be typed in.
+ */
 export default function GiftSettings() {
   const s = useSettingsSave('/v1/staff/settings/gifts');
   const gift = s.settings?.settings.gift;
-  const [form, setForm] = useState<{ presets: string; min: string; max: string; designs: string; refundDays: string } | null>(null);
-  const f =
+  const [form, setForm] = useState<Form | null>(null);
+  const [adding, setAdding] = useState<number | null | undefined>(undefined);
+  const f: Form | null =
     form ??
     (gift && s.settings
-      ? { presets: gift.presetsCAD.join(', '), min: String(gift.customRangeCAD[0]), max: String(gift.customRangeCAD[1]), designs: gift.designs.join(', '), refundDays: String(s.settings.settings.giftRefundDays) }
+      ? {
+          presets: gift.presetsCAD,
+          min: gift.customRangeCAD[0],
+          max: gift.customRangeCAD[1],
+          hidden: GIFT_DESIGN_KEYS.filter((k) => !gift.designs.includes(k)),
+          refundDays: s.settings.settings.giftRefundDays,
+        }
       : null);
-  const set = (patch: Partial<NonNullable<typeof f>>) => {
+  const ro = s.readOnly;
+  const set = (patch: Partial<Form>) => {
     s.pin();
     if (f) setForm({ ...f, ...patch });
   };
+  const rangeError = f && f.min !== null && f.max !== null && f.max <= f.min ? t('giftops.maxMoreThanMin') : s.field === 'gift.customRangeCAD.1' ? (s.message ?? undefined) : undefined;
+  const presetError = f && f.min !== null && f.max !== null && f.presets.some((p) => p < f.min! || p > f.max!) ? t('giftops.presetsInRange') : s.field === 'gift.presetsCAD' ? (s.message ?? undefined) : undefined;
+  const designs = GIFT_DESIGN_KEYS.map((k) => ({ key: k, name: t(`gift.design.${k}` as StringKey) }));
+  const visible = f ? GIFT_DESIGN_KEYS.filter((k) => !f.hidden.includes(k)) : [];
+  const designError = f && !visible.length ? t('giftops.keepOne') : s.field === 'gift.designs' ? (s.message ?? undefined) : undefined;
+  const blocked = !f || f.min === null || f.max === null || !!rangeError || !!presetError || !!designError || !f.presets.length;
   return (
-    <StaffScreen title={t('gift.settings')}>
-      <SettingsBanners problem={s.problem} message={s.message} conflict={s.conflict} notice={s.notice} reload={() => (setForm(null), s.reload())} />
-      {f ? (
-        <>
-          <Banner tone="info" title={t('gift.noExpiry')} />
-          <TextField label={t('gift.presets')} value={f.presets} onChangeText={(v) => set({ presets: v })} keyboardType="numbers-and-punctuation" />
-          <TextField label={t('gift.min')} value={f.min} onChangeText={(v) => set({ min: v })} keyboardType="decimal-pad" />
-          <TextField label={t('gift.max')} value={f.max} onChangeText={(v) => set({ max: v })} keyboardType="decimal-pad" />
-          <TextField label={t('gift.designs')} value={f.designs} onChangeText={(v) => set({ designs: v })} autoCapitalize="none" />
-          <TextField label={t('gift.refundDays')} value={f.refundDays} onChangeText={(v) => set({ refundDays: v })} keyboardType="number-pad" />
+    <StaffScreen
+      title={t('gift.settings')}
+      headerRight={<EditorHeader state="live" detail={t('stf.ownerOnly')} preview="/wallet/gift/value" />}
+      footer={
+        f ? (
           <Button
+            fullWidth
             loading={s.busy}
+            disabled={ro || blocked || !form}
             onPress={async () => {
-              const ok = await s.save({
-                gift: { presetsCAD: nums(f.presets), customRangeCAD: [Number(f.min), Number(f.max)], expiry: null, designs: f.designs.split(',').map((d) => d.trim()).filter(Boolean) },
-                giftRefundDays: Number.parseInt(f.refundDays, 10) || 0,
-              });
+              const ok = await s.save({ gift: { presetsCAD: [...f.presets].sort((a, b) => a - b), customRangeCAD: [f.min, f.max], expiry: null, designs: visible }, giftRefundDays: f.refundDays });
               if (ok) setForm(null);
             }}
           >
-            {t('stf.save')}
+            {t('giftops.saveSettings')}
           </Button>
+        ) : undefined
+      }
+    >
+      <SettingsBanners problem={s.problem} message={s.field ? null : s.message} conflict={s.conflict} notice={s.notice} reload={() => (setForm(null), s.reload())} />
+      {f ? (
+        <>
+          <FormSection title={t('gift.presets')} summary={f.presets.map((p) => money(p)).join(' · ')} error={presetError}>
+            <View style={styles.chips}>
+              {[...f.presets]
+                .sort((a, b) => a - b)
+                .map((p) => (
+                  <Chip key={p} icon="x" disabled={ro || f.presets.length <= 1} onPress={() => set({ presets: f.presets.filter((x) => x !== p) })}>
+                    {money(p)}
+                  </Chip>
+                ))}
+              <Chip icon="plus" disabled={ro || f.presets.length >= 6} onPress={() => setAdding(null)}>
+                {t('giftops.add')}
+              </Chip>
+            </View>
+          </FormSection>
+          <FormSection title={t('giftops.custom')} summary={f.min !== null && f.max !== null ? `${money(f.min)} – ${money(f.max)}` : undefined} error={rangeError ? t('stf.checkRange') : undefined}>
+            <View style={styles.row}>
+              <View style={styles.flex}>
+                <MoneyField label={t('giftops.min')} dollars={f.min} onDollars={(v) => set({ min: v })} disabled={ro} />
+              </View>
+              <View style={styles.flex}>
+                <MoneyField label={t('giftops.max')} dollars={f.max} onDollars={(v) => set({ max: v })} error={rangeError} disabled={ro} />
+              </View>
+            </View>
+          </FormSection>
+          <FormSection title={t('giftops.designs')} error={designError}>
+            <GiftDesignPicker designs={designs} hidden={f.hidden} onSelect={(k) => !ro && set({ hidden: f.hidden.includes(k) ? f.hidden.filter((x) => x !== k) : [...f.hidden, k] })} />
+            <Text variant="caption" tone="inkMuted">
+              {t('giftops.designsHelp')}
+            </Text>
+          </FormSection>
+          <FormSection title={t('giftops.terms')}>
+            <SettingRow label={t('giftops.expiry')} detail={t('giftops.noExpiry')} kind="value" value={t('giftops.alwaysOff')} locked={t('giftops.alwaysOff')} />
+            <SettingRow label={t('giftops.refundWindow')} kind="stepper" value={f.refundDays} unit={t('giftops.days')} min={0} max={365} onStep={(n) => !ro && set({ refundDays: n })} />
+          </FormSection>
         </>
       ) : (
         <Skeleton lines={5} media={false} />
       )}
+      <Dialog
+        visible={adding !== undefined}
+        title={t('giftops.addTitle')}
+        confirmLabel={t('giftops.add')}
+        cancelLabel={t('common.cancel')}
+        onCancel={() => setAdding(undefined)}
+        onConfirm={() => {
+          if (f && adding && !f.presets.includes(adding)) set({ presets: [...f.presets, adding] });
+          setAdding(undefined);
+        }}
+      >
+        <MoneyField label={t('giftops.amount')} dollars={adding ?? null} onDollars={(v) => setAdding(v)} />
+      </Dialog>
     </StaffScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  row: { flexDirection: 'row', gap: space['3'] },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
+});

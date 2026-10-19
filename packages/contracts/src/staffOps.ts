@@ -150,6 +150,7 @@ export const clinicUpdateSchema = z.object({
   version,
   address: z.string().trim().min(3).max(200),
   phone: z.string().trim().max(32).nullable(),
+  textLine: z.string().trim().max(32).nullable().optional(),
   parking: z.string().trim().max(300).nullable(),
   supportReplyTime: z.string().trim().max(60).nullable(),
   clinicHours: clinicHoursSchema.nullable(),
@@ -177,6 +178,8 @@ export const rulesUpdateSchema = z.object({
   }),
   features: featuresSchema,
 });
+/** The gift card faces the app can draw (GiftDesignPicker, D-QA-05); STF-17 hides some, never adds unknown ones (NG-ST-18). */
+export const GIFT_DESIGN_KEYS = ['birthday', 'thanks', 'holiday', 'love', 'congrats', 'selfcare'] as const;
 export const giftSettingsUpdateSchema = z.object({ version, gift: settingsSchema.shape.gift, giftRefundDays: z.number().int().min(0).max(365) });
 export const homeLayoutSchema = z.object({
   /** Up to two live campaigns, in order (PROMO 11). */
@@ -196,7 +199,8 @@ export const homeLayoutViewSchema = homeLayoutSchema.extend({
   candidates: z.array(z.object({ id: z.string(), title: z.string(), phase: z.string(), endsAt: isoTime })),
 });
 export type HomeLayoutView = z.infer<typeof homeLayoutViewSchema>;
-export const settingsResultSchema = z.object({ version, notice: z.string().nullable() });
+/** `warning`: something staff must act on (STF-31 "Closure overlaps bookings"), shown apart from the saved notice (NG-ST-24 c). */
+export const settingsResultSchema = z.object({ version, notice: z.string().nullable(), warning: z.string().nullable().optional() });
 
 // ---------- Operations (STF-23–30) ----------
 
@@ -227,7 +231,7 @@ export const requestDetailSchema = z.object({
 });
 export type RequestDetail = z.infer<typeof requestDetailSchema>;
 
-export const customerRowSchema = z.object({ id: z.string(), name: z.string().nullable(), phone: z.string(), lastVisit: isoTime.nullable() });
+export const customerRowSchema = z.object({ id: z.string(), name: z.string().nullable(), phone: z.string(), lastVisit: isoTime.nullable(), match: z.enum(['none', 'check']).optional() });
 export const customerProfileSchema = z.object({
   id: z.string(),
   name: z.string().nullable(),
@@ -250,6 +254,9 @@ export const matchCaseDetailSchema = z.object({
   newRecord: z.object({ name: z.string().nullable(), phone: z.string() }),
   oldRecord: z.object({ name: z.string(), phone: z.string(), items: z.array(z.object({ kind: z.string(), title: z.string(), value: z.string().nullable() })) }).nullable(),
   sameName: z.boolean(),
+  /** STF-28 Old app / New app rows with a Same / Different / Missing badge; `partial` blocks Match (NG-ST-20). */
+  fields: z.array(z.object({ field: z.enum(['phone', 'name', 'email', 'balance']), old: z.string().nullable(), new: z.string().nullable(), verdict: z.enum(['same', 'different', 'missing']) })).optional(),
+  partial: z.boolean().optional(),
 });
 
 export const inboxRowSchema = z.object({
@@ -314,22 +321,49 @@ export const pushCreateSchema = z.object({
   sendAt: isoTime.nullable(),
   /** ST-4: true when staff chose "Schedule"; the server then refuses a missing or past `sendAt` instead of sending now. */
   scheduled: z.boolean().optional(),
+  /** N-SEL-14: `null` = everyone who said yes to offers; a category id = those of them with a past visit in it. */
+  audienceCategory: z.string().min(1).max(80).nullable().optional(),
+  /** STF-35 "Save draft": kept, never sent until scheduled. */
+  draft: z.boolean().optional(),
   idempotencyKey: z.string().min(8).max(64),
 });
-export const pushMessageSchema = z.object({ id: z.string(), text: z.string(), opens: z.string(), sendAt: isoTime, audienceCount: z.number().int(), status: z.enum(['scheduled', 'cancelled', 'sent']), version });
-export const pushListSchema = z.object({ audience: z.number().int(), messages: z.array(pushMessageSchema) });
+/** STF-35 edit until the send time (a scheduled message or a draft), version-checked. */
+export const pushUpdateSchema = pushCreateSchema.omit({ idempotencyKey: true }).extend({ version });
+export const pushMessageSchema = z.object({
+  id: z.string(),
+  text: z.string(),
+  opens: z.string(),
+  sendAt: isoTime,
+  audienceCount: z.number().int(),
+  audienceCategory: z.string().nullable().optional(),
+  status: z.enum(['draft', 'scheduled', 'cancelled', 'sent']),
+  /** Sent: how many phones it reached (STF-35 sent "Delivered to 1,198 of 1,240"). */
+  sentCount: z.number().int().nullable().optional(),
+  version,
+});
+export type PushMessage = z.infer<typeof pushMessageSchema>;
+export const pushListSchema = z.object({
+  audience: z.number().int(),
+  /** "Past facial clients": opted-in people with a past visit in that category. */
+  segments: z.array(z.object({ categoryId: z.string(), name: z.string(), count: z.number().int() })).optional(),
+  messages: z.array(pushMessageSchema),
+});
 
 /** A metric is a number, or `null` with the reason it isn't available (never a made-up figure). */
 const metric = z.object({ value: z.number().nullable(), unavailable: z.string().nullable() });
+export const reportPeriodSchema = z.enum(['this_month', 'last_month', 'year']);
+/** STF-37 StatTile: the number, the same span before it (for the change), six bars; or why it isn't measured. */
+const statTile = z.object({ key: z.enum(['bookingsStarted', 'bookingsCompleted', 'giftCards', 'packages']), value: z.number().nullable(), previous: z.number().nullable(), bars: z.array(z.number()), unavailable: z.string().nullable() });
 export const reportsSchema = z.object({
-  period: z.enum(['week', 'month', 'all']),
+  period: reportPeriodSchema,
   from: isoTime.nullable(),
   bookingsStarted: metric,
   bookingsCompleted: metric,
+  tiles: z.array(statTile).optional(),
   giftCards: z.object({ count: z.number().int(), cents: z.number().int() }),
   packages: z.object({ count: z.number().int(), cents: z.number().int() }),
   refundsCents: z.number().int(),
   promoCodes: z.array(z.object({ code: z.string(), uses: z.number().int() })),
-  campaigns: z.array(z.object({ id: z.string(), title: z.string(), views: metric, taps: metric, bookings: metric })),
+  campaigns: z.array(z.object({ id: z.string(), title: z.string(), views: metric, taps: metric, bookings: metric, promo: z.object({ code: z.string(), uses: z.number().int() }).nullable().optional() })),
 });
 export type Reports = z.infer<typeof reportsSchema>;

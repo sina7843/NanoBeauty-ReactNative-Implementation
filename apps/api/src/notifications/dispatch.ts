@@ -193,13 +193,16 @@ export async function deliverPushMessages(db: Db, integrations: Integrations, no
   if (quietUntil(now, ctx)) return 0;
   // An offer push that couldn't go out within 12 hours of its time (outage, quiet hours) is dropped, not sent late.
   await db.query(`UPDATE push_messages SET status = 'cancelled', sent_count = 0, version = version + 1 WHERE status = 'scheduled' AND send_at <= $1`, [iso(now - STALE_PUSH_MS)]);
-  const due = await db.query<{ id: string; text: string; opens: string }>(`SELECT id, text, opens FROM push_messages WHERE status = 'scheduled' AND send_at <= $1`, [iso(now)]);
+  const due = await db.query<{ id: string; text: string; opens: string; audience_category: string | null }>(`SELECT id, text, opens, audience_category FROM push_messages WHERE status = 'scheduled' AND send_at <= $1`, [iso(now)]);
   for (const m of due) {
     const [claimed] = await db.query(`UPDATE push_messages SET status = 'sent', sent_at = $2, version = version + 1 WHERE id = $1 AND status = 'scheduled' RETURNING id`, [m.id, iso(now)]);
     if (!claimed) continue;
+    // N-SEL-14 "Past facial clients": only people with a completed visit for a treatment in that category.
     const devices = await db.query<{ token: string }>(
       `SELECT d.token FROM push_devices d JOIN customers c ON c.id = d.customer_id
-        WHERE c.deleted_at IS NULL AND (SELECT granted FROM consents k WHERE k.customer_id = d.customer_id AND k.purpose = 'marketing' ORDER BY recorded_at DESC, id DESC LIMIT 1)`,
+        WHERE c.deleted_at IS NULL AND (SELECT granted FROM consents k WHERE k.customer_id = d.customer_id AND k.purpose = 'marketing' ORDER BY recorded_at DESC, id DESC LIMIT 1)
+          AND ($1::text IS NULL OR EXISTS (SELECT 1 FROM visits v JOIN services s ON s.id = v.service_id WHERE v.customer_id = d.customer_id AND v.status = 'completed' AND s.category_id = $1))`,
+      [m.audience_category],
     );
     let sent = 0;
     for (const d of devices) {

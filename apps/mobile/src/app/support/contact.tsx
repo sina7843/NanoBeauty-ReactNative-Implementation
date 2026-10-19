@@ -31,6 +31,7 @@ export default function SupportContact() {
           hours={hoursLabel(hours) ?? t('sup.hoursPending')}
           response={reply ? t('sup.replies', { time: reply }) : undefined}
           phone={settings?.clinic.phone ?? null}
+          textLine={settings?.clinic.textLine ?? null}
           // NG-BV-12: the question keeps this screen's topic and reference; SUP-05 Done comes back here.
           onAsk={() => {
             const context = { ...(reference ? { reference } : {}), ...(topic ? { topic } : {}) };

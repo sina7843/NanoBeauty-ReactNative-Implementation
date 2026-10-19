@@ -20,6 +20,7 @@ import { z } from 'zod';
 import { HttpError } from '../errors';
 import { acceptStaffInvite } from '../staff/routes';
 import type { LegacyRecord } from '../integrations';
+import { compareRecords } from '../staff/matchCompare';
 import {
   assertOnboarded,
   authenticate,
@@ -365,6 +366,15 @@ export function registerAuthRoutes(app: FastifyInstance, { now, devOtpSink }: Au
         throw new HttpError(403, 'forbidden', 'Another staff member must resolve your own case.');
       }
       if (current.status !== 'awaiting_clinic') throw new HttpError(409, 'conflict', 'This case was already resolved.');
+      // NG-ST-20: only partly the same (a detail differs) is never matched from the app.
+      if (outcome === 'confirmed') {
+        const [c] = await tx.query<{ first_name: string | null; last_name: string | null; phone_e164: string; email: string | null }>('SELECT first_name, last_name, phone_e164, email FROM customers WHERE id = $1', [current.customer_id]);
+        const found = await integrations.legacy.findByPhone(c!.phone_e164);
+        const name = [c!.first_name, c!.last_name].filter(Boolean).join(' ') || null;
+        if (compareRecords(found.status === 'found' ? found.record : null, { name, phoneMasked: '', email: c!.email }).partial) {
+          throw new HttpError(409, 'conflict', 'Some details differ. Call the client before you match.');
+        }
+      }
       await tx.query(
         `UPDATE legacy_match_cases SET status = $2, resolved_by = $3, resolved_at = $4, resolution_reason = $5 WHERE id = $1`,
         [id, outcome, ctx.customerId, t, reason],

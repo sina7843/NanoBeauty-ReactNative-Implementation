@@ -86,6 +86,8 @@ export const clinicInfoSchema = z.object({
   timezone: z.string().min(1),
   /** `null` = placeholder until the clinic confirms (open-items C7). */
   phone: z.string().nullable(),
+  /** STF-31 "Text line": the number texts go to when it isn't the phone (N-SEL-11); null = the phone. */
+  textLine: z.string().nullable().optional(),
   parking: z.string().nullable(),
   directionsUrl: z.url().nullable(),
   supportReplyTime: z.string().nullable(),

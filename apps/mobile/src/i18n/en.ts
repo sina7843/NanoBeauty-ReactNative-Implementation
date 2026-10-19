@@ -1172,6 +1172,7 @@ export const enCustomer = {
   'kit.queue.done': 'Done',
   'kit.dtr.label': 'When it runs',
   'kit.dtr.tz': 'Times are Pacific Time ({tz}), the clinic’s time zone',
+  'giftui.hidden': 'Hidden',
 } as const;
 
 export const en = { ...enOps, ...enCustomer } as const;

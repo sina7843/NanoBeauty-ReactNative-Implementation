@@ -365,23 +365,57 @@ describe('push and reports (STF-35/37)', () => {
     expect(screen.getByRole('button', { name: 'Schedule' })).toBeDisabled();
   });
 
-  it('reports say which metrics aren’t available instead of showing a number', async () => {
+  it('reports say which metrics aren’t available instead of showing a number (NG-ST-24 g)', async () => {
     const reports: Reports = {
-      period: 'month',
+      period: 'this_month',
       from: '2026-09-06T17:00:00.000Z',
       bookingsStarted: { value: 12, unavailable: null },
       bookingsCompleted: { value: null, unavailable: 'Bookings are made in Fresha and there is no read-back yet.' },
+      tiles: [
+        { key: 'bookingsStarted', value: 12, previous: 10, bars: [1, 2, 3, 4, 5, 12], unavailable: null },
+        { key: 'bookingsCompleted', value: null, previous: null, bars: [], unavailable: 'Bookings are made in Fresha and there is no read-back yet.' },
+        { key: 'giftCards', value: 2, previous: 2, bars: [0, 0, 1, 0, 2, 2], unavailable: null },
+        { key: 'packages', value: 1, previous: 0, bars: [0, 0, 0, 0, 0, 1], unavailable: null },
+      ],
       giftCards: { count: 2, cents: 25000 },
       packages: { count: 1, cents: 120000 },
       refundsCents: 0,
       promoCodes: [{ code: 'GLOW25', uses: 3 }],
-      campaigns: [],
+      campaigns: [{ id: 'cmp_1', title: 'Halloween glow', views: { value: null, unavailable: 'x' }, taps: { value: null, unavailable: 'x' }, bookings: { value: null, unavailable: 'x' }, promo: { code: 'HALLO26', uses: 38 } }],
     };
-    scriptApi({ 'GET /v1/staff/reports?period=month': () => ({ status: 200, body: reports }) });
+    scriptApi({ 'GET /v1/staff/reports?period=this_month': () => ({ status: 200, body: reports }) });
     renderRouter(APP_DIR, { initialUrl: '/staff/reports' });
     expect(await screen.findByText('Bookings are made in Fresha and there is no read-back yet.')).toBeTruthy();
-    expect(screen.getByText('Not available')).toBeTruthy();
     expect(screen.getByText('12')).toBeTruthy();
+    expect(screen.getByText('+20%')).toBeTruthy();
     expect(screen.getByText('2 · $250')).toBeTruthy();
+    expect(screen.getByText('Campaign results')).toBeTruthy();
+    expect(screen.getByText('HALLO26 × 38')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Last month' })).toBeTruthy();
+  });
+
+  it('reports show the empty sentence when nothing happened yet (N-SEL-16)', async () => {
+    const zero = { value: 0, previous: 0, bars: [0, 0, 0, 0, 0, 0], unavailable: null };
+    const reports: Reports = {
+      period: 'this_month',
+      from: '2026-10-01T07:00:00.000Z',
+      bookingsStarted: { value: 0, unavailable: null },
+      bookingsCompleted: { value: 0, unavailable: null },
+      tiles: [
+        { key: 'bookingsStarted', ...zero },
+        { key: 'bookingsCompleted', ...zero },
+        { key: 'giftCards', ...zero },
+        { key: 'packages', ...zero },
+      ],
+      giftCards: { count: 0, cents: 0 },
+      packages: { count: 0, cents: 0 },
+      refundsCents: 0,
+      promoCodes: [],
+      campaigns: [],
+    };
+    scriptApi({ 'GET /v1/staff/reports?period=this_month': () => ({ status: 200, body: reports }) });
+    renderRouter(APP_DIR, { initialUrl: '/staff/reports' });
+    expect(await screen.findByText('No bookings yet this month. Numbers show here once clients start booking through the app.')).toBeTruthy();
+    expect(screen.queryByText('Campaign results')).toBeNull();
   });
 });

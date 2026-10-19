@@ -43,6 +43,8 @@ export const errorEnvelopeSchema = z.object({
     /** With a stale-version `conflict`: who saved the newer version (first name) and when (EditConflict, NG-DS-18). */
     changedBy: z.string().optional(),
     changedAt: z.string().optional(),
+    /** With `validation_failed` on a settings screen: the form field the sentence is about (NG-ST-5). */
+    field: z.string().optional(),
   }),
 });
 export type ErrorEnvelope = z.infer<typeof errorEnvelopeSchema>;

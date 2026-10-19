@@ -115,6 +115,7 @@ function Check({ id }: { id: string }) {
       hours={hoursLabel(settings?.settings.clinicHours ?? null) ?? t('sup.hoursPending')}
       response={settings?.clinic.supportReplyTime ? t('sup.replies', { time: settings.clinic.supportReplyTime }) : undefined}
       phone={settings?.clinic.phone ?? null}
+      textLine={settings?.clinic.textLine ?? null}
       // NG-BV-12: the question keeps the context and Done returns to this check.
       onAsk={() => router.push({ pathname: '/support/ask', params: { topic: t('ret.topic'), from: `/book/fresha-return?handoff=${id}` } })}
       sample={!!settings?.settings.sample}

@@ -87,6 +87,7 @@ function ClaimForm() {
       reference={reference}
       hours={hoursLabel(settings?.settings.clinicHours ?? null) ?? t('sup.hoursPending')}
       phone={settings?.clinic.phone ?? null}
+      textLine={settings?.clinic.textLine ?? null}
       onAsk={() => router.push('/support/ask')}
       sample={!!settings?.settings.sample}
     />

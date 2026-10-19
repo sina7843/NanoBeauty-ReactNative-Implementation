@@ -73,6 +73,7 @@ function Late({ visit, data, offline }: { visit: Visit; data: VisitsResponse; of
         hours={hoursLabel(settings?.clinicHours ?? null) ?? t('sup.hoursPending')}
         response={bootstrap?.clinic.supportReplyTime ? t('sup.replies', { time: bootstrap.clinic.supportReplyTime }) : undefined}
         phone={bootstrap?.clinic.phone ?? null}
+        textLine={bootstrap?.clinic.textLine ?? null}
         // NG-BV-12: the question carries the visit reference; SUP-05 Done comes back here.
         onAsk={() => router.push({ pathname: '/support/ask', params: { reference: visit.ref, topic: t('visit.topic'), from: `/visits/${visit.id}/late-change` } })}
         sample={!!settings?.sample}

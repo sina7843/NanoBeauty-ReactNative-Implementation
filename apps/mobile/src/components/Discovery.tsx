@@ -296,6 +296,7 @@ export function SupportContext({
   hours,
   response,
   phone,
+  textLine,
   onAsk,
   sample,
 }: {
@@ -305,6 +306,8 @@ export function SupportContext({
   response?: string;
   /** Clinic number; Call/Text are hidden until it exists (docs/deviations.md). */
   phone: string | null;
+  /** STF-31 "Text line" when texts go to another number than calls (N-SEL-11). */
+  textLine?: string | null;
   /** Opens the in-app question form (/support/ask). Shown as the fallback when there is no phone. */
   onAsk?: () => void;
   /** D-QA-06: the clinic's phone / hours are sample values (`settings.sample`) → Sample badge (NG-X-2). */
@@ -312,6 +315,7 @@ export function SupportContext({
 }) {
   const { colors } = useTheme();
   const digits = phone?.replace(/[^\d+]/g, '');
+  const textDigits = textLine?.replace(/[^\d+]/g, '') || digits;
   return (
     <View testID="support-context" style={[styles.support, { backgroundColor: colors.surface, borderColor: colors.line }]}>
       <View style={styles.supportTop}>
@@ -339,7 +343,7 @@ export function SupportContext({
             </Button>
           </View>
           <View style={styles.flex}>
-            <Button variant="secondary" icon="chat-circle-text" fullWidth onPress={() => Linking.openURL(`sms:${digits}`).catch(() => undefined)}>
+            <Button variant="secondary" icon="chat-circle-text" fullWidth onPress={() => Linking.openURL(`sms:${textDigits}`).catch(() => undefined)}>
               {t('sup.text')}
             </Button>
           </View>

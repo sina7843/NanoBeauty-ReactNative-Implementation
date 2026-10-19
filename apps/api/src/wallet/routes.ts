@@ -60,7 +60,7 @@ const SETTING_KEY: Record<PaymentMethod, 'card' | 'applePay' | 'googlePay' | 'kl
 };
 
 const ref = (prefix: string) => `${prefix}-${randomBytes(3).toString('hex').toUpperCase()}`;
-const hashCode = (code: string) => createHash('sha256').update(code.replace(/[\s-]/g, '').toUpperCase()).digest('hex');
+export const hashCode = (code: string) => createHash('sha256').update(code.replace(/[\s-]/g, '').toUpperCase()).digest('hex');
 const newGiftCode = () => Array.from({ length: 12 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');
 export const taxIncluded = (totalCents: number) => Math.round((totalCents * GST_RATE) / (1 + GST_RATE));
 

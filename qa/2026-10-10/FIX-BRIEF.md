@@ -454,7 +454,7 @@ Use the CLAUDE.md completion format, plus a table with every ID in this file and
 
 #### API-8 · Medium · Promo codes can be checked but never applied or recorded
 
-- [x] **Status:** fixed as documented deviation (check-only in v1; API never produces alreadyused/usedup; D-N12-A2)
+- [x] **Status:** not a bug: documented deviation D-N12-A2 (promo codes are check-only in v1; the API never produces alreadyused/usedup), confirmed by the owner in D-QA-12
 - **Screens:** OFR-03
 - **Problem:** The order schema has no promo field and nothing inserts promo_redemptions or increments used, so alreadyused/usedup can't happen.
 - **Code:** `packages/contracts/src/wallet.ts:46-49 · apps/api/src (no writer)`
@@ -650,7 +650,7 @@ Use the CLAUDE.md completion format, plus a table with every ID in this file and
 
 #### WP-29 · Medium · likely · Notification content and links differ from the boards
 
-- [x] **Status:** fixed
+- [ ] **Status:** partially fixed: NTF-02/07/10 copy was still open after NANO-12; finished in NANO-13 as NG-WP-4, NG-WP-5, NG-WP-6 (qa/2026-10-19/FIX-BRIEF.md)
 - **Screens:** NTF-05..12
 - **Problem:** Missing amounts and items (NTF-05, 07, 09), no scheduled time (NTF-08), refund opens the receipt not WAL-06 and has no "on its way" message (NTF-06), reply opens /support not ACC-05 (NTF-10), generic bodies (NTF-11/12), titles differ (NTF-01..04).
 - **Code:** `apps/api/src/notifications/templates.ts:31-128 · wallet/routes.ts:445, 913-918`
@@ -1054,7 +1054,7 @@ Use the CLAUDE.md completion format, plus a table with every ID in this file and
 
 #### WEB-4 · Low · Web pages differ from the design
 
-- [x] **Status:** fixed (wordmark, gift card face, message card, helper text, "Gift card claimed" + reference, delete/keep list, destructive button, next-steps timeline)
+- [ ] **Status:** partially fixed: logo, brand fonts, gift design colour, WEB-03/04 copy and timeline were still open after NANO-12; worked in NANO-13 as NG-API-7 (partly fixed there, Q-3b-1)
 - **Screens:** WEB-01..04
 - **Problem:** No logo; WEB-01 has no GiftCard, message card or helper text; WEB-02 title "It's yours" (design "Gift card claimed"), no reference; WEB-03 lacks the delete/keep list and destructive button; WEB-04 lacks the CareTimeline.
 - **Code:** `apps/api/src/web/routes.ts`

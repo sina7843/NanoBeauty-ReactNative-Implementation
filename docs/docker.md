@@ -23,7 +23,9 @@ docker compose -f compose.docker.yaml up -d --build
   out of recent apps and reopen it.
 - Time zones come from the tz data bundled in Node's ICU (`node -p process.versions.tz`), not the image's OS
   `tzdata`. `node:22-bookworm-slim` (Node 22.23, tz 2026c) puts America/Vancouver on permanent UTC−7 from
-  November 2026, while Node 24.13 (tz 2025c) still has PST, so a Vancouver winter instant differs by one hour
-  between them. The code follows the runtime's data; `apps/mobile/src/staff/dates.test.ts` therefore asserts exact
-  instants in America/Toronto and only round-trips Vancouver (D-N12-C9).
+  November 2026, while Node 24.13 builds ship tz 2025b or 2025c (check yours with `node -p process.versions.tz`;
+  the NANO-13 machine reports 2025c) and still have PST, so a Vancouver winter instant differs by one hour between
+  them. The code follows the runtime's data; no mobile or API test asserts a Vancouver wall time between November and
+  March (D-N12-C9, D-QA-13, D-N13-01).
+- Sample data: `npm run mock:load` once the stack is up (accounts and numbers in `docs/development.md`).
 - Stop: `docker compose -f compose.docker.yaml down` (add `-v` to wipe the database).

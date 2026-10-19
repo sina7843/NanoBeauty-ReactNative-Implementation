@@ -19,6 +19,7 @@ import type { FastifyInstance, FastifyRequest, preHandlerHookHandler } from 'fas
 import { z } from 'zod';
 import { HttpError } from '../errors';
 import { acceptStaffInvite } from '../staff/routes';
+import { hashCode } from '../wallet/routes';
 import type { LegacyRecord } from '../integrations';
 import { compareRecords } from '../staff/matchCompare';
 import {
@@ -396,6 +397,26 @@ export function registerAuthRoutes(app: FastifyInstance, { now, devOtpSink }: Au
       const code = normalized ? devOtpSink.get(normalized) : undefined;
       if (!code) throw new HttpError(404, 'not_found', 'No code sent to that number.');
       return { code };
+    });
+    // NG-DOC-5 mock data (`npm run mock:load`): the two things the app itself can't do in development — make the
+    // first staff members and give a sample gift card a known code (codes are normally only sent by text).
+    // Same guard as the OTP sink: DEV_OTP_SINK is refused outside APP_ENV=development.
+    app.post('/v1/dev/staff-role', async (request) => {
+      const { phone, role } = z.object({ phone: z.string(), role: z.enum(['Owner', 'Editor', 'Front desk']) }).parse(request.body);
+      const e164 = normalizePhone(phone);
+      const [c] = e164 ? await db.query<{ id: string }>('SELECT id FROM customers WHERE phone_e164 = $1', [e164]) : [];
+      if (!c) throw new HttpError(404, 'not_found', 'Sign in with that number first.');
+      await db.query('INSERT INTO staff_roles (customer_id, role) VALUES ($1, $2) ON CONFLICT DO NOTHING', [c.id, role]);
+      return { customerId: c.id, role };
+    });
+    app.post('/v1/dev/gift-code', async (request) => {
+      const { orderId, code } = z.object({ orderId: z.uuid(), code: z.string().regex(/^[A-Z0-9-]{8,20}$/) }).parse(request.body);
+      const clean = code.replace(/-/g, '');
+      const rows = await db.query<{ id: string }>(
+        `UPDATE wallet_instruments SET code_hash = $2, code_last4 = $3 WHERE order_id = $1 AND claimed_at IS NULL AND delivery = 'sent' RETURNING id`,
+        [orderId, hashCode(clean), clean.slice(-4)],
+      );
+      return { updated: rows.length > 0 };
     });
   }
 

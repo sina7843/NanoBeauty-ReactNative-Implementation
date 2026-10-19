@@ -92,9 +92,8 @@ Runtime boundaries:
   drifts; re-copy with `npm run sync -w @nano/design-tokens` after a design change. Components use semantic roles only.
 - **Theme:** `src/theme/ThemeProvider` follows the OS light/dark setting. `useTheme()` gives `colors`, `type(style)` and
   `elevation`; `<Text variant tone strong>` applies typography. Serif display styles cap at 1.3× font scale.
-- **Fonts (optional, owner-supplied):** drop licensed static TTFs into `apps/mobile/assets/fonts/` with the names in
-  that folder's README and restart Metro with `--clear`. Missing files fall back to system faces (Georgia/serif and
-  the platform sans) with the same size, line height and weight. Nothing is downloaded automatically.
+- **Fonts:** Fraunces and Sora are bundled in `apps/mobile/assets/fonts/` (the six owner-supplied OFL TTFs) and
+  required in every build; a failed load is an error, never a system-font fallback (D-QA-02, D-N12-B1).
 - **Components:** `src/components` (Button, IconButton, Badge/RoleBadge/SampleBadge, Banner, Card, ListRow/ListGroup,
   TextField, Switch, Chip, SegmentedControl, Sheet, Dialog/ConfirmDialog, Toast, Skeleton, EmptyState, AsyncStatus,
   PriceTag, PhotoFrame, Logo, StaffBar, PermissionNotice, TabBar, Screen, Icon).
@@ -124,8 +123,11 @@ Runtime boundaries:
   rotated one revokes the whole session. The app keeps tokens only in expo-secure-store and refreshes once per expiry.
 - **Permissions:** `role_permissions` (data, D34) → `/v1/me.permissions`. Mobile checks `useAuth().can('…')`, never
   role names. Giving everyone full access (the owner's D34 direction) means granting the Owner role — no code change.
-- **Grant a staff role in dev:**
-  `INSERT INTO staff_roles (customer_id, role) SELECT id, 'Owner' FROM customers WHERE phone_e164 = '+16045550123';`
+- **Sample data in dev:** with the stack up, `npm run mock:load` (`scripts/load-mock-data.mjs`, safe to run again)
+  creates Maria Chen (604) 555-0123 with $40 credit, a $95 gift card (code NB95-GFTC-ARD5), a laser package with 3 of
+  6 sessions left and a scheduled $50 gift to Sara; Leila Karimi (604) 555-0160; and staff (778) 555-0111 Owner,
+  (778) 555-0112 Editor, (778) 555-0113 Front desk. It uses the API only, plus two development routes that exist only
+  with `DEV_OTP_SINK` (`/v1/dev/staff-role`, `/v1/dev/gift-code`), which the API refuses outside `APP_ENV=development`.
 
 ## Booking hand-off and visits (NANO-04)
 

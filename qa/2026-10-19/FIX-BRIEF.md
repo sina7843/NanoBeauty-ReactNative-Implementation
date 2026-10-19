@@ -1107,7 +1107,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Past visit has no Receipt row; Aftercare hidden on missed** · Low · Round 3 (new)
 
-- [x] **Status:** fixed
+- [ ] **Status:** not a bug: via deviation (docs/deviations.md "VIS-07 Receipt / Aftercare"): in hand-off mode visit payments happen in Fresha, so there is no receipt to open, and a missed visit had no treatment to care for. No code change; asked as Q-5-1 for the owner's OK (D-N13-18 is the fix pass's own assumption, not an owner decision).
 - **Screens:** VIS-07
 - **Design:** canvas/VIS-07.dc.html, renders/light/VIS-07.webp, renders/light/VIS-07__state=missed.webp
 - **Expected:** ListGroup: Aftercare (first-aid-kit) → CAR-01, 'Receipt' (receipt, value '$70.00') → PAY-09, Get help — in both completed and missed states.
@@ -1212,7 +1212,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Membership row has no "Active" value; package row subtitle lacks the detail** · Low · Round 3 (new)
 
-- [x] **Status:** fixed
+- [ ] **Status:** partly fixed: membership row value "Active" is built. Left: package rows keep the package name as the title instead of the board's title / "Underarm · use by …" split (deviation row "WAL-01 package row", asked as Q-5-2).
 - **Screens:** WAL-01
 - **Design:** canvas/WAL-01.dc.html (member=yes), renders/light/WAL-01__member=yes.webp
 - **Expected:** Membership ListRow value "Active"; package row subtitle "Underarm · use by 28 Feb 2027".
@@ -1251,7 +1251,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Ledger rows lack plus/minus icons and use another subtitle format** · Low · Round 3 (new)
 
-- [x] **Status:** fixed
+- [ ] **Status:** partly fixed: plus/minus icons, "12 Sep · NB-…" dates and "Session n" are built. Left: rows have no treatment name and no "with {professional}" because ledger lines don't carry them (deviation row "WAL-02 / WAL-03 ledger rows", asked as Q-5-2).
 - **Screens:** WAL-02, WAL-03, WAL-04
 - **Design:** canvas/WAL-02.dc.html, canvas/WAL-03.dc.html, canvas/WAL-04.dc.html (role=mine)
 - **Expected:** WAL-02/04 history rows have icon minus/plus, subtitle "Laser Hair Removal · 28 Aug" / "12 Sep · NB-19877". WAL-03 'Used' rows: "Session 3", subtitle "28 Aug with Anna", no value.
@@ -1814,7 +1814,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Push: no audience choice, no Save draft, scheduled/sent states only as list rows** · Medium · Round 3 (new)
 
-- [x] **Status:** fixed — Audience Everyone / Past {category} clients with counts, Save draft (stored drafts), When Now / Schedule, scheduled banner with Edit / Cancel (edit until sendAt via PUT), sent AsyncStatus "Delivered to {sent} of {count}.", offline read only (D-N13-29).
+- [x] **Status:** fixed — Audience Everyone / Past {category} clients with counts, Save draft (stored drafts), When Now / Schedule, scheduled banner with Edit / Cancel (edit until sendAt via PUT), sent AsyncStatus "Delivered to {sent} of {count}.", offline read only (D-N13-29). (via deviation: docs/deviations.md "STF-35 sent")
 - **Screens:** STF-35
 - **Design:** canvas/STF-35.dc.html (state=scheduled, sent, offline)
 - **Expected:** Audience SegmentedControl "Everyone opted in" / "Past facial clients" with count "1,240 people" under "Only people who turned on offers"; Save draft + Schedule; scheduled: Banner info "Scheduled" / "Sends Tue 20 Oct at 10:00 to 1,240 people. You can edit until then."; sent: AsyncStatus success "Sent 20 Oct, 10:00" / "Delivered to 1,198 of 1,240. 42 phones were offline and will get it later." (Schedule disabled); offline: read-only banner, Schedule disabled.
@@ -1854,7 +1854,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Package edit lacks Photo section, Package name/Treatment structure and regular-value helper** · Medium · Round 3 (new)
 
-- [x] **Status:** fixed — Sections Treatment (Treatment, Package name), Sessions and price (Price (CAD), Regular value with "{n} × $350", Saving shown), Validity, Terms, Photo (new `photo` field + migration 0015). The extra "On sale" switch is kept and documented (Q-4-3).
+- [x] **Status:** fixed — Sections Treatment (Treatment, Package name), Sessions and price (Price (CAD), Regular value with "{n} × $350", Saving shown), Validity, Terms, Photo (new `photo` field + migration 0015). The extra "On sale" switch is kept and documented (Q-4-3). (via deviation: docs/deviations.md "STF-16 On sale")
 - **Screens:** STF-16
 - **Design:** canvas/STF-16.dc.html, renders/light/STF-16.webp
 - **Expected:** Sections: Treatment (Treatment, Package name), Sessions and price (Sessions, Price (CAD), Regular value with helper "4 × $350", Saving shown disabled), Validity (summary "12 months from purchase"), Terms, Photo ("treatment-facial.webp · alt text added").
@@ -2040,7 +2040,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Promises a receipt by text that never goes out** · Medium · Round 2 (still open)
 
-- [x] **Status:** fixed — Confirm copy "…sees this in Wallet right away." / unclaimed "…isn’t in anyone’s Wallet yet, so no one is notified."; done "{name} has {left} left. They’ll see it in Wallet."; deviations row added; no "receipt by text" left in the app.
+- [x] **Status:** fixed — Confirm copy "…sees this in Wallet right away." / unclaimed "…isn’t in anyone’s Wallet yet, so no one is notified."; done "{name} has {left} left. They’ll see it in Wallet."; deviations row added; no "receipt by text" left in the app. (via deviation: docs/deviations.md "STF-25 done")
 - **Screens:** STF-25
 - **Design:** canvas/STF-25.dc.html (BookingSummary policy, state=done)
 - **Expected:** Truth-first: STF-25 never promises a receipt by text (notifications are push/inbox only and nothing is sent for an unclaimed gift). Board policy line: 'The client sees this in Wallet right away.'
@@ -2705,7 +2705,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Missing handover records** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [ ] **Status:** partly fixed: prompts/12-qa-fix-pass.md and 13 are listed in prompts/prompt-manifest.json (`qa_prompts`, the runner's 12-prompt order is unchanged); qa/2026-10-10/STATUS.md has one row per round-1 ID and every round-2/3 ID (generated from both FIX-BRIEFs) plus the owner answers D-QA-11…14 (also rows in DECISIONS.md); PROJECT_STATUS.md / IMPLEMENTATION_STATUS.md name NANO-12 and NANO-13 and drop fonts from the blockers. Left: Android run evidence — qa/2026-10-10/evidence/android-2026-10-19.md says honestly that no device run has happened yet; it is part of the QA gate.
 - **Screens:** Handover
 - **Design:** qa/2026-10-10/FIX-BRIEF.md (How to finish), DECISIONS.md
 - **Expected:** Handover records complete: the NANO-12 prompt in the repo, a final per-ID status table and open-questions list, ST-25 / API-8 raised to the owner (now decided: D-QA-12, D-QA-14), IMPLEMENTATION_STATUS.md and PROJECT_STATUS.md updated, and evidence of the required Android run.
@@ -2719,7 +2719,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Stale "optional fonts / system fallback" text** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — docs/development.md, README_START_HERE_FA.md, IMPLEMENTATION_STATUS.md, PROJECT_STATUS.md and REQUIREMENTS_TRACEABILITY.md now say the fonts are bundled and required; the 2026-10-06 font row in DECISIONS.md is marked superseded. IMPLEMENTATION_DECISIONS.md still carries the old wording, but it is protected source (CLAUDE.md, NANO-13 prompt) and D-QA-02 overrides it.
 - **Screens:** D-QA-02
 - **Design:** DECISIONS D-QA-02
 - **Expected:** D-QA-02: brand fonts (Fraunces + Sora) are bundled and required everywhere; no doc may still say fonts are optional / owner-supplied with system fallback.
@@ -2733,7 +2733,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Outdated deviation rows remain** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Rows describing shipped work rewritten or removed (Imagery, ACC-03, ACC-04/05, STF-03, the old STF-04 row); every Revisit cell that pointed at a finished prompt now names the real remaining dependency; this pass's new rows are in (STF-25 receipt, STF-35 sent, STF-37 sample, STF-16 On sale, STF-04 concerns, VIS-07, VIS-05, WAL-01, WAL-02/03).
 - **Screens:** D-QA-09
 - **Design:** docs/deviations.md; DECISIONS D-QA-09
 - **Expected:** D-QA-09: docs/deviations.md lists only differences that still exist.
@@ -2747,7 +2747,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **No in-repo mock data path** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — `npm run mock:load` (scripts/load-mock-data.mjs, Node only, idempotent) creates the same people and value as the QA script through the API; the role grant and the known gift code use dev-only routes `/v1/dev/staff-role` and `/v1/dev/gift-code`, guarded like `/v1/dev/otp` (DEV_OTP_SINK, refused outside APP_ENV=development). docs/development.md and docs/docker.md document it. Not yet run against the Docker stack in this session.
 - **Screens:** D-QA-06
 - **Design:** DECISIONS D-QA-06; docs/development.md, docs/docker.md
 - **Expected:** D-QA-06: sample/mock data can be loaded from inside the repo with one documented command (customers Maria/Leila, credit, gift card, package, scheduled gift, staff Owner/Editor/Front desk), not only via an external script and a manual SQL Owner grant.
@@ -2761,7 +2761,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Decision tables broken by blank lines** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — The three blank lines in DECISIONS.md and the empty row and two blank lines in qa/2026-10-10/DECISIONS.md are gone; scripts/check-md-tables.mjs (run by `npm run check` via release:audit) fails on a split table.
 - **Screens:** —
 - **Design:** DECISIONS.md, qa/2026-10-10/DECISIONS.md
 - **Expected:** Markdown decision tables render as one table each (no blank lines splitting them, no empty rows).
@@ -2775,7 +2775,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Wrong tz version in docs** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — docs/docker.md and D-N12-C9 (both decision files) say Node 24.13 builds ship tz 2025b or 2025c, how to check (`node -p process.versions.tz`; this machine reports 2025c, so the brief's "2025b" is not universal), and that the rule covers API tests too (D-QA-13, D-N13-01).
 - **Screens:** —
 - **Design:** DECISIONS D-N12-C9, D-QA-13
 - **Expected:** Docs state the real tz versions and the D-QA-13 rule: Node 24.13 bundles tz 2025b (not 2025c); Node 22.23 bundles 2026c; tests never depend on BC winter time (mobile AND API tests).
@@ -2789,7 +2789,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Statuses not fully honest** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — qa/2026-10-10/FIX-BRIEF.md: API-8 is "not a bug: documented deviation D-N12-A2 … confirmed in D-QA-12", WEB-4 and WP-29 are "partially fixed" with what was left. In this brief the round-3a lines that rested on the fix pass's own assumption are now honest: N-BKG-10 "not a bug: via deviation" (asked Q-5-1), N-PAY-5 and N-PAY-8 "partly fixed" (Q-5-2).
 - **Screens:** FIX-BRIEF
 - **Design:** qa/2026-10-10/FIX-BRIEF.md
 - **Expected:** FIX-BRIEF statuses use only the allowed values (open -> fixed / not a bug / partially fixed, per the brief's own instructions) and say when a fix relies on a deviation; WEB-4 and WP-29 are marked partial with what is left.

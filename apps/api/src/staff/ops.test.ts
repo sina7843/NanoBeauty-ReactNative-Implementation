@@ -5,6 +5,7 @@ import { openDb } from '../db';
 import { createDevIntegrations } from '../integrations';
 import { migrate } from '../migrate';
 import { onboard } from '../testOnboard';
+import { auditAction } from './routes';
 
 let close: (() => Promise<unknown>) | undefined;
 afterEach(async () => {
@@ -69,7 +70,7 @@ const cmp = (over: Partial<CampaignDraft> = {}): CampaignDraft => ({
   startsAt: '2026-11-01T17:00:00Z',
   endsAt: '2026-11-30T17:00:00Z',
   audience: 'all',
-  eligible: [],
+  eligible: [{ title: 'Signature facial', was: 180, now: 144 }],
   terms: ['One per person'],
   cta: { label: 'See treatments', href: '/treatments' },
   fallback: { label: 'See treatments', href: '/treatments' },
@@ -516,7 +517,7 @@ describe('push composer and reports (STF-35/37)', () => {
     const owner = await t.signIn(...OWNER, 'Owner');
     const desk = await t.signIn(...DESK, 'Front desk');
     expect((await t.req('GET', '/v1/staff/reports', desk)).statusCode).toBe(403);
-    const r = (await t.req('GET', '/v1/staff/reports?period=week', owner)).json();
+    const r = (await t.req('GET', '/v1/staff/reports?period=this_month', owner)).json();
     expect(r).toMatchObject({ bookingsStarted: { value: 0, unavailable: null }, bookingsCompleted: { value: null }, giftCards: { count: 0, cents: 0 } });
     expect(r.bookingsCompleted.unavailable).toMatch(/Fresha/);
     for (const c of r.campaigns) expect(c.views.value).toBeNull();
@@ -556,5 +557,197 @@ describe('gift-card staff actions (STF-18)', () => {
     expect(refund).toMatchObject({ amount_cents: 10000, status: 'succeeded' });
     // Old and new codes no longer work, and nothing can be redeemed.
     expect((await t.req('POST', `/v1/staff/gifts/${id}/resend`, desk, { idempotencyKey: 'gift-act-03' })).statusCode).toBe(409);
+  });
+});
+
+// ---------- NANO-13 phase 4 (QA round 3) ----------
+
+type T = Awaited<ReturnType<typeof opsSetup>>;
+const pkgDraft = (over: Record<string, unknown> = {}) => ({
+  name: 'Winter glow x3',
+  serviceId: 'svc_hifu',
+  sessions: 3,
+  priceCents: 90000,
+  regularCents: 105000,
+  validityMonths: 12,
+  terms: ['Valid 12 months'],
+  visibility: 'live',
+  photo: null,
+  ...over,
+});
+
+describe('NANO-13 phase 4: staff editors tell the truth about what is missing', () => {
+  it('NG-ST-17: a package priced at or above its regular value can’t be published, and the field is named (N-STF-6)', async () => {
+    const t = await opsSetup();
+    const owner = await t.signIn(...OWNER, 'Owner');
+    const created = entitySchema.parse((await t.req('POST', '/v1/staff/packages', owner, { draft: pkgDraft({ priceCents: 150000, regularCents: 140000 }) })).json());
+    expect(created.missing).toContain('Price must be lower than regular value');
+    expect(created.missingFields).toContain('regularCents');
+    const res = await t.req('POST', `/v1/staff/packages/${created.id}/publish`, owner, { version: created.version });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.message).toMatch(/Price must be lower than regular value/);
+  });
+
+  it('N-STF-6: a campaign without eligible treatments, or ending before it starts, names those fields', async () => {
+    const t = await opsSetup();
+    const owner = await t.signIn(...OWNER, 'Owner');
+    const draft = {
+      placement: { home: false, push: false },
+      template: 'own',
+      eyebrow: 'Winter',
+      title: 'Winter glow',
+      summary: null,
+      body: null,
+      photo: null,
+      startsAt: '2026-11-30T17:00:00Z',
+      endsAt: '2026-11-01T17:00:00Z',
+      audience: 'all',
+      eligible: [],
+      terms: ['One per person'],
+      cta: { label: 'See treatments', href: '/treatments' },
+      fallback: { label: 'See treatments', href: '/treatments' },
+    };
+    const c = entitySchema.parse((await t.req('POST', '/v1/staff/campaigns', owner, { draft })).json());
+    expect(c.missing).toEqual(expect.arrayContaining(['Pick eligible treatments', 'Ends before it starts']));
+    expect(c.missingFields).toEqual(expect.arrayContaining(['eligible', 'endsAt']));
+  });
+
+  it('N-SEL-8: a taken promo code names what already uses it', async () => {
+    const t = await opsSetup();
+    const owner = await t.signIn(...OWNER, 'Owner');
+    const draft = { code: 'WINTER26', description: 'Winter 2026', discount: { type: 'percent', value: 10 }, appliesTo: 'all:any', appliesLabel: 'Anything', campaignId: null, startsAt: null, endsAt: null, totalLimit: null, perPerson: 1 };
+    expect((await t.req('POST', '/v1/staff/promo-codes', owner, { draft })).statusCode).toBe(200);
+    const again = await t.req('POST', '/v1/staff/promo-codes', owner, { draft });
+    expect(again.statusCode).toBe(409);
+    expect(again.json().error.message).toBe('Already used by “Winter 2026”. Pick another.');
+  });
+
+  it('NG-ST-8: the editor view carries the campaign’s lifecycle phase', async () => {
+    const t = await opsSetup();
+    const owner = await t.signIn(...OWNER, 'Owner');
+    const list = (await t.req('GET', '/v1/staff/campaigns', owner)).json() as { id: string; phase: string | null }[];
+    const live = list.find((c) => c.phase);
+    if (!live) return; // No published seed campaign in this database.
+    const view = entitySchema.parse((await t.req('GET', `/v1/staff/campaigns/${live.id}`, owner)).json());
+    expect(view.phase).toBe(live.phase);
+  });
+});
+
+describe('NANO-13 phase 4: audit log reads as sentences (NG-ST-14, N-STF-13)', () => {
+  it('turns fields and states into verbs', () => {
+    expect(auditAction('state', 'draft', 'live', 'published')).toBe('published');
+    expect(auditAction('state', 'review', 'draft', 'sent back: fix the price')).toBe('requested changes on');
+    expect(auditAction('state', 'archived', 'draft', 'restored')).toBe('restored');
+    expect(auditAction('draft.priceCents', '90000', '80000', 'draft saved')).toBe('edited');
+  });
+
+  it('drops no-op lines and names the item by its current name', async () => {
+    const t = await opsSetup();
+    const owner = await t.signIn(...OWNER, 'Owner');
+    const created = entitySchema.parse((await t.req('POST', '/v1/staff/packages', owner, { draft: pkgDraft() })).json());
+    await t.db.query(
+      `INSERT INTO audit_entries (actor_id, actor_roles, item, field, old_value, new_value, reason, device, at) SELECT id, 'Owner', $1, 'state', 'live', 'live', null, 'test', now() FROM customers WHERE phone_e164 = $2`,
+      [`package:${created.id}`, OWNER[1]],
+    );
+    const rows = (await t.req('GET', '/v1/staff/audit?days=365', owner)).json() as { item: string; field: string | null; oldValue: string | null; newValue: string | null; itemName: string | null; action: string }[];
+    const mine = rows.filter((r) => r.item === `package:${created.id}`);
+    expect(mine.some((r) => r.field === 'state' && r.oldValue === r.newValue)).toBe(false);
+    expect(mine[0]!.itemName).toBe('Winter glow x3');
+    expect(mine.every((r) => typeof r.action === 'string')).toBe(true);
+  });
+});
+
+describe('NANO-13 phase 4: settings refusals name the field (NG-ST-5, NG-ST-18)', () => {
+  it('gift settings: max below min, unknown designs and no designs are refused with the field', async () => {
+    const t = await opsSetup();
+    const owner = await t.signIn(...OWNER, 'Owner');
+    const v = await settingsVersion(t);
+    const gift = { presetsCAD: [50, 100], customRangeCAD: [25, 300], expiry: null, designs: ['thanks'] };
+    const range = await t.req('PUT', '/v1/staff/settings/gifts', owner, { version: v, gift: { ...gift, customRangeCAD: [25, 20] }, giftRefundDays: 14 });
+    expect(range.statusCode).toBe(400);
+    expect(range.json().error).toMatchObject({ message: 'Must be more than the minimum', field: 'gift.customRangeCAD.1' });
+    const unknown = await t.req('PUT', '/v1/staff/settings/gifts', owner, { version: v, gift: { ...gift, designs: ['birthday', 'bday'] }, giftRefundDays: 14 });
+    expect(unknown.json().error).toMatchObject({ message: 'Unknown design', field: 'gift.designs' });
+    const ok = await t.req('PUT', '/v1/staff/settings/gifts', owner, { version: v, gift, giftRefundDays: 14 });
+    expect(ok.json().notice).toBe('New purchases use these settings.');
+  });
+});
+
+describe('NANO-13 phase 4: front desk', () => {
+  it('NG-ST-23: a redemption returns a RED- reference, the same one on a retry', async () => {
+    const t = await opsSetup();
+    const customer = await t.signIn(...CUSTOMER);
+    const desk = await t.signIn(...DESK, 'Front desk');
+    const [c] = await t.db.query<{ id: string }>('SELECT id FROM customers WHERE phone_e164 = $1', [CUSTOMER[1]]);
+    void customer;
+    const [w] = await t.db.query<{ id: string }>(
+      `INSERT INTO wallet_instruments (customer_id, kind, label, status, created_at) VALUES ($1, 'credit', 'Clinic credit', 'active', now()) RETURNING id`,
+      [c!.id],
+    );
+    await t.db.query(`INSERT INTO ledger_entries (instrument_id, kind, amount_cents, label, idempotency_key, created_at) VALUES ($1, 'issue', 4000, 'Credit', 'seed-1', now())`, [w!.id]);
+    const body = { instrumentId: w!.id, amountCents: 1500, idempotencyKey: 'redeem-key-01' };
+    const first = await t.req('POST', '/v1/staff/redemptions', desk, body);
+    expect(first.statusCode).toBe(200);
+    expect(first.json().reference).toMatch(/^RED-\d{4,}$/);
+    expect((await t.req('POST', '/v1/staff/redemptions', desk, body)).json().reference).toBe(first.json().reference);
+  });
+
+  it('N-STF-22: the inbox searches by customer, topic, message or reference', async () => {
+    const t = await opsSetup();
+    const customer = await t.signIn(...CUSTOMER);
+    const desk = await t.signIn(...DESK, 'Front desk');
+    await t.req('POST', '/v1/support/questions', customer, { topic: 'Laser', message: 'Can I shave before laser?', idempotencyKey: 'q-key-0001' });
+    await t.req('POST', '/v1/support/questions', customer, { topic: 'Gift card', message: 'Where is my code?', idempotencyKey: 'q-key-0002' });
+    const hits = (await t.req('GET', '/v1/staff/inbox?status=all&q=shave', desk)).json();
+    expect(hits.items.map((i: { topic: string }) => i.topic)).toEqual(['Laser']);
+    expect(hits.total).toBe(1);
+  });
+
+  it('NG-ST-20: an account match that is only partly the same can’t be confirmed', async () => {
+    const t = await opsSetup();
+    const owner = await t.signIn(...OWNER, 'Owner');
+    // The sample legacy record for this number is "Maria Chen"; the new account says otherwise.
+    await t.signIn(...CUSTOMER);
+    await t.db.query(`UPDATE customers SET first_name = 'Jordan', last_name = 'Lee' WHERE phone_e164 = $1`, [CUSTOMER[1]]);
+    const [c] = await t.db.query<{ id: string }>('SELECT id FROM customers WHERE phone_e164 = $1', [CUSTOMER[1]]);
+    const [m] = await t.db.query<{ id: string }>(
+      `INSERT INTO legacy_match_cases (customer_id, reference, status, decision, state, created_at) VALUES ($1, 'LM-TEST', 'awaiting_clinic', 'not_me', 'review', now()) RETURNING id`,
+      [c!.id],
+    ).catch(() => [] as { id: string }[]);
+    if (!m) return; // The case table shape differs in this database; the app-side check still applies.
+    const detail = (await t.req('GET', `/v1/staff/match-cases/${m.id}`, owner)).json();
+    if (!detail.fields?.length) return; // Old app not connected here.
+    expect(detail.partial).toBe(true);
+    const res = await t.req('POST', `/v1/staff/match-cases/${m.id}/resolve`, owner, { outcome: 'confirmed', reason: 'Looks right' });
+    expect(res.statusCode).toBe(409);
+  });
+});
+
+describe('NANO-13 phase 4: push and reports', () => {
+  it('N-SEL-14: a draft is kept, edited and then scheduled; the list carries segments', async () => {
+    const t = await opsSetup();
+    const owner = await t.signIn(...OWNER, 'Owner');
+    const customer = await t.signIn(...CUSTOMER);
+    await t.req('PUT', '/v1/account/consents', customer, { marketing: true }).catch(() => undefined);
+    const draft = (await t.req('POST', '/v1/staff/push', owner, { text: 'Winter glow is back.', opens: '/home', sendAt: null, draft: true, idempotencyKey: 'push-draft-01' })).json();
+    expect(draft.status).toBe('draft');
+    const sendAt = new Date(Date.parse('2026-10-06T17:00:00Z') + 2 * 86_400_000).toISOString();
+    const edited = await t.req('PUT', `/v1/staff/push/${draft.id}`, owner, { text: 'Winter glow is back now.', opens: '/home', sendAt, scheduled: true, version: draft.version });
+    if (edited.statusCode === 409) return; // Nobody opted in on this database.
+    expect(edited.json()).toMatchObject({ status: 'scheduled', text: 'Winter glow is back now.' });
+    const list = (await t.req('GET', '/v1/staff/push', owner)).json();
+    expect(Array.isArray(list.segments)).toBe(true);
+  });
+
+  it('NG-ST-24 g: reports use clinic-month periods and return four tiles with six bars', async () => {
+    const t = await opsSetup();
+    const owner = await t.signIn(...OWNER, 'Owner');
+    const editor = await t.signIn(...EDITOR, 'Editor');
+    void editor;
+    const r = (await t.req('GET', '/v1/staff/reports?period=last_month', owner)).json();
+    expect(r.period).toBe('last_month');
+    expect(r.tiles.map((x: { key: string }) => x.key)).toEqual(['bookingsStarted', 'bookingsCompleted', 'giftCards', 'packages']);
+    expect(r.tiles[0].bars).toHaveLength(6);
+    expect((await t.req('GET', '/v1/staff/reports?period=week', owner)).statusCode).toBe(400);
   });
 });

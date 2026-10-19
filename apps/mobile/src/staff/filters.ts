@@ -18,7 +18,7 @@ export const DEFAULT_FILTERS: ListFilter[] = [
 export const PROMO_FILTERS: ListFilter[] = [
   { id: 'active', label: 'promo.filter.active', server: 'all', keep: (r) => r.phase === 'live' },
   { id: 'scheduled', label: 'promo.filter.scheduled', server: 'all', keep: (r) => r.phase === 'scheduled' || notLiveYet(r) },
-  { id: 'usedUp', label: 'promo.filter.usedUp', server: 'all', keep: (r) => r.phase === 'used up' || r.phase === 'ended' },
+  { id: 'usedUp', label: 'promo.filter.usedUp', server: 'all', keep: (r) => r.phase === 'expired' || r.phase === 'used up' || r.phase === 'ended' },
   { id: 'archived', label: 'stf.archived', server: 'archived' },
 ];
 

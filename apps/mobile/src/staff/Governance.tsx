@@ -16,6 +16,7 @@ const PUB: Record<string, [Tone, IconName]> = {
   paused: ['warning', 'prohibit'],
   ended: ['neutral', 'clock-counter-clockwise'],
   'used up': ['neutral', 'clock-counter-clockwise'],
+  expired: ['neutral', 'clock-counter-clockwise'],
   unavailable: ['warning', 'prohibit'],
   archived: ['neutral', 'archive'],
 };

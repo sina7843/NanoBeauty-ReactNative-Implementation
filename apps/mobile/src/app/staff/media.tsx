@@ -7,7 +7,7 @@ import { Image, StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 import { useAuth } from '../../auth/AuthProvider';
 import { getEnv } from '../../config/env';
-import { Badge, Banner, Button, Card, ConfirmDialog, EmptyState, ImagePicker as PhotoPicker, SearchField, Switch, Text, TextField, useToast } from '../../components';
+import { Badge, Banner, Button, Card, ConfirmDialog, EmptyState, SearchField, Switch, Text, TextField, useToast } from '../../components';
 import { t } from '../../i18n';
 import { useStaffQuery, problemText } from '../../staff/api';
 import { StaffLoad, StaffScreen } from '../../staff/StaffScreen';
@@ -60,7 +60,8 @@ export default function MediaLibrary() {
     >
       <SearchField value={q} onChangeText={setQ} placeholder={t('media.search')} />
       <Switch label={t('media.archivedList')} value={archived} onValueChange={setArchived} />
-      {uploading ? <PhotoPicker state="uploading" label={t('media.uploading', { name: uploading })} progress={50} /> : null}
+      {/* No made-up percentage: the upload is one request, so this says only that it is under way. */}
+      {uploading ? <Banner tone="info" title={t('media.uploading', { name: uploading })} /> : null}
       {failed ? (
         <Banner tone="danger" title={t('media.uploadFailed')}>
           {failed}

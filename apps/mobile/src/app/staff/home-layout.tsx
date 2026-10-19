@@ -70,7 +70,7 @@ export default function HomeLayout() {
     <StaffScreen
       title={t('stf.homeLayout')}
       // N-SEL-2: the layout's state ("Draft" while a draft is saved, else Live) and the customer Home preview.
-      headerRight={v ? <EditorHeader state={waiting ? 'review' : v.draft ? 'draft' : 'live'} detail={t('stf.ownerOnly')} preview="/home" /> : undefined}
+      headerRight={v ? <EditorHeader state={waiting ? 'review' : v.draft ? 'draft' : 'live'} preview="/home" /> : undefined}
     >
       <SettingsBanners problem={problem} message={message} notice={null} reload={() => (setEdit(null), setProblem(null), view.refetch())} />
       {f && v ? (

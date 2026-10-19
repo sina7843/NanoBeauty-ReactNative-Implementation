@@ -1748,7 +1748,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Approval result says "Send back" and the send-back flow skips the board's states** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — MOT-07/STF-09: Request changes / Approve inside the card; rejecting = "Reason for changes" + Cancel + destructive Send back; after a decision the card stays, its badge changes in place ("Just now" / "Sent back") with the Published / Sent back banner; buttons lock.
 - **Screens:** MOT-07, STF-09
 - **Design:** canvas/MOT-07.dc.html, renders/light/MOT-07.webp
 - **Expected:** MOT-07: rejecting mode shows the required reason field with "Cancel" + destructive "Send back"; after success the PublishState badge changes in place (Live "Just now" / Changes requested "Sent back") with a Banner "Published — Customers see it from its scheduled start…" or "Sent back to {name} — {name} sees your reason and the change goes back to draft. Nothing was published."; buttons lock.
@@ -1762,7 +1762,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Tablet aside does not follow the TAB layout (state header, eye preview button, action card grid, column sizes)** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — StaffScreen tablet: aside fixed 360, main flexible, gap 24, each column scrolls on its own; editors put PublishState + "Saved …" + eye in the aside's first card and Save draft | Publish as a two-column card.
 - **Screens:** TAB-01, TAB-02, TAB-03, TAB-04, TAB-07
 - **Design:** canvas/TAB-01.dc.html … TAB-04/07, renders/light/TAB-01.webp, TAB-01__role=Editor.webp
 - **Expected:** Right column fixed 360 wide (main flexible, gap 24, padding 16/32), scrolling independently of the form; first aside card: PublishState + "Saved 2 min ago" + outline eye IconButton "Preview as a customer", then the preview; second card: 2-column grid [Save draft (secondary, full width)] [Publish | Submit (primary, full width)].
@@ -1775,7 +1775,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Tablet previews are text cards instead of the customer components** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — TAB-02 OfferCard from the unsaved form, TAB-03 PackageBalance, TAB-04 ImagePicker ("Profile photo", 4/3) + "Photo consent on file" in the aside.
 - **Screens:** TAB-02, TAB-03, TAB-04
 - **Design:** canvas/TAB-02.dc.html, TAB-03.dc.html, TAB-04.dc.html
 - **Expected:** TAB-02 aside: OfferCard (eyebrow, title, summary, ends, photo, CTA) as customers see it; TAB-03: PackageBalance (dots, "4 of 4 sessions left", Use by, Sample); TAB-04: ImagePicker (Profile photo, 4/3, alt text line) + Switch "Photo consent on file".
@@ -1788,7 +1788,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **"This is live" info banners missing or untitled** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — liveNote banners for packages / professionals / FAQ ("These answers are live"); missing banner is danger "Some details are missing" + "Fix {count} fields before you publish." with the list.
 - **Screens:** STF-16, STF-22, STF-40
 - **Design:** canvas/STF-16.dc.html (state=live, invalid), canvas/STF-22.dc.html (state=live), canvas/STF-40.dc.html (state=live)
 - **Expected:** STF-16 live: Banner info "This package is live" / "Edits make a new draft. Owners of this package keep their terms." STF-22 live: "This profile is live" / "Edits make a new draft. The live profile stays until you publish." STF-40 live: title "These answers are live" + body "Edits make a new draft. Clients keep seeing the live answers." Also STF-16 invalid: Banner danger "Some details are missing" / "Fix 2 fields before you publish."
@@ -1801,7 +1801,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Rules "N unsaved changes" state missing; copy differs** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — "{n} unsaved changes" banner from a diff of the form against live settings, each changed row says "Changed"; "Save rules"; board second-approver detail. The visit count clause is dropped (the API can't count visits by rule), as the brief allows.
 - **Screens:** STF-32
 - **Design:** canvas/STF-32.dc.html (state=changed)
 - **Expected:** When edited: Banner info "2 unsaved changes" / "Changes apply to new bookings only. The 14 visits already booked keep the rules they were booked under." and changed rows marked; Button "Save rules"; Second approver detail "Price, policy and offer terms need a second person before they go live".
@@ -1814,7 +1814,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Push: no audience choice, no Save draft, scheduled/sent states only as list rows** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Audience Everyone / Past {category} clients with counts, Save draft (stored drafts), When Now / Schedule, scheduled banner with Edit / Cancel (edit until sendAt via PUT), sent AsyncStatus "Delivered to {sent} of {count}.", offline read only (D-N13-29).
 - **Screens:** STF-35
 - **Design:** canvas/STF-35.dc.html (state=scheduled, sent, offline)
 - **Expected:** Audience SegmentedControl "Everyone opted in" / "Past facial clients" with count "1,240 people" under "Only people who turned on offers"; Save draft + Schedule; scheduled: Banner info "Scheduled" / "Sends Tue 20 Oct at 10:00 to 1,240 people. You can edit until then."; sent: AsyncStatus success "Sent 20 Oct, 10:00" / "Delivered to 1,198 of 1,240. 42 phones were offline and will get it later." (Schedule disabled); offline: read-only banner, Schedule disabled.
@@ -1828,7 +1828,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Reports empty state missing** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Empty sentence per period instead of Campaign results; campaigns are one "Campaign results" group, one row each with "Not measured" and "{code} × {uses}".
 - **Screens:** STF-37
 - **Design:** canvas/STF-37.dc.html (state=empty)
 - **Expected:** With no bookings: StatTiles in empty state and the sentence "No bookings yet this month. Numbers show here once clients start booking through the app." instead of Campaign results; "Campaign results" rows "412 views · 61 taps · 18 bookings" with value "HALLO26 × 38".
@@ -1841,7 +1841,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Packages empty state is generic** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — EntityList `empty` and `archivedNote` props with the board copy; archived package subtitle "Archived 2 Sep · 14 owners still using it" from the server.
 - **Screens:** STF-15
 - **Design:** canvas/STF-15.dc.html (view=empty, archived)
 - **Expected:** EmptyState icon="package" title "No packages yet" body "Bundle sessions of one treatment at a lower price. Customers buy them in Wallet."; archived view caption "Owners keep using an archived package until it expires. Restore puts it back as a draft."; archived rows "Archived 2 Sep · 14 owners still using it".
@@ -1854,7 +1854,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Package edit lacks Photo section, Package name/Treatment structure and regular-value helper** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Sections Treatment (Treatment, Package name), Sessions and price (Price (CAD), Regular value with "{n} × $350", Saving shown), Validity, Terms, Photo (new `photo` field + migration 0015). The extra "On sale" switch is kept and documented (Q-4-3).
 - **Screens:** STF-16
 - **Design:** canvas/STF-16.dc.html, renders/light/STF-16.webp
 - **Expected:** Sections: Treatment (Treatment, Package name), Sessions and price (Sessions, Price (CAD), Regular value with helper "4 × $350", Saving shown disabled), Validity (summary "12 months from purchase"), Terms, Photo ("treatment-facial.webp · alt text added").
@@ -1867,7 +1867,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Gift-card actions: voided/sent states, title, back target and action rows differ** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Title "Gift card", back "‹ Value lookup", GiftCard face, "Bought by … on … · sent …" / "Not claimed yet", action rows with captions and icons, voided danger banner "Card voided" with date, who, refund and code (server `voidedAt/voidedBy/refundedCents`), per-action toasts.
 - **Screens:** STF-18
 - **Design:** canvas/STF-18.dc.html (state=sent, voided)
 - **Expected:** Title "Gift card"; back "‹ Value lookup" (STF-11); line "Bought by Leila K. on 20 Sep · sent 21 Sep 9:00" / "Not claimed yet"; action list rows with captions and icons (Change recipient "Before it’s claimed only" pencil-simple, Void card "Owner only · refund goes to the buyer" prohibit). Voided: Banner danger "Card voided" body "Voided 25 Sep by Naz. $100 refunded to the buyer’s card. Code NB-7K2Q-94 no longer works." Sent: Toast success "Sent again to Sara M. by text and email."
@@ -1880,7 +1880,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Approvals list uses plain rows instead of ApprovalItem cards and AuditEntry timeline** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Waiting items are ApprovalItem cards (kind, change, "Submitted by Maria · Today 09:12", Second approval), header "Waiting for a second approver · n" when on; Recently published is an AuditEntry timeline.
 - **Screens:** STF-08
 - **Design:** renders/light/STF-08__approver=on.webp, renders/light/STF-08.webp
 - **Expected:** approver=on: header 'Waiting for a second approver · 2', ApprovalItem cards (kind overline, title, before→after change, 'Submitted by Maria · Today 09:12', 'Second approval' badge when risk). approver=off: 'Recently published' as AuditEntry lines ('Naz published 12D HIFU price: $320 → $250 · Today 10:02').
@@ -1893,7 +1893,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Approval detail actions, reject field and card details differ from ApprovalItem** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — ApprovalItem takes `at`, `result` and actions; rejecting field "Reason for changes" with placeholder and "A reason is required to send this back"; Approve opens "Publish {name}?"; submission AuditEntry below.
 - **Screens:** STF-09
 - **Design:** renders/light/STF-09__mode=review.webp, renders/light/STF-09__mode=rejecting.webp
 - **Expected:** Inside the card: secondary 'Request changes' (icon x) + primary 'Approve' (icon check); rejecting: TextField 'Reason for changes' placeholder 'Tell the editor what to fix', error 'A reason is required to send this back', buttons Cancel + destructive 'Send back'; 'Submitted by Maria · Today 09:12'; 'Second approval' warning badge (shield-check) for risky items; AuditEntry 'Maria submitted for approval · Today 09:12' below.
@@ -1907,7 +1907,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Today has no 'Nothing waiting' empty state** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — EmptyState tray "Nothing waiting" with the board body.
 - **Screens:** STF-23
 - **Design:** renders/light/STF-23__state=empty.webp
 - **Expected:** EmptyState icon tray, title 'Nothing waiting', body 'New requests from the app show up here. You’ll also get a notification.'
@@ -1920,7 +1920,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Request detail layout: no AppointmentPass, banner copy, Request group and action hierarchy differ** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Badge New primary, Banner "Booked in Fresha" + body, compact AppointmentPass "Current booking", ListGroup "Request" with user-circle / chat-circle-text / clock rows ("Sent from the app 12 min ago"), footer with Mark as done primary, Decline + Call (phone) side by side.
 - **Screens:** STF-24
 - **Design:** renders/light/STF-24.webp, renders/light/STF-24__mode=inapp.webp
 - **Expected:** Badge 'New' tone primary; Banner title 'Booked in Fresha' body 'This visit was booked in Fresha. Move it in Fresha, then mark this request done.'; compact AppointmentPass eyebrow 'Current booking'; ListGroup header 'Request' with icon rows: customer (user-circle) '(604) … · 4 past visits', message (chat-circle-text) quoted + 'Sent from the app 12 min ago', rule (clock) 'Inside the free-change window (48 h)' / 'Late-change rule from Rules: …'; footer: 'Open in Fresha' secondary (icon after), 'Mark as done' PRIMARY, then 'Decline' and 'Call' (icon phone) secondary side by side.
@@ -1933,7 +1933,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Customer search: empty-state copy, result count and row wording** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — "Name or phone", "{n} results", "· last visit 20 Sep" in the clinic zone, EmptyState magnifying-glass "No one found" + body.
 - **Screens:** STF-26
 - **Design:** renders/light/STF-26.webp, renders/light/STF-26__state=none.webp
 - **Expected:** Placeholder 'Name or phone'; overline '2 results'; rows '(604) 555-0199 · last visit 20 Sep'; none: EmptyState icon magnifying-glass 'No one found' / 'Check the spelling or search by phone. People who booked only in Fresha appear after their first sync.'
@@ -1946,7 +1946,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Staff list filters use SegmentedControl instead of the board's Chip row** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Chip rows with check in EntityList, services and inbox; STF-05 has no status filter (List / Calendar only).
 - **Screens:** STF-02, STF-05, STF-10, STF-29
 - **Design:** canvas/STF-02.dc.html, canvas/STF-29.dc.html, renders/light/STF-02__role=Editor.webp
 - **Expected:** Filter row of NanoBeauty.Chip (selected chip with check): STF-02 All/Live/Draft/Archived, STF-29 New/In progress/Waiting/Done; STF-05 has no status filter at all (only List/Calendar).
@@ -1960,7 +1960,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Inbox: no search field and wrong empty state** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — SearchField "Search messages" (server `q` over name, topic, message, references); EmptyState tray "Inbox is clear" + body.
 - **Screens:** STF-29
 - **Design:** renders/light/STF-29.webp, renders/light/STF-29__state=empty.webp
 - **Expected:** SearchField 'Search messages' above the chips; empty: EmptyState icon tray 'Inbox is clear' / 'Replies usually go out within one working day. New messages show here.'
@@ -1973,7 +1973,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Message: failed state lacks 'Not delivered' banner and 'Send by email instead'; copy differs** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Badge tones (New primary, in progress warning, Waiting on client info, done success, "Not sent" danger), danger "Not delivered" banner with "Send by email instead" (same text, new key), "In app", "Send reply" with paper-plane-tilt, "· prefers text".
 - **Screens:** STF-30
 - **Design:** renders/light/STF-30__state=failed.webp, renders/light/STF-30.webp
 - **Expected:** Status Badge New (primary) / 'Waiting on client' (info) / 'Not sent' (danger); failed: danger Banner 'Not delivered' 'The text didn’t go through. Check the number or send by email instead.' + secondary 'Send by email instead'; channels 'Text / Email / In app'; button 'Send reply' (paper-plane-tilt); caption '… · prefers text' and 'Open profile' link.
@@ -1986,7 +1986,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Row actions are inline text buttons, not the 'More actions' IconButton / action sheet** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — IconButton dots-three "More actions for {name}" → ActionSheet on EntityList, services, categories and campaigns (Pause / Resume, End now with confirm, Duplicate "Reuse for next year: dates move forward", Archive); inline text buttons removed.
 - **Screens:** STF-02, STF-04, STF-05, STF-10
 - **Design:** canvas/STF-05.dc.html (view=menu), renders/light/STF-05__view=menu.webp, renders/light/STF-02.webp
 - **Expected:** Each row: PublishState + IconButton dots-three labelled 'More actions for {name}' opening STF-39; STF-05 view=menu shows a Sheet titled with the campaign: Pause, End now, Duplicate ('Reuse for next year: dates move forward'), Archive (destructive).
@@ -2000,7 +2000,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **List-screen create buttons sit at the top with the wrong icon and label instead of the bottom bar** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Create buttons are the StaffScreen footer with icon plus: STF-02 Import list (file-arrow-up) + New, STF-05 New campaign, STF-10 New question, STF-13 Invite someone, STF-15/19/21.
 - **Screens:** STF-02, STF-05, STF-10, STF-13
 - **Design:** renders/light/STF-02.webp, renders/light/STF-05.webp, renders/light/STF-10.webp, renders/light/STF-13.webp
 - **Expected:** Bottom bar, full width: STF-02 'Import list' (secondary, file-arrow-up) + 'New' (primary, plus); STF-05 'New campaign' (plus); STF-10 'New question' (plus); STF-13 'Invite someone' (plus).
@@ -2014,7 +2014,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Invalid state: banner copy/tone and field-level errors don't match** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Danger tone, per-kind titles ("things missing" / "things to fix", singular too), one sentence from the blockers; server returns `missingFields` and editors mark Duration "Required", photo "Alt text", Ends "Ends before it starts"; campaigns require eligible items (D-N13-26).
 - **Screens:** STF-03, STF-06
 - **Design:** canvas/STF-03.dc.html (state=invalid), renders/light/STF-03__state=invalid.webp, renders/light/STF-06__state=invalid.webp
 - **Expected:** Danger Banner '2 things missing' / 'Add a duration and alt text for the photo before you publish.' (STF-06: '2 things to fix' / 'Pick eligible treatments and fix the end date.'); Duration field error 'Required'; FormSection error 'Alt text'; DateTimeRange error 'Ends before it starts'.
@@ -2027,7 +2027,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Campaign preview has no 'Preview as' Light / Dark / Large text control** · Medium · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — "Preview as" Light / Dark / Large text over the OfferCard via a PreviewTheme (brand fonts kept, Large text scales 1.3).
 - **Screens:** STF-07
 - **Design:** canvas/STF-07.dc.html, renders/light/STF-07.webp
 - **Expected:** SegmentedControl label 'Preview as' options Light, Dark, Large text above the OfferCard.
@@ -2040,7 +2040,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Promises a receipt by text that never goes out** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Confirm copy "…sees this in Wallet right away." / unclaimed "…isn’t in anyone’s Wallet yet, so no one is notified."; done "{name} has {left} left. They’ll see it in Wallet."; deviations row added; no "receipt by text" left in the app.
 - **Screens:** STF-25
 - **Design:** canvas/STF-25.dc.html (BookingSummary policy, state=done)
 - **Expected:** Truth-first: STF-25 never promises a receipt by text (notifications are push/inbox only and nothing is sent for an unclaimed gift). Board policy line: 'The client sees this in Wallet right away.'
@@ -2054,7 +2054,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Push has no When control; empty date sends now but says "Scheduled"** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — When Now / Schedule (Send at only for Schedule), toast "Sending to n people now" vs "Scheduled for …", cancel asks first ("Cancel this message?"), Opens is a picker (Home / offers / treatments, "Offer: …"), Save draft.
 - **Screens:** STF-35, TAB-06
 - **Design:** canvas/STF-35.dc.html (state=ready/scheduled/sent/noaudience), canvas/TAB-06.dc.html
 - **Expected:** STF-35/TAB-06 Push: FormSection 'When' with SegmentedControl 'Now' / 'Schedule'; 'Send at' field only for Schedule; button 'Schedule' (or 'Send now'); banners: scheduled info 'Scheduled' / 'Sends Tue 20 Oct at 10:00 to 1,240 people. You can edit until then.'; sent AsyncStatus 'Sent 20 Oct, 10:00' / 'Delivered to 1,198 of 1,240…'; 'Opens' is a destination picker ('Offer: Halloween glow'), not free text; cancelling a scheduled message asks first; 'Save draft' secondary button.
@@ -2068,7 +2068,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Server refusal sentences dropped** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Team invite, media upload ("Photo not uploaded" + server sentence) and import file show the server's own sentence.
 - **Screens:** STF-13/36/41
 - **Design:** canvas/STF-13.dc.html, canvas/STF-36.dc.html, canvas/STF-41.dc.html
 - **Expected:** STF-13 invite, STF-36 media upload and STF-41 import show the server's own refusal sentence (e.g. 'Enter a 10-digit Canadian mobile number', 'This person already has access. Change their roles instead.', the media/import validation messages) instead of a generic hint.
@@ -2082,7 +2082,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Audit change lines show raw values** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Audit API returns `action` and `itemName` and drops old == new lines; the app shows "Maria edited 12D HIFU" + "Price: ~~$900~~ → $800" via fieldLabel / fieldValue.
 - **Screens:** STF-12
 - **Design:** canvas/STF-12.dc.html; design-system/components/AuditEntry
 - **Expected:** STF-12 audit log uses AuditEntry: '<strong>Naz</strong> published 15% off laser packages'; edits: 'Maria edited 12D HIFU' + caption 'Price: ~~From $350~~ → From $320' (old value struck through, values in human form); 'Reason: “End date must match the terms”'; time 'Today, 11:05 am'. Never raw field keys, cents, JSON or no-op lines like 'State: live → live'.
@@ -2096,7 +2096,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **No price-vs-regular check** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Saving shown "$200 (14%)" / error "Price must be lower than regular value" blocks Save/Publish; the server refuses it as a missing item.
 - **Screens:** STF-16, TAB-03
 - **Design:** canvas/STF-16.dc.html (Sessions and price, error state), canvas/TAB-03.dc.html
 - **Expected:** STF-16 'Sessions and price': Price (CAD) '1,200', Regular value '1,400' (helper '4 × $350'), read-only 'Saving shown' '$200 (14%)'; when price >= regular, 'Saving shown' shows error 'Price must be lower than regular value' and the section error; publishing a package priced above its regular value is refused by the server.
@@ -2110,7 +2110,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Gift presets and designs are raw comma text** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Preset chips with remove + Add, Minimum / Maximum MoneyFields, GiftDesignPicker where a tap hides a face, locked Expiry row and Refund window stepper; server refuses unknown or no designs (`GIFT_DESIGN_KEYS`).
 - **Screens:** STF-17
 - **Design:** canvas/STF-17.dc.html (state=ready/invalid), design-system/components/GiftDesignPicker, SettingRow
 - **Expected:** STF-17: 'Preset amounts' as Chips ($50 $100 $150 $200 + 'Add' with plus); 'Custom amount' Minimum/Maximum fields; 'Designs' = GiftDesignPicker of the known designs with caption 'Customers choose one before the amount (WAL-13). Tap a design to hide it.'; Terms: SettingRow 'Expiry' locked 'Always off', SettingRow stepper 'Refund window' 14 days. No free-text design keys; a blank refund window is an error, not 0.
@@ -2124,7 +2124,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **"Works on" is a raw kind:value field** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — "Eligible items" section: Treatments (categories) / Packages / Gift cards / Any, then pick one; `appliesTo` and the label are set from the pick. One target per code (contract unchanged).
 - **Screens:** STF-20
 - **Design:** canvas/STF-20.dc.html, canvas/OFR-03.dc.html (state=noteligible)
 - **Expected:** STF-20 'Eligible items' FormSection (summary 'Facials: OxyGeneo facial, SQT, Signature facial') - staff pick what the code works on from the catalogue; no raw 'kind:value' or label fields.
@@ -2138,7 +2138,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Wrong text from i18n key collisions** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Staff key renamed (giftops.*); `enCustomer` exported and keys.test.ts guards that the two files never share a key.
 - **Screens:** STF-17, STF-18
 - **Design:** canvas/STF-17.dc.html (Terms section), canvas/STF-18.dc.html, canvas/WAL-08.dc.html, canvas/WAL-10.dc.html
 - **Expected:** STF-17 Terms: SettingRow 'Expiry' / detail 'BC law: gift cards can’t expire' / locked 'Always off' (staff copy, not the customer line). STF-18 recipient row label 'Recipient' with value 'Sara M. · (604) •••-••57'. Customer WAL-08 helper keeps 'No expiry. Can be used for any treatment.' and WAL-10 keeps '{name} · {phone}'.
@@ -2152,7 +2152,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Match is never disabled** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Server compares Phone / Name / Email / Balance with verdicts and `partial`; table with Same / Different / Missing badges; "Match these accounts" disabled while partial and refused by the server (409). Partial body copy asked as Q-4-2.
 - **Screens:** STF-28
 - **Design:** canvas/STF-28.dc.html (state=match/partial/reject)
 - **Expected:** STF-28 'Same person?' / 'Compare the old app record with the new one. Only match if you’re sure.': a table with columns 'Old app' / 'New app' and rows Phone, Name, Email, Balance, each new value with a Badge Same (success) / Different (warning) / Missing (neutral); partial state: Banner warning 'Only partly the same' / 'The phone numbers differ. Call the client on the old number before you match.' and 'Match these accounts' DISABLED; tertiary 'Not the same person'; reject result Banner info 'Kept separate' / 'The records stay separate. The old app balance stays on hold until the client calls.'
@@ -2166,7 +2166,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Phone action buttons stack after the whole form** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [ ] **Status:** partly fixed: Editors, services, FAQ, rules, clinic, gift settings, push, request detail, lists and import use the fixed footer (tablet: aside card). Left: the STF-25 redeem CTA still sits inside the picked card.
 - **Screens:** STF-03/06/16/42
 - **Design:** canvas/STF-03.dc.html, STF-06.dc.html, STF-16.dc.html, STF-24.dc.html, STF-25.dc.html (bottom bar), canvas/TAB-01.dc.html
 - **Expected:** On phones the editor actions are a fixed bottom bar: secondary 'Save draft' + 'Publish' (or 'Submit'), always visible above the inset, not stacked after the whole form (TAB layouts keep the right-hand column). Same for STF-24 request actions, STF-25 CTA and STF-31/32 'Save settings'.
@@ -2180,7 +2180,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **No Placement section; templates don't prefill; preview ignores unsaved edits** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Template chips prefill from GET campaign-templates (asks before replacing edits), caption, "Own offer"; Placement section (Show on Home "Slot n of 2", Send a push message); preview shows the unsaved form (D-N13-28).
 - **Screens:** STF-06/07, TAB-02
 - **Design:** canvas/STF-06.dc.html, canvas/STF-07.dc.html, canvas/TAB-02.dc.html
 - **Expected:** STF-06: Template chips 'Halloween', 'Canada Day', 'Black Friday', 'Holidays', 'Own offer' with caption 'Fills in the image, wording and dates from last time. You can change everything.'; choosing one prefills from GET /v1/staff/campaign-templates/:template; FormSection 'Placement' with Switch 'Show on Home' / detail 'Slot 1 of 2' and Switch 'Send a push message' / 'Only to people who turned on offers'; STF-07/TAB-02 preview shows the unsaved edits.
@@ -2194,7 +2194,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Redeem flow states missing** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — "Choose what to use" with Use 1 / Use amount, Using / Left after rows with the policy line, Amount due + "Not enough on the card" + "Use $40 and take the rest", done AsyncStatus "Session used" with RED- reference and "Next client".
 - **Screens:** STF-25
 - **Design:** canvas/STF-25.dc.html (state=found/notenough/done)
 - **Expected:** STF-25 'Redeem at the desk': search field 'Leila K. · (604) 555-0199'; ListGroup 'Choose what to use' with rows 'SQT, 4 sessions' / '2 of 4 left · expires Mar 2027' value 'Use 1' and 'Gift card NB-7K2Q' / 'Balance $100' value 'Use amount'; found: BookingSummary rows 'Using' '1 SQT session', 'Left after' '1 of 4', policy 'The client sees this in Wallet right away.' + button 'Use 1 session'; notenough: subtitle 'Balance $40 · needed $210', value 'Use $40', Banner warning 'Not enough on the card' / 'The gift card has $40. Take $40 from it and the other $170 by card at the desk.', button 'Use $40 and take the rest'; done: AsyncStatus success 'Session used' reference 'RED-2041' + secondary 'Next client'.
@@ -2208,7 +2208,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Other state and copy gaps** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [ ] **Status:** partly fixed: (a) GiftCard face + voided banner, (b) done AuditEntry from request history, (c) closure overlap is a warning banner, (d) "Check match" badge and "Possible old-app match" banner, (e) Contact details group, (f) policy history as AuditEntry, (g) periods and StatTiles, (h) STF-39 affects lists, (i) Services performed. Left in (d): old-app-only rows, there is no searchable old-app list (Q-4-5).
 - **Screens:** STF-10/18/24/26/27/31/33/37/39, TAB-04
 - **Design:** canvas/STF-18.dc.html, STF-24.dc.html (mode=handoff/inapp, done), STF-31.dc.html, STF-26.dc.html, STF-27.dc.html, STF-10.dc.html, STF-33.dc.html, STF-37.dc.html, STF-39.dc.html, STF-22.dc.html, TAB-04.dc.html
 - **Expected:** Sub-points: (a) STF-18 shows the GiftCard face (amount/balance, recipient 'Sara M.', status, code 'NB-7K2Q-94', Sample) and voided Banner danger 'Card voided' / 'Voided 25 Sep by Naz. $100 refunded to the buyer’s card. Code NB-7K2Q-94 no longer works.'; (b) STF-24 done adds an AuditEntry 'Naz moved it in Fresha to Tue 6 Oct, 10:00 and marked the request done' (handoff) / 'approved and moved to Tue 6 Oct, 10:00' (in-app); (c) STF-31 holiday closure overlap is a WARNING Banner 'Closure overlaps bookings' / '3 visits are booked on 24 Dec. Closing doesn’t cancel them; contact each client first.' (not the green saved notice); (d) STF-26 rows with a possible old-app match show Badge warning 'Check match' and old-app-only people '(778) 555-0123 · old app, not matched'; STF-27 shows Banner warning 'Possible old-app match' / 'An old-app account with the same name may be hers. Check before she signs in.' with action 'Check the match' -> STF-28; (e) STF-10 has ListGroup 'Contact details': 'Phone and text', 'Hours' ('Not set'), 'Reply time' ('1 business day') and Banner warning 'Clinic hours are missing' / 'Clients see “Hours to be confirmed” until you add them.'; (f) STF-33 history uses AuditEntry ('Naz published Refund v2', '12 Sep 2026'), not ISO facts; (g) STF-37 Period 'This month' / 'Last month' / 'Year', four StatTiles 'Bookings started', 'Bookings completed', 'Gift cards sold', 'Packages sold' with change and bars, Badge 'Sample numbers', ListGroup 'Campaign results'; (h) STF-39 ConfirmDialog lists what it affects, e.g. archive: '2 booked visits keep it', 'Old links show “no longer offered”', 'Packages that include it stay usable'; restore: 'Comes back as a draft, not live'; and 'This is recorded in the audit log.'; (i) TAB-04/STF-22 professional editor has FormSection 'Services performed'.
@@ -2222,7 +2222,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Skeleton forever on load error** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Shared StaffLoad (error Banner + Try again) on home layout, media, FAQ, team member and import review.
 - **Screens:** STF-34/36/38/40/42
 - **Design:** canvas/STF-34.dc.html, STF-36.dc.html, STF-38.dc.html, STF-40.dc.html, STF-42.dc.html
 - **Expected:** STF-34/36/38/40/42: a failed load shows the standard error Banner ('Something went wrong' / 'Please try again.') with a secondary sm 'Try again' (retry), never an endless Skeleton.
@@ -2236,7 +2236,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **A mistyped date silently keeps the old date** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Campaign and promo dates report validity; a mistyped date blocks Save draft / Publish / Submit through EntityEditScreen `blocked`.
 - **Screens:** STF-06, STF-20
 - **Design:** canvas/STF-06.dc.html (Dates, DateTimeRange), canvas/STF-20.dc.html (Dates)
 - **Expected:** STF-06/STF-20 Dates (DateTimeRange 'Starts'/'Ends', 'Times are Pacific Time (PT), the clinic's time zone'): a mistyped date shows its field error and Save draft / Publish / Submit are disabled until it is fixed - never silently keep the old date (same rule as STF-35 Push, ST-4).
@@ -2250,7 +2250,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Network failure on save shows "Offline: read only" while online** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — problemOf: a network error while online is "failed" (Couldn’t save the draft), only a real offline device is "offline"; api.test covers both.
 - **Screens:** STF-03/06
 - **Design:** canvas/STF-03.dc.html (state=savefailed, state=offline), canvas/STF-06.dc.html
 - **Expected:** STF-03/STF-06: a failed save while online shows Banner danger 'Couldn’t save the draft' / 'Your edits are kept on this phone. Try again; nothing was published.'; only a real offline device shows Banner offline 'Offline: read only' / 'You can read this, but changes wait until you’re back online.'
@@ -2264,7 +2264,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Settings 400s hide the server reason** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Error envelope `field`; settings show "Check the highlighted fields" with the server sentence, the field marks it (Maximum "Must be more than the minimum"), local check too; failed copy for settings no longer claims edits are kept on the phone.
 - **Screens:** STF-17/31/32
 - **Design:** canvas/STF-17.dc.html (state=invalid, state=savefailed), canvas/STF-31.dc.html, canvas/STF-32.dc.html
 - **Expected:** STF-17 invalid: the server's reason shows next to the field - Maximum (CAD) error 'Must be more than the minimum' and the 'Custom amount' FormSection error 'Check range'; STF-31/32 likewise show the server sentence. The generic save-failed copy ('edits are kept on this phone') is used only for a real failure and must be true for settings screens.
@@ -2278,7 +2278,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Publish/Submit stay disabled after fixing missing fields until Save draft** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Publish / Submit are disabled by the blocker list only until the person edits; Publish saves first and opens the confirm only when nothing is missing any more.
 - **Screens:** STF-03/06/16
 - **Design:** canvas/STF-03.dc.html (missing state), canvas/STF-16.dc.html (state with 'Some details are missing')
 - **Expected:** STF-03/06/16/20/22: once the person fills the missing fields (e.g. '2 things missing' / 'Add a duration and alt text for the photo before you publish.'), Publish (Owner) / Submit (Editor) are enabled without first pressing Save draft; publishing saves first and the server re-checks.
@@ -2292,7 +2292,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Pause/Resume/End throw away unsaved edits** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — useEntityEditor.action saves unsaved edits first and posts the saved version.
 - **Screens:** STF-06
 - **Design:** canvas/STF-06.dc.html, canvas/STF-05.dc.html (view=menu)
 - **Expected:** STF-06 campaign actions (STF-05 menu: 'Pause', 'End now', 'Duplicate', 'Archive') never discard unsaved edits.
@@ -2306,7 +2306,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Campaign header shows the wrong lifecycle state** · Medium · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Entity view carries `phase`; the editor header PublishState shows Live / Scheduled / Paused / Ended.
 - **Screens:** STF-06
 - **Design:** canvas/STF-06.dc.html, canvas/STF-05.dc.html (PublishState live/scheduled/expired)
 - **Expected:** Campaign header PublishState shows the lifecycle phase: 'Live', 'Scheduled', 'Paused', 'Ended'/'Expired' (STF-05 list: live / scheduled / expired), not the content state.
@@ -2320,7 +2320,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Push tablet: no audience choice, no Save draft, preview not a notification mock** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Audience control, Save draft, notification-style preview (plum app tile, "Nano Beauty · now", text) and Save draft | Schedule.
 - **Screens:** TAB-06
 - **Design:** canvas/TAB-06.dc.html, renders/light/TAB-06.webp
 - **Expected:** Audience SegmentedControl "Everyone opted in" / "Past facial clients" with "1,240 people · only those who turned on offers"; Message as two columns (Text with n/110, Opens); aside preview styled as a notification (32px plum app tile, "Nano Beauty · now", text) and actions [Save draft] [Schedule].
@@ -2334,7 +2334,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Import review tablet: count tiles in the main column and no table** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Tablet: StatTiles and the duplicates banner move to the aside; rows are a table card (Service, Category, Price, Time, Status) on a muted header row.
 - **Screens:** TAB-07
 - **Design:** canvas/TAB-07.dc.html, renders/light/TAB-07.webp
 - **Expected:** Main: filter chips then a table card (header row on surface-muted: Service, Category, Price, Time, Status; rows body-semibold name, caption cells, status Badge). Aside: three StatTiles (New, Changed, Duplicates) + warning Banner "Resolve duplicates first", then Save draft | Publish {n} / Submit.
@@ -2347,7 +2347,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Rules aside copy differs from TAB-05** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Aside "What changes" with the board sentence and the "Used by BKG, VIS, PAY" info banner; Save rules full width in the aside card; sections two per row on tablets; Sample badge.
 - **Screens:** TAB-05
 - **Design:** canvas/TAB-05.dc.html, renders/light/TAB-05.webp
 - **Expected:** Aside card: overline "What changes", body "New bookings use these rules. Visits already booked keep the rules they were booked under." and info Banner "Used by BKG, VIS, PAY — Customers read these values on booking, visits and payment screens. Nothing is hard-coded."; second card full-width "Save rules"; main: 2x2 grid of FormSections (Booking, Payment methods, Deposit, Approvals) with a Sample badge.
@@ -2360,7 +2360,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Professional edit: consent banner and visibility copy** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Warning banner "Photo consent missing" with the board body (no pronoun, D-N13-34); "Photo consent on file" / "Signed form, kept by the clinic", "Show in the app" / "Hidden professionals can’t be chosen when booking", "Short bio".
 - **Screens:** STF-22
 - **Design:** canvas/STF-22.dc.html (state=consent)
 - **Expected:** Consent state: Banner warning "Photo consent missing" body "Maria hasn’t confirmed she agrees to her photo in the app. You can save a draft, but not publish."; Switch "Photo consent on file" detail "Signed form, kept by the clinic"; Switch "Show in the app" detail "Hidden professionals can’t be chosen when booking"; field "Short bio".
@@ -2373,7 +2373,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Clinic info: no "Text line" field** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — `textLine` in clinic settings and the PUT; Phone and Text line side by side; SupportContext texts the text line when set.
 - **Screens:** STF-31
 - **Design:** canvas/STF-31.dc.html
 - **Expected:** Address and contact: Address, Phone and Text line side by side, Parking.
@@ -2386,7 +2386,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Policies: list intro and Sample-text warning missing** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — List intro, "Sample text" warning while the policy is sample (entity `sample`), "What changed (for the history)", title "Policies".
 - **Screens:** STF-33
 - **Design:** canvas/STF-33.dc.html (view=list, editor)
 - **Expected:** List intro "Customers see the live version. Older versions stay in the history."; editor Banner warning "Sample text" / "Wording comes from the clinic and its lawyer. This is sample text."; field "What changed (for the history)"; StaffBar title stays "Policies".
@@ -2399,7 +2399,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Media: empty state, upload icon, rights tone and status labels** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — EmptyState image "No photos yet" + body, Upload photo (upload-simple) in the footer, danger rights banner, tile status "Ready" / "Alt text"; the upload shows "Uploading {name}" without a made-up percentage.
 - **Screens:** STF-36
 - **Design:** canvas/STF-36.dc.html (state=empty, uploading, rights)
 - **Expected:** EmptyState icon="image" "No photos yet" body "Upload photos once and pick them in services, offers and profiles. JPG or PNG, 1,050 px wide or more."; Button icon="upload-simple" "Upload photo" at the bottom; uploading tile "Uploading prp-before.jpg" with progress; rights Banner tone danger; tile status "Ready" / "Alt text".
@@ -2412,7 +2412,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Team member: banner titles, badge tone and roles visibility** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [ ] **Status:** partly fixed: Invited: warning badge, "Invite not accepted yet" / "Sent {date}…", roles shown as RoleBadges, Remove access; Removed: neutral "Access removed" with date and who, roles listed for Give access again. Left: an invite's roles can't be edited (no API for it).
 - **Screens:** STF-38
 - **Design:** canvas/STF-38.dc.html (state=invited, removed)
 - **Expected:** Invited: Badge warning "Invited"; Banner info "Invite not accepted yet" / "Sent {date}. The link works for 7 days."; roles editable with Save roles + Remove access. Removed: Banner "Access removed" / "Removed {date} by {name}. Her past actions stay in the audit log."; roles still listed; "Give access again".
@@ -2426,7 +2426,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Editors cannot archive although the board shows the Editor archive dialog** · Low · Round 3 (new) · confidence: Likely
 
-- [ ] **Status:** open
+- [ ] **Status:** blocked: Editors archiving needs an owner decision (asked Q-4-1); archive stays with the publish role.
 - **Screens:** STF-39
 - **Design:** canvas/STF-39.dc.html (role=Editor)
 - **Expected:** STF-39 role=Editor shows the same "Archive 12D HIFU?" dialog, reached from the dots-three menu.
@@ -2439,7 +2439,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **FAQ editor: Sample badge, FAQBlock preview and Add question style** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Sample badge while the service is sample, FAQBlock "Shown on {name}" preview, one "Question n (editing)" section with SimpleTextEditor (400), Add question tertiary with plus.
 - **Screens:** STF-40
 - **Design:** canvas/STF-40.dc.html
 - **Expected:** Badge sample "Sample answers · clinic to approve"; FAQBlock "Shown on 12D HIFU" previewing all answers; one FormSection "Question 3 (editing)" with SimpleTextEditor (max 400); Button tertiary icon="plus" "Add question".
@@ -2452,7 +2452,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Header row: PublishState detail and "Preview as a customer" eye button missing** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — StaffScreen `headerRight`: PublishState + relative "Saved n min ago" + outline eye on editors, settings ("Owner only"), home layout and push.
 - **Screens:** STF-16, STF-17, STF-20, STF-22, STF-31, STF-32, STF-33, STF-34, STF-35, STF-40
 - **Design:** renders/light/STF-16.webp, STF-17.webp, STF-34.webp
 - **Expected:** Under the StaffBar, a row with "‹ Back" left and PublishState (e.g. Draft "Saved 1 min ago", Live "Owner only") plus an outline IconButton eye "Preview as a customer" linking to the customer screen (WAL-07, WAL-08, OFR-03, TRT-06, SUP-01, BKG-05, ACC-11, Main, TRT-05).
@@ -2465,7 +2465,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Import file step: heading, file row and duration banner tone** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — "Import from Fresha" heading, file-arrow-up row "47 rows · uploaded just now" + Change, matched-column badges (success / danger "Not matched"), warning "Duration isn’t matched".
 - **Screens:** STF-41
 - **Design:** canvas/STF-41.dc.html (state=missing)
 - **Expected:** Heading "Import from Fresha"; file row icon file-arrow-up, subtitle "47 rows · uploaded just now", value "Change"; matched columns shown with success Badge (check) / danger "Not matched"; missing: Banner warning "Duration isn’t matched" / "Choose which column holds the duration, or set it later for each service."
@@ -2478,7 +2478,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Import review: back label, conflicts footer, reference and row links** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Back "‹ Columns", unresolved duplicates = one footer "Resolve n duplicates" that filters to them, published AsyncStatus with "IMP-000n" and secondary Open services, rows with a match open STF-03.
 - **Screens:** STF-42
 - **Design:** canvas/STF-42.dc.html (state=conflicts, published)
 - **Expected:** Back "‹ Columns"; conflicts: footer primary "Resolve 7 duplicates" replaces Save/Publish; published: AsyncStatus with reference "IMP-0003" and secondary "Open services"; each row opens STF-03.
@@ -2491,7 +2491,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **List chrome differs: SegmentedControl filters, inline action buttons, generic search, New button at top with pencil icon** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Chip filters, per-list search placeholders, dots-three sheets, footer create buttons with plus, "Add professional".
 - **Screens:** STF-15, STF-19, STF-21, STF-33
 - **Design:** canvas/STF-15.dc.html, STF-19.dc.html, STF-21.dc.html
 - **Expected:** Chip row (All/Live/Draft/Archived; Active/Scheduled/Used up/Archived; All/Visible/Hidden/Archived) with check on selected; SearchField "Search packages" / "Search codes" / "Search professionals"; each row ends with PublishState + IconButton dots-three "More actions for {name}" opening STF-39; full-width primary Button icon="plus" "New package" / "New code" / "Add professional" pinned at the bottom.
@@ -2505,7 +2505,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Gift-card settings: no up-front offline read-only, wrong labels and saved copy** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Offline is read only from the start (useSettingsSave), "Save settings", notice "New purchases use these settings.", Expiry as a locked row with the staff copy.
 - **Screens:** STF-17
 - **Design:** canvas/STF-17.dc.html (state=offline, saved)
 - **Expected:** Offline: Banner "Offline: read only" and "Save settings" disabled. Button "Save settings". Saved: Banner success "Saved" / "New purchases use these settings." Expiry shown as a locked SettingRow "Expiry" detail "BC law: gift cards can’t expire" locked "Always off".
@@ -2518,7 +2518,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Promo edit: field-level errors and labels** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Percent over 100 is a field error and blocks saving, Code editable only before the first save with the server's "Already used by “…”. Pick another.", "Amount", "Per person" / "Total uses", used-up and ended codes read "Expired".
 - **Screens:** STF-20, STF-19
 - **Design:** canvas/STF-20.dc.html (state=invalid, duplicate)
 - **Expected:** Value field error "A percent can’t be more than 100"; Code field in the editor with error "Already used by “Halloween 2025”. Pick another."; Discount type options "Percent"/"Amount" under label "Type"; Limits section "Per person"/"Total uses"; Linked campaign optional text field. List: used-up codes show PublishState "Expired".
@@ -2531,7 +2531,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Professionals list: footnote, Paused label and service count missing** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — "[Title to confirm] · 4 services" from the server, hidden people read "Paused" (phase), footnote under the list.
 - **Screens:** STF-21
 - **Design:** canvas/STF-21.dc.html
 - **Expected:** Rows "[Title to confirm] · 4 services"; hidden person shows PublishState "Paused"; caption "Paused means hidden from the app. Booked visits keep the name."
@@ -2544,7 +2544,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Staff home tiles: wrong icons where the board glyph exists, wrong radius/count colour, extra gift tile** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — One "Gift cards" tile → STF-17, FAQ tile, tile radius.md and padding 10/8/10/10, counts in ink-display.
 - **Screens:** STF-01
 - **Design:** canvas/STF-01.dc.html, renders/light/STF-01.webp
 - **Expected:** Board icons: Categories sliders-horizontal, Rules gear, Policies shield-check, Media image, Import file-arrow-up, Services list-checks, Approvals list-checks, Campaigns megaphone, Reports chart-bar, Redeem hand-coins, Customers users, Requests tray; tile radius 14 (radius.md), padding 10/8/10/10, count in ink-display. Owner Selling has ONE 'Gift cards' tile -> STF-17.
@@ -2557,7 +2557,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Value lookup: search is a TextField + Find button and value rows lack board detail** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — SearchField with search on Enter, value rows "$100 of $100 · for Sara M." / "2 left · expires Mar 2027" / credit value "$25", hand-coins button.
 - **Screens:** STF-11
 - **Design:** renders/light/STF-11.webp, renders/light/STF-11__state=reference.webp
 - **Expected:** SearchField; value rows: 'Gift card NB-7K2Q' '$100 of $100 · for Sara M.' value 'Actions'; package '2 left · expires Mar 2027'; credit value '$25'; 'Redeem at the desk' button icon hand-coins.
@@ -2570,7 +2570,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Audit entries name items from their ID slug, not the item's real name** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Audit entries show `itemName` from the server; the id slug is only the fallback.
 - **Screens:** STF-12
 - **Design:** canvas/STF-12.dc.html
 - **Expected:** 'Naz published 15% off laser packages' — the item's current name.
@@ -2584,7 +2584,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Team list: roles as text instead of RoleBadge; Invited badge tone and date** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — RoleBadge per role, warning "Invited" + "invited {date}", error Banner with Try again.
 - **Screens:** STF-13
 - **Design:** renders/light/STF-13.webp
 - **Expected:** Each member row shows RoleBadge(s); invited member has warning Badge 'Invited' and caption '… · invited 23 Sep'.
@@ -2597,7 +2597,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **No-permission screen title and back button variant** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — StaffBar title is the section the person tried (kept by StaffScreen), Back to staff home tertiary full width.
 - **Screens:** STF-14
 - **Design:** renders/light/STF-14.webp
 - **Expected:** StaffBar title is the screen the person tried to open (e.g. 'Campaigns'); 'Back to staff home' tertiary full width.
@@ -2610,7 +2610,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Count strings have no singular form ('1 things missing', 'Last 1 days')** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — t() picks `.one` variants via Intl.PluralRules for `{count}`; singular keys added ("1 thing missing", "Today · 1 appointment", "Last 24 hours", …); keys.test covers it.
 - **Screens:** STF-01, STF-03, STF-04, STF-12, STF-23, STF-24
 - **Design:** canvas/STF-03.dc.html, canvas/STF-12.dc.html
 - **Expected:** Correct singular/plural copy.
@@ -2624,7 +2624,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Customer profile order and contact rows differ; clinical-notes caption missing** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Visits (Next + Past visits count) → Value (icons) → Contact (Messages, Account "App account · offers on"), clinical-notes caption.
 - **Screens:** STF-27
 - **Design:** renders/light/STF-27.webp
 - **Expected:** Order: name (+Sample badge), contact caption, Visits ('Next: …' row and 'Past visits' with count), Value (rows with icons), Contact (Messages, Account 'App account · offers on · text on'), caption 'Clinical notes stay in the clinic’s records system, not in this app.'
@@ -2637,7 +2637,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Account match: missing heading/intro, reject state and button labels** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — "Same person?" + intro, "Match these accounts" primary / "Not the same person" tertiary, "Kept separate" banner after a reject, "Matched" after a match.
 - **Screens:** STF-28
 - **Design:** renders/light/STF-28.webp, renders/light/STF-28__state=reject.webp
 - **Expected:** Title 'Same person?', body 'Compare the old app record with the new one. Only match if you’re sure.'; buttons 'Match these accounts' (primary) / 'Not the same person' (tertiary); reject: info Banner 'Kept separate' / 'The records stay separate. The old app balance stays on hold until the client calls.'
@@ -2650,7 +2650,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Archived service rows lack 'Archived {date} · N visits kept'; restore note above the list** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Archived rows "Archived 2 Sep · 2 visits kept" (server `keptVisits`), restore caption under the list.
 - **Screens:** STF-02
 - **Design:** renders/light/STF-02__view=archived.webp
 - **Expected:** Archived rows subtitle 'Archived 2 Sep · 2 visits kept'; caption 'Restore brings a service back as a draft.' below the list.
@@ -2663,7 +2663,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Service edit header and copy differ: Badge instead of PublishState, absolute 'Saved' time, price types, Editor banner title, FAQ summary** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Header PublishState + relative saved + eye, price types Fixed / From / Range / Consult (Per unit only for a service already priced so), Editor title "You’re submitting a price change", FAQ "n questions · edit in FAQ editor".
 - **Screens:** STF-03
 - **Design:** renders/light/STF-03.webp, renders/light/STF-03__state=draft.webp, renders/light/STF-03__role=Editor.webp
 - **Expected:** PublishState state=draft detail 'Saved 2 min ago' + outline eye IconButton 'Preview as a customer'; price types Fixed/From/Range/Consult; Editor draft banner title 'You’re submitting a price change'; FAQ summary '3 questions · edit in FAQ editor'.
@@ -2676,7 +2676,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Categories: move is inline chips (not a Sheet), rename copy differs, New category styling, no error state** · Low · Round 3 (new)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Row sheet (Rename, Move its treatments, Archive / Delete / Restore), "Move {name} to…" sheet with Now / Current, "Rename “{name}”" with the board helper, New category tertiary + plus, error Banner with retry. Concerns view not built (Q-4-4).
 - **Screens:** STF-04
 - **Design:** renders/light/STF-04__state=move.webp, renders/light/STF-04__state=rename.webp
 - **Expected:** state=move: Sheet 'Move 12D HIFU to…' with ListGroup (current row subtitle 'Now', value 'Current', others with chevron); rename TextField 'Rename “Skin tightening”' helper 'Customers see the new name right away after publishing'; 'New category' tertiary with plus.
@@ -2689,7 +2689,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Smaller drifts** · Low · Round 2 (still open)
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — (a) IntField for whole numbers; (b) plurals; (c) clinic-zone dates; (d) STF-01 per role; (e) New opens an unsaved editor; (f) read-only notice for roles that can't edit categories (existing PermissionNotice copy); (g) inbox tones and "Waiting on client"; (h) STF-14 title; (i) row sheets; (j) relative "Saved" stamp; (k) STF-30 failed banner and email fallback, STF-36 copy; (l) real item names; (m) STF-03 header.
 - **Screens:** Various
 - **Design:** canvas/STF-01.dc.html (role=Owner/Editor/Front desk), STF-02.dc.html, STF-03.dc.html, STF-04.dc.html, STF-05.dc.html (view=menu), STF-12.dc.html, STF-14.dc.html, STF-15.dc.html, STF-19.dc.html, STF-29.dc.html, STF-30.dc.html (state=draft/sent/failed), STF-36.dc.html
 - **Expected:** Sub-points: (a) whole-number fields (sessions, validity months, per-person/total limits, reminder hours) keep what is typed and show an inline error instead of snapping ('0' must not become empty); (b) counts are pluralised ('1 thing missing', '2 things missing', '1 appointment'); (c) staff dates are clinic-time-zone dates, not UTC `iso.slice(0,10)`; (d) STF-01 per role: non-Editors get the 'Today' tiles (headline count + caption: Visits, Requests, Inbox with icons calendar-check, tray, chat-circle-text); Editors get Banner info 'Submitted' / '2 of your drafts are waiting for the Owner.'; Front desk section 'Redeem' (hand-coins), 'Value lookup' (magnifying-glass), 'Customers' (users); Content section for non Front desk: Services (list-checks), Categories (sliders-horizontal), FAQ (question), Media (image), Import (file-arrow-up), Support text (note-pencil); (e) 'New' / 'New campaign' (icon plus) opens an empty editor and creates the server draft only on 'Save draft'; (f) STF-04 shows a read-only notice when the role can't edit categories; (g) badge tones/labels: STF-30 'New' primary, 'Waiting on client' info, 'Not sent' danger; STF-29/QueueItem 'Waiting on client'; (h) STF-14: StaffBar title is the section the person tried ('Campaigns'), PermissionNotice, tertiary full-width 'Back to staff home'; (i) list rows (STF-02/05/15/19): PublishState badge per row + IconButton dots-three 'More actions for {name}' opening a Sheet ('Pause', 'End now', 'Duplicate' / 'Reuse for next year: dates move forward', 'Archive' destructive); 'Import list' icon file-arrow-up; (j) 'Saved …' stamp in the clinic zone and in the PublishState detail ('Saved 2 min ago'); (k) STF-30: failed Banner danger 'Not delivered' / 'The text didn’t go through. Check the number or send by email instead.', after-send secondary button 'Mark as done' (sent) / 'Send by email instead' (failed), send button icon paper-plane-tilt 'Send reply'; STF-36 media: EmptyState icon image 'No photos yet' / 'Upload photos once and pick them in services, offers and profiles. JPG or PNG, 1,050 px wide or more.', Banner danger 'Rights not confirmed' / '{file} can’t be used until you confirm the clinic owns it or has permission.'; (l) audit and approval item names come from the entity (real name), not the id slug; (m) STF-03 header row: PublishState with detail ('Saved 2 min ago') + outline IconButton eye 'Preview as a customer'.

@@ -16,6 +16,7 @@ import { useIsOnline } from '../../lib/network';
 import { useSettings } from '../../settings/useSettings';
 import { problemText, useStaffQuery } from '../../staff/api';
 import { DEFAULT_PUSH_OPENS, validPushOpens } from '../../staff/pushLink';
+import { EditorHeader } from '../../staff/EntityEditScreen';
 import { FooterRow, StaffScreen } from '../../staff/StaffScreen';
 import { WallTimeField } from '../../staff/WallTimeField';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -140,6 +141,8 @@ export default function Push() {
   return (
     <StaffScreen
       title={t('push.title')}
+      // N-SEL-2: what the message being edited is (Draft / Scheduled), else the composer is a new draft.
+      headerRight={<EditorHeader state={editing?.status === 'scheduled' ? 'live' : 'draft'} phase={editing?.status === 'scheduled' ? 'scheduled' : null} />}
       aside={list.data ? preview : null}
       footer={
         list.data ? (

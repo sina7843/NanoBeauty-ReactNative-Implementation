@@ -260,8 +260,9 @@ export const DEFS: Def[] = [
     liveState: () => 'live',
     phase: (r, now) => {
       if (!r.published_at || r.archived_at) return null;
-      if (r.total_limit && Number(r.used) >= Number(r.total_limit)) return 'used up';
-      if (r.ends_at && (r.ends_at as Date).getTime() <= now) return 'ended';
+      // STF-19/20: a used-up or ended code reads "Expired" (N-SEL-8).
+      if (r.total_limit && Number(r.used) >= Number(r.total_limit)) return 'expired';
+      if (r.ends_at && (r.ends_at as Date).getTime() <= now) return 'expired';
       if (r.starts_at && (r.starts_at as Date).getTime() > now) return 'scheduled';
       return 'live';
     },

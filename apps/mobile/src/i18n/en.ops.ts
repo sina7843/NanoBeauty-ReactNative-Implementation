@@ -797,4 +797,6 @@ export const enOps = {
   'imp.col.price': 'Price',
   'imp.col.time': 'Time',
   'imp.col.status': 'Status',
+  'stf.phase.expired': 'Expired',
+  'inbox.prefers': 'prefers {channel}',
 } as const;

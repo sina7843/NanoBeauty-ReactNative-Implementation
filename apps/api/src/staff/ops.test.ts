@@ -47,6 +47,7 @@ export async function opsSetup() {
 }
 
 const pkg = (over: Partial<PackageDraft> = {}): PackageDraft => ({
+  photo: null,
   name: 'Winter glow x3',
   serviceId: 'svc_hifu',
   sessions: 3,
@@ -58,6 +59,7 @@ const pkg = (over: Partial<PackageDraft> = {}): PackageDraft => ({
   ...over,
 });
 const cmp = (over: Partial<CampaignDraft> = {}): CampaignDraft => ({
+  placement: { home: false, push: false },
   template: 'own',
   eyebrow: 'Winter',
   title: 'Winter glow',

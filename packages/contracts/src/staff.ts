@@ -47,6 +47,9 @@ export const staffServiceRowSchema = z.object({
   archivedAt: isoTime.nullable(),
   /** Never published: may be deleted (D36). */
   deletable: z.boolean(),
+  /** Upcoming booked visits (STF-39 "2 booked visits keep it") and all visits kept on an archived row (STF-02). */
+  bookedVisits: z.number().int().optional(),
+  keptVisits: z.number().int().optional(),
   version,
 });
 export type StaffServiceRow = z.infer<typeof staffServiceRowSchema>;
@@ -63,9 +66,13 @@ export const staffServiceSchema = z.object({
   highRiskChanges: z.array(z.string()),
   /** Publish blockers, e.g. "Add a duration", "Add alt text for the photo". */
   missing: z.array(z.string()),
+  /** The draft field each `missing` line is about (same order), so the form can mark it (N-STF-6). */
+  missingFields: z.array(z.string()).optional(),
   waitingApproval: z.object({ id: z.string(), submittedByMe: z.boolean() }).nullable(),
   updatedAt: isoTime.nullable(),
   deletable: z.boolean(),
+  /** Sample content awaiting the clinic (STF-40 "Sample answers · clinic to approve"). */
+  sample: z.boolean().optional(),
 });
 export type StaffService = z.infer<typeof staffServiceSchema>;
 
@@ -117,6 +124,10 @@ export const auditEntrySchema = z.object({
   actor: z.string(),
   roles: z.string(),
   item: z.string(),
+  /** The item's current name ("12D HIFU"); null when it no longer exists (N-STF-13). */
+  itemName: z.string().nullable().optional(),
+  /** The verb the line reads with: "published", "edited", "requested changes on"… (NG-ST-14). */
+  action: z.string().optional(),
   field: z.string().nullable(),
   oldValue: z.string().nullable(),
   newValue: z.string().nullable(),

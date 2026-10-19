@@ -1,5 +1,5 @@
 import { PERMISSIONS, type Permission } from '@nano/contracts';
-import { useQuery } from '@tanstack/react-query';
+import { onlineManager, useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import type { z } from 'zod';
@@ -63,7 +63,8 @@ export function problemOf(error: unknown): { kind: SaveProblem; message: string 
         ? { kind: 'refused', message }
         : { kind: 'conflict', message: null, conflict: { by: error.info.changedBy, at: error.info.changedAt } };
     if (error.code === 'forbidden') return { kind: 'refused', message };
-    if (error.code === 'network') return { kind: 'offline', message: null };
+    // A request that failed while the device is online is a failed save, not "Offline: read only" (NG-ST-4).
+    if (error.code === 'network') return { kind: onlineManager.isOnline() ? 'failed' : 'offline', message: null };
     if (error.code === 'validation_failed') return { kind: 'invalid', message };
   }
   return { kind: 'failed', message: null };

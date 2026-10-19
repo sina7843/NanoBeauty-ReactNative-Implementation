@@ -1,3 +1,4 @@
+import { Text } from '../../../components';
 import { t } from '../../../i18n';
 import { EntityList } from '../../../staff/EntityList';
 import { StaffScreen } from '../../../staff/StaffScreen';
@@ -6,7 +7,10 @@ import { StaffScreen } from '../../../staff/StaffScreen';
 export default function Policies() {
   return (
     <StaffScreen title={t('stf.policies')}>
-      <EntityList plural="policies" publishPermission="policies.publish" archivable={false} />
+      <Text variant="body" tone="inkMuted">
+        {t('pol.intro')}
+      </Text>
+      <EntityList plural="policies" publishPermission="policies.publish" archivable={false} searchPlaceholder={t('pol.search')} />
     </StaffScreen>
   );
 }

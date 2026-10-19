@@ -1,30 +1,57 @@
 import type { PolicyDraft } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, type Href } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { Button, Card, TextField } from '../../../components';
+import { Banner, Button, Card, TextField } from '../../../components';
 import { t } from '../../../i18n';
+import { clinicDateLong } from '../../../i18n/format';
+import { useSettings } from '../../../settings/useSettings';
 import { EntityEditScreen, PreviewCard } from '../../../staff/EntityEditScreen';
+import { AuditEntry } from '../../../staff/Governance';
 import { useEntityEditor } from '../../../staff/useEntityEditor';
 
-/** `/staff/policies/[id]` — STF-33. Policy wording is high-risk (D35); the change note goes into the version history. */
+/**
+ * `/staff/policies/[id]` — STF-33 editor. Policy wording is high-risk (D35); the change note goes into the version
+ * history, shown as audit lines ("Naz published Refund v2 · 12 Sep 2026", NG-ST-24 f). Sample wording is flagged.
+ */
 export default function PolicyEdit() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const editor = useEntityEditor<PolicyDraft>('policies', id);
+  const tz = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
   const f = editor.form;
   const ro = editor.readOnly;
+  const history = editor.service?.history ?? [];
   const setSection = (i: number, patch: Partial<PolicyDraft['sections'][number]>) => f && editor.setForm({ sections: f.sections.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
   return (
     <EntityEditScreen
       editor={editor}
-      title={t('pol.edit')}
+      title={t('stf.policies')}
       back={{ to: '/staff/policies', label: t('stf.policies') }}
       name={f?.title ?? ''}
       publishPermission="policies.publish"
-      preview={f ? <PreviewCard title={f.title} lines={f.sections.map((s) => s.heading)} /> : null}
+      customerPreview={id ? (`/legal/${id}` as Href) : undefined}
+      preview={
+        f ? (
+          <>
+            <PreviewCard title={f.title} lines={f.sections.map((s) => s.heading)} />
+            {history.length ? (
+              <Card>
+                {history.map((h, i) => (
+                  <AuditEntry key={`${h.at}-${i}`} actor={h.actor} item={`policy:${id}`} itemName={h.action} reason={h.note} time={clinicDateLong(h.at, tz)} last={i === history.length - 1} />
+                ))}
+              </Card>
+            ) : null}
+          </>
+        ) : null
+      }
     >
       {f ? (
         <>
+          {editor.service?.sample ? (
+            <Banner tone="warning" title={t('pol.sampleTitle')}>
+              {t('pol.sampleBody')}
+            </Banner>
+          ) : null}
           <TextField label={t('ent.name')} value={f.title} onChangeText={(v) => editor.setForm({ title: v })} maxLength={80} disabled={ro} />
           {f.sections.map((s, i) => (
             <Card key={i}>
@@ -39,7 +66,7 @@ export default function PolicyEdit() {
               ) : null}
             </Card>
           ))}
-          <Button variant="secondary" disabled={ro || f.sections.length >= 30} onPress={() => editor.setForm({ sections: [...f.sections, { heading: '', body: '' }] })}>
+          <Button variant="tertiary" icon="plus" disabled={ro || f.sections.length >= 30} onPress={() => editor.setForm({ sections: [...f.sections, { heading: '', body: '' }] })}>
             {t('pol.addSection')}
           </Button>
           <TextField label={t('pol.changeNote')} value={f.changeNote ?? ''} onChangeText={(v) => editor.setForm({ changeNote: v })} maxLength={200} disabled={ro} />

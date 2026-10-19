@@ -40,7 +40,7 @@ import { z } from 'zod';
 import { authenticate, type AuthContext } from '../auth/session';
 import type { Db, Queryable } from '../db';
 import { HttpError } from '../errors';
-import { staffKit } from './kit';
+import { staffKit, type Gap } from './kit';
 import { notify } from '../visits/routes';
 import { ENTITY_PERMS } from './entities';
 
@@ -206,18 +206,20 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
     return row;
   }
 
-  async function missingFor(tx: Queryable, d: ServiceDraft): Promise<string[]> {
-    const out: string[] = [];
-    if (d.durationMin === null && d.price.kind !== 'consultation') out.push('Add a duration');
+  /** Publish blockers, each with the draft field it is about so STF-03 can mark that field (N-STF-6). */
+  async function gapsFor(tx: Queryable, d: ServiceDraft): Promise<Gap[]> {
+    const out: Gap[] = [];
+    if (d.durationMin === null && d.price.kind !== 'consultation') out.push({ field: 'durationMin', text: 'Add a duration' });
     const [cat] = await tx.query<{ archived: boolean }>('SELECT archived FROM categories WHERE id = $1', [d.categoryId]);
-    if (!cat || cat.archived) out.push('Choose a live category');
-    if (d.photo && !/^(media:[0-9a-f-]{36}|[a-z0-9-]{3,40})$/.test(d.photo)) out.push('Choose a photo from Media');
+    if (!cat || cat.archived) out.push({ field: 'categoryId', text: 'Choose a live category' });
+    if (d.photo && !/^(media:[0-9a-f-]{36}|[a-z0-9-]{3,40})$/.test(d.photo)) out.push({ field: 'photo', text: 'Choose a photo from Media' });
     else if (d.photo?.startsWith('media:')) {
       const [m] = await tx.query<{ status: string }>('SELECT status FROM media WHERE id::text = $1', [d.photo.slice(6)]);
-      if (!m || m.status !== 'active') out.push('Add alt text and confirm rights for the photo');
+      if (!m || m.status !== 'active') out.push({ field: 'photo', text: 'Add alt text and confirm rights for the photo' });
     }
     return out;
   }
+  const missingFor = async (tx: Queryable, d: ServiceDraft) => (await gapsFor(tx, d)).map((g) => g.text);
 
   async function viewService(tx: Queryable, row: ServiceRow, viewerId: string): Promise<StaffService> {
     const live = row.published_at ? liveOf(row) : null;
@@ -230,10 +232,11 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
       draft,
       live,
       highRiskChanges: live ? HIGH_RISK.filter((f) => !same(live[f], draft[f])) : [],
-      missing: await missingFor(tx, draft),
+      ...(await gapsFor(tx, draft).then((g) => ({ missing: g.map((x) => x.text), missingFields: g.map((x) => x.field) }))),
       waitingApproval: waiting ? { id: waiting.id, submittedByMe: waiting.submitted_by === viewerId } : null,
       updatedAt: row.updated_at?.toISOString() ?? null,
       deletable: !row.published_at,
+      sample: (row as { sample?: boolean }).sample === true,
     };
   }
 
@@ -263,8 +266,13 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
 
   app.get('/v1/staff/services', pre('content.draft'), async (request): Promise<StaffServiceRow[]> => {
     const q = z.object({ filter: z.enum(['all', 'live', 'draft', 'archived']).default('all'), q: z.string().max(80).optional() }).parse(request.query);
-    const rows = await db.query<ServiceRow & { category_name: string | null }>(
-      `SELECT s.*, c.name AS category_name FROM services s LEFT JOIN categories c ON c.id = s.category_id ORDER BY s.sort, s.name`,
+    // Booked visits keep an archived treatment (STF-02 "2 visits kept", STF-39 "2 booked visits keep it").
+    const rows = await db.query<ServiceRow & { category_name: string | null; booked: number; kept: number }>(
+      `SELECT s.*, c.name AS category_name,
+         (SELECT COUNT(*)::int FROM visits v WHERE v.service_id = s.id AND v.starts_at > $1 AND v.status IN ('confirmed', 'pending', 'changed')) AS booked,
+         (SELECT COUNT(*)::int FROM visits v WHERE v.service_id = s.id AND v.status <> 'cancelled') AS kept
+       FROM services s LEFT JOIN categories c ON c.id = s.category_id ORDER BY s.sort, s.name`,
+      [iso(now())],
     );
     const term = q.q?.trim().toLowerCase();
     return rows
@@ -285,6 +293,8 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
         price: r.draft?.price ?? r.price,
         archivedAt: r.archived_at?.toISOString() ?? null,
         deletable: !r.published_at,
+        bookedVisits: r.booked,
+        keptVisits: r.kept,
         version: r.version,
       }));
   });
@@ -666,11 +676,16 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
         ORDER BY e.at DESC, e.id DESC LIMIT 500`,
       [iso(now() - q.days * DAY), q.person ?? null, q.item ?? null],
     );
-    return rows.map((r) => ({
+    // No-op lines ("State: live → live") are history noise, not changes (NG-ST-14).
+    const kept = rows.filter((r) => !(r.field && r.old_value !== null && r.old_value === r.new_value));
+    const names = await itemNames(kept.map((r) => r.item));
+    return kept.map((r) => ({
       id: r.id,
       actor: r.actor ?? 'Staff member',
       roles: r.actor_roles,
       item: r.item,
+      itemName: names.get(r.item) ?? null,
+      action: auditAction(r.field, r.old_value, r.new_value, r.reason),
       field: r.field,
       oldValue: r.old_value,
       newValue: r.new_value,
@@ -679,6 +694,29 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
       at: r.at.toISOString(),
     }));
   });
+
+  /** The item's current name (STF-12 "Naz published 15% off laser packages"), joined per kind; unknown kinds stay null. */
+  async function itemNames(items: string[]): Promise<Map<string, string>> {
+    const ids = (kind: string) => [...new Set(items.filter((i) => i.startsWith(`${kind}:`)).map((i) => i.slice(kind.length + 1)))];
+    const sources: [string, string][] = [
+      ['service', 'SELECT id, name FROM services WHERE id = ANY($1::text[])'],
+      ['package', 'SELECT id, name FROM packages WHERE id = ANY($1::text[])'],
+      ['campaign', 'SELECT id, title AS name FROM campaigns WHERE id = ANY($1::text[])'],
+      ['promo', 'SELECT code AS id, code AS name FROM promo_codes WHERE code = ANY($1::text[])'],
+      ['professional', 'SELECT id, name FROM professionals WHERE id = ANY($1::text[])'],
+      ['policy', 'SELECT id, title AS name FROM policies WHERE id = ANY($1::text[])'],
+      ['article', 'SELECT id, title AS name FROM support_articles WHERE id = ANY($1::text[])'],
+      ['category', 'SELECT id, name FROM categories WHERE id = ANY($1::text[])'],
+      ['media', 'SELECT id::text AS id, filename AS name FROM media WHERE id::text = ANY($1::text[])'],
+    ];
+    const out = new Map<string, string>();
+    for (const [kind, sql] of sources) {
+      const list = ids(kind);
+      if (!list.length) continue;
+      for (const row of await db.query<{ id: string; name: string }>(sql, [list])) out.set(`${kind}:${row.id}`, row.name);
+    }
+    return out;
+  }
 
   // ---------- Team (STF-13/38) — Owner only ----------
 
@@ -1178,3 +1216,21 @@ async function acceptInTx(db: Queryable, customerId: string, phone: string, now:
   );
 }
 
+/** The verb an audit line reads with ("published", "edited", "requested changes on"…) — never a raw field key. */
+export function auditAction(field: string | null, oldValue: string | null, newValue: string | null, reason: string | null): string {
+  if (field === 'state') {
+    if (newValue === 'live') return 'published';
+    if (newValue === 'review') return 'submitted';
+    if (newValue === 'archived') return 'archived';
+    if (newValue === 'deleted') return 'deleted';
+    if (newValue === 'draft' && oldValue === 'archived') return 'restored';
+    if (newValue === 'draft' && reason?.startsWith('sent back')) return 'requested changes on';
+    if (newValue === 'draft' && oldValue === null) return 'created';
+  }
+  if (field?.startsWith('draft.')) return 'edited';
+  if (field === 'access') return newValue === 'removed' ? 'removed access for' : 'gave access to';
+  if (field === 'voided') return 'voided';
+  if (field === 'redeemed' || reason === 'redeemed') return 'redeemed from';
+  if (field === 'note') return 'logged a note on';
+  return 'changed';
+}

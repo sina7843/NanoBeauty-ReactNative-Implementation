@@ -1,42 +1,44 @@
-import { entitySchema } from '@nano/contracts';
 import { useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
 import { useAuth } from '../../../auth/AuthProvider';
-import { Banner, Button, useToast } from '../../../components';
+import { Banner, Button, ListGroup, ListRow } from '../../../components';
+import { hoursLabel } from '../../../content/clinic';
 import { t } from '../../../i18n';
 import { useSettings } from '../../../settings/useSettings';
-import { problemText } from '../../../staff/api';
 import { EntityList } from '../../../staff/EntityList';
 import { StaffScreen } from '../../../staff/StaffScreen';
+import { startNewDraft } from '../../../staff/useEntityEditor';
 
-/** `/staff/support-content` — STF-10 (ADMIN 05): help-hub questions with drafts and publishing; contact details live in Clinic info. */
+/** `/staff/support-content` — STF-10 (ADMIN 05): contact details (from Clinic info) and help-hub questions. */
 export default function SupportContent() {
   const router = useRouter();
-  const toast = useToast();
-  const { session, me } = useAuth();
-  const clinic = useSettings().data?.data;
-  const [creating, setCreating] = useState(false);
-  async function create() {
-    setCreating(true);
-    try {
-      const draft = { title: t('art.newTitle'), body: [t('art.newBody')], onHub: true };
-      const created = entitySchema.parse((await session.authed('/v1/staff/articles', { method: 'POST', body: { draft } })).body);
-      router.push(`/staff/support-content/${created.id}` as Href);
-    } catch (e) {
-      toast({ tone: 'danger', message: problemText(e) });
-    } finally {
-      setCreating(false);
-    }
-  }
+  const { me } = useAuth();
+  const data = useSettings().data?.data;
+  const canClinic = !!me?.permissions.includes('clinic.manage');
+  const toClinic = canClinic ? () => router.push('/staff/settings/clinic') : undefined;
   return (
-    <StaffScreen title={t('art.listTitle')}>
-      {clinic && !clinic.settings.clinicHours ? (
+    <StaffScreen
+      title={t('art.listTitle')}
+      tabletFooter
+      footer={
+        <Button
+          icon="plus"
+          fullWidth
+          onPress={() => {
+            startNewDraft('articles', { title: '', body: [], onHub: true });
+            router.push('/staff/support-content/new' as Href);
+          }}
+        >
+          {t('art.new')}
+        </Button>
+      }
+    >
+      {data && !data.settings.clinicHours ? (
         <Banner
           tone="warning"
           title={t('art.hoursMissingTitle')}
           action={
-            me?.permissions.includes('clinic.manage') ? (
-              <Button variant="secondary" size="sm" onPress={() => router.push('/staff/settings/clinic')}>
+            canClinic ? (
+              <Button variant="secondary" size="sm" onPress={toClinic}>
                 {t('stf.clinicInfo')}
               </Button>
             ) : undefined
@@ -45,7 +47,14 @@ export default function SupportContent() {
           {t('art.hoursMissing')}
         </Banner>
       ) : null}
-      <EntityList plural="articles" basePath="/staff/support-content" publishPermission="content.publish" onCreate={create} creating={creating} newLabel={t('art.new')} />
+      {data ? (
+        <ListGroup header={t('sc.contact')}>
+          <ListRow icon="phone" title={t('sc.phone')} value={data.clinic.phone ?? t('sc.notSet')} chevron={canClinic} onPress={toClinic} />
+          <ListRow icon="clock" title={t('sc.hours')} value={hoursLabel(data.settings.clinicHours) ?? t('sc.notSet')} chevron={canClinic} onPress={toClinic} />
+          <ListRow icon="chat-circle-text" title={t('sc.reply')} value={data.clinic.supportReplyTime ?? t('sc.notSet')} chevron={canClinic} onPress={toClinic} />
+        </ListGroup>
+      ) : null}
+      <EntityList plural="articles" basePath="/staff/support-content" publishPermission="content.publish" searchPlaceholder={t('art.search')} />
     </StaffScreen>
   );
 }

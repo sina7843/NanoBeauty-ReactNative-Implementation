@@ -1,6 +1,6 @@
-import { space, size as sizes } from '@nano/design-tokens';
+import { radius, space } from '@nano/design-tokens';
 import { router, type Href } from 'expo-router';
-import type { ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthProvider';
@@ -17,51 +17,79 @@ export function useTablet() {
 /**
  * Every staff screen: the StaffBar band (role from the server session), a back link, and content. Distinct from
  * customer screens by design (ADMIN 01/07); never inside the customer tabs.
+ *
+ * Phones: `aside` stacks under the form and `footer` is the fixed bottom bar (Save draft / Publish, create buttons,
+ * NG-ST-21, N-STF-4). Tablets (TAB-01…07): the aside is a fixed 360-wide column that scrolls on its own (N-DS-5);
+ * `tabletFooter={false}` moves the footer into the aside instead of a bottom bar.
  */
 export function StaffScreen({
   title,
   back = { to: '/staff', label: t('stf.home') },
+  headerRight,
   children,
   aside,
   footer,
+  tabletFooter = false,
 }: {
   title: string;
   back?: { to: Href; label: string } | null;
+  /** Right side of the back-link row: PublishState with its detail and the "Preview as a customer" eye (N-SEL-2). */
+  headerRight?: ReactNode;
   children: ReactNode;
   /** Preview/actions column on tablets; stacked under the form on phones. */
   aside?: ReactNode;
   footer?: ReactNode;
+  /** Keep the footer as a bottom bar on tablets too (lists); editors put it in the aside card. */
+  tabletFooter?: boolean;
 }) {
   const { colors } = useTheme();
   const { me } = useAuth();
   const tablet = useTablet();
   const role = me?.roles.length ? me.roles.join(' + ') : '—';
+  const head =
+    back || headerRight ? (
+      <View style={styles.back}>
+        {back ? (
+          <Button variant="tertiary" size="sm" onPress={() => (router.canGoBack() ? router.back() : router.replace(back.to))}>
+            {t('stf.back', { to: back.label })}
+          </Button>
+        ) : (
+          <View />
+        )}
+        {headerRight ? <View style={styles.headerRight}>{headerRight}</View> : null}
+      </View>
+    ) : null;
+  const bar = footer && (!tablet || tabletFooter || !aside);
   return (
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
       <StaffBar title={title} role={role} layout={tablet ? 'tablet' : 'phone'} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={[styles.scroll, tablet && styles.scrollTablet]} keyboardShouldPersistTaps="handled">
-          {back ? (
-            <View style={styles.back}>
-              <Button variant="tertiary" size="sm" onPress={() => (router.canGoBack() ? router.back() : router.replace(back.to))}>
-                {t('stf.back', { to: back.label })}
-              </Button>
-            </View>
-          ) : null}
-          {tablet && aside ? (
-            <View style={styles.columns}>
-              <View style={[styles.column, styles.main]}>{children}</View>
-              <View style={[styles.column, styles.aside]}>{aside}</View>
-            </View>
-          ) : (
+        {tablet && aside ? (
+          <View style={[styles.flex, styles.columns]}>
+            <ScrollView style={styles.flex} contentContainerStyle={[styles.scroll, styles.scrollTablet, styles.mainPad]} keyboardShouldPersistTaps="handled">
+              {head}
+              <View style={styles.column}>{children}</View>
+            </ScrollView>
+            <ScrollView style={styles.aside} contentContainerStyle={[styles.asideScroll, styles.column]} keyboardShouldPersistTaps="handled">
+              {aside}
+              {footer && !bar ? (
+                <View testID="staff-footer" style={[styles.asideActions, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+                  {footer}
+                </View>
+              ) : null}
+            </ScrollView>
+          </View>
+        ) : (
+          <ScrollView contentContainerStyle={[styles.scroll, tablet && styles.scrollTablet]} keyboardShouldPersistTaps="handled">
+            {head}
             <View style={styles.column}>
               {children}
               {aside}
             </View>
-          )}
-        </ScrollView>
-        {footer ? (
-          <SafeAreaView edges={['bottom']} style={[styles.footer, { borderTopColor: colors.line, backgroundColor: colors.bg }]}>
+          </ScrollView>
+        )}
+        {bar ? (
+          <SafeAreaView testID="staff-footer" edges={['bottom']} style={[styles.footer, tablet && styles.footerTablet, { borderTopColor: colors.line, backgroundColor: colors.bg }]}>
             {footer}
           </SafeAreaView>
         ) : null}
@@ -70,14 +98,35 @@ export function StaffScreen({
   );
 }
 
+/** A footer row: each child takes an equal share of the width (Save draft | Publish). */
+export function FooterRow({ children }: { children: ReactNode }) {
+  return (
+    <View style={styles.footerRow}>
+      {Children.toArray(children)
+        .filter(Boolean)
+        .map((c, i) => (
+          <View key={i} style={styles.flex}>
+            {c}
+          </View>
+        ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   scroll: { paddingHorizontal: space['5'], paddingBottom: space['8'], gap: space['4'] },
   scrollTablet: { paddingHorizontal: space['8'] },
-  back: { alignItems: 'flex-start', marginTop: space['2'] },
+  mainPad: { paddingRight: 0 },
+  back: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space['2'], marginTop: space['2'] },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: space['2'], flexShrink: 1, justifyContent: 'flex-end' },
   column: { gap: space['4'] },
-  columns: { flexDirection: 'row', gap: space['6'], alignItems: 'flex-start' },
-  main: { flex: 3, maxWidth: sizes.contentMax },
-  aside: { flex: 2 },
-  footer: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'], paddingHorizontal: space['5'], paddingTop: space['3'], borderTopWidth: StyleSheet.hairlineWidth },
+  // TAB-01: main flexible, aside fixed 360, gap 24, padding 16/32.
+  columns: { flexDirection: 'row', gap: space['6'] },
+  aside: { width: 360, flexGrow: 0, flexShrink: 0 },
+  asideScroll: { paddingTop: space['4'], paddingRight: space['8'], paddingBottom: space['8'] },
+  asideActions: { borderWidth: 1, borderRadius: radius.lg, padding: space['4'], gap: space['2'], flexDirection: 'row', flexWrap: 'wrap' },
+  footer: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'], paddingHorizontal: space['5'], paddingTop: space['3'], paddingBottom: space['3'], borderTopWidth: StyleSheet.hairlineWidth },
+  footerTablet: { paddingHorizontal: space['8'] },
+  footerRow: { flexDirection: 'row', gap: space['2'], flexBasis: '100%' },
 });

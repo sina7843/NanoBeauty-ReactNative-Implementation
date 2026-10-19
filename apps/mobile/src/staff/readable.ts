@@ -1,3 +1,7 @@
+import { priceSchema } from '@nano/contracts';
+import { priceLabel } from '../booking/summary';
+import { clinicDateTime, money } from '../i18n/format';
+
 /** Plain-language helpers for server values shown to staff (never raw keys or IDs). */
 export const humanize = (v: string) => {
   const s = v.replace(/[_-]+/g, ' ').trim();
@@ -66,4 +70,63 @@ export function groupByMonth<R extends { subtitle: string | null }>(rows: R[]): 
     else out.push({ month, rows: [r] });
   }
   return out;
+}
+
+const FIELD_LABEL: Record<string, string> = {
+  priceCents: 'Price',
+  regularCents: 'Regular value',
+  price: 'Price',
+  durationMin: 'Duration',
+  durationLabel: 'Duration shown',
+  state: 'Status',
+  name: 'Name',
+  title: 'Title',
+  sessions: 'Sessions',
+  validityMonths: 'Valid for',
+  terms: 'Terms',
+  startsAt: 'Starts',
+  endsAt: 'Ends',
+  visibility: 'Visibility',
+  photo: 'Photo',
+  discount: 'Discount',
+  eligible: 'Eligible items',
+  categoryId: 'Category',
+  professionals: 'Professionals',
+  consent: 'Photo consent',
+  visible: 'Shown in the app',
+  sections: 'Wording',
+  offers: 'Home offers',
+  paused: 'Paused',
+};
+
+/** "priceCents" / "draft.priceCents" → "Price" for an audit line (NG-ST-14). */
+export function fieldLabel(field: string): string {
+  const key = field.replace(/^draft\./, '');
+  return FIELD_LABEL[key] ?? humanize(key.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase());
+}
+
+/** A stored audit value in human form: cents as money, price objects as "From $320", ISO as clinic time (NG-ST-14). */
+export function fieldValue(field: string, raw: string | null, tz = 'America/Vancouver'): string {
+  if (raw === null || raw === '') return '—';
+  const key = field.replace(/^draft\./, '');
+  if (/Cents$/.test(key) && /^-?\d+$/.test(raw)) return money(Number(raw) / 100);
+  if (key === 'durationMin' && /^\d+$/.test(raw)) return `${raw} min`;
+  if (key === 'validityMonths' && /^\d+$/.test(raw)) return `${raw} months`;
+  if (raw === 'true' || raw === 'false') return raw === 'true' ? 'On' : 'Off';
+  if (/^\d{4}-\d{2}-\d{2}T/.test(raw) && !Number.isNaN(Date.parse(raw))) return clinicDateTime(raw, tz);
+  if (raw.startsWith('{') || raw.startsWith('[')) {
+    try {
+      const v: unknown = JSON.parse(raw);
+      const price = priceSchema.safeParse(v);
+      if (price.success) return priceLabel(price.data, null);
+      if (Array.isArray(v)) return v.map((x) => (typeof x === 'string' ? x : typeof x === 'object' && x && 'title' in x ? String((x as { title: unknown }).title) : readableValue(x))).join(', ');
+      if (v && typeof v === 'object' && 'type' in v && 'value' in v) {
+        const d = v as { type: string; value: number };
+        return d.type === 'percent' ? `${d.value}% off` : `${money(d.value / 100)} off`;
+      }
+    } catch {
+      // Not JSON after all: show it as stored.
+    }
+  }
+  return humanize(raw);
 }

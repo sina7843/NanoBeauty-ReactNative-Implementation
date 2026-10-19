@@ -1,5 +1,5 @@
 import type { ArticleDraft } from '@nano/contracts';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, type Href } from 'expo-router';
 import { Switch, TextField } from '../../../components';
 import { t } from '../../../i18n';
 import { ListTextField, splitParagraphs } from '../../../staff/ListTextField';
@@ -19,6 +19,7 @@ export default function ArticleEdit() {
       back={{ to: '/staff/support-content', label: t('stf.supportContent') }}
       name={f?.title ?? ''}
       publishPermission="content.publish"
+      customerPreview={id && id !== 'new' ? (`/support/${id}` as Href) : undefined}
       preview={f ? <PreviewCard title={f.title} lines={f.body} /> : null}
     >
       {f ? (

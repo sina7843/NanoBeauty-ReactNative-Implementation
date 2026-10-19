@@ -6,6 +6,9 @@ import { HttpError } from '../errors';
 
 export const iso = (ms: number) => new Date(ms).toISOString();
 
+/** One publish blocker: the sentence staff read and the draft field it is about (N-STF-6). */
+export type Gap = { field: string; text: string };
+
 /** Shared staff plumbing: permission gate (before the body is read), audit writer and the 409 used everywhere. */
 export function staffKit(app: FastifyInstance, now: () => number) {
   const { db } = app;

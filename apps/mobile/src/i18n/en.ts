@@ -1,8 +1,8 @@
 import { enOps } from './en.ops';
 // User-facing English strings. Product copy is verbatim from the handover boards (canvas/*.dc.html) and the
 // web reference components; the board ID is noted where it comes from a board.
-export const en = {
-  ...enOps,
+/** Customer copy; staff copy lives in en.ops.ts. The two never share a key (keys.test.ts, NG-ST-2). */
+export const enCustomer = {
   'app.name': 'Nano Beauty',
 
   'common.cancel': 'Cancel',
@@ -395,6 +395,7 @@ export const en = {
   'stf.home': 'Staff home',
   'stf.back': '‹ {to}',
   'stf.myWaiting': '{count} of your drafts are waiting for the Owner.',
+  'stf.myWaiting.one': '1 of your drafts is waiting for the Owner.',
   'stf.approvalsWaiting': '{count} waiting for approval',
   'stf.section.content': 'Content',
   'stf.section.people': 'People',
@@ -452,10 +453,12 @@ export const en = {
   'svc.choosePhoto': 'Choose from Media',
   'svc.faq': 'FAQ',
   'svc.faqCount': '{count} questions',
+  'svc.faqCount.one': '1 question',
   'svc.visibility': 'Visibility',
   'svc.bookable': 'Bookable',
   'svc.bookableSub': 'Off shows it as not bookable right now',
   'svc.missingTitle': '{count} things missing',
+  'svc.missingTitle.one': '1 thing missing',
   'svc.priceChange': 'Price change',
   'svc.priceChangeEditor': 'The Owner reviews this before clients see it.',
   'svc.priceChangeOwner': 'You publish after a confirm step. A second approver is off in Rules.',
@@ -475,7 +478,7 @@ export const en = {
   'svc.kind.from': 'From',
   'svc.kind.range': 'Range',
   'svc.kind.perUnit': 'Per unit',
-  'svc.kind.consultation': 'Consultation',
+  'svc.kind.consultation': 'Consult',
   'svc.min': 'Min',
   'svc.max': 'Max',
   'faq.question': 'Question',
@@ -487,6 +490,7 @@ export const en = {
   'faq.shownOn': 'Shown on {name}',
   'cat.title': 'Categories',
   'cat.count': '{count} treatments',
+  'cat.count.one': '1 treatment',
   'cat.empty': '0 treatments · can be archived',
   'cat.new': 'New category',
   'cat.name': 'Category name',
@@ -494,6 +498,7 @@ export const en = {
   'cat.renameHelp': 'Customers see the new name right away.',
   'cat.blockedTitle': '“{name}” isn’t empty',
   'cat.blockedBody': 'Move its {count} treatments to another category first.',
+  'cat.blockedBody.one': 'Move its 1 treatment to another category first.',
   'cat.move': 'Move {name} to…',
   'cat.save': 'Save',
   'appr.title': 'Approvals',
@@ -512,6 +517,7 @@ export const en = {
   'appr.done': 'Done',
   'audit.title': 'Audit log',
   'audit.days': 'Last {days} days',
+  'audit.day': 'Last 24 hours',
   'audit.person': 'Person',
   'audit.item': 'Item',
   'audit.empty': 'No changes in this period.',
@@ -565,6 +571,7 @@ export const en = {
   'imp.file': '1. File',
   'imp.pick': 'Choose a CSV file',
   'imp.rows': '{count} rows',
+  'imp.rows.one': '1 row',
   'imp.columns': '2. Match columns',
   'imp.notMatched': 'Not matched',
   'imp.missingTitle': '{field} isn’t matched',
@@ -572,6 +579,7 @@ export const en = {
   'imp.durationMissing': 'Choose which column holds the duration, or set it later for each service.',
   'imp.nothingLive': 'Nothing goes live yet. You review every service next.',
   'imp.review': 'Review {count} services',
+  'imp.review.one': 'Review 1 service',
   'imp.field.name': 'Service name',
   'imp.field.category': 'Category',
   'imp.field.price': 'Price',
@@ -579,6 +587,7 @@ export const en = {
   'imp.field.description': 'Description',
   'imp.reviewTitle': 'Import review',
   'imp.dupNote': '{count} duplicates need a choice: keep the live one, replace it, or import both.',
+  'imp.dupNote.one': '1 duplicate needs a choice: keep the live one, replace it, or import both.',
   'imp.kind.new': 'New',
   'imp.kind.changed': 'Changed',
   'imp.kind.unchanged': 'No change',
@@ -592,6 +601,7 @@ export const en = {
   'imp.publish': 'Publish {count}',
   'imp.submit': 'Submit',
   'imp.resolve': 'Resolve {count} duplicates',
+  'imp.resolve.one': 'Resolve 1 duplicate',
   'imp.doneTitle': 'Catalogue published',
   'imp.doneBody': '{created} new services are live. {updated} changes went live. {waiting} wait for approval. {skipped} were skipped and stay as they were.',
   'imp.open': 'Open services',
@@ -1098,6 +1108,7 @@ export const en = {
   'confirm.restore.title': 'Restore {item}?',
   'confirm.restore.verb': 'Restore',
   'confirm.restore.body': 'It comes back as a draft. Publish it again when it is ready.',
+  'confirm.restore.draft': 'Comes back as a draft, not live',
   'confirm.audit': 'This is recorded in the audit log.',
   'staff.workspace': 'Staff workspace',
   'staff.envLabel': 'Environment: {env}',
@@ -1162,3 +1173,5 @@ export const en = {
   'kit.dtr.label': 'When it runs',
   'kit.dtr.tz': 'Times are Pacific Time ({tz}), the clinic’s time zone',
 } as const;
+
+export const en = { ...enOps, ...enCustomer } as const;

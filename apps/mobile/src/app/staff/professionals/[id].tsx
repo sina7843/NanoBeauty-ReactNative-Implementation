@@ -1,21 +1,29 @@
-import { mediaSchema, type ProfessionalDraft } from '@nano/contracts';
+import { staffServiceRowSchema, type ProfessionalDraft } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
 import { useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
-import { Badge, Chip, Switch, Text, TextField } from '../../../components';
+import { Banner, Chip, FormSection, Switch, TextField } from '../../../components';
 import { t } from '../../../i18n';
 import { useStaffQuery } from '../../../staff/api';
-import { EntityEditScreen, PreviewCard } from '../../../staff/EntityEditScreen';
+import { fieldGap } from '../../../staff/EditorChrome';
+import { EntityEditScreen } from '../../../staff/EntityEditScreen';
+import { PhotoField } from '../../../staff/PhotoField';
 import { useEntityEditor } from '../../../staff/useEntityEditor';
 
-/** `/staff/professionals/[id]` — STF-22. A photo or bio can't go live without the signed consent (C5). */
+/**
+ * `/staff/professionals/[id]` — STF-22 / TAB-04: Profile, Photo (+ consent), Services performed, Visibility. A photo
+ * or bio can't go live without the signed consent (C5).
+ */
 export default function ProfessionalEdit() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const editor = useEntityEditor<ProfessionalDraft>('professionals', id);
-  const media = useStaffQuery(['media', 'active'], '/v1/staff/media', z.array(mediaSchema));
+  const services = useStaffQuery(['services', 'all', ''], '/v1/staff/services?filter=all', z.array(staffServiceRowSchema));
   const f = editor.form;
   const ro = editor.readOnly || editor.service?.state === 'archived';
+  const performed = f?.services ?? [];
+  const toggle = (sid: string) => editor.setForm({ services: performed.includes(sid) ? performed.filter((x) => x !== sid) : [...performed, sid] });
+  const names = (services.data ?? []).filter((x) => performed.includes(x.id)).map((x) => x.name);
   return (
     <EntityEditScreen
       editor={editor}
@@ -23,29 +31,43 @@ export default function ProfessionalEdit() {
       back={{ to: '/staff/professionals', label: t('stf.professionals') }}
       name={f?.name ?? ''}
       publishPermission="professionals.publish"
-      preview={f ? <PreviewCard title={f.name} lines={[f.title, f.consent ? f.bio : null]} /> : null}
+      customerPreview={id && id !== 'new' ? (`/professionals/${id}` as const) : undefined}
+      liveNote={{ title: t('pro.liveTitle'), body: t('pro.liveBody') }}
+      preview={
+        f ? (
+          <>
+            <PhotoField label={t('pro.photo')} value={f.photo} onChange={(photo) => editor.setForm({ photo })} disabled={ro} ratio={4 / 3} error={fieldGap(editor, 'photo', t('photo.altText'))} />
+            <Switch label={t('pro.consent')} detail={t('pro.consentSub')} value={f.consent} disabled={ro} onValueChange={(v) => editor.setForm({ consent: v })} />
+          </>
+        ) : null
+      }
     >
       {f ? (
         <>
-          {!f.consent ? <Badge tone="warning">{t('pro.consentMissing')}</Badge> : null}
-          <TextField label={t('ent.name')} value={f.name} onChangeText={(v) => editor.setForm({ name: v })} maxLength={60} disabled={ro} />
-          <TextField label={t('pro.title')} value={f.title ?? ''} onChangeText={(v) => editor.setForm({ title: v || null })} maxLength={80} disabled={ro} optional />
-          <TextField label={t('pro.bio')} value={f.bio ?? ''} onChangeText={(v) => editor.setForm({ bio: v || null })} multiline maxLength={1000} disabled={ro} optional />
-          <Text variant="label">{t('pro.photo')}</Text>
-          <View style={styles.chips}>
-            <Chip selected={!f.photo} onPress={() => !ro && editor.setForm({ photo: null })}>
-              {t('svc.photoNone')}
-            </Chip>
-            {(media.data ?? [])
-              .filter((m) => m.status === 'active')
-              .map((m) => (
-                <Chip key={m.id} selected={f.photo === `media:${m.id}`} onPress={() => !ro && editor.setForm({ photo: `media:${m.id}` })}>
-                  {m.altText ?? m.filename}
-                </Chip>
-              ))}
-          </View>
-          <Switch label={t('pro.consent')} detail={t('pro.consentSub')} value={f.consent} disabled={ro} onValueChange={(v) => editor.setForm({ consent: v })} />
-          <Switch label={t('ent.visible')} value={f.visible} disabled={ro} onValueChange={(v) => editor.setForm({ visible: v })} />
+          {(f.photo || f.bio) && !f.consent ? (
+            <Banner tone="warning" title={t('pro.consentMissing')}>
+              {t('pro.consentBody', { name: f.name || t('pro.thisPerson') })}
+            </Banner>
+          ) : null}
+          <FormSection title={t('pro.profile')}>
+            <TextField label={t('ent.name')} value={f.name} onChangeText={(v) => editor.setForm({ name: v })} maxLength={60} disabled={ro} />
+            <TextField label={t('pro.title')} value={f.title ?? ''} onChangeText={(v) => editor.setForm({ title: v || null })} maxLength={80} disabled={ro} optional />
+            <TextField label={t('pro.bio')} value={f.bio ?? ''} onChangeText={(v) => editor.setForm({ bio: v || null })} multiline maxLength={1000} disabled={ro} optional />
+          </FormSection>
+          <FormSection title={t('pro.services')} summary={names.join(', ') || t('pro.noServices')}>
+            <View style={styles.chips}>
+              {(services.data ?? [])
+                .filter((x) => x.state !== 'archived')
+                .map((x) => (
+                  <Chip key={x.id} selected={performed.includes(x.id)} icon={performed.includes(x.id) ? 'check' : 'plus'} disabled={ro} onPress={() => toggle(x.id)}>
+                    {x.name}
+                  </Chip>
+                ))}
+            </View>
+          </FormSection>
+          <FormSection title={t('pro.visibility')}>
+            <Switch label={t('pro.show')} detail={t('pro.showSub')} value={f.visible} disabled={ro} onValueChange={(v) => editor.setForm({ visible: v })} />
+          </FormSection>
         </>
       ) : null}
     </EntityEditScreen>

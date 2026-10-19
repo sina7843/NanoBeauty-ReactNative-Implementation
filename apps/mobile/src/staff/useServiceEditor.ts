@@ -1,6 +1,7 @@
 import { publishResultSchema, staffServiceSchema, type ServiceDraft, type StaffService } from '@nano/contracts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { useIsOnline } from '../lib/network';
@@ -10,6 +11,38 @@ import { problemOf, useStaffQuery, type ConflictInfo, type SaveProblem } from '.
 /** Unsaved edits survive a failed save on this phone (STF-03 savefailed): staff tooling only, no customer data. */
 const localKey = (id: string) => `nano.staff.unsaved.service.${id}`;
 
+const NEW = 'new';
+/** "New" on STF-02 opens an empty, unsaved editor; the server draft is created on the first Save draft (NG-ST-other e). */
+const blankDraft = (): ServiceDraft => ({
+  name: '',
+  categoryId: '',
+  aliases: [],
+  concerns: [],
+  description: null,
+  price: { kind: 'consultation' },
+  durationLabel: null,
+  durationMin: null,
+  photo: null,
+  professionals: [],
+  faq: [],
+  care: [],
+  visibility: 'live',
+});
+let pendingNew: ServiceDraft | null = null;
+export const startNewService = () => void (pendingNew = blankDraft());
+const blankService = (): StaffService => ({
+  id: NEW,
+  state: 'draft',
+  version: 0,
+  draft: pendingNew ?? blankDraft(),
+  live: null,
+  highRiskChanges: [],
+  missing: [],
+  waitingApproval: null,
+  updatedAt: null,
+  deletable: true,
+});
+
 /**
  * One editor for STF-03 and STF-40. Every write sends the version it was based on; a 409 shows the conflict state
  * and nothing is overwritten (no force-save). Offline is read only.
@@ -18,9 +51,10 @@ export function useServiceEditor(id: string | undefined) {
   const { session } = useAuth();
   const online = useIsOnline();
   const queryClient = useQueryClient();
-  const query = useStaffQuery(['service', id], `/v1/staff/services/${encodeURIComponent(id ?? '')}`, staffServiceSchema, !!id);
-  const [form, setForm] = useState<ServiceDraft | null>(null);
-  const [base, setBase] = useState<StaffService | null>(null);
+  const isNew = id === NEW;
+  const query = useStaffQuery(['service', id], `/v1/staff/services/${encodeURIComponent(id ?? '')}`, staffServiceSchema, !!id && !isNew);
+  const [form, setForm] = useState<ServiceDraft | null>(() => (isNew ? blankService().draft : null));
+  const [base, setBase] = useState<StaffService | null>(() => (isNew ? blankService() : null));
   const [problem, setProblem] = useState<SaveProblem | null>(null);
   /** Who saved the newer version and when (EditConflict); empty when only the cache showed the clash. */
   const [conflict, setConflict] = useState<ConflictInfo>({});
@@ -82,7 +116,7 @@ export function useServiceEditor(id: string | undefined) {
     }
   }
 
-  const dirty = !!form && !!base && JSON.stringify(form) !== JSON.stringify(base.draft);
+  const dirty = !!form && !!base && (base.id === NEW || JSON.stringify(form) !== JSON.stringify(base.draft));
 
   // ST-2: another screen (the FAQ editor) saved a newer version: fold it in instead of sending a stale version later.
   useEffect(() => {
@@ -110,6 +144,13 @@ export function useServiceEditor(id: string | undefined) {
   /** Saves the draft if it changed; returns the server's version to publish/submit. */
   async function saveIfNeeded(): Promise<StaffService | null> {
     if (!dirty) return base;
+    if (base!.id === NEW) {
+      const created = staffServiceSchema.parse((await session.authed('/v1/staff/services', { method: 'POST', body: { draft: form } })).body);
+      pendingNew = null;
+      apply(created);
+      router.setParams({ id: created.id });
+      return created;
+    }
     const res = await session.authed(`/v1/staff/services/${base!.id}/draft`, { method: 'PUT', body: { version: base!.version, draft: form } });
     const next = staffServiceSchema.parse(res.body);
     apply(next);

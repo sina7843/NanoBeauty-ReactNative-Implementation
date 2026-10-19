@@ -21,7 +21,7 @@ import { z } from 'zod';
 import type { Queryable } from '../db';
 import { HttpError } from '../errors';
 import { clinicTz, notify } from '../visits/routes';
-import { diffFields, iso, staffKit } from './kit';
+import { diffFields, iso, staffKit, type Gap } from './kit';
 
 type Row = Record<string, unknown> & {
   version: number;
@@ -47,21 +47,25 @@ interface Def {
   liveOf(row: Row): Record<string, unknown>;
   name(d: Record<string, unknown>): string;
   /** `tz` is the clinic's time zone (dates in the subtitle are clinic dates). */
-  subtitle(row: Row, d: Record<string, unknown>, now: number, tz: string): string | null;
+  subtitle(row: Row, d: Record<string, unknown>, now: number, tz: string, tx: Queryable): string | null | Promise<string | null>;
   /** Live, non-archived state for customers: live or unavailable/paused. */
   liveState(row: Row): PublishState;
   phase?(row: Row, now: number): string | null;
   newId(d: Record<string, unknown>): string;
   insert(c: Ctx, id: string, d: Record<string, unknown>): Promise<void>;
   apply(c: Ctx, row: Row, d: Record<string, unknown>): Promise<void>;
-  missing?(c: Ctx, d: Record<string, unknown>, row: Row | null): Promise<string[]>;
+  missing?(c: Ctx, d: Record<string, unknown>, row: Row | null): Promise<Gap[]>;
   facts?(c: Ctx, row: Row): Promise<{ label: string; value: string }[]>;
+  /** Version history as audit lines ("Naz published Refund v2"), newest first (STF-33, NG-ST-24 f). */
+  history?(c: Ctx, row: Row): Promise<{ actor: string; action: string; at: string; note: string | null }[]>;
   /** Archive/restore (D36). Undefined = not archivable (policies). */
   archive?(c: Ctx, row: Row): Promise<void>;
   restore?(c: Ctx, row: Row): Promise<void>;
   /** Reason a never-published row can't be deleted; null = can. */
   blockDelete?(c: Ctx, row: Row): Promise<string | null>;
   creatable: boolean;
+  /** Extra computed columns for this kind's rows (professionals: the services they perform). */
+  extra?: string;
 }
 
 const slug = (s: string) =>
@@ -98,9 +102,16 @@ export const DEFS: Def[] = [
       validityMonths: r.validity_months,
       terms: r.terms,
       visibility: r.status === 'unavailable' ? 'unavailable' : 'live',
+      photo: r.photo ?? null,
     }),
     name: (d) => String(d.name),
-    subtitle: (_r, d) => {
+    subtitle: async (r, d, _now, tz, tx) => {
+      // STF-15 archived view: "Archived 2 Sep · 14 owners still using it" (N-SEL-4).
+      if (r.archived_at) {
+        const [{ n }] = (await tx.query<{ n: string }>(`SELECT COUNT(*)::text AS n FROM wallet_instruments WHERE package_id = $1 AND status = 'active'`, [r.id])) as [{ n: string }];
+        const when = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: tz }).format(r.archived_at);
+        return `Archived ${when} · ${n === '1' ? '1 owner' : `${n} owners`} still using it`;
+      }
       const price = Number(d.priceCents);
       const regular = d.regularCents ? Number(d.regularCents) : null;
       return `${money(price)}${regular && regular > price ? ` · saves ${money(regular - price)}` : ''}`;
@@ -109,24 +120,27 @@ export const DEFS: Def[] = [
     newId: (d) => rid('pkg', String(d.name)),
     insert: async ({ tx }, id, d) => {
       await tx.query(
-        `INSERT INTO packages (id, name, service_id, sessions, price_cents, regular_cents, validity_months, status, terms, sort, sample, draft)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'draft', $8, 99, false, $9)`,
-        [id, d.name, d.serviceId, d.sessions, d.priceCents, d.regularCents, d.validityMonths, JSON.stringify(d.terms), JSON.stringify(d)],
+        `INSERT INTO packages (id, name, service_id, sessions, price_cents, regular_cents, validity_months, status, terms, sort, sample, draft, photo)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'draft', $8, 99, false, $9, $10)`,
+        [id, d.name, d.serviceId, d.sessions, d.priceCents, d.regularCents, d.validityMonths, JSON.stringify(d.terms), JSON.stringify(d), d.photo ?? null],
       );
     },
     apply: async ({ tx }, r, d) => {
       await tx.query(
-        `UPDATE packages SET name = $2, service_id = $3, sessions = $4, price_cents = $5, regular_cents = $6, validity_months = $7, terms = $8, status = $9, sample = false WHERE id = $1`,
-        [r.id, d.name, d.serviceId, d.sessions, d.priceCents, d.regularCents, d.validityMonths, JSON.stringify(d.terms), d.visibility],
+        `UPDATE packages SET name = $2, service_id = $3, sessions = $4, price_cents = $5, regular_cents = $6, validity_months = $7, terms = $8, status = $9, photo = $10, sample = false WHERE id = $1`,
+        [r.id, d.name, d.serviceId, d.sessions, d.priceCents, d.regularCents, d.validityMonths, JSON.stringify(d.terms), d.visibility, d.photo ?? null],
       );
     },
-    missing: async ({ tx }, d) => {
-      const out: string[] = [];
+    missing: async (c, d) => {
+      const out: Gap[] = [];
       if (d.serviceId) {
-        const [s] = await tx.query<{ status: string }>('SELECT status FROM services WHERE id = $1', [d.serviceId]);
-        if (!s || s.status === 'archived' || s.status === 'draft') out.push('Choose a live treatment');
-      } else out.push('Choose the treatment');
-      if (!(d.terms as unknown[]).length) out.push('Add the package terms');
+        const [s] = await c.tx.query<{ status: string }>('SELECT status FROM services WHERE id = $1', [d.serviceId]);
+        if (!s || s.status === 'archived' || s.status === 'draft') out.push({ field: 'serviceId', text: 'Choose a live treatment' });
+      } else out.push({ field: 'serviceId', text: 'Choose the treatment' });
+      // STF-16: the saving shown to customers must be real (NG-ST-17).
+      if (d.regularCents != null && Number(d.priceCents) >= Number(d.regularCents)) out.push({ field: 'regularCents', text: 'Price must be lower than regular value' });
+      if (!(d.terms as unknown[]).length) out.push({ field: 'terms', text: 'Add the package terms' });
+      if (!(await mediaOk(c, d.photo))) out.push({ field: 'photo', text: 'Add alt text and confirm rights for the photo' });
       return out;
     },
     // Owners keep using an archived package until it expires (WALT 06): the wallet never reads catalogue status.
@@ -164,6 +178,8 @@ export const DEFS: Def[] = [
       terms: r.terms,
       cta: r.cta,
       fallback: r.fallback,
+      // STF-06 Placement (NG-ST-22): Home follows the live slot; the push is sent from STF-35 after publishing.
+      placement: { home: !!r.home_rank, push: false },
     }),
     name: (d) => String(d.title),
     subtitle: (r, d, _now, tz) => {
@@ -193,13 +209,24 @@ export const DEFS: Def[] = [
            cta = $12, fallback = $13, template = $14, published = true, sample = false WHERE id = $1`,
         [r.id, d.eyebrow, d.title, d.summary, d.body, d.photo, d.startsAt, d.endsAt, d.audience, JSON.stringify(d.eligible), JSON.stringify(d.terms), JSON.stringify(d.cta), JSON.stringify(d.fallback), d.template],
       );
+      // "Show on Home" takes the next free slot; turning it off frees the slot (missing() refuses a full Home).
+      const home = (d.placement as { home?: boolean } | undefined)?.home;
+      if (home && !r.home_rank) {
+        const [{ n }] = (await tx.query<{ n: number }>('SELECT COALESCE(MAX(home_rank), 0)::int AS n FROM campaigns WHERE home_rank IS NOT NULL AND id <> $1', [r.id])) as [{ n: number }];
+        if (n < 2) await tx.query('UPDATE campaigns SET home_rank = $2 WHERE id = $1', [r.id, n + 1]);
+      } else if (home === false && r.home_rank) await tx.query('UPDATE campaigns SET home_rank = NULL WHERE id = $1', [r.id]);
     },
-    missing: async (c, d) => {
-      const out: string[] = [];
-      if (Date.parse(String(d.endsAt)) <= Date.parse(String(d.startsAt))) out.push('The end date must be after the start');
-      if (Date.parse(String(d.endsAt)) <= c.now) out.push('The end date has passed');
-      if (!(d.terms as unknown[]).length) out.push('Add the offer terms (PROMO 04)');
-      if (!(await mediaOk(c, d.photo))) out.push('Add alt text and confirm rights for the photo');
+    missing: async (c, d, row) => {
+      const out: Gap[] = [];
+      if (!(d.eligible as unknown[]).length) out.push({ field: 'eligible', text: 'Pick eligible treatments' });
+      if (Date.parse(String(d.endsAt)) <= Date.parse(String(d.startsAt))) out.push({ field: 'endsAt', text: 'Ends before it starts' });
+      else if (Date.parse(String(d.endsAt)) <= c.now) out.push({ field: 'endsAt', text: 'The end date has passed' });
+      if (!(d.terms as unknown[]).length) out.push({ field: 'terms', text: 'Add the offer terms (PROMO 04)' });
+      if (!(await mediaOk(c, d.photo))) out.push({ field: 'photo', text: 'Add alt text and confirm rights for the photo' });
+      if ((d.placement as { home?: boolean } | undefined)?.home && !row?.home_rank) {
+        const [{ n }] = (await c.tx.query<{ n: string }>('SELECT COUNT(*)::text AS n FROM campaigns WHERE home_rank IS NOT NULL')) as [{ n: string }];
+        if (Number(n) >= 2) out.push({ field: 'placement', text: 'Home already shows two offers: free a slot in Home layout first' });
+      }
       return out;
     },
     // Archived campaigns leave Home and customers see the ended page (OFR-04).
@@ -241,7 +268,11 @@ export const DEFS: Def[] = [
     newId: (d) => String(d.code),
     insert: async ({ tx }, id, d) => {
       const [taken] = await tx.query('SELECT 1 FROM promo_codes WHERE code = $1', [id]);
-      if (taken) throw new HttpError(409, 'conflict', 'That code already exists.');
+      if (taken) {
+        // STF-20 duplicate: name what already uses the code (N-SEL-8).
+        const [p] = await tx.query<{ description: string }>('SELECT description FROM promo_codes WHERE code = $1', [id]);
+        throw new HttpError(409, 'conflict', `Already used by “${p?.description ?? id}”. Pick another.`);
+      }
       await tx.query(
         `INSERT INTO promo_codes (code, campaign_id, description, applies_to, applies_label, starts_at, ends_at, total_limit, per_person, discount, live, draft)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, false, $11)`,
@@ -257,13 +288,13 @@ export const DEFS: Def[] = [
       );
     },
     missing: async (c, d) => {
-      const out: string[] = [];
-      if (d.startsAt && d.endsAt && Date.parse(String(d.endsAt)) <= Date.parse(String(d.startsAt))) out.push('The end date must be after the start');
+      const out: Gap[] = [];
+      if (d.startsAt && d.endsAt && Date.parse(String(d.endsAt)) <= Date.parse(String(d.startsAt))) out.push({ field: 'endsAt', text: 'Ends before it starts' });
       const discount = d.discount as { type: string; value: number };
-      if (discount.type === 'percent' && discount.value > 100) out.push('A percentage can’t be over 100');
+      if (discount.type === 'percent' && discount.value > 100) out.push({ field: 'discount', text: 'A percent can’t be more than 100' });
       if (d.campaignId) {
         const [cmp] = await c.tx.query('SELECT 1 FROM campaigns WHERE id = $1', [d.campaignId]);
-        if (!cmp) out.push('Choose an existing campaign');
+        if (!cmp) out.push({ field: 'campaignId', text: 'Choose an existing campaign' });
       }
       return out;
     },
@@ -281,10 +312,17 @@ export const DEFS: Def[] = [
     schema: professionalDraftSchema as z.ZodType<Record<string, unknown>>,
     perm: { draft: 'professionals.draft', publish: 'professionals.publish' },
     highRisk: [],
-    liveOf: (r) => ({ name: r.name, title: r.title, bio: r.bio, photo: r.photo, consent: r.profile_consent, visible: !r.hidden }),
+    // "Services performed" (TAB-04 / STF-22, NG-ST-24 i) is the services that list this person; publishing writes it back.
+    extra: `ARRAY(SELECT s.id FROM services s WHERE professionals.id = ANY(s.professionals) AND s.status <> 'archived' ORDER BY s.sort) AS services_performed`,
+    liveOf: (r) => ({ name: r.name, title: r.title, bio: r.bio, photo: r.photo, consent: r.profile_consent, visible: !r.hidden, services: (r.services_performed as string[] | undefined) ?? [] }),
     name: (d) => String(d.name),
-    subtitle: (r, d) => `${d.title ?? 'Title to confirm'}${r.hidden ? ' · hidden' : ''}${d.consent ? '' : ' · no profile consent'}`,
+    // STF-21: "[Title to confirm] · 4 services"; hidden people read "Paused" (N-SEL-9).
+    subtitle: async (r, d, _now, _tz, tx) => {
+      const [{ n }] = (await tx.query<{ n: string }>(`SELECT COUNT(*)::text AS n FROM services WHERE $1 = ANY(professionals) AND status <> 'archived'`, [r.id])) as [{ n: string }];
+      return `${d.title ?? '[Title to confirm]'} · ${n === '1' ? '1 service' : `${n} services`}`;
+    },
     liveState: (r) => (r.hidden ? 'unavailable' : 'live'),
+    phase: (r) => (r.published_at && !r.archived_at && r.hidden ? 'paused' : null),
     newId: (d) => rid('stf', String(d.name)),
     insert: async ({ tx }, id, d) => {
       await tx.query(
@@ -293,6 +331,20 @@ export const DEFS: Def[] = [
       );
     },
     apply: async ({ tx }, r, d) => {
+      // The service rows (and any open service draft) follow the list, so the catalogue and STF-03 agree.
+      const services = (d.services as string[] | undefined) ?? [];
+      await tx.query(
+        `UPDATE services SET professionals = array_remove(professionals, $1),
+           draft = CASE WHEN draft IS NULL THEN NULL ELSE jsonb_set(draft, '{professionals}', COALESCE((SELECT jsonb_agg(x) FROM jsonb_array_elements_text(draft->'professionals') x WHERE x <> $1), '[]'::jsonb)) END
+         WHERE $1 = ANY(professionals) AND NOT (id = ANY($2::text[]))`,
+        [r.id, services],
+      );
+      await tx.query(
+        `UPDATE services SET professionals = array_append(professionals, $1),
+           draft = CASE WHEN draft IS NULL OR (draft->'professionals') ? $1 THEN draft ELSE jsonb_set(draft, '{professionals}', COALESCE(draft->'professionals', '[]'::jsonb) || to_jsonb($1::text)) END
+         WHERE id = ANY($2::text[]) AND NOT ($1 = ANY(professionals))`,
+        [r.id, services],
+      );
       await tx.query(`UPDATE professionals SET name = $2, title = $3, bio = $4, photo = $5, profile_consent = $6, hidden = $7, status = 'live', sample = false WHERE id = $1`, [
         r.id,
         d.name,
@@ -305,9 +357,9 @@ export const DEFS: Def[] = [
     },
     // C5: with a photo or bio, the signed consent must be on file before anything goes live.
     missing: async (c, d) => {
-      const out: string[] = [];
-      if ((d.photo || d.bio) && !d.consent) out.push('Photo consent missing: you can save a draft, but not publish');
-      if (!(await mediaOk(c, d.photo))) out.push('Add alt text and confirm rights for the photo');
+      const out: Gap[] = [];
+      if ((d.photo || d.bio) && !d.consent) out.push({ field: 'consent', text: 'Photo consent missing: you can save a draft, but not publish' });
+      if (!(await mediaOk(c, d.photo))) out.push({ field: 'photo', text: 'Add alt text and confirm rights for the photo' });
       return out;
     },
     facts: async ({ tx }, r) => {
@@ -349,10 +401,18 @@ export const DEFS: Def[] = [
         iso(now),
       ]);
     },
-    facts: async ({ tx }, r) =>
-      (await tx.query<{ version_label: string; change_note: string | null; published_at: Date }>('SELECT version_label, change_note, published_at FROM policy_versions WHERE policy_id = $1 ORDER BY id DESC', [r.id])).map(
-        (v) => ({ label: `${v.version_label} · ${v.published_at.toISOString().slice(0, 10)}`, value: v.change_note ?? '' }),
-      ),
+    // Who published each version comes from the audit entry written in the same transaction (same instant).
+    history: async ({ tx }, r) =>
+      (
+        await tx.query<{ version_label: string; change_note: string | null; published_at: Date; by: string | null }>(
+          `SELECT v.version_label, v.change_note, v.published_at,
+             (SELECT NULLIF(TRIM(c.first_name), '') FROM audit_entries e LEFT JOIN customers c ON c.id = e.actor_id
+               WHERE e.item = 'policy:' || v.policy_id AND e.field = 'state' AND e.new_value = 'live' AND e.at BETWEEN v.published_at - interval '5 seconds' AND v.published_at + interval '5 seconds'
+               ORDER BY e.at LIMIT 1) AS by
+           FROM policy_versions v WHERE v.policy_id = $1 ORDER BY v.id DESC`,
+          [r.id],
+        )
+      ).map((v) => ({ actor: v.by ?? 'The clinic', action: `published ${String(r.title)} ${v.version_label}`, at: v.published_at.toISOString(), note: v.change_note })),
     creatable: false,
   },
 ];
@@ -400,7 +460,7 @@ export function registerEntityRoutes(app: FastifyInstance, { now }: { now: () =>
     const stateOf = (r: Row): PublishState => (r.archived_at ? 'archived' : r.in_review ? 'review' : !r.published_at ? 'draft' : def.liveState(r));
     const ctx = (tx: Queryable): Ctx => ({ tx, now: now() });
     async function load(tx: Queryable, id: string, lock = false): Promise<Row> {
-      const [row] = await tx.query<Row>(`SELECT * FROM ${def.table} WHERE ${def.idCol} = $1 ${lock ? 'FOR UPDATE' : ''}`, [id]);
+      const [row] = await tx.query<Row>(`SELECT *${def.extra ? `, ${def.extra}` : ''} FROM ${def.table} WHERE ${def.idCol} = $1 ${lock ? `FOR UPDATE OF ${def.table}` : ''}`, [id]);
       if (!row) throw new HttpError(404, 'not_found', 'Not found.');
       return row;
     }
@@ -430,11 +490,14 @@ export function registerEntityRoutes(app: FastifyInstance, { now }: { now: () =>
         draft: d,
         live: r.published_at ? def.liveOf(r) : null,
         highRiskChanges: risky(r),
-        missing: def.missing ? await def.missing(ctx(tx), d, r) : [],
+        ...(await (def.missing ? def.missing(ctx(tx), d, r) : Promise.resolve([] as Gap[])).then((g) => ({ missing: g.map((x) => x.text), missingFields: g.map((x) => x.field) }))),
+        phase: def.phase?.(r, now()) ?? null,
         waitingApproval: waiting ? { id: waiting.id, submittedByMe: waiting.submitted_by === viewer } : null,
         updatedAt: r.updated_at?.toISOString() ?? null,
         deletable: !r.first_published_at,
         facts: def.facts ? await def.facts(ctx(tx), r) : [],
+        ...(def.history ? { history: await def.history(ctx(tx), r) } : {}),
+        sample: r.sample === true,
       };
     }
     async function bump(tx: Queryable, id: string, set: string, params: unknown[] = []) {
@@ -466,7 +529,7 @@ export function registerEntityRoutes(app: FastifyInstance, { now }: { now: () =>
     }
     /** Same completeness rule for submit, second-approver hand-off and publish, so an Owner never gets an item they can't approve (ST-3). */
     async function assertComplete(tx: Queryable, r: Row) {
-      const missing = def.missing ? await def.missing(ctx(tx), draftOf(r), r) : [];
+      const missing = def.missing ? (await def.missing(ctx(tx), draftOf(r), r)).map((g) => g.text) : [];
       if (missing.length) throw new HttpError(409, 'conflict', `${missing.length} thing${missing.length > 1 ? 's' : ''} to fix: ${missing.join(', ')}.`);
     }
     async function openApproval(tx: Queryable, request: FastifyRequest, r: Row, fields: string[], why: string) {
@@ -503,29 +566,30 @@ export function registerEntityRoutes(app: FastifyInstance, { now }: { now: () =>
     app.get(base, pre(def.perm.draft), async (request): Promise<EntityRow[]> => {
       const q = z.object({ filter: z.enum(['all', 'live', 'draft', 'archived']).default('all'), q: z.string().max(80).optional() }).parse(request.query);
       // Campaigns in date order, soonest first (ST-5).
-      const rows = await db.query<Row>(`SELECT * FROM ${def.table} ORDER BY ${def.table === 'campaigns' ? 'starts_at ASC' : def.idCol}`);
+      const rows = await db.query<Row>(`SELECT *${def.extra ? `, ${def.extra}` : ''} FROM ${def.table} ORDER BY ${def.table === 'campaigns' ? 'starts_at ASC' : def.idCol}`);
       const tz = await clinicTz(db);
       const term = q.q?.trim().toLowerCase();
-      return rows
-        .filter((r) => {
+      const kept = rows.filter((r) => {
           const st = stateOf(r);
           if (q.filter === 'archived') return st === 'archived';
           if (st === 'archived') return false;
           if (q.filter === 'live' && (st === 'draft' || st === 'review')) return false;
           if (q.filter === 'draft' && !(st === 'draft' || st === 'review' || r.draft)) return false;
           return !term || def.name(draftOf(r)).toLowerCase().includes(term);
-        })
-        .map((r) => ({
+        });
+      return Promise.all(
+        kept.map(async (r) => ({
           id: String(r[def.idCol]),
           name: def.name(draftOf(r)),
-          subtitle: def.subtitle(r, draftOf(r), now(), tz),
+          subtitle: await def.subtitle(r, draftOf(r), now(), tz, db),
           state: stateOf(r),
           phase: def.phase?.(r, now()) ?? null,
           hasDraft: !!r.draft && !!r.published_at,
           deletable: !r.first_published_at,
           archivedAt: r.archived_at?.toISOString() ?? null,
           version: r.version,
-        }));
+        })),
+      );
     });
 
     app.get(`${base}/:id`, pre(def.perm.draft), async (request) => {
@@ -670,6 +734,7 @@ export function registerEntityRoutes(app: FastifyInstance, { now }: { now: () =>
           };
           d.startsAt = year(d.startsAt);
           d.endsAt = year(d.endsAt);
+          d.placement = { home: false, push: false };
           const copy = def.schema.parse(d);
           const newId = def.newId(copy);
           await def.insert(ctx(tx), newId, copy);
@@ -694,7 +759,7 @@ export function registerEntityRoutes(app: FastifyInstance, { now }: { now: () =>
             dt.setUTCFullYear(dt.getUTCFullYear() + years);
             return dt.toISOString();
           };
-          return { ...d, startsAt: shift(d.startsAt), endsAt: shift(d.endsAt) };
+          return { ...d, placement: { home: false, push: false }, startsAt: shift(d.startsAt), endsAt: shift(d.endsAt) };
         }
         const start = new Date(now() + 7 * 86_400_000);
         return {
@@ -711,6 +776,7 @@ export function registerEntityRoutes(app: FastifyInstance, { now }: { now: () =>
           terms: [],
           cta: { label: 'See treatments', href: '/treatments' },
           fallback: { label: 'See treatments', href: '/treatments' },
+          placement: { home: false, push: false },
         };
       });
     }

@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { ApiError } from '../api/client';
 import { permissionPhrase, problemOf, problemText } from './api';
 
@@ -20,5 +21,12 @@ describe('staff error handling (ST-3, ST-7, ST-8)', () => {
     expect(permissionPhrase('selling.publish')).toBe('publish offers and packages');
     expect(permissionPhrase('made.up')).toBe('do this');
     expect(permissionPhrase(undefined)).toBe('do this');
+  });
+  it('a network failure while online is a failed save, not offline (NG-ST-4)', () => {
+    onlineManager.setOnline(true);
+    expect(problemOf(new ApiError('network', null, null)).kind).toBe('failed');
+    onlineManager.setOnline(false);
+    expect(problemOf(new ApiError('network', null, null)).kind).toBe('offline');
+    onlineManager.setOnline(true);
   });
 });

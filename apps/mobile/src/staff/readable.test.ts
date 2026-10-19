@@ -1,4 +1,4 @@
-import { auditItemName, groupByMonth, humanize, splitDiff, startMonth } from './readable';
+import { auditItemName, fieldLabel, fieldValue, groupByMonth, humanize, splitDiff, startMonth } from './readable';
 
 describe('readable staff values', () => {
   it('turns audit item keys into names', () => {
@@ -21,5 +21,14 @@ describe('readable staff values', () => {
       ['November', 1],
       ['October', 1],
     ]);
+  });
+  it('shows audit values in human form, never raw keys or cents (NG-ST-14)', () => {
+    expect(fieldLabel('priceCents')).toBe('Price');
+    expect(fieldLabel('draft.durationMin')).toBe('Duration');
+    expect(fieldValue('priceCents', '90000')).toBe('$900');
+    expect(fieldValue('draft.price', JSON.stringify({ kind: 'from', amount: 320 }))).toBe('From $320');
+    expect(fieldValue('discount', JSON.stringify({ type: 'percent', value: 15 }))).toBe('15% off');
+    expect(fieldValue('visible', 'true')).toBe('On');
+    expect(fieldValue('terms', null)).toBe('—');
   });
 });

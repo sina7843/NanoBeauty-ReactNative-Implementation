@@ -18,14 +18,16 @@ export interface Theme {
 
 const ThemeContext = createContext<Theme | null>(null);
 
-export function makeTheme(scheme: Scheme, fonts: ReadonlySet<string>): Theme {
+export function makeTheme(scheme: Scheme, fonts: ReadonlySet<string>, scale = 1): Theme {
   const cache = new Map<TypographyName, TextStyle>();
+  const scaled = (style: TextStyle): TextStyle =>
+    scale === 1 ? style : { ...style, fontSize: style.fontSize ? style.fontSize * scale : style.fontSize, lineHeight: style.lineHeight ? style.lineHeight * scale : style.lineHeight };
   return {
     scheme,
     colors: themes[scheme],
     type: (name) => {
       let style = cache.get(name);
-      if (!style) cache.set(name, (style = resolveTypography(name)));
+      if (!style) cache.set(name, (style = scaled(resolveTypography(name))));
       return style;
     },
     strong: strongFace(),
@@ -52,6 +54,16 @@ export function ThemeProvider({
   const system = useColorScheme();
   const scheme: Scheme = forced ?? (system === 'dark' ? 'dark' : 'light');
   const theme = useMemo(() => makeTheme(scheme, fonts), [scheme, fonts]);
+  return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
+}
+
+/**
+ * STF-07 "Preview as" (N-STF-9): the customer component in Light, Dark or Large text, inside a staff screen. Keeps
+ * the loaded brand fonts; Large text scales every style by `scale` (the OS text size still applies on top).
+ */
+export function PreviewTheme({ scheme, scale = 1, children }: { scheme: Scheme; scale?: number; children: ReactNode }) {
+  const parent = useTheme();
+  const theme = useMemo(() => makeTheme(scheme, parent.fonts, scale), [scheme, parent.fonts, scale]);
   return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
 }
 

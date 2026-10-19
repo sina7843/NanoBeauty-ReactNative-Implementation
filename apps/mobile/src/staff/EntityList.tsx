@@ -6,40 +6,60 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 import { useAuth } from '../auth/AuthProvider';
-import { Banner, Button, ConfirmDialog, EmptyState, ListGroup, ListRow, SearchField, SegmentedControl, Skeleton, Text, useToast } from '../components';
+import { Banner, Button, Chip, ConfirmDialog, EmptyState, ListGroup, ListRow, SearchField, Skeleton, Text, useToast, type IconName } from '../components';
 import { t } from '../i18n';
+import { ActionSheet, MoreButton, type SheetAction } from './ActionSheet';
 import { problemText, useStaffQuery } from './api';
 import { DEFAULT_FILTERS, type ListFilter } from './filters';
 import { PublishState } from './Governance';
 import type { EntityPlural } from './useEntityEditor';
 
+/** Copy for a list's empty state (STF-15 "No packages yet", N-SEL-4). */
+export type ListEmpty = { icon?: IconName; title: string; body?: string };
+export type ConfirmKind = 'archive' | 'restore' | 'delete';
 
-/** STF-05/15/19/21/33 lists: filter, search, open, and STF-39 archive / restore / delete-draft (D36). */
+/**
+ * STF-05/15/19/21/33 lists: Chip filters, search, open, and a "More actions" sheet per row (N-STF-3) leading to the
+ * STF-39 archive / restore / delete-draft confirm (D36). The create button is the screen's footer (N-STF-4).
+ */
 export function EntityList({
   plural,
   basePath,
   publishPermission,
   archivable = true,
+  showFilters = archivable,
   header,
-  onCreate,
-  creating,
-  newLabel,
   render,
   filters = DEFAULT_FILTERS,
+  searchPlaceholder,
+  empty,
+  archivedNote,
+  footnote,
+  rowActions,
+  affects,
 }: {
   plural: EntityPlural;
   /** App route when it differs from the API name (STF-10 articles live at /staff/support-content). */
   basePath?: string;
   publishPermission: Permission;
   archivable?: boolean;
+  /** STF-05 has no status filter, only List / Calendar (N-STF-2). */
+  showFilters?: boolean;
   header?: ReactNode;
-  onCreate?: () => void;
-  creating?: boolean;
-  newLabel?: string;
-  /** Replaces the plain list (campaign calendar view). */
-  render?: (rows: EntityRow[]) => ReactNode;
+  /** Replaces the plain list (campaign calendar view); `more` opens a row's action sheet. */
+  render?: (rows: EntityRow[], more: (row: EntityRow) => void) => ReactNode;
   /** Per-screen filter chips (ST-21); the default is All / Live / Draft / Archived. */
   filters?: ListFilter[];
+  searchPlaceholder?: string;
+  empty?: ListEmpty;
+  /** Caption under the archived view (STF-15: owners keep using an archived package). */
+  archivedNote?: string;
+  /** Caption under the other views (STF-21: what Paused means). */
+  footnote?: string;
+  /** Extra sheet rows before Archive (campaigns: Pause, End now, Duplicate). */
+  rowActions?: (row: EntityRow) => SheetAction[];
+  /** What an archive / restore affects, listed in the STF-39 dialog (NG-ST-24 h). */
+  affects?: (kind: ConfirmKind, row: EntityRow) => string[];
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -50,7 +70,8 @@ export function EntityList({
   const [q, setQ] = useState('');
   const list = useStaffQuery([plural, 'list', filter.server, q], `/v1/staff/${plural}?filter=${filter.server}${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ''}`, z.array(entityRowSchema));
   const rows = list.data && filter.keep ? list.data.filter(filter.keep) : list.data;
-  const [confirm, setConfirm] = useState<{ kind: 'archive' | 'restore' | 'delete'; row: EntityRow } | null>(null);
+  const [confirm, setConfirm] = useState<{ kind: ConfirmKind; row: EntityRow } | null>(null);
+  const [menu, setMenu] = useState<EntityRow | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function act() {
@@ -68,47 +89,45 @@ export function EntityList({
     }
   }
 
+  /** The row's sheet: lifecycle extras, then the one D36 action the role and state allow. */
+  const actionsFor = (r: EntityRow): SheetAction[] => {
+    const out = [...(rowActions?.(r) ?? [])];
+    if (archivable && r.state === 'archived' && canPublish) out.push({ label: t('stf.restore'), icon: 'arrow-counter-clockwise', onPress: () => setConfirm({ kind: 'restore', row: r }) });
+    else if (r.deletable) out.push({ label: t('stf.delete'), icon: 'trash', destructive: true, onPress: () => setConfirm({ kind: 'delete', row: r }) });
+    else if (archivable && canPublish && r.state !== 'archived') out.push({ label: t('stf.archive'), icon: 'archive', destructive: true, onPress: () => setConfirm({ kind: 'archive', row: r }) });
+    return out;
+  };
+  const open = (r: EntityRow) => router.push(`${basePath ?? `/staff/${plural}`}/${encodeURIComponent(r.id)}` as Href);
+  const filtered = !!q.trim() || filter.id !== filters[0]!.id;
+
   return (
     <>
-      <SearchField value={q} onChangeText={setQ} placeholder={t('stf.searchAll')} />
-      {archivable ? (
-        <SegmentedControl label={t('stf.all')} options={filters.map((f) => t(f.label))} value={t(filter.label)} onChange={(v) => setFilter(filters.find((f) => t(f.label) === v)!)} />
-      ) : null}
-      {onCreate ? (
-        <View style={styles.actions}>
-          <Button icon="pencil-simple" loading={creating} onPress={onCreate}>
-            {newLabel ?? t('stf.new')}
-          </Button>
+      <SearchField value={q} onChangeText={setQ} placeholder={searchPlaceholder ?? t('stf.searchAll')} />
+      {showFilters ? (
+        <View style={styles.chips}>
+          {filters.map((f) => (
+            <Chip key={f.id} icon={filter.id === f.id ? 'check' : undefined} selected={filter.id === f.id} onPress={() => setFilter(f)}>
+              {t(f.label)}
+            </Chip>
+          ))}
         </View>
       ) : null}
       {header}
       {rows ? (
         rows.length === 0 ? (
-          <EmptyState title={t('stf.nothingHere')} />
+          filtered || !empty ? (
+            <EmptyState icon={q.trim() ? 'magnifying-glass' : empty?.icon} title={t('stf.nothingHere')} />
+          ) : (
+            <EmptyState icon={empty.icon} title={empty.title}>
+              {empty.body}
+            </EmptyState>
+          )
         ) : render ? (
-          render(rows)
+          render(rows, (r) => (actionsFor(r).length ? setMenu(r) : open(r)))
         ) : (
           <ListGroup>
             {rows.map((r) => (
-              <View key={r.id}>
-                <ListRow title={r.name} subtitle={[r.subtitle, r.hasDraft ? t('stf.edited') : null].filter(Boolean).join(' · ')} onPress={() => router.push(`${basePath ?? `/staff/${plural}`}/${encodeURIComponent(r.id)}` as Href)} />
-                <View style={styles.rowActions}>
-                  <PublishState state={r.state} phase={r.phase} />
-                  {!archivable ? null : r.state === 'archived' && canPublish ? (
-                    <Button variant="tertiary" size="sm" onPress={() => setConfirm({ kind: 'restore', row: r })}>
-                      {t('stf.restore')}
-                    </Button>
-                  ) : r.deletable ? (
-                    <Button variant="tertiary" size="sm" onPress={() => setConfirm({ kind: 'delete', row: r })}>
-                      {t('stf.delete')}
-                    </Button>
-                  ) : canPublish && r.state !== 'archived' ? (
-                    <Button variant="tertiary" size="sm" onPress={() => setConfirm({ kind: 'archive', row: r })}>
-                      {t('stf.archive')}
-                    </Button>
-                  ) : null}
-                </View>
-              </View>
+              <EntityRowView key={r.id} row={r} onOpen={() => open(r)} onMore={actionsFor(r).length ? () => setMenu(r) : undefined} />
             ))}
           </ListGroup>
         )
@@ -129,15 +148,44 @@ export function EntityList({
       )}
       {filter.server === 'archived' ? (
         <Text variant="caption" tone="inkMuted">
-          {t('stf.restoreDraft')}
+          {archivedNote ?? t('stf.restoreDraft')}
+        </Text>
+      ) : footnote ? (
+        <Text variant="caption" tone="inkMuted">
+          {footnote}
         </Text>
       ) : null}
-      <ConfirmDialog visible={!!confirm} kind={confirm?.kind ?? 'archive'} item={confirm?.row.name ?? ''} loading={busy} onConfirm={act} onCancel={() => setConfirm(null)} />
+      <ActionSheet title={menu?.name ?? null} actions={menu ? actionsFor(menu) : []} onClose={() => setMenu(null)} />
+      <ConfirmDialog
+        visible={!!confirm}
+        kind={confirm?.kind ?? 'archive'}
+        item={confirm?.row.name ?? ''}
+        affects={confirm ? (affects?.(confirm.kind, confirm.row) ?? defaultAffects(confirm.kind)) : []}
+        loading={busy}
+        onConfirm={act}
+        onCancel={() => setConfirm(null)}
+      />
     </>
   );
 }
 
+/** Restore always comes back as a draft (STF-39); archive and delete list nothing extra unless the screen knows more. */
+export const defaultAffects = (kind: ConfirmKind) => (kind === 'restore' ? [t('confirm.restore.draft')] : []);
+
+/** One list row: name, subtitle, then PublishState and the "More actions" button (STF-02/05/15/19/21). */
+export function EntityRowView({ row, onOpen, onMore }: { row: EntityRow; onOpen: () => void; onMore?: () => void }) {
+  return (
+    <View>
+      <ListRow title={row.name} subtitle={[row.subtitle, row.hasDraft ? t('stf.edited') : null].filter(Boolean).join(' · ') || undefined} onPress={onOpen} />
+      <View style={styles.rowActions}>
+        <PublishState state={row.state} phase={row.phase} />
+        {onMore ? <MoreButton name={row.name} onPress={onMore} /> : null}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
   rowActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space['4'], paddingBottom: space['2'] },
 });

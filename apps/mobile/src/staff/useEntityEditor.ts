@@ -1,6 +1,7 @@
 import { entityPublishResultSchema, entitySchema, type Entity } from '@nano/contracts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { useIsOnline } from '../lib/network';
@@ -13,6 +14,28 @@ export type EntityPlural = 'packages' | 'campaigns' | 'promo-codes' | 'professio
 const localKey = (plural: string, id: string) => `nano.staff.unsaved.${plural}.${id}`;
 
 /**
+ * "New" opens an empty editor (`/staff/<plural>/new`) prefilled from here; the server draft is created only on the
+ * first Save draft / Publish (NG-ST-other e). Nothing is POSTed by tapping New.
+ */
+const newDrafts = new Map<string, Record<string, unknown>>();
+export const startNewDraft = (plural: EntityPlural, draft: Record<string, unknown>) => void newDrafts.set(plural, draft);
+const NEW = 'new';
+const blank = (plural: EntityPlural): Entity => ({
+  id: NEW,
+  type: 'package',
+  state: 'draft',
+  version: 0,
+  draft: newDrafts.get(plural) ?? {},
+  live: null,
+  highRiskChanges: [],
+  missing: [],
+  waitingApproval: null,
+  updatedAt: null,
+  deletable: true,
+  facts: [],
+});
+
+/**
  * The NANO-07 editor model for packages, campaigns, promo codes, professionals and policies: every write sends the
  * version it was based on; 409 shows the conflict state (no force-save); offline is read only; a failed save keeps
  * the edits on this phone.
@@ -22,9 +45,10 @@ export function useEntityEditor<D extends Record<string, unknown>>(plural: Entit
   const online = useIsOnline();
   const queryClient = useQueryClient();
   const path = `/v1/staff/${plural}/${encodeURIComponent(id ?? '')}`;
-  const query = useStaffQuery([plural, 'item', id], path, entitySchema, !!id);
-  const [form, setForm] = useState<D | null>(null);
-  const [base, setBase] = useState<Entity | null>(null);
+  const isNew = id === NEW;
+  const query = useStaffQuery([plural, 'item', id], path, entitySchema, !!id && !isNew);
+  const [form, setForm] = useState<D | null>(() => (isNew ? (blank(plural).draft as D) : null));
+  const [base, setBase] = useState<Entity | null>(() => (isNew ? blank(plural) : null));
   const [problem, setProblem] = useState<SaveProblem | null>(null);
   /** Who saved the newer version and when (EditConflict); empty when only the cache showed the clash. */
   const [conflict, setConflict] = useState<ConflictInfo>({});
@@ -84,7 +108,8 @@ export function useEntityEditor<D extends Record<string, unknown>>(plural: Entit
     }
   }
 
-  const dirty = !!form && !!base && JSON.stringify(form) !== JSON.stringify(base.draft);
+  // An unsaved new item is always "dirty": Save draft creates it.
+  const dirty = !!form && !!base && (base.id === NEW || JSON.stringify(form) !== JSON.stringify(base.draft));
 
   // Same as the service editor (ST-2): a newer server copy in the shared cache is folded in, never silently lost.
   useEffect(() => {
@@ -111,6 +136,13 @@ export function useEntityEditor<D extends Record<string, unknown>>(plural: Entit
 
   async function saveIfNeeded(): Promise<Entity | null> {
     if (!dirty) return base;
+    if (base!.id === NEW) {
+      const created = entitySchema.parse((await session.authed(`/v1/staff/${plural}`, { method: 'POST', body: { draft: form } })).body);
+      newDrafts.delete(plural);
+      apply(created);
+      router.setParams({ id: created.id });
+      return created;
+    }
     const res = await session.authed(`/v1/staff/${plural}/${base!.id}/draft`, { method: 'PUT', body: { version: base!.version, draft: form } });
     const next = entitySchema.parse(res.body);
     apply(next);
@@ -146,9 +178,11 @@ export function useEntityEditor<D extends Record<string, unknown>>(plural: Entit
         return out.outcome;
       }),
     /** Lifecycle actions that return the entity (campaign pause / resume / end). Nothing is shown until the server answers. */
+    // Unsaved edits are saved first, so Pause / Resume / End never throw them away (NG-ST-7).
     action: (name: string) =>
       run('action', async () => {
-        const res = await session.authed(`/v1/staff/${plural}/${base!.id}/${name}`, { method: 'POST', body: { version: base!.version } });
+        const saved = await saveIfNeeded();
+        const res = await session.authed(`/v1/staff/${plural}/${saved!.id}/${name}`, { method: 'POST', body: { version: saved!.version } });
         const next = entitySchema.parse(res.body);
         apply(next);
         return next;

@@ -22,6 +22,8 @@ export const packageDraftSchema = z.object({
   validityMonths: z.number().int().min(1).max(60).nullable(),
   terms: z.array(z.string().trim().min(2).max(300)).max(15),
   visibility: z.enum(['live', 'unavailable']),
+  /** STF-16 Photo section (N-SEL-5); a Media reference like services use. */
+  photo: z.string().regex(/^(media:[0-9a-f-]{36}|[a-z0-9-]{3,40})$/).nullable().default(null),
 });
 export type PackageDraft = z.infer<typeof packageDraftSchema>;
 
@@ -41,6 +43,8 @@ export const campaignDraftSchema = z.object({
   terms: z.array(z.string().trim().min(2).max(300)).max(15),
   cta: link,
   fallback: link,
+  /** STF-06 Placement (NG-ST-22): show on Home (next free slot of two) and send a push after publishing. */
+  placement: z.object({ home: z.boolean(), push: z.boolean() }).default({ home: false, push: false }),
 });
 export type CampaignDraft = z.infer<typeof campaignDraftSchema>;
 
@@ -68,6 +72,8 @@ export const professionalDraftSchema = z.object({
   /** Signed photo/profile consent kept by the clinic (C5). Without it, only the name is shown. */
   consent: z.boolean(),
   visible: z.boolean(),
+  /** Services this person performs (TAB-04 "Services performed"); publishing updates those services. */
+  services: z.array(z.string().min(1).max(80)).max(60).default([]),
 });
 export type ProfessionalDraft = z.infer<typeof professionalDraftSchema>;
 
@@ -119,11 +125,19 @@ export const entitySchema = z.object({
   live: z.record(z.string(), z.unknown()).nullable(),
   highRiskChanges: z.array(z.string()),
   missing: z.array(z.string()),
+  /** The draft field each `missing` line is about (same order), so the form can mark it (N-STF-6). */
+  missingFields: z.array(z.string()).optional(),
+  /** Campaign/promo lifecycle (scheduled, live, paused, ended, used up) for the editor header (NG-ST-8). */
+  phase: z.string().nullable().optional(),
   waitingApproval: z.object({ id: z.string(), submittedByMe: z.boolean() }).nullable(),
   updatedAt: isoTime.nullable(),
   deletable: z.boolean(),
   /** Extra read-only facts (owners of an archived package, uses of a code, policy history). */
   facts: z.array(z.object({ label: z.string(), value: z.string() })),
+  /** Policies: each published version as an audit line, newest first (STF-33). */
+  history: z.array(z.object({ actor: z.string(), action: z.string(), at: isoTime, note: z.string().nullable() })).optional(),
+  /** Sample content awaiting the clinic (Sample badge / "Sample text" warning). */
+  sample: z.boolean().optional(),
 });
 export type Entity = z.infer<typeof entitySchema>;
 export const entitySaveSchema = z.object({ version, draft: z.record(z.string(), z.unknown()) });

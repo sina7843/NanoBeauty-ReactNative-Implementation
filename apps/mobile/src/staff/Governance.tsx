@@ -95,22 +95,58 @@ export function ApprovalItem({ name, summary, by, kind, risk }: { name: string; 
   );
 }
 
-/** DS-12 AuditEntry: one line of history on a timeline, read-only (STF-12). Render newest first. */
-export function AuditEntry({ actor, item, change, reason, time, last }: { actor: string; item: string; change: string | null; reason: string | null; time: string; last?: boolean }) {
+/**
+ * DS-12 AuditEntry: one line of history on a timeline, read-only (STF-12). "**Naz** published 15% off laser packages";
+ * an edit adds "Price: ~~From $350~~ → From $320" (NG-ST-14). `itemName` is the item's real name (N-STF-13); the id
+ * slug is only the fallback. Render newest first.
+ */
+export function AuditEntry({
+  actor,
+  action,
+  item,
+  itemName,
+  change,
+  field,
+  from,
+  to,
+  reason,
+  time,
+  last,
+}: {
+  actor: string;
+  action?: string;
+  item: string;
+  itemName?: string | null;
+  /** A ready-made change line, when there is no field/from/to. */
+  change?: string | null;
+  field?: string | null;
+  from?: string;
+  to?: string;
+  reason: string | null;
+  time: string;
+  last?: boolean;
+}) {
   const { colors } = useTheme();
-  const { type, name } = auditItemName(item);
-  const what = [type, name].filter(Boolean).join(' · ');
+  const fallback = auditItemName(item);
+  const what = itemName ?? [action ? null : fallback.type, fallback.name].filter(Boolean).join(' · ');
+  const diff = field && to !== undefined ? `${field}: ${from ?? '—'} → ${to}` : change;
   return (
-    <View style={styles.entry} accessible accessibilityLabel={[actor, what, change, reason ? t('audit.reason', { reason }) : null, time].filter(Boolean).join('. ')}>
+    <View style={styles.entry} accessible accessibilityLabel={[[actor, action, what].filter(Boolean).join(' '), diff, reason ? t('audit.reason', { reason }) : null, time].filter(Boolean).join('. ')}>
       <View style={styles.rail}>
         <View style={[styles.dot, { backgroundColor: colors.primary }]} />
         {last ? null : <View style={[styles.line, { backgroundColor: colors.line }]} />}
       </View>
       <View style={styles.entryBody}>
         <Text variant="body">
-          <Text variant="label">{actor}</Text> {what}
+          <Text variant="label">{actor}</Text> {action ? `${action} ${what}` : what}
         </Text>
-        {change ? (
+        {field && to !== undefined ? (
+          <Text variant="caption" tone="inkMuted">
+            {`${field}: `}
+            {from && from !== '—' ? <Text variant="caption" tone="inkMuted" style={styles.strike}>{from}</Text> : '—'}
+            {` → ${to}`}
+          </Text>
+        ) : change ? (
           <Text variant="caption" tone="inkMuted">
             {change}
           </Text>

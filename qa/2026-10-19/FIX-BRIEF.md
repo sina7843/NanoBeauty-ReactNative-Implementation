@@ -2747,7 +2747,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **No in-repo mock data path** · Low · Round 2 (still open)
 
-- [x] **Status:** fixed — `npm run mock:load` (scripts/load-mock-data.mjs, Node only, idempotent) creates the same people and value as the QA script through the API; the role grant and the known gift code use dev-only routes `/v1/dev/staff-role` and `/v1/dev/gift-code`, guarded like `/v1/dev/otp` (DEV_OTP_SINK, refused outside APP_ENV=development). docs/development.md and docs/docker.md document it. Not yet run against the Docker stack in this session.
+- [x] **Status:** fixed — `npm run mock:load` (scripts/load-mock-data.mjs, Node only, idempotent) creates the same people and value as the QA script through the API; the role grant and the known gift code use dev-only routes `/v1/dev/staff-role` and `/v1/dev/gift-code`, guarded like `/v1/dev/otp` (DEV_OTP_SINK, refused outside APP_ENV=development). docs/development.md and docs/docker.md document it. Run against the Docker stack on 2026-10-20: the first run created everything, the second skipped every step ("already there"), and `npm run reconcile` says the ledger reconciles.
 - **Screens:** D-QA-06
 - **Design:** DECISIONS D-QA-06; docs/development.md, docs/docker.md
 - **Expected:** D-QA-06: sample/mock data can be loaded from inside the repo with one documented command (customers Maria/Leila, credit, gift card, package, scheduled gift, staff Owner/Editor/Front desk), not only via an external script and a manual SQL Owner grant.

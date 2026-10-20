@@ -1173,6 +1173,7 @@ export const enCustomer = {
   'kit.dtr.label': 'When it runs',
   'kit.dtr.tz': 'Times are Pacific Time ({tz}), the clinic’s time zone',
   'giftui.hidden': 'Hidden',
+  'wal.dateWith': '{date} with {name}',
 } as const;
 
 export const en = { ...enOps, ...enCustomer } as const;

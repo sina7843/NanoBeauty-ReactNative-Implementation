@@ -347,8 +347,15 @@ describe('counter redemption and adjustments (WALT 07, 10, 15)', () => {
     await t.confirm(maria, (await t.attempt(maria, o.id)).id, 'tok_visa');
     const pkg = (await t.wallet(maria)).instruments[0]!;
     const desk = await t.signIn(...DESK, 'Front desk');
+    // Q-5-2: the visit with that reference names the treatment and professional on the ledger line.
+    await t.db.query(
+      `INSERT INTO visits (customer_id, external_ref, source, service_name, professional_name, starts_at, status, synced_at, first_seen_at)
+       SELECT id, 'NB-20418', 'fresha_sync', 'SQT Bio-Microneedling', 'Anna', $2, 'completed', $2, $2 FROM customers WHERE phone_e164 = $1`,
+      [MARIA[1], new Date(t.clock.t).toISOString()],
+    );
     const redeem = (sessions: number, key: string, who = desk) => t.req('POST', '/v1/staff/redemptions', who, { instrumentId: pkg.id, sessions, reference: 'NB-20418', idempotencyKey: key });
     expect((await redeem(1, 'redeem-key-1')).json().sessions).toEqual({ total: 4, used: 1, remaining: 3 });
+    expect((await t.req('GET', `/v1/wallet/instruments/${pkg.id}`, maria)).json().lines[0]).toMatchObject({ kind: 'redeem', treatment: 'SQT Bio-Microneedling', professional: 'Anna' });
     expect((await redeem(1, 'redeem-key-1')).json().sessions.remaining).toBe(3); // retried confirm
     expect((await redeem(5, 'redeem-key-2')).statusCode).toBe(409);
     expect((await t.req('GET', `/v1/staff/lookup?phone=${MARIA[0]}`, desk)).json().instruments[0].sessions.remaining).toBe(3);
@@ -504,8 +511,8 @@ describe('NANO-12 QA fixes', () => {
     const later = await t.order(maria, gift({ sendAt: '2027-06-24T16:00:00.000Z' }), 'order-key-later');
     await t.confirm(maria, (await t.attempt(maria, later.id, 'card', 'attempt-key-later')).id, 'tok_visa');
     const [scheduled] = await t.db.query<{ data: { when: string } }>(`SELECT data FROM notifications WHERE template = 'gift_scheduled'`);
-    // WP-28 house style, clinic time; summer instant so the result does not depend on BC tz data (D-QA-13).
-    expect(scheduled!.data.when).toBe('Thu 24 Jun, 9:00 am');
+    // WP-28 house style, clinic time; summer instant so the result does not depend on BC tz data (D-QA-13). Q-3b-4: with the zone, like the app.
+    expect(scheduled!.data.when).toBe('Thu 24 Jun, 9:00 am PT');
     // NG-WP-10: a gift purchase is a gift-card line in WAL-06.
     const giftLines = historyResponseSchema.parse((await t.req('GET', '/v1/wallet/history', maria)).json()).filter((h) => h.id.startsWith('order:'));
     expect(giftLines.length).toBeGreaterThan(0);

@@ -7,7 +7,7 @@ import { migrate } from '../migrate';
 import { onboard } from '../testOnboard';
 import { notify } from '../visits/routes';
 import { deliverPushMessages, dispatchDue, queueReminders } from './dispatch';
-import { DELIVERY, formatWhen, render } from './templates';
+import { DELIVERY, formatWhen, formatWhenZoned, render } from './templates';
 
 let close: (() => Promise<unknown>) | undefined;
 afterEach(async () => {
@@ -243,6 +243,7 @@ describe('house date format (WP-28)', () => {
     expect(formatWhen(new Date('2025-10-16T21:30:00Z'), 'America/Vancouver')).toBe('Thu 16 Oct, 2:30 pm');
     expect(formatWhen(new Date('2026-10-16T07:05:00Z'), 'America/Vancouver')).toBe('Fri 16 Oct, 12:05 am');
     expect(formatWhen(new Date('2025-10-16T21:30:00Z'), 'America/Toronto')).toBe('Thu 16 Oct, 5:30 pm');
+    expect(formatWhenZoned(new Date('2026-12-24T17:00:00Z'), 'America/Vancouver')).toBe('Thu 24 Dec, 9:00 am PT');
   });
 });
 

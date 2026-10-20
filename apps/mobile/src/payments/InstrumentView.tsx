@@ -6,7 +6,7 @@ import { SignInGate } from '../auth/SignInGate';
 import { Pressable, StyleSheet } from 'react-native';
 import { Banner, Button, ListGroup, ListRow, Skeleton, Text, type GiftCardStatus, type IconName } from '../components';
 import { t } from '../i18n';
-import { clinicDate, clinicDateLong, clinicDayTime } from '../i18n/format';
+import { clinicDate, clinicDateLong, clinicDayTime, knownName } from '../i18n/format';
 import { OLD_LINK_HREF } from '../navigation/routes';
 import { cents, centsExact, useInstrument } from './queries';
 
@@ -145,7 +145,16 @@ export function LedgerLines({ lines, zone, header = t('wal.historyTitle'), icon,
           key={`${l.createdAt}-${i}`}
           icon={icon ?? (lineSign(l) > 0 ? 'plus' : 'minus')}
           title={sessions ? t('pkg.session', { n: lines.length - i }) : l.label}
-          subtitle={sessions ? clinicDate(l.createdAt, zone) : [clinicDate(l.createdAt, zone), l.reference].filter(Boolean).join(' · ')}
+          subtitle={
+            sessions
+              ? l.professional
+                ? t('wal.dateWith', { date: clinicDate(l.createdAt, zone), name: knownName(l.professional) })
+                : clinicDate(l.createdAt, zone)
+              : // WAL-02/04: a redemption names its treatment ("Laser Hair Removal · 28 Aug"); other lines keep the reference.
+                l.treatment
+                ? `${l.treatment} · ${clinicDate(l.createdAt, zone)}`
+                : [clinicDate(l.createdAt, zone), l.reference].filter(Boolean).join(' · ')
+          }
           value={sessions ? undefined : lineValue(l)}
           chevron={false}
         />

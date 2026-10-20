@@ -471,7 +471,7 @@ describe('NANO-13 Wallet board states (N-PAY-5…9)', () => {
 
   it('N-PAY-8: WAL-03 used sessions read "Session n" with the date and no value', async () => {
     await signIn();
-    const redeem = (createdAt: string) => ({ kind: 'redeem' as const, label: 'Used at your visit', amountCents: null, sessions: -1, reference: 'NB-19877', createdAt });
+    const redeem = (createdAt: string) => ({ kind: 'redeem' as const, label: 'Used at your visit', amountCents: null, sessions: -1, reference: 'NB-19877', professional: 'Anna Petrova', createdAt });
     scriptApi({
       [`GET /v1/wallet/instruments/${pkg.id}`]: () => ({
         status: 200,
@@ -482,6 +482,8 @@ describe('NANO-13 Wallet board states (N-PAY-5…9)', () => {
     expect(await screen.findByText('Session 2')).toBeTruthy();
     expect(screen.getByText('Session 1')).toBeTruthy();
     expect(screen.queryByText('−1')).toBeNull();
+    // Q-5-2: the ledger line names who did the session.
+    expect(screen.getByText('28 Aug with Anna')).toBeTruthy();
   });
 
   it('N-PAY-9: WAL-08 starts on $100; a typed $600 previews $600 with the error and Continue off', async () => {

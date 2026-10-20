@@ -58,3 +58,16 @@ NANO-13" at the end of this file. Never delete a row; mark it superseded.
 | 2026-10-19 | D-N13-32 | STF-28 compares Phone, Name, Email and Balance. The old record is found by the phone, so Phone is always Same; a different name makes the case "Only partly the same" and the server refuses Match (409). | NG-ST-20: partial matches are never confirmed from the app. | NG-ST-20, N-STF-21 |
 | 2026-10-19 | D-N13-33 | Used-up and ended promo codes read "Expired" (phase `expired`); the STF-19 "Used up" filter still lists them. | N-SEL-8 board PublishState. | N-SEL-8 |
 | 2026-10-19 | D-N13-34 | Staff copy that the boards write with "she/her" (STF-22 consent, STF-27 old-app match) is written without a pronoun ("{name} hasn’t confirmed consent…", "…may be theirs. Check before they sign in."). | The app can't know a person's pronouns. | N-SEL-10, NG-ST-24 d |
+| 2026-10-20 | D-QA-19 | Q-4-1 (N-SEL-18): Archive stays Owner-only (the publish role); Editors delete never-published drafts only. | Owner answer in the NANO-13 chat. | N-SEL-18 |
+| 2026-10-20 | D-QA-20 | Q-4-2 (NG-ST-20): Ship "Some details differ. Call the client before you match." | Owner answer in the NANO-13 chat. | NG-ST-20 |
+| 2026-10-20 | D-QA-21 | Q-4-3 (N-SEL-5): Keep the STF-16 "On sale" switch. | Owner answer in the NANO-13 chat. | N-SEL-5 |
+| 2026-10-20 | D-QA-22 | Q-4-4 (N-STF-8): No concern editor for now; concerns are picked per service. | Owner answer in the NANO-13 chat. | N-STF-8 |
+| 2026-10-20 | D-QA-23 | Q-4-5 (NG-ST-24 d): Old-app-only rows wait for the old-app export (C3); until then only "Check match". | Owner answer in the NANO-13 chat. | NG-ST-24 d |
+| 2026-10-20 | D-QA-24 | Q-5-1 (N-BKG-10): VIS-07 keeps no Receipt row and no Aftercare on a missed visit. | Owner answer in the NANO-13 chat. | N-BKG-10 |
+| 2026-10-20 | D-QA-25 | Q-5-2 (N-PAY-5, N-PAY-8): Add the treatment and professional to ledger lines so the rows read like the boards. | Owner answer in the NANO-13 chat. | N-PAY-5, N-PAY-8 |
+| 2026-10-20 | D-QA-26 | Q-3b-1 (NG-API-7): Don't draw a browser address bar inside the web pages. | Owner answer in the NANO-13 chat. | NG-API-7 |
+| 2026-10-20 | D-QA-27 | Q-3b-2 (NG-BV-18): Ship "Awaiting clinic" with the hourglass and add the deviations row. | Owner answer in the NANO-13 chat. | NG-BV-18 |
+| 2026-10-20 | D-QA-28 | Q-3b-3 (NG-BV-other (a)): BKG-01 rows keep the duration label only; no new detail field. | Owner answer in the NANO-13 chat. | NG-BV-other (a) |
+| 2026-10-20 | D-QA-29 | Q-3b-4 (NG-WP-11): The gift-scheduled notification uses the app's style "Wed 24 Dec, 9:00 am PT". | Owner answer in the NANO-13 chat. | NG-WP-11 |
+| 2026-10-20 | D-QA-30 | Q-3b-5 (NG-WP-other (a)): The sender's "Something's wrong" link stays on SUP-03. | Owner answer in the NANO-13 chat. | NG-WP-other (a) |
+| 2026-10-20 | D-QA-31 | Q-3b-6 (N-TRT-5, NG-BV-13, NG-WP-14): Without a reply time the sentences drop the time clause; reply time stays optional. | Owner answer in the NANO-13 chat. | N-TRT-5, NG-BV-13, NG-WP-14 |

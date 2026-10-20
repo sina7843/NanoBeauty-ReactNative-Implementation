@@ -1107,7 +1107,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Past visit has no Receipt row; Aftercare hidden on missed** · Low · Round 3 (new)
 
-- [ ] **Status:** not a bug: via deviation (docs/deviations.md "VIS-07 Receipt / Aftercare"): in hand-off mode visit payments happen in Fresha, so there is no receipt to open, and a missed visit had no treatment to care for. No code change; asked as Q-5-1 for the owner's OK (D-N13-18 is the fix pass's own assumption, not an owner decision).
+- [x] **Status:** not a bug: owner decision D-QA-24 (Q-5-1) — VIS-07 keeps no Receipt row and no Aftercare on a missed visit (deviations row "VIS-07 Receipt / Aftercare").
 - **Screens:** VIS-07
 - **Design:** canvas/VIS-07.dc.html, renders/light/VIS-07.webp, renders/light/VIS-07__state=missed.webp
 - **Expected:** ListGroup: Aftercare (first-aid-kit) → CAR-01, 'Receipt' (receipt, value '$70.00') → PAY-09, Get help — in both completed and missed states.
@@ -1212,7 +1212,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Membership row has no "Active" value; package row subtitle lacks the detail** · Low · Round 3 (new)
 
-- [ ] **Status:** partly fixed: membership row value "Active" is built. Left: package rows keep the package name as the title instead of the board's title / "Underarm · use by …" split (deviation row "WAL-01 package row", asked as Q-5-2).
+- [ ] **Status:** partly fixed: membership row value "Active" is built. Left: package rows keep the package name as the title; the owner's Q-5-2 answer (D-QA-25) added treatment/professional to ledger lines, not an area line on the instrument, so the "Underarm · use by …" split stays a deviation ("WAL-01 package row").
 - **Screens:** WAL-01
 - **Design:** canvas/WAL-01.dc.html (member=yes), renders/light/WAL-01__member=yes.webp
 - **Expected:** Membership ListRow value "Active"; package row subtitle "Underarm · use by 28 Feb 2027".
@@ -1251,7 +1251,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Ledger rows lack plus/minus icons and use another subtitle format** · Low · Round 3 (new)
 
-- [ ] **Status:** partly fixed: plus/minus icons, "12 Sep · NB-…" dates and "Session n" are built. Left: rows have no treatment name and no "with {professional}" because ledger lines don't carry them (deviation row "WAL-02 / WAL-03 ledger rows", asked as Q-5-2).
+- [x] **Status:** fixed — plus/minus icons, "12 Sep · NB-…" dates and "Session n"; ledger lines now record the visit's treatment and professional (migration 0016, `visitFor`; owner D-QA-25, Q-5-2), so WAL-02/04 redemptions read "{treatment} · 28 Aug" and WAL-03 "28 Aug with Anna" (wallet.test API + mobile).
 - **Screens:** WAL-02, WAL-03, WAL-04
 - **Design:** canvas/WAL-02.dc.html, canvas/WAL-03.dc.html, canvas/WAL-04.dc.html (role=mine)
 - **Expected:** WAL-02/04 history rows have icon minus/plus, subtitle "Laser Hair Removal · 28 Aug" / "12 Sep · NB-19877". WAL-03 'Used' rows: "Session 3", subtitle "28 Aug with Anna", no value.
@@ -1368,7 +1368,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Web pages still differ from the boards** · Low · Round 2 (still open)
 
-- [ ] **Status:** partly fixed: logo SVG (shared LOGO_PATHS), Fraunces/Sora @font-face from /web/fonts (CSP font-src 'self'), gift face colour, recipient title, message card only with a message + 'From …', helper, 'Sent to …', board wrong-code sentence, tertiary 'Just keep the code', WEB-02 status + reference + store buttons (shown when links exist; deviations row), WEB-03 two rows + 'Mobile number on your account', WEB-04 three-step timeline + Sample note, stale NANO-11 rows fixed (D-N13-24; web.test NG-API-7). Left: the boards' in-page browser address bar (Q-3b-1); the code step is a single field, not the segmented OTPInput.
+- [ ] **Status:** partly fixed: logo SVG (shared LOGO_PATHS), Fraunces/Sora @font-face from /web/fonts (CSP font-src 'self'), gift face colour, recipient title, message card only with a message + 'From …', helper, 'Sent to …', board wrong-code sentence, tertiary 'Just keep the code', WEB-02 status + reference + store buttons (shown when links exist; deviations row), WEB-03 two rows + 'Mobile number on your account', WEB-04 three-step timeline + Sample note, stale NANO-11 rows fixed (D-N13-24; web.test NG-API-7). The boards' in-page browser address bar is not drawn (owner D-QA-26, Q-3b-1). Left: the code step is a single field, not the segmented OTPInput.
 - **Screens:** WEB-01..04
 - **Design:** canvas/WEB-01.dc.html (state=ready/code/error), WEB-02.dc.html, WEB-03.dc.html (state=phone/code/error), WEB-04.dc.html
 - **Expected:** WEB-01..04 (D-QA-05 gift face, D-QA-02 brand fonts): Logo (height 34) instead of a text wordmark; Fraunces for headings (title-lg) and Sora for body; lock + 'app.nanobeautystar.com/gift' address caption; WEB-01 'Sara, you have a gift', GiftCard face in the chosen design colour, message card with accent-italic message and caption 'From Leila' (hidden when there is no message), field 'Your mobile number' helper 'We’ll text a code to add it to your account', OTP 'Sent to …', wrong code 'That code doesn’t match. Try again or get a new code.', 'Just keep the code' as a TERTIARY button; WEB-02 AsyncStatus 'Gift card claimed' + reference, '$100 is ready to use at Nano Beauty. Show your code at the desk or sign in to the app with (604) 555-0188.', headline 'Book and track it in the app' with secondary icon buttons 'Get the app for iPhone' (apple-logo) / 'Get the app for Android' (google-logo) and the address caption; WEB-03 title-lg 'Delete your account', ListRows 'What we delete' / 'Your profile, sign-in, saved details and messages' (trash) and 'What we must keep' / 'Receipts and treatment records, as the law requires' (receipt), field 'Mobile number on your account', destructive 'Request deletion'; WEB-04 AsyncStatus 'Deletion requested' + 'DEL-…', CareTimeline 'Today' 'Request received' (done) / 'Within 30 days' 'Account and personal details deleted' 'You’ll get a text when it’s done' / 'Kept by law' 'Receipts and treatment records' 'Stored securely, not used for marketing', Sample badge + 'Changed your mind? Sign in within 30 days to cancel the request. The clinic confirms this period in its privacy policy.'
@@ -1452,7 +1452,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Past visits still "confirmed" look missed** · Low · Round 2 (still open)
 
-- [ ] **Status:** partly fixed: past rows map completed → Done, noshow → Missed, cancelled → Cancelled, not-yet-updated → hourglass + existing 'Awaiting clinic' (`pastRowState`; booking.test). Left: tech-team OK for the label and its deviations row (Q-3b-2).
+- [x] **Status:** fixed — past rows map completed → Done, noshow → Missed, cancelled → Cancelled, not-yet-updated → hourglass + "Awaiting clinic" (`pastRowState`; booking.test), confirmed by the owner (D-QA-27, Q-3b-2); deviations row "BKG past rows Awaiting clinic".
 - **Screens:** VIS-01
 - **Design:** canvas/VIS-01.dc.html (state=past)
 - **Expected:** VIS-01 past list rows: completed -> icon check-circle, value 'Done'; no-show -> icon calendar-x, value 'Missed'. A past visit the sync still reports as confirmed/pending must not look missed or confirmed.
@@ -1522,7 +1522,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Smaller drifts** · Low · Round 2 (still open)
 
-- [ ] **Status:** partly fixed: (a) legend screen-reader only, Sample prices badge with the browse link in state one; (b) AreaPicker '(maximum)' only at max; (c) '1 step' / no row for 0; (d) VIS-06 prohibit + ink body; (e) pass title service only; (f) SUP-04 title-md + muted caption; (g) done in phase 1 (D-N13-01) (booking/components/discovery tests). Left: BKG-01 '{detail} · 60 min' subtitle — the catalogue has no per-service detail (Q-3b-3).
+- [x] **Status:** fixed — (a) legend screen-reader only, Sample prices badge with the browse link in state one; (b) AreaPicker '(maximum)' only at max; (c) '1 step' / no row for 0; (d) VIS-06 prohibit + ink body; (e) pass title service only; (f) SUP-04 title-md + muted caption; (g) done in phase 1 (D-N13-01) (booking/components/discovery tests). BKG-01 rows keep the duration label only (owner D-QA-28, Q-3b-3; deviations row).
 - **Screens:** BKG-01, BKG-10, VIS-02/06, SUP-04
 - **Design:** canvas/BKG-01.dc.html (state=one/several), BKG-10.dc.html (set=men), VIS-02.dc.html, VIS-06.dc.html, VIS-07.dc.html, SUP-04.dc.html
 - **Expected:** Sub-points: (a) BKG-01: the legend 'Treatments for this visit' is screen-reader only (fieldset legend .nb-sr); the 'Sample prices' badge sits BELOW the list next to the label link 'Browse all treatments' (state one); row subtitles '{detail} · 60 min', per-area 'Choose areas next', consultation '30 min · credited to your treatment'; the caption 'Pick one or more. We’ll fit them into one visit.' and the browse link/badge only in state one (empty basket); (b) AreaPicker total reads '{n} of {max} areas (maximum)' only when n >= max (DS `t>=n`), so men 3/3 of max 4 reads '3 of 4 areas'; (c) VIS-02 care row 'Preparation and aftercare' / '2 steps before your visit' pluralised ('1 step', no row for 0); (d) VIS-06 'If you miss the visit' icon prohibit, and the late body in default ink; (e) VIS-02/VIS-07 pass title is the service only ('12D HIFU'), not 'service · detail'; (f) SUP-04 heading title-md 'Ask us about a treatment' and intro as caption muted 'A specialist replies within 1 business day. This isn’t for urgent medical questions.'; (g) sample visit NB-20533 time must not depend on tz data (D-QA-13).
@@ -1690,7 +1690,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Gift send-time formats inconsistent, no weekday, app vs notifications differ** · Low · Round 2 (still open)
 
-- [ ] **Status:** partly fixed: clinicTime always shows minutes; `clinicDayTime()` 'Wed 24 Dec, 9:00 am PT' on WAL-04 Sends/Sent/Claimed, WAL-01, WAL-09 picker, WAL-10 (format.test, wallet.test NG-WP-11). Left: the NTF-08 notification format (board '24 Dec at 9:00 am' vs app house style) (Q-3b-4).
+- [x] **Status:** fixed — clinicTime always shows minutes; `clinicDayTime()` "Wed 24 Dec, 9:00 am PT" on WAL-04, WAL-01, WAL-09, WAL-10, and the NTF-08 gift-scheduled notification now uses the same style via `formatWhenZoned` (owner D-QA-29, Q-3b-4; format.test, wallet.test, notifications.test).
 - **Screens:** WAL-01, WAL-04, WAL-09
 - **Design:** canvas/WAL-04.dc.html (role=sent: 'Wed 24 Dec, 9:00 am PT'), canvas/WAL-01.dc.html, canvas/WAL-09.dc.html
 - **Expected:** One house style for send times everywhere (app and notifications): 'Wed 24 Dec, 9:00 am PT' - weekday, day, month, minutes always shown, zone label; boards also show '11:00 am' (VIS-01), '9:00 am PT' (OFR-01).
@@ -1732,7 +1732,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Smaller drifts** · Low · Round 2 (still open)
 
-- [ ] **Status:** partly fixed: (b) shared `OptionRow` on WAL-07 (Back soon caption, price kept, disabled) and WAL-12; (c) shared `OrderSummary` (overline, display-md, caption; API gift caption 'For Sara · sent by text'), 'Or pay with' overline; (d) PAY-01 none footer Call / Ask + Try again; (e) 'Share or save PDF' + footer; (f) ACC-02 order, phone icon, error after fields, info Banner; (g) ACC-06 order + own Delete group; (h) WAL-08 back 'Wallet'; (i) ACC-05 visit pass + See preparation steps + Need to change it?, caption 'Wed 15 Oct, 2:30 pm', no title; (j) ACC-04 '2 h ago' / 'yesterday' (`messageWhen`); (k) WAL-11 footer per state, serif italic message; (l) financing notes from the board (wallet/components/account/API tests). (a) Resend icon was already paper-plane-tilt; the receipt keeps '$100.00' as the WAL-04 board shows (D-N13-12). Left: the sender's 'Something's wrong' link stays on SUP-03 because WAL-12 cannot take a sent gift (Q-3b-5).
+- [x] **Status:** fixed — (b) shared `OptionRow` on WAL-07 (Back soon caption, price kept, disabled) and WAL-12; (c) shared `OrderSummary` (overline, display-md, caption; API gift caption 'For Sara · sent by text'), 'Or pay with' overline; (d) PAY-01 none footer Call / Ask + Try again; (e) 'Share or save PDF' + footer; (f) ACC-02 order, phone icon, error after fields, info Banner; (g) ACC-06 order + own Delete group; (h) WAL-08 back 'Wallet'; (i) ACC-05 visit pass + See preparation steps + Need to change it?, caption 'Wed 15 Oct, 2:30 pm', no title; (j) ACC-04 '2 h ago' / 'yesterday' (`messageWhen`); (k) WAL-11 footer per state, serif italic message; (l) financing notes from the board (wallet/components/account/API tests). (a) Resend icon was already paper-plane-tilt; the receipt keeps '$100.00' as the WAL-04 board shows (D-N13-12). The sender's 'Something's wrong' link stays on SUP-03 (owner D-QA-30, Q-3b-5; deviations row).
 - **Screens:** WAL-04/07/08/11/12, PAY-01/02/09, ACC-02/04/05/06
 - **Design:** canvas/WAL-04.dc.html, WAL-07.dc.html, WAL-08.dc.html, WAL-11.dc.html (state=valid/invalid/claimed/notfound), WAL-12.dc.html, PAY-01.dc.html (ctx=deposit/package/none), PAY-02.dc.html, PAY-09.dc.html, ACC-02.dc.html (state=view/phone/error), ACC-04.dc.html, ACC-05.dc.html, ACC-06.dc.html
 - **Expected:** Sub-points: (a) WAL-04 sent: Resend button icon paper-plane-tilt; 'Something’s wrong with this gift card' caption link opens WAL-12 (balance help), receipt value '$100'; (b) WAL-07 and WAL-12 option rows are `.nb-provider` radio rows: title body-strong + caption muted, trailing price (WAL-07) then a trailing `.nb-radio` (22 dp, 2 px line-strong ring; selected 7 px primary ring), selected row border 2 px primary + surface-tint background, no leading icon; WAL-07 'Back soon' is the caption and the price stays ('$1,350'), row disabled at opacity 0.55; (c) PAY-01/PAY-02 summary: overline ('Deposit'/'Package'/'Gift card'), display-md amount ('$1,200'), caption ('SQT Bio-Microneedling · 4 sessions', 'For Sara · sent by text', '12D HIFU · Thu 16 Oct, 2:30 pm'), on the page background, not a tinted panel; 'Or pay with'/'Pay with' as overline; (d) PAY-01 none state: footer primary 'Call the clinic' (icon phone) + tertiary 'Try again' (arrow-clockwise); without a phone, primary 'Ask the clinic a question'; (e) PAY-09 secondary button 'Share or save PDF' (icon arrow-square-out) and tertiary 'Something’s wrong? Get help' in the footer; (f) ACC-02 field order First name, Last name, Mobile number (icon phone, helper 'Changing it sends a new code to the new number.'), Email (optional); error Banner 'We couldn’t save' after the fields; info Banner 'We only ask for what we need to book you. No medical details are stored in the app.'; (g) ACC-06: 'Your choices' (Consents icon list-checks, Notifications bell), 'Your data' (Request a copy of my data icon receipt, then Privacy policy), and Delete my account (trash, destructive) in its own group; (h) WAL-08 back label 'Wallet'; (i) ACC-05: caption 'Wed 15 Oct, 2:30 pm' (weekday), title-lg title, body-lg, compact AppointmentPass linking to VIS-02, secondary 'See preparation steps' (calendar-check) -> CAR-01, tertiary 'Need to change it?' -> VIS-02, header title empty; (j) ACC-04 subtitles end with relative time ('2 h ago', 'yesterday', then '2 Oct'); groups 'New' / 'Earlier'; (k) WAL-11 per state: valid footer 'Add to my Wallet', invalid footer 'Try again', claimed/notfound no footer button but SupportContext 'Help with a gift card'; message in serif italic; (l) WP-18 financing notes: Klarna '4 interest-free payments of $300' (package), Affirm 'Monthly payments, subject to approval', unavailable 'Available for purchases over $100'.
@@ -2152,7 +2152,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Match is never disabled** · Medium · Round 2 (still open)
 
-- [x] **Status:** fixed — Server compares Phone / Name / Email / Balance with verdicts and `partial`; table with Same / Different / Missing badges; "Match these accounts" disabled while partial and refused by the server (409). Partial body copy asked as Q-4-2.
+- [x] **Status:** fixed — Server compares Phone / Name / Email / Balance with verdicts and `partial`; table with Same / Different / Missing badges; "Match these accounts" disabled while partial and refused by the server (409). Partial body copy confirmed by the owner (D-QA-20, Q-4-2).
 - **Screens:** STF-28
 - **Design:** canvas/STF-28.dc.html (state=match/partial/reject)
 - **Expected:** STF-28 'Same person?' / 'Compare the old app record with the new one. Only match if you’re sure.': a table with columns 'Old app' / 'New app' and rows Phone, Name, Email, Balance, each new value with a Badge Same (success) / Different (warning) / Missing (neutral); partial state: Banner warning 'Only partly the same' / 'The phone numbers differ. Call the client on the old number before you match.' and 'Match these accounts' DISABLED; tertiary 'Not the same person'; reject result Banner info 'Kept separate' / 'The records stay separate. The old app balance stays on hold until the client calls.'
@@ -2426,7 +2426,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Editors cannot archive although the board shows the Editor archive dialog** · Low · Round 3 (new) · confidence: Likely
 
-- [ ] **Status:** blocked: Editors archiving needs an owner decision (asked Q-4-1); archive stays with the publish role.
+- [x] **Status:** not a bug: owner decision D-QA-19 (Q-4-1) — archiving stays with the Owner (publish role); Editors delete never-published drafts only. Deviations row "STF Editors archive".
 - **Screens:** STF-39
 - **Design:** canvas/STF-39.dc.html (role=Editor)
 - **Expected:** STF-39 role=Editor shows the same "Archive 12D HIFU?" dialog, reached from the dots-three menu.

@@ -18,3 +18,21 @@ blocks; the item stays `partly fixed` until the answer lands. Answers go into `q
 | Q-4-5 | NG-ST-24 d | STF-26 lists old-app-only people ("(778) 555-0123 · old app, not matched"). The old app is read only by phone (C3); there is no list of its records to search. Is a searchable export coming? | Only "Check match" on app accounts with an open case. | 2026-10-19 |
 | Q-5-1 | N-BKG-10 | VIS-07 shows a "Receipt" row and Aftercare on a missed visit. In hand-off mode visit payments happen in Fresha (no receipt in the app) and a missed visit had no treatment. OK to keep both out (docs/deviations.md "VIS-07 Receipt / Aftercare")? | Both left out; status "not a bug: via deviation" until confirmed. | 2026-10-19 |
 | Q-5-2 | N-PAY-5, N-PAY-8 | WAL-01 package rows and WAL-02/03 ledger rows on the boards name the treatment and the professional ("Underarm · use by …", "with Naz"). Ledger lines don't carry them. Add treatment/professional to the ledger, or accept the shorter rows? | Shorter rows (partly fixed). | 2026-10-19 |
+
+## Answers
+
+| Question | Item | Answer | Who / when |
+| --- | --- | --- | --- |
+| Q-4-1 | N-SEL-18 | Archive stays Owner-only (the publish role); Editors delete never-published drafts only. | Owner, in the NANO-13 chat, 2026-10-20 |
+| Q-4-2 | NG-ST-20 | Ship "Some details differ. Call the client before you match." | Owner, in the NANO-13 chat, 2026-10-20 |
+| Q-4-3 | N-SEL-5 | Keep the STF-16 "On sale" switch. | Owner, in the NANO-13 chat, 2026-10-20 |
+| Q-4-4 | N-STF-8 | No concern editor for now; concerns are picked per service. | Owner, in the NANO-13 chat, 2026-10-20 |
+| Q-4-5 | NG-ST-24 d | Old-app-only rows wait for the old-app export (C3); until then only "Check match". | Owner, in the NANO-13 chat, 2026-10-20 |
+| Q-5-1 | N-BKG-10 | VIS-07 keeps no Receipt row and no Aftercare on a missed visit. | Owner, in the NANO-13 chat, 2026-10-20 |
+| Q-5-2 | N-PAY-5, N-PAY-8 | Add the treatment and professional to ledger lines so the rows read like the boards. | Owner, in the NANO-13 chat, 2026-10-20 |
+| Q-3b-1 | NG-API-7 | Don't draw a browser address bar inside the web pages. | Owner, in the NANO-13 chat, 2026-10-20 |
+| Q-3b-2 | NG-BV-18 | Ship "Awaiting clinic" with the hourglass and add the deviations row. | Owner, in the NANO-13 chat, 2026-10-20 |
+| Q-3b-3 | NG-BV-other (a) | BKG-01 rows keep the duration label only; no new detail field. | Owner, in the NANO-13 chat, 2026-10-20 |
+| Q-3b-4 | NG-WP-11 | The gift-scheduled notification uses the app's style "Wed 24 Dec, 9:00 am PT". | Owner, in the NANO-13 chat, 2026-10-20 |
+| Q-3b-5 | NG-WP-other (a) | The sender's "Something's wrong" link stays on SUP-03. | Owner, in the NANO-13 chat, 2026-10-20 |
+| Q-3b-6 | N-TRT-5, NG-BV-13, NG-WP-14 | Without a reply time the sentences drop the time clause; reply time stays optional. | Owner, in the NANO-13 chat, 2026-10-20 |

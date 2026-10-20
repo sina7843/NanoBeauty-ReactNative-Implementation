@@ -35,7 +35,7 @@ import { authenticate, type AuthContext } from '../auth/session';
 import type { Db, Queryable } from '../db';
 import { HttpError } from '../errors';
 import type { Integrations, PaymentMethodId, ProviderPayment } from '../integrations';
-import { formatWhen, giftReceivedCopy } from '../notifications/templates';
+import { formatWhenZoned, giftReceivedCopy } from '../notifications/templates';
 import { clinicTz, notify } from '../visits/routes';
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -297,7 +297,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
     if (!i) return { deliverGift: null };
     await ledger(tx, i.id, 'purchase', { amount: g.amountCents }, 'Gift card bought', o.reference, o.id, null, `order:${o.id}`, t);
     // Only a gift waiting for its time gets the "scheduled" notice; a send-now gift gets just the sent one (WP-4).
-    if (Date.parse(sendAt) > t) await notify(tx, { audience: 'customer', customerId: o.customer_id, template: 'gift_scheduled', data: { name: g.recipientName, sendAt, when: formatWhen(new Date(sendAt), await clinicTz(tx)), instrumentId: i.id }, now: t });
+    if (Date.parse(sendAt) > t) await notify(tx, { audience: 'customer', customerId: o.customer_id, template: 'gift_scheduled', data: { name: g.recipientName, sendAt, when: formatWhenZoned(new Date(sendAt), await clinicTz(tx)), instrumentId: i.id }, now: t });
     return { deliverGift: Date.parse(sendAt) <= t ? i.id : null };
   }
 
@@ -542,12 +542,26 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
     actorId: string | null,
     key: string,
     t: number,
+    visit: { treatment: string | null; professional: string | null } = { treatment: null, professional: null },
   ) {
     await tx.query(
-      `INSERT INTO ledger_entries (instrument_id, kind, amount_cents, sessions, label, reference, order_id, actor_id, idempotency_key, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (instrument_id, idempotency_key) DO NOTHING`,
-      [instrumentId, kind, 'amount' in value ? value.amount : null, 'sessions' in value ? value.sessions : null, label, reference, orderId, actorId, key, iso(t)],
+      `INSERT INTO ledger_entries (instrument_id, kind, amount_cents, sessions, label, reference, order_id, actor_id, idempotency_key, created_at, treatment, professional)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT (instrument_id, idempotency_key) DO NOTHING`,
+      [instrumentId, kind, 'amount' in value ? value.amount : null, 'sessions' in value ? value.sessions : null, label, reference, orderId, actorId, key, iso(t), visit.treatment, visit.professional],
     );
+  }
+
+  /**
+   * What a redemption was for (Q-5-2): the customer's visit with that reference gives the treatment and professional;
+   * without one, a package still names its own treatment. Never guessed beyond that.
+   */
+  async function visitFor(tx: Queryable, row: InstrumentRow, reference: string | undefined) {
+    const [v] = reference
+      ? await tx.query<{ service_name: string; professional_name: string | null }>('SELECT service_name, professional_name FROM visits WHERE external_ref = $1 AND customer_id = $2 LIMIT 1', [reference, row.customer_id])
+      : [];
+    if (v) return { treatment: v.service_name, professional: v.professional_name };
+    const [s] = row.service_id ? await tx.query<{ name: string }>('SELECT name FROM services WHERE id = $1', [row.service_id]) : [];
+    return { treatment: s?.name ?? null, professional: null };
   }
 
   // ---------- Catalogue and orders ----------
@@ -785,12 +799,12 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
     // A sender sees delivery, not how the recipient spends it.
     const rows =
       instrument.role === 'owner'
-        ? await db.query<{ kind: LedgerLine['kind']; label: string; amount_cents: number | null; sessions: number | null; reference: string | null; created_at: Date }>(
-            'SELECT kind, label, amount_cents, sessions, reference, created_at FROM ledger_entries WHERE instrument_id = $1 ORDER BY created_at DESC, id DESC',
+        ? await db.query<{ kind: LedgerLine['kind']; label: string; amount_cents: number | null; sessions: number | null; reference: string | null; treatment: string | null; professional: string | null; created_at: Date }>(
+            'SELECT kind, label, amount_cents, sessions, reference, treatment, professional, created_at FROM ledger_entries WHERE instrument_id = $1 ORDER BY created_at DESC, id DESC',
             [row.id],
           )
         : [];
-    let lines: LedgerLine[] = rows.map((l) => ({ kind: l.kind, label: l.label, amountCents: l.amount_cents, sessions: l.sessions, reference: l.reference, createdAt: l.created_at.toISOString() }));
+    let lines: LedgerLine[] = rows.map((l) => ({ kind: l.kind, label: l.label, amountCents: l.amount_cents, sessions: l.sessions, reference: l.reference, treatment: l.treatment, professional: l.professional, createdAt: l.created_at.toISOString() }));
     // A gift someone else bought: the recipient sees what happened to their card, never the buyer's purchase or order
     // reference (NG-WP-9). The purchase becomes one "Gift from {buyer}" line, dated when the gift arrived.
     if (row.kind === 'gift_card' && row.buyer_id && row.buyer_id !== customerId) {
@@ -995,10 +1009,10 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
         if (view.status !== 'active') throw new HttpError(409, 'conflict', `This ${row.kind === 'package' ? 'package' : 'balance'} can’t be used (${view.status}).`);
         if (row.kind === 'package') {
           if (!body.sessions || body.sessions > view.sessions!.remaining) throw new HttpError(409, 'conflict', 'Not enough sessions left.');
-          await ledger(tx, row.id, 'redeem', { sessions: -body.sessions }, 'Used at your visit', body.reference ?? null, null, ctx.customerId, key, t);
+          await ledger(tx, row.id, 'redeem', { sessions: -body.sessions }, 'Used at your visit', body.reference ?? null, null, ctx.customerId, key, t, await visitFor(tx, row, body.reference));
         } else {
           if (!body.amountCents || body.amountCents > (view.balanceCents ?? 0)) throw new HttpError(409, 'conflict', 'Not enough balance.');
-          await ledger(tx, row.id, 'redeem', { amount: -body.amountCents }, 'Used at your visit', body.reference ?? null, null, ctx.customerId, key, t);
+          await ledger(tx, row.id, 'redeem', { amount: -body.amountCents }, 'Used at your visit', body.reference ?? null, null, ctx.customerId, key, t, await visitFor(tx, row, body.reference));
         }
         const after = toInstrument(row, (await ledgerSums(tx, [row.id])).get(row.id), STAFF, t);
         if (row.customer_id) {

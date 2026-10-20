@@ -120,6 +120,9 @@ export const ledgerLineSchema = z.object({
   amountCents: cents.nullable(),
   sessions: z.number().int().nullable(),
   reference: z.string().nullable(),
+  /** Redemptions: the treatment and the professional at that visit, when known (WAL-02/03; Q-5-2). */
+  treatment: z.string().nullish(),
+  professional: z.string().nullish(),
   createdAt: isoTime,
 });
 export type LedgerLine = z.infer<typeof ledgerLineSchema>;

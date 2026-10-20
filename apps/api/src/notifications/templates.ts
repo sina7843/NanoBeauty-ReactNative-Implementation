@@ -17,6 +17,12 @@ export function formatWhen(date: Date, timeZone: string): string {
   return `${p.weekday} ${p.day} ${p.month}, ${p.hour}:${p.minute} ${String(p.dayPeriod).toLowerCase()}`;
 }
 
+/** "Wed 24 Dec, 9:00 am PT": gift send times, the same style the app shows (NG-WP-11, owner answer Q-3b-4). */
+export function formatWhenZoned(date: Date, timeZone: string): string {
+  const zone = timeZone === 'America/Vancouver' ? 'PT' : new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' }).formatToParts(date).find((x) => x.type === 'timeZoneName')?.value ?? timeZone;
+  return `${formatWhen(date, timeZone)} ${zone}`;
+}
+
 /** The pieces the NTF boards use: "Thu 16 Oct, 2:30 pm" (text), "Thu 16 Oct at 2:30 pm" (push), "Thu 16 Oct", "2:30 pm". */
 export function visitWhen(date: Date, timeZone: string) {
   const p = parts(date, timeZone);

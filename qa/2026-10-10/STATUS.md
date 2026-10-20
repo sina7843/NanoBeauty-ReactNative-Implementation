@@ -210,7 +210,7 @@ One row per item, read from the status lines in `qa/2026-10-10/FIX-BRIEF.md` (ro
 | N-ACC-15 | fixed | cef72b6 | fixed |
 | N-ACC-16 | fixed | cef72b6 | fixed |
 | N-ACC-18 | fixed | cef72b6 | fixed |
-| N-BKG-10 | not a bug | cef72b6 | not a bug: via deviation (docs/deviations.md "VIS-07 Receipt / Aftercare"): in hand-off mode visit payments happen in Fresha, so there is no receipt to open, and a missed visit had no treatment to care for. No code chang |
+| N-BKG-10 | not a bug | cef72b6 | not a bug: owner decision D-QA-24 (Q-5-1) — VIS-07 keeps no Receipt row and no Aftercare on a missed visit (deviations row "VIS-07 Receipt / Aftercare"). |
 | N-BKG-5 | fixed | cef72b6 | fixed |
 | N-BKG-6 | fixed | cef72b6 | fixed |
 | N-BKG-7 | fixed | cef72b6 | fixed |
@@ -218,10 +218,10 @@ One row per item, read from the status lines in `qa/2026-10-10/FIX-BRIEF.md` (ro
 | N-ENT-5 | fixed | cef72b6 | fixed |
 | N-PAY-3 | fixed | cef72b6 | fixed |
 | N-PAY-4 | fixed | cef72b6 | fixed |
-| N-PAY-5 | partly fixed | cef72b6 | partly fixed: membership row value "Active" is built. Left: package rows keep the package name as the title instead of the board's title / "Underarm · use by …" split (deviation row "WAL-01 package row", asked as Q-5-2). |
+| N-PAY-5 | partly fixed | cef72b6 | partly fixed: membership row value "Active" is built. Left: package rows keep the package name as the title; the owner's Q-5-2 answer (D-QA-25) added treatment/professional to ledger lines, not an area line on the instru |
 | N-PAY-6 | fixed | cef72b6 | fixed |
 | N-PAY-7 | fixed | cef72b6 | fixed |
-| N-PAY-8 | partly fixed | cef72b6 | partly fixed: plus/minus icons, "12 Sep · NB-…" dates and "Session n" are built. Left: rows have no treatment name and no "with {professional}" because ledger lines don't carry them (deviation row "WAL-02 / WAL-03 ledger |
+| N-PAY-8 | fixed | cef72b6 | fixed — plus/minus icons, "12 Sep · NB-…" dates and "Session n"; ledger lines now record the visit's treatment and professional (migration 0016, `visitFor`; owner D-QA-25, Q-5-2), so WAL-02/04 redemptions read "{treatmen |
 | N-PAY-9 | fixed | cef72b6 | fixed |
 | N-TRT-2 | fixed | 3986b8a | fixed — TRT-07 'Ask the clinic' passes topic = treatment name, SUP-02 'No, contact the clinic' topic = article title (+ back 'Help'); TRT-04 keeps the general topic as the brief allows (discovery.test N-TRT-2). |
 | N-TRT-3 | fixed | 3986b8a | fixed — shared `knownName()` in i18n/format.ts ('Nazanin (Naz)' → 'Naz'); used by TRT-03 chips, TRT-05 'Who performs it' ('Naz, Maria') and TRT-06 (format.test, discovery.test N-TRT-3). |
@@ -236,12 +236,12 @@ One row per item, read from the status lines in `qa/2026-10-10/FIX-BRIEF.md` (ro
 | NG-BV-12 | fixed | 3986b8a | fixed — contract `reference` on the question (+ `about` on STF-29/30 rows, migration 0014); SUP-03 / VIS-06 / BKG-09 push topic, reference and `from`; SUP-04 shows 'About NB-…' and sends it; SUP-05 Done → `from` (validat |
 | NG-BV-13 | fixed | 3986b8a | fixed — SUP-01 always shows the Ask us card (no-time copy) and, without a phone, 'Ask the clinic a question' in the contact card (D-N13-22; discovery.test). |
 | NG-BV-14 | fixed | 3986b8a | fixed — banner title 'Online booking isn’t set up yet'; body 'Call the clinic to book.' only with a phone, else 'Send the clinic a question…' + 'Ask the clinic a question' action (booking.test NG-BV-14). |
-| NG-BV-18 | partly fixed | 3986b8a | partly fixed: past rows map completed → Done, noshow → Missed, cancelled → Cancelled, not-yet-updated → hourglass + existing 'Awaiting clinic' (`pastRowState`; booking.test). Left: tech-team OK for the label and its devi |
+| NG-BV-18 | fixed | 3986b8a | fixed — past rows map completed → Done, noshow → Missed, cancelled → Cancelled, not-yet-updated → hourglass + "Awaiting clinic" (`pastRowState`; booking.test), confirmed by the owner (D-QA-27, Q-3b-2); deviations row "BK |
 | NG-BV-5 | fixed | 3986b8a | fixed — `useModalClose()` (navigation/modalClose.tsx) draws a 'Close' on BKG-12 / BKG-08 when they are the booking modal's first screen; back leaves the modal (booking.test NG-BV-5). Device check (iOS swipe / Android bac |
 | NG-BV-7 | fixed | 3986b8a | fixed — tab state and SegmentedControl lifted into SignedIn, shown above NotSynced and the lists (booking.test NG-BV-7). |
 | NG-BV-8 | fixed | 3986b8a | fixed — 'vis.offlineDay' names the day for an older copy; `byClock()` moves passed upcoming visits to Past on VIS-01 and Home (booking.test NG-BV-8, booking/booking.test). |
 | NG-BV-9 | fixed | 3986b8a | fixed — BKG-09 confirmed/notvisible/checking are headerless with the button in the Screen footer; notyet keeps its documented header Close (D-N12-E2) with Check again in the footer after the help card; VIS-05 headerless  |
-| NG-BV- | partly fixed | cef72b6 | partly fixed: (a) legend screen-reader only, Sample prices badge with the browse link in state one; (b) AreaPicker '(maximum)' only at max; (c) '1 step' / no row for 0; (d) VIS-06 prohibit + ink body; (e) pass title serv |
+| NG-BV- | fixed | cef72b6 | fixed — (a) legend screen-reader only, Sample prices badge with the browse link in state one; (b) AreaPicker '(maximum)' only at max; (c) '1 step' / no row for 0; (d) VIS-06 prohibit + ink body; (e) pass title service on |
 | NG-FE-10 | fixed | 3986b8a | fixed — 'Use a different number' goes back (router.back) to the same AUT-01, number kept (auth-flow.test NG-FE-10). |
 | NG-FE-11 | fixed | 3986b8a | fixed — `continueSignUp()`: after a step the caller navigates only for 'done' or when /v1/me could not be read; OnboardingGate owns step-to-step replaces (auth-flow.test NG-FE-11). |
 | NG-FE-14 | fixed | 3986b8a | fixed — no challengeId → Redirect to /auth/phone; only `limited` shows AUT-08 (auth-flow.test NG-FE-14). |
@@ -253,10 +253,10 @@ One row per item, read from the status lines in `qa/2026-10-10/FIX-BRIEF.md` (ro
 | NG-FE-8 | fixed | 3986b8a | fixed — the ListGroup renders only with at least one row (discovery.test NG-FE-8). |
 | NG-FE- | fixed | cef72b6 | fixed — (a) AUT-08 headerless; (b) AUT-07 centred; (c) OFR-03 CTA below the banner; (d) OFR-01 caption time line, badge right, hero ratio by state, 'buy from 1 Oct at 9:00 am PT' (`clinicDateAtTime`); (e) an offer ending |
 | NG-WP-10 | fixed | 3986b8a | fixed — `itemKind` on history items (contract + API: orders gift → gift_card / package, ledger → instrument kind, refunds null); WAL-06 `historyIcon()` gift/package/arrow-clockwise/receipt (wallet.test API + mobile NG-WP |
-| NG-WP-11 | partly fixed | 3986b8a | partly fixed: clinicTime always shows minutes; `clinicDayTime()` 'Wed 24 Dec, 9:00 am PT' on WAL-04 Sends/Sent/Claimed, WAL-01, WAL-09 picker, WAL-10 (format.test, wallet.test NG-WP-11). Left: the NTF-08 notification for |
+| NG-WP-11 | fixed | 3986b8a | fixed — clinicTime always shows minutes; `clinicDayTime()` "Wed 24 Dec, 9:00 am PT" on WAL-04, WAL-01, WAL-09, WAL-10, and the NTF-08 gift-scheduled notification now uses the same style via `formatWhenZoned` (owner D-QA- |
 | NG-WP-14 | fixed | 3986b8a | fixed — wallet error → danger Banner with Try again; heading title-lg; sent body names the item ('your gift card'…) and the reply time (D-N13-22 when unset); nb-provider OptionRow rows (wallet.test NG-WP-14). |
 | NG-WP-8 | fixed | 3986b8a | fixed — WAL-10 key/value summary card ('Sara · (604) 555-0157' once, new key 'gift.recipientLine', which also ends the NG-ST-2 key collision), hairline, Total headline + amount (wallet.test NG-WP-8). |
-| NG-WP- | partly fixed | cef72b6 | partly fixed: (b) shared `OptionRow` on WAL-07 (Back soon caption, price kept, disabled) and WAL-12; (c) shared `OrderSummary` (overline, display-md, caption; API gift caption 'For Sara · sent by text'), 'Or pay with' ov |
+| NG-WP- | fixed | cef72b6 | fixed — (b) shared `OptionRow` on WAL-07 (Back soon caption, price kept, disabled) and WAL-12; (c) shared `OrderSummary` (overline, display-md, caption; API gift caption 'For Sara · sent by text'), 'Or pay with' overline |
 | N-DS-3 | fixed | cc06043 | fixed — MOT-07/STF-09: Request changes / Approve inside the card; rejecting = "Reason for changes" + Cancel + destructive Send back; after a decision the card stays, its badge changes in place ("Just now" / "Sent back")  |
 | N-DS-5 | fixed | cc06043 | fixed — StaffScreen tablet: aside fixed 360, main flexible, gap 24, each column scrolls on its own; editors put PublishState + "Saved …" + eye in the aside's first card and Save draft / Publish as a two-column card. |
 | N-DS-6 | fixed | cc06043 | fixed — TAB-02 OfferCard from the unsaved form, TAB-03 PackageBalance, TAB-04 ImagePicker ("Profile photo", 4/3) + "Photo consent on file" in the aside. |
@@ -307,7 +307,7 @@ One row per item, read from the status lines in `qa/2026-10-10/FIX-BRIEF.md` (ro
 | N-SEL-13 | fixed | cc06043 | fixed — List intro, "Sample text" warning while the policy is sample (entity `sample`), "What changed (for the history)", title "Policies". |
 | N-SEL-15 | fixed | cc06043 | fixed — EmptyState image "No photos yet" + body, Upload photo (upload-simple) in the footer, danger rights banner, tile status "Ready" / "Alt text"; the upload shows "Uploading {name}" without a made-up percentage. |
 | N-SEL-17 | partly fixed | cc06043 | partly fixed: Invited: warning badge, "Invite not accepted yet" / "Sent {date}…", roles shown as RoleBadges, Remove access; Removed: neutral "Access removed" with date and who, roles listed for Give access again. Left: a |
-| N-SEL-18 | blocked | cc06043 | blocked: Editors archiving needs an owner decision (asked Q-4-1); archive stays with the publish role. |
+| N-SEL-18 | not a bug | cc06043 | not a bug: owner decision D-QA-19 (Q-4-1) — archiving stays with the Owner (publish role); Editors delete never-published drafts only. Deviations row "STF Editors archive". |
 | N-SEL-19 | fixed | cc06043 | fixed — Sample badge while the service is sample, FAQBlock "Shown on {name}" preview, one "Question n (editing)" section with SimpleTextEditor (400), Add question tertiary with plus. |
 | N-SEL-2 | fixed | cc06043 | fixed — StaffScreen `headerRight`: PublishState + relative "Saved n min ago" + outline eye on editors, settings ("Owner only"), home layout and push. |
 | N-SEL-20 | fixed | cc06043 | fixed — "Import from Fresha" heading, file-arrow-up row "47 rows · uploaded just now" + Change, matched-column badges (success / danger "Not matched"), warning "Duration isn’t matched". |

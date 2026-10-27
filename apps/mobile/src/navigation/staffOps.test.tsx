@@ -215,13 +215,36 @@ describe('NANO-13 phase 1 staff fixes', () => {
     expect(calls.some((c) => c.key === 'GET /v1/staff/inbox?status=waiting')).toBe(true);
   });
 
-  it('R4-STF-11: STF-30 reads "Reply by" and "Mark as done"', async () => {
+  const thread = (over: Record<string, unknown> = {}) => ({ id: 'q1', reference: 'SUP-1', customer: 'Maria L.', topic: 'Laser', status: 'new', preview: 'Hi', createdAt: '2026-10-06T17:00:00.000Z', customerId: 'c2', channel: 'text', message: 'Hi there', replies: [], hasEmail: true, ...over });
+  it('R4-STF-11 / N-STF-23: STF-30 draft — Reply by and Send reply in the footer', async () => {
     me = { roles: ['Front desk'], permissions: DESK };
-    const thread = { id: 'q1', reference: 'SUP-1', customer: 'Maria L.', topic: 'Laser', status: 'new', preview: 'Hi', createdAt: '2026-10-06T17:00:00.000Z', customerId: 'c2', channel: 'text', message: 'Hi there', replies: [] };
-    scriptApi({ 'GET /v1/staff/inbox/q1': () => ({ status: 200, body: thread }) });
+    scriptApi({ 'GET /v1/staff/inbox/q1': () => ({ status: 200, body: thread() }) });
     renderRouter(APP_DIR, { initialUrl: '/staff/inbox/q1' });
-    expect(await screen.findByLabelText('Reply by')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Mark as done' })).toBeTruthy();
+    const footer = await screen.findByTestId('staff-footer');
+    expect(within(footer).getByLabelText('Reply by')).toBeTruthy();
+    expect(within(footer).getByRole('button', { name: 'Send reply' })).toBeTruthy();
+  });
+  it('N-STF-23: STF-30 sent — Mark as done in the footer, no Send reply', async () => {
+    me = { roles: ['Front desk'], permissions: DESK };
+    const reply = { id: 'r1', message: 'We can help', channel: 'text', delivery: 'sent', createdAt: '2026-10-06T18:00:00.000Z', by: 'Naz' };
+    scriptApi({ 'GET /v1/staff/inbox/q1': () => ({ status: 200, body: thread({ status: 'waiting', replies: [reply] }) }) });
+    renderRouter(APP_DIR, { initialUrl: '/staff/inbox/q1' });
+    const footer = await screen.findByTestId('staff-footer');
+    expect(within(footer).getByRole('button', { name: 'Mark as done' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Send reply' })).toBeNull();
+  });
+  it('N-STF-23 / R4-STF-5: STF-30 failed text reply — Not delivered banner and Send by email instead in the footer', async () => {
+    me = { roles: ['Front desk'], permissions: DESK };
+    const reply = { id: 'r1', message: 'We can help', channel: 'text', delivery: 'failed', createdAt: '2026-10-06T18:00:00.000Z', by: 'Naz' };
+    scriptApi({
+      'GET /v1/staff/inbox/q1': () => ({ status: 200, body: thread({ status: 'waiting', replies: [reply] }) }),
+      'POST /v1/staff/inbox/q1/replies': () => ({ status: 200, body: thread({ status: 'waiting', replies: [reply, { ...reply, id: 'r2', channel: 'email', delivery: 'sent' }] }) }),
+    });
+    renderRouter(APP_DIR, { initialUrl: '/staff/inbox/q1' });
+    expect(await screen.findByText('Not sent')).toBeTruthy();
+    expect(screen.getByText('Not delivered')).toBeTruthy();
+    fireEvent.press(within(screen.getByTestId('staff-footer')).getByRole('button', { name: 'Send by email instead' }));
+    await waitFor(() => expect(calls.find((c) => c.key === 'POST /v1/staff/inbox/q1/replies')?.body).toMatchObject({ channel: 'email', message: 'We can help' }));
   });
 
   it('R4-STF-11: STF-29 empty drops the time without a reply time', async () => {
@@ -258,7 +281,10 @@ describe('NANO-13 phase 1 staff fixes', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(calls.find((c) => c.key === 'PUT /v1/staff/home-layout')?.body).toMatchObject({ version: 7, offers: ['cmp_b', 'cmp_a'] }));
     expect(await screen.findByText(/Draft changes, not live yet/)).toBeTruthy();
-    expect(screen.getByText('Live')).toBeTruthy();
+    // R4-SEL-1: one state badge and one eye, in the header row only.
+    expect(screen.getAllByText('Draft')).toHaveLength(1);
+    expect(screen.queryByText('Live')).toBeNull();
+    expect(screen.getAllByLabelText('Preview as a customer')).toHaveLength(1);
     expect(calls.some((c) => c.key.startsWith('POST /v1/staff/home-layout/publish'))).toBe(false);
     fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
     expect(await screen.findByText('Publish Home layout?')).toBeTruthy();
@@ -276,9 +302,16 @@ describe('NANO-13 phase 1 staff fixes', () => {
     const first = renderRouter(APP_DIR, { initialUrl: `/staff/team/${encodeURIComponent(team[0]!.id)}` });
     expect(await screen.findByText('Invite not accepted yet')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Resend invite' })).toBeTruthy();
+    // N-SEL-17 / R4-SEL-6 / R4-SEL-9: invites edit roles as checkboxes; Save roles + Cancel invite in the footer.
+    expect(screen.getAllByRole('checkbox').length).toBeGreaterThan(0);
+    const footer = screen.getByTestId('staff-footer');
+    expect(within(footer).getByRole('button', { name: 'Save roles' })).toBeTruthy();
+    fireEvent.press(within(footer).getByRole('button', { name: 'Cancel invite' }));
+    expect(await screen.findByText('Cancel the invite for (778) •••-••99?')).toBeTruthy();
     first.unmount();
     renderRouter(APP_DIR, { initialUrl: `/staff/team/${team[1]!.id}` });
     expect(await screen.findByText('Access removed')).toBeTruthy();
+    expect(within(screen.getByTestId('staff-footer')).getByRole('button', { name: 'Give access again' })).toBeTruthy();
     expect(screen.getByText('Removed 25 Sep by Naz. Their past actions stay in the audit log.')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Give access again' }));
     await waitFor(() => expect(calls.find((c) => c.key.endsWith('/restore'))?.body).toEqual({ roles: ['Editor'] }));
@@ -388,6 +421,19 @@ describe('selling editors (STF-15/16, D35)', () => {
     facts: [{ label: 'Owners', value: '2' }],
     ...over,
   });
+  it('R4-SEL-4: /staff/packages/new opened directly shows a blank package; promo and campaign /new go back to their lists', async () => {
+    me = { roles: ['Owner'], permissions: OWNER };
+    scriptApi({ 'GET /v1/staff/services?filter=all': () => ({ status: 200, body: [] }), 'GET /v1/staff/packages?filter=all': () => ({ status: 200, body: [] }) });
+    const first = renderRouter(APP_DIR, { initialUrl: '/staff/packages/new' });
+    expect((await screen.findByLabelText('Package name')).props.value).toBe('');
+    first.unmount();
+    const promo = renderRouter(APP_DIR, { initialUrl: '/staff/promo-codes/new' });
+    await waitFor(() => expect(promo.getPathname()).toBe('/staff/promo-codes'));
+    promo.unmount();
+    const cmp = renderRouter(APP_DIR, { initialUrl: '/staff/campaigns/new' });
+    await waitFor(() => expect(cmp.getPathname()).toBe('/staff/campaigns'));
+  });
+
   it('NG-ST-24 h: archiving a package lists what it affects', async () => {
     me = { roles: ['Owner'], permissions: OWNER };
     const row = { id: 'pkg_winter', name: 'Winter glow x3', subtitle: null, state: 'live', phase: null, hasDraft: false, deletable: false, archivedAt: null, version: 4 };
@@ -398,6 +444,23 @@ describe('selling editors (STF-15/16, D35)', () => {
     expect(await screen.findByText('People who bought it keep using it until it expires')).toBeTruthy();
     expect(screen.getByText('Old links show “no longer offered”')).toBeTruthy();
     expect(screen.getByText('This is recorded in the audit log.')).toBeTruthy();
+  });
+
+  it('N-SEL-15: STF-36 is a two-column MediaTile grid; the selected photo is edited under it', async () => {
+    me = { roles: ['Owner'], permissions: [...OWNER, 'content.draft', 'content.publish'] };
+    const photo = (id: string, filename: string, over: Record<string, unknown> = {}) => ({ id, filename, altText: 'Room', rightsConfirmed: true, status: 'active', width: 1600, height: 1000, sizeBytes: 1000, inUse: 0, version: 1, createdAt: '2026-10-06T17:00:00.000Z', ...over });
+    const list = [photo('m1', 'facial.webp'), photo('m2', 'hifu.webp', { altText: null }), photo('m3', 'clinic-room.webp', { rightsConfirmed: false }), photo('m4', 'laser.webp')];
+    scriptApi({ 'GET /v1/staff/media?archived=false': () => ({ status: 200, body: list }) });
+    const first = renderRouter(APP_DIR, { initialUrl: '/staff/media' });
+    expect(await screen.findAllByLabelText(/^(facial|hifu|clinic-room|laser)\.webp, /)).toHaveLength(4);
+    expect(screen.getByText('Rights not confirmed')).toBeTruthy();
+    expect(screen.queryByLabelText('Alt text')).toBeNull();
+    fireEvent.press(screen.getByLabelText(/^facial\.webp, /));
+    expect(await screen.findByLabelText('Alt text')).toBeTruthy();
+    first.unmount();
+    scriptApi({ 'GET /v1/staff/media?archived=false': () => ({ status: 200, body: [] }) });
+    renderRouter(APP_DIR, { initialUrl: '/staff/media' });
+    expect(await screen.findByText('No photos yet')).toBeTruthy();
   });
 
   it('R4-DS-4: package terms are one SimpleTextEditor, one bullet per term', async () => {
@@ -468,7 +531,7 @@ describe('gift cards (STF-18)', () => {
       [`POST /v1/staff/gifts/${gift.id}/void`]: () => ({ status: 200, body: { ...gift, voided: true, remainingCents: 0, refundableCents: 0 } }),
     });
     renderRouter(APP_DIR, { initialUrl: `/staff/gift-cards/${gift.id}` });
-    fireEvent.press(await screen.findByRole('button', { name: 'Void' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Void card' })); // N-SEL-7: the row reads "Void card"
     expect(await screen.findByText('Void this gift card?')).toBeTruthy();
     const voidButtons = () => screen.getAllByRole('button', { name: 'Void' });
     fireEvent.press(voidButtons()[voidButtons().length - 1]!);
@@ -527,6 +590,8 @@ describe('settings change behaviour without a rebuild (STF-32)', () => {
     // One "Late cancel or no-show" row sets both outcomes.
     fireEvent.press(screen.getByRole('button', { name: /^Late cancel or no-show/ }));
     fireEvent.press(await screen.findByRole('button', { name: 'Keep deposit' }));
+    // The sheet's action runs once it has closed (R4-STF-2).
+    expect(await screen.findByText('2 unsaved changes')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Save rules' }));
     await waitFor(() =>
       expect(calls.find((c) => c.key === 'PUT /v1/staff/settings/rules')?.body).toMatchObject({

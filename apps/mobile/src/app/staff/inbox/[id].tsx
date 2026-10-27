@@ -26,6 +26,7 @@ export default function InboxThreadScreen() {
   const [channel, setChannel] = useState<(typeof CHANNELS)[number] | null>(null);
   const [key, setKey] = useState(newIdempotencyKey);
   const [busy, setBusy] = useState(false);
+  const [writing, setWriting] = useState(false);
   const m = thread.data;
   const via = channel ?? m?.channel ?? 'text';
   const tz = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
@@ -34,11 +35,11 @@ export default function InboxThreadScreen() {
   const failed = last?.delivery === 'failed';
   const tone = failed ? 'danger' : m?.status === 'new' ? 'primary' : m?.status === 'in_progress' ? 'warning' : m?.status === 'waiting' ? 'info' : 'success';
 
-  /** "Send by email instead": the same text again by email, with a new idempotency key. */
-  async function resendByEmail() {
+  /** "Send by email/text instead": the same reply again on the other channel, with a new idempotency key (R4-STF-5). */
+  async function resendBy(next: 'email' | 'text') {
     if (!last) return;
-    const next = await call(`/v1/staff/inbox/${id}/replies`, 'POST', { message: last.message, channel: 'email', idempotencyKey: newIdempotencyKey() });
-    if (next) toast({ tone: 'success', message: t('inbox.sentEmail') });
+    const done = await call(`/v1/staff/inbox/${id}/replies`, 'POST', { message: last.message, channel: next, idempotencyKey: newIdempotencyKey() });
+    if (done) toast({ tone: 'success', message: t(next === 'email' ? 'inbox.sentEmail' : 'inbox.sentText') });
   }
 
   async function call(path: string, method: 'POST' | 'PUT', body: object) {
@@ -56,30 +57,76 @@ export default function InboxThreadScreen() {
     }
   }
 
+  // STF-30 states (N-STF-23): draft (writing), sent (waiting on the client), failed (last reply not delivered), done.
+  const view = !m ? null : failed ? 'failed' : m.status === 'done' ? 'done' : m.status === 'waiting' && !writing ? 'sent' : 'draft';
+  const footer = m ? (
+    <View style={styles.footer}>
+      <SegmentedControl label={t('inbox.via')} options={CHANNELS.map((c) => t(`inbox.channel.${c}`))} value={t(`inbox.channel.${via}`)} onChange={(v) => setChannel(CHANNELS.find((c) => t(`inbox.channel.${c}`) === v)!)} />
+      {view === 'draft' ? (
+        <>
+          <TextField label={t('inbox.reply')} value={message} onChangeText={setMessage} multiline maxLength={2000} />
+          <Button
+            icon="paper-plane-tilt"
+            fullWidth
+            loading={busy}
+            disabled={message.trim().length < 2}
+            onPress={async () => {
+              const next = await call(`/v1/staff/inbox/${id}/replies`, 'POST', { message: message.trim(), channel: via, idempotencyKey: key });
+              if (next) {
+                setMessage('');
+                setKey(newIdempotencyKey());
+                setWriting(false);
+              }
+            }}
+          >
+            {t('inbox.send')}
+          </Button>
+        </>
+      ) : view === 'sent' ? (
+        <>
+          <Button variant="secondary" fullWidth disabled={busy} onPress={() => call(`/v1/staff/inbox/${id}/status`, 'PUT', { status: 'done' })}>
+            {t('inbox.markDone')}
+          </Button>
+          <Button variant="tertiary" fullWidth onPress={() => setWriting(true)}>
+            {t('inbox.writeAgain')}
+          </Button>
+        </>
+      ) : view === 'failed' ? (
+        last?.channel === 'email' ? (
+          <Button variant="secondary" fullWidth loading={busy} onPress={() => resendBy('text')}>
+            {t('inbox.byText')}
+          </Button>
+        ) : m.hasEmail !== false ? (
+          <Button variant="secondary" fullWidth loading={busy} onPress={() => resendBy('email')}>
+            {t('inbox.byEmail')}
+          </Button>
+        ) : (
+          <Button variant="secondary" fullWidth loading={busy} onPress={() => resendBy('text')}>
+            {t('inbox.byText')}
+          </Button>
+        )
+      ) : (
+        <Button variant="secondary" fullWidth disabled={busy} onPress={() => call(`/v1/staff/inbox/${id}/status`, 'PUT', { status: 'in_progress' })}>
+          {t('inbox.reopen')}
+        </Button>
+      )}
+    </View>
+  ) : undefined;
+
   return (
-    <StaffScreen title={t('inbox.thread')} back={{ to: '/staff/inbox', label: t('stf.inbox') }}>
+    <StaffScreen title={t('inbox.thread')} back={{ to: '/staff/inbox', label: t('stf.inbox') }} headerRight={m ? <Badge tone={tone}>{failed ? t('inbox.notSent') : t(`inbox.status.${m.status}`)}</Badge> : undefined} footer={footer}>
       {m ? (
         <>
-          <View style={styles.row}>
-            <Badge tone={tone}>{failed ? t('inbox.notSent') : t(`inbox.status.${m.status}`)}</Badge>
-            <Text variant="caption" tone="inkMuted">
-              {m.reference} · {clinicDate(m.createdAt, tz)}
-            </Text>
-          </View>
-          <Text variant="headline">{`${m.customer} · ${m.topic}`}</Text>
+          <Text variant="body">{`${m.customer} · ${m.topic}`}</Text>
           <Text variant="caption" tone="inkMuted">
-            {t('inbox.prefers', { channel: t(`inbox.channel.${m.channel}`).toLowerCase() })}
+            {[t('inbox.askUs'), m.reference, m.about ? t('support.about', { reference: m.about }) : null, t('inbox.prefers', { channel: t(`inbox.channel.${m.channel}`).toLowerCase() }), clinicDate(m.createdAt, tz)].filter(Boolean).join(' · ')}
           </Text>
-          {/* NG-BV-12: the visit / booking the customer asked about. */}
-          {m.about ? (
-            <Text variant="body" tone="inkMuted">
-              {t('support.about', { reference: m.about })}
-            </Text>
-          ) : null}
           {me?.permissions.includes('customers.view') ? (
-            <Button variant="tertiary" size="sm" onPress={() => router.push(`/staff/customers/${m.customerId}` as Href)}>
-              {t('inbox.openProfile')}
-            </Button>
+            <View style={styles.start}>
+              <Button variant="tertiary" size="sm" onPress={() => router.push(`/staff/customers/${m.customerId}` as Href)}>
+                {t('inbox.openProfile')}
+              </Button>
+            </View>
           ) : null}
           <Card>
             <Text variant="body">{m.message}</Text>
@@ -94,39 +141,10 @@ export default function InboxThreadScreen() {
             </Card>
           ))}
           {failed ? (
-            <Banner
-              tone="danger"
-              title={t('inbox.notDelivered')}
-              action={
-                last?.channel !== 'email' ? (
-                  <Button variant="secondary" size="sm" loading={busy} onPress={resendByEmail}>
-                    {t('inbox.byEmail')}
-                  </Button>
-                ) : undefined
-              }
-            >
-              {t('inbox.notDeliveredBody')}
+            <Banner tone="danger" title={t('inbox.notDelivered')}>
+              {t(last?.channel === 'email' ? 'inbox.notDeliveredBody.email' : last?.channel === 'app' ? 'inbox.notDeliveredBody.app' : 'inbox.notDeliveredBody')}
             </Banner>
           ) : null}
-          <SegmentedControl label={t('inbox.via')} options={CHANNELS.map((c) => t(`inbox.channel.${c}`))} value={t(`inbox.channel.${via}`)} onChange={(v) => setChannel(CHANNELS.find((c) => t(`inbox.channel.${c}`) === v)!)} />
-          <TextField label={t('inbox.reply')} value={message} onChangeText={setMessage} multiline maxLength={2000} />
-          <Button
-            icon="paper-plane-tilt"
-            loading={busy}
-            disabled={message.trim().length < 2}
-            onPress={async () => {
-              const next = await call(`/v1/staff/inbox/${id}/replies`, 'POST', { message: message.trim(), channel: via, idempotencyKey: key });
-              if (next) {
-                setMessage('');
-                setKey(newIdempotencyKey());
-              }
-            }}
-          >
-            {t('inbox.send')}
-          </Button>
-          <Button variant="secondary" disabled={busy} onPress={() => call(`/v1/staff/inbox/${id}/status`, 'PUT', { status: m.status === 'done' ? 'in_progress' : 'done' })}>
-            {m.status === 'done' ? t('inbox.reopen') : t('inbox.markDone')}
-          </Button>
         </>
       ) : thread.isError ? (
         <Banner tone="danger" title={t('error.title')}>
@@ -139,4 +157,4 @@ export default function InboxThreadScreen() {
   );
 }
 
-const styles = StyleSheet.create({ row: { flexDirection: 'row', gap: space['2'], alignItems: 'center', flexWrap: 'wrap' } });
+const styles = StyleSheet.create({ footer: { gap: space['2'], flexBasis: '100%' }, start: { alignItems: 'flex-start' } });

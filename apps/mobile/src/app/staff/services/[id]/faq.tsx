@@ -1,9 +1,10 @@
 import { staffSummarySchema } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
-import { useLocalSearchParams, type Href } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { setPreviewDraft } from '../../../../staff/previewDraft';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Banner, Button, FAQBlock, FormSection, IconButton, ListGroup, ListRow, moveItem, ReorderList, SampleBadge, SimpleTextEditor, Skeleton, TextField } from '../../../../components';
+import { Banner, Button, FAQBlock, FormSection, IconButton, ListGroup, ListRow, moveItem, ReorderList, Badge, SimpleTextEditor, Skeleton, TextField } from '../../../../components';
 import { t } from '../../../../i18n';
 import { useStaffQuery } from '../../../../staff/api';
 import { EditorActions, EditorBanners } from '../../../../staff/EditorChrome';
@@ -47,13 +48,25 @@ export default function FaqEditor() {
     <StaffScreen
       title={t('svc.faq')}
       back={back}
-      headerRight={<EditorHeader state={s.state} updatedAt={s.updatedAt} preview={`/treatments/${s.id}` as Href} />}
+      // R4-STF-3: the eye previews the treatment with the FAQ being edited.
+      headerRight={
+        <EditorHeader
+          state={s.state}
+          updatedAt={s.updatedAt}
+          preview={() => {
+            setPreviewDraft(`services:${s.id}`, f);
+            router.push(`/staff/services/${s.id}/preview` as Href);
+          }}
+        />
+      }
       footer={<EditorActions {...actions} part="buttons" buttons="row" />}
-      aside={filled.length ? <FAQBlock title={t('faq.shownOn', { name: f.name })} items={filled} /> : null}
+      // N-SEL-19: on phones the FAQ preview comes first (STF-40 board); tablets keep it in the aside.
+      aside={twoCol && filled.length ? <FAQBlock title={t('faq.shownOn', { name: f.name })} items={filled} /> : null}
     >
+      {!twoCol && filled.length ? <FAQBlock title={t('faq.shownOn', { name: f.name })} items={filled} /> : null}
       {s.sample ? (
         <View style={styles.start}>
-          <SampleBadge />
+          <Badge tone="sample">{t('faq.sample')}</Badge>
         </View>
       ) : null}
       {s.live && s.live.faq.length && !s.missing.length ? (

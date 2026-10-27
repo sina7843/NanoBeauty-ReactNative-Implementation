@@ -94,6 +94,9 @@ export const categoryRowSchema = z.object({
   archived: z.boolean(),
   deletable: z.boolean(),
   version,
+  /** D-QA-33: an Editor's new category is a draft, a rename waits in review until the Owner approves. */
+  state: z.enum(['live', 'draft', 'review', 'archived']).optional(),
+  draftName: z.string().nullable().optional(),
 });
 export type CategoryRow = z.infer<typeof categoryRowSchema>;
 export const categoryCreateSchema = z.object({ name: z.string().trim().min(2).max(60) });
@@ -102,7 +105,7 @@ export const moveServiceSchema = z.object({ version, categoryId: z.string().min(
 
 export const approvalSchema = z.object({
   id: z.string(),
-  itemType: z.enum(['service', 'package', 'campaign', 'promo', 'professional', 'policy', 'article', 'home_layout']),
+  itemType: z.enum(['service', 'package', 'campaign', 'promo', 'professional', 'policy', 'article', 'home_layout', 'category']),
   itemId: z.string(),
   itemName: z.string(),
   summary: z.string(),

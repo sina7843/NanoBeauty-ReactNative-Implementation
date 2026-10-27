@@ -117,6 +117,21 @@ describe('staff access (D34, STF-01, STF-14)', () => {
     expect(screen.getByText('Staff')).toBeTruthy();
   });
 
+  it('R4-STF-4 / D-QA-33: an Editor sees the STF-04 actions and submits a rename for approval', async () => {
+    me = { roles: ['Editor'], permissions: EDITOR_PERMS };
+    scriptApi({ 'PUT /v1/staff/categories/skin-tightening': () => ({ status: 200, body: { ...cats[0], draftName: 'Lifting', state: 'review' } }) });
+    renderRouter(APP_DIR, { initialUrl: '/staff/taxonomy' });
+    expect(await screen.findByRole('button', { name: 'More actions for Skin tightening' })).toBeTruthy();
+    expect(screen.queryByText(/can’t do this yet/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'New category' })).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'More actions for Skin tightening' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Rename' }));
+    fireEvent.changeText(await screen.findByLabelText('Rename “Skin tightening”'), 'Lifting');
+    fireEvent.press(screen.getByRole('button', { name: 'Submit' }));
+    expect(await screen.findByText('Sent to the Owner for approval.')).toBeTruthy();
+    expect(calls.find((c) => c.key === 'PUT /v1/staff/categories/skin-tightening')?.body).toMatchObject({ name: 'Lifting' });
+  });
+
   it('R4-STF-14: the FAQ tile opens Services in pick mode; a treatment opens its FAQ', async () => {
     me = { roles: ['Editor'], permissions: EDITOR_PERMS };
     scriptApi({ 'GET /v1/staff/services/svc_hifu/faq': () => ({ status: 200, body: { version: 1, items: [] } }) });
@@ -177,6 +192,19 @@ describe('service editing (STF-03, STF-09, D35)', () => {
     expect(screen.queryByText('Preview as a customer')).toBeNull();
     expect(screen.getAllByText('12D HIFU').length).toBeGreaterThan(0);
     dims.mockRestore();
+  });
+
+  it('R4-STF-3: the STF-03 eye opens the draft preview, not the live page', async () => {
+    me = { roles: ['Owner'], permissions: OWNER_PERMS };
+    scriptApi();
+    const r = renderRouter(APP_DIR, { initialUrl: '/staff/services/svc_hifu' });
+    fireEvent.changeText(await screen.findByLabelText('Name'), 'HIFU test');
+    fireEvent.press(screen.getAllByLabelText('Preview as a customer')[0]!);
+    await waitFor(() => expect(r.getPathname()).toBe('/staff/services/svc_hifu/preview'));
+    expect((await screen.findAllByText('HIFU test')).length).toBeGreaterThan(0);
+    // R4-STF-6: the STF-07 frame — no back link, "Back to editing" in the footer.
+    expect(within(screen.getByTestId('staff-footer')).getByRole('button', { name: 'Back to editing' })).toBeTruthy();
+    expect(screen.queryByText(/^‹ /)).toBeNull();
   });
 
   it('a failed save keeps the edits on the phone and says nothing was published', async () => {

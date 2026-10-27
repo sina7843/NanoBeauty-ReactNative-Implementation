@@ -1,3 +1,4 @@
+import { NEW_ARTICLE } from '../../../staff/newDrafts';
 import { useRouter, type Href } from 'expo-router';
 import { useAuth } from '../../../auth/AuthProvider';
 import { Banner, Button, ListGroup, ListRow } from '../../../components';
@@ -24,7 +25,7 @@ export default function SupportContent() {
           icon="plus"
           fullWidth
           onPress={() => {
-            startNewDraft('articles', { title: '', body: [], onHub: true });
+            startNewDraft('articles', NEW_ARTICLE);
             router.push('/staff/support-content/new' as Href);
           }}
         >

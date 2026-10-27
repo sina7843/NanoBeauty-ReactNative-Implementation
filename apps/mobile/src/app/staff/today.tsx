@@ -51,6 +51,7 @@ export default function Today() {
               {t('today.noRequests')}
             </EmptyState>
           ) : null}
+          {/* R4-STF-8: no empty requests box under "Nothing waiting". */}
           <ListGroup header={d.requests.length ? t('today.requests', { count: d.requests.length }) : undefined}>
             {d.requests.map((r) => (
               <QueueItem

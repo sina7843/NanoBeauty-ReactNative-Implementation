@@ -340,20 +340,26 @@ export const DEFS: Def[] = [
       );
     },
     apply: async ({ tx }, r, d) => {
-      // The service rows (and any open service draft) follow the list, so the catalogue and STF-03 agree.
-      const services = (d.services as string[] | undefined) ?? [];
-      await tx.query(
-        `UPDATE services SET professionals = array_remove(professionals, $1),
-           draft = CASE WHEN draft IS NULL THEN NULL ELSE jsonb_set(draft, '{professionals}', COALESCE((SELECT jsonb_agg(x) FROM jsonb_array_elements_text(draft->'professionals') x WHERE x <> $1), '[]'::jsonb)) END
-         WHERE $1 = ANY(professionals) AND NOT (id = ANY($2::text[]))`,
-        [r.id, services],
-      );
-      await tx.query(
-        `UPDATE services SET professionals = array_append(professionals, $1),
-           draft = CASE WHEN draft IS NULL OR (draft->'professionals') ? $1 THEN draft ELSE jsonb_set(draft, '{professionals}', COALESCE(draft->'professionals', '[]'::jsonb) || to_jsonb($1::text)) END
-         WHERE id = ANY($2::text[]) AND NOT ($1 = ANY(professionals))`,
-        [r.id, services],
-      );
+      // The service rows (and any open service draft) follow this draft's own changes only — measured against the list
+      // the draft started from — so a later edit made through a service editor isn't undone (R4-SEL-5).
+      if (Array.isArray(d.services)) {
+        const services = d.services as string[];
+        const base = (d.servicesBase as string[] | undefined) ?? ((r.services_performed as string[] | undefined) ?? []);
+        const added = services.filter((x) => !base.includes(x));
+        const removed = base.filter((x) => !services.includes(x));
+        await tx.query(
+          `UPDATE services SET professionals = array_remove(professionals, $1),
+             draft = CASE WHEN draft IS NULL THEN NULL ELSE jsonb_set(draft, '{professionals}', COALESCE((SELECT jsonb_agg(x) FROM jsonb_array_elements_text(draft->'professionals') x WHERE x <> $1), '[]'::jsonb)) END
+           WHERE $1 = ANY(professionals) AND id = ANY($2::text[])`,
+          [r.id, removed],
+        );
+        await tx.query(
+          `UPDATE services SET professionals = array_append(professionals, $1),
+             draft = CASE WHEN draft IS NULL OR (draft->'professionals') ? $1 THEN draft ELSE jsonb_set(draft, '{professionals}', COALESCE(draft->'professionals', '[]'::jsonb) || to_jsonb($1::text)) END
+           WHERE id = ANY($2::text[]) AND NOT ($1 = ANY(professionals))`,
+          [r.id, added],
+        );
+      }
       await tx.query(`UPDATE professionals SET name = $2, title = $3, bio = $4, photo = $5, profile_consent = $6, hidden = $7, status = 'live', sample = false WHERE id = $1`, [
         r.id,
         d.name,
@@ -634,6 +640,12 @@ export function registerEntityRoutes(app: FastifyInstance, { now }: { now: () =>
         if (r.archived_at) throw new HttpError(409, 'conflict', 'Restore this first.');
         if (def.type === 'promo' && d.code !== id) throw new HttpError(409, 'conflict', 'A code can’t be renamed: make a new one.');
         const before = r.draft ?? (r.published_at ? def.liveOf(r) : null);
+        // R4-SEL-5: a profile draft remembers the services list it started from.
+        if (def.type === 'professional') {
+          const prior = (r.draft as Record<string, unknown> | null)?.servicesBase;
+          d.servicesBase = prior ?? (r.draft === null ? ((r.services_performed as string[] | undefined) ?? []) : undefined);
+          if (d.servicesBase === undefined) delete d.servicesBase;
+        }
         await withdraw(tx, request, id, 'edited after submitting');
         await bump(tx, id, 'draft = $3, in_review = false', [JSON.stringify(d)]);
         for (const c of diffFields(before, d)) await audit(tx, request, `${def.type}:${id}`, `draft.${c.field}`, c.old, c.new, 'draft saved');

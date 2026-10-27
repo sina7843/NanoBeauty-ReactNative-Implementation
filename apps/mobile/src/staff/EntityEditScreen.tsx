@@ -19,7 +19,10 @@ type Editor = ReturnType<typeof useEntityEditor>;
  * The header row right of "‹ Back" (N-SEL-2, NG-ST-8, NG-ST-other j/m): PublishState with the lifecycle phase, the
  * relative "Saved 2 min ago" in the clinic's zone, and the outline eye "Preview as a customer".
  */
-export function EditorHeader({ state, phase, updatedAt, detail, preview }: { state: Parameters<typeof PublishState>[0]['state']; phase?: string | null; updatedAt?: string | null; detail?: string; preview?: Href }) {
+/** The eye opens a customer screen, or (R4-STF-3) a callback that hands the unsaved draft to its preview first. */
+type Preview = Href | (() => void);
+
+export function EditorHeader({ state, phase, updatedAt, detail, preview }: { state: Parameters<typeof PublishState>[0]['state']; phase?: string | null; updatedAt?: string | null; detail?: string; preview?: Preview }) {
   const tz = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
   // The relative stamp is computed once per render from the server time; it doesn't tick.
   const [now] = useState(() => Date.now());
@@ -34,7 +37,7 @@ export function EditorHeader({ state, phase, updatedAt, detail, preview }: { sta
       ) : null}
       {/* TAB-01..04 / STF-03: the outline eye at the default size (48) at the end of the row (N-DS-5). */}
       {preview ? <View style={styles.spacer} /> : null}
-      {preview ? <IconButton icon="eye" variant="outline" label={t('svc.preview')} onPress={() => router.push(preview)} /> : null}
+      {preview ? <IconButton icon="eye" variant="outline" label={t('svc.preview')} onPress={() => (typeof preview === 'function' ? preview() : router.push(preview))} /> : null}
     </>
   );
 }
@@ -68,7 +71,7 @@ export function EntityEditScreen({
   publishPermission: Permission;
   preview?: ReactNode;
   /** The customer screen the eye button opens (WAL-07, OFR-03, TRT-06, SUP-01, ACC-11…). */
-  customerPreview?: Href;
+  customerPreview?: Preview;
   extraActions?: ReactNode;
   missingTitle?: StringKey;
   missingBody?: 'count';

@@ -84,7 +84,7 @@ export function registerContentRoutes(app: FastifyInstance, { now }: { now: () =
   // Only approved, customer-visible services (DISC 02); drafts never leave the server.
   app.get('/v1/catalog', async (request, reply) => {
     const [categories, concerns, services, professionals] = await Promise.all([
-      db.query<{ id: string; name: string; photo: string | null }>('SELECT id, name, photo FROM categories WHERE NOT archived ORDER BY sort'),
+      db.query<{ id: string; name: string; photo: string | null }>('SELECT id, name, photo FROM categories WHERE NOT archived AND published_at IS NOT NULL ORDER BY sort'),
       db.query<{ id: string; name: string; home_rank: number | null }>('SELECT id, name, home_rank FROM concerns ORDER BY sort'),
       db.query<Record<string, unknown>>(
         `SELECT id, category_id, name, aliases, concerns, description, price, duration_label, duration_min, per_area, areas, photo, status,

@@ -176,17 +176,20 @@ export const defaultAffects = (kind: ConfirmKind) => (kind === 'restore' ? [t('c
 /** One list row: name, subtitle, then PublishState and the "More actions" button (STF-02/05/15/19/21). */
 export function EntityRowView({ row, onOpen, onMore }: { row: EntityRow; onOpen: () => void; onMore?: () => void }) {
   return (
-    <View>
-      <ListRow title={row.name} subtitle={[row.subtitle, row.hasDraft ? t('stf.edited') : null].filter(Boolean).join(' · ') || undefined} onPress={onOpen} />
-      <View style={styles.rowActions}>
-        <PublishState state={row.state} phase={row.phase} />
-        {onMore ? <MoreButton name={row.name} onPress={onMore} /> : null}
-      </View>
-    </View>
+    <ListRow
+      title={row.name}
+      subtitle={[row.subtitle, row.hasDraft ? t('stf.edited') : null].filter(Boolean).join(' · ') || undefined}
+      onPress={onOpen}
+      trailing={
+        <>
+          <PublishState state={row.state} phase={row.phase} />
+          {onMore ? <MoreButton name={row.name} onPress={onMore} /> : null}
+        </>
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
-  rowActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space['4'], paddingBottom: space['2'] },
 });

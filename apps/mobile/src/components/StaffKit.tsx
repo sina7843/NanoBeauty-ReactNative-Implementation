@@ -61,6 +61,7 @@ export function FormSection({
   error,
   complete,
   columns = 1,
+  onNavigate,
   children,
 }: {
   title: string;
@@ -69,10 +70,18 @@ export function FormSection({
   error?: string;
   complete?: boolean;
   columns?: 1 | 2;
+  /** A section that lives on its own screen (STF-03 FAQ): caret-right, the summary always shows, no body (R4-STF-9). */
+  onNavigate?: () => void;
   children?: ReactNode;
 }) {
   const { colors } = useTheme();
-  const [open, setOpen] = useState(initiallyOpen);
+  const [open, setOpen] = useState(initiallyOpen && !onNavigate);
+  // R4-STF-9: a section that gets an error opens itself, so the field with the problem is visible.
+  const [seenError, setSeenError] = useState(error);
+  if (error !== seenError) {
+    setSeenError(error);
+    if (error && !onNavigate) setOpen(true);
+  }
   // TAB boards: repeat(2, minmax(0, 1fr)), gap 12 — exact cell widths, an odd last field stays one column (R4-DS-3).
   const grid = useColumns(2, space['3'], '48%');
   const status = error ? (
@@ -95,21 +104,21 @@ export function FormSection({
     <View style={[styles.fsec, { backgroundColor: colors.surface, borderColor: error ? colors.danger : colors.line }]}>
       <FocusPressable
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
+        accessibilityState={onNavigate ? undefined : { expanded: open }}
         accessibilityLabel={[title, !open ? summary : null, error, complete && !error ? t('kit.form.complete') : null].filter(Boolean).join(', ')}
-        onPress={() => setOpen(!open)}
+        onPress={() => (onNavigate ? onNavigate() : setOpen(!open))}
         {...pressFeedback(styles.fsecHead, { pressedColor: colors.surfacePressed, rippleColor: colors.surfacePressed })}
       >
         <View style={styles.fsecTitles}>
           <Text variant="headline">{title}</Text>
-          {!open && summary ? (
+          {(!open || onNavigate) && summary ? (
             <Text variant="caption" tone="inkMuted">
               {summary}
             </Text>
           ) : null}
         </View>
         {status}
-        <Icon name={open ? 'caret-up' : 'caret-down'} size={18} tone="inkMuted" />
+        <Icon name={onNavigate ? 'caret-right' : open ? 'caret-up' : 'caret-down'} size={18} tone="inkMuted" />
       </FocusPressable>
       {open ? (
         <View style={styles.fsecBody}>
@@ -143,7 +152,7 @@ export function ImagePicker({
   label = t('kit.pick.label'),
   alt,
   ratio = 16 / 10,
-  progress = 0,
+  progress,
   width,
   onPress,
 }: {
@@ -185,7 +194,8 @@ export function ImagePicker({
         ) : (
           <Image source={source} accessible={false} resizeMode="cover" style={[styles.fillImage, state === 'uploading' && { opacity: 0.5 }]} />
         )}
-        {state === 'uploading' ? (
+        {/* A bar only when a real percentage is known; never a made-up one (N-SEL-15). */}
+        {state === 'uploading' && typeof progress === 'number' ? (
           <View
             accessible
             accessibilityRole="progressbar"

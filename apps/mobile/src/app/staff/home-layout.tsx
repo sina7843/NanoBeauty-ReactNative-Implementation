@@ -1,18 +1,16 @@
 import { homeLayoutViewSchema, type HomeLayoutView } from '@nano/contracts';
-import { space } from '@nano/design-tokens';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { Banner, Button, Dialog, EmptyState, IconButton, ListGroup, ListRow, moveItem, ReorderList, Switch, Text, useToast } from '../../components';
 import { t } from '../../i18n';
 import { settingsQueryKey } from '../../settings/useSettings';
 import { problemOf, useStaffQuery, type SaveProblem } from '../../staff/api';
-import { PublishConfirmBody, PublishState } from '../../staff/Governance';
+import { PublishConfirmBody } from '../../staff/Governance';
 import { SettingsBanners } from '../../staff/SettingsChrome';
 import { EditorHeader } from '../../staff/EntityEditScreen';
-import { StaffLoad, StaffScreen } from '../../staff/StaffScreen';
+import { FooterRow, StaffLoad, StaffScreen } from '../../staff/StaffScreen';
 
 /**
  * `/staff/home-layout` — STF-34: up to two offers on Home, in order, and the rating line. "Save draft" never goes
@@ -66,19 +64,36 @@ export default function HomeLayout() {
   }
   const choose = () => router.push('/staff/campaigns' as Href);
 
+  // R4-SEL-6: Save draft | Publish (Submit) is the fixed bottom bar.
+  const footer =
+    canDraft && f && v ? (
+      <FooterRow>
+        <Button variant="secondary" fullWidth loading={busy && !confirming} disabled={!edit || ro} onPress={() => send('/v1/staff/home-layout', { version: v.version, ...f }, t('stf.saved'))}>
+          {t('svc.saveDraft')}
+        </Button>
+        {canPublish ? (
+          <Button fullWidth disabled={ro || (!edit && !v.draft)} onPress={() => setConfirming(true)}>
+            {t('svc.publish')}
+          </Button>
+        ) : (
+          <Button fullWidth loading={busy} disabled={ro || (!edit && !v.draft)} onPress={() => saveThen('submit')}>
+            {t('svc.submit')}
+          </Button>
+        )}
+      </FooterRow>
+    ) : undefined;
+
   return (
     <StaffScreen
       title={t('stf.homeLayout')}
+      footer={footer}
       // N-SEL-2: the layout's state ("Draft" while a draft is saved, else Live) and the customer Home preview.
       headerRight={v ? <EditorHeader state={waiting ? 'review' : v.draft ? 'draft' : 'live'} preview="/home" /> : undefined}
     >
       <SettingsBanners problem={problem} message={message} notice={null} reload={() => (setEdit(null), setProblem(null), view.refetch())} />
       {f && v ? (
         <>
-          <View style={styles.status}>
-            <PublishState state={waiting ? 'review' : 'live'} />
-            <IconButton icon="eye" label={t('svc.preview')} variant="outline" onPress={() => router.push('/home' as Href)} />
-          </View>
+          {/* R4-SEL-1: state and eye live only in the header row. */}
           {v.draft && !waiting ? (
             <Text variant="caption" tone="inkMuted">
               {t('home.draftChanges')}
@@ -129,22 +144,7 @@ export default function HomeLayout() {
             {t('home.alsoOn')}
           </Text>
           <Switch label={t('home.ratingLabel')} detail={t('home.ratingDetail')} value={f.ratingLine} disabled={ro} onValueChange={(on) => setEdit({ ...f, ratingLine: on })} />
-          {canDraft ? (
-            <View style={styles.actions}>
-              <Button variant="secondary" fullWidth loading={busy && !confirming} disabled={!edit || ro} onPress={() => send('/v1/staff/home-layout', { version: v.version, ...f }, t('stf.saved'))}>
-                {t('svc.saveDraft')}
-              </Button>
-              {canPublish ? (
-                <Button fullWidth disabled={ro || (!edit && !v.draft)} onPress={() => setConfirming(true)}>
-                  {t('svc.publish')}
-                </Button>
-              ) : (
-                <Button fullWidth loading={busy} disabled={ro || (!edit && !v.draft)} onPress={() => saveThen('submit')}>
-                  {t('svc.submit')}
-                </Button>
-              )}
-            </View>
-          ) : (
+          {canDraft ? null : (
             <Text variant="caption" tone="inkMuted">
               {t('home.readOnly')}
             </Text>
@@ -170,8 +170,3 @@ export default function HomeLayout() {
     </StaffScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  status: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  actions: { gap: space['3'] },
-});

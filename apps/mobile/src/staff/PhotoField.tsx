@@ -37,6 +37,7 @@ export function PhotoField({
   ratio = 16 / 10,
   label = t('svc.photo'),
   open = true,
+  complete,
 }: {
   value: string | null;
   onChange: (v: string | null) => void;
@@ -45,6 +46,7 @@ export function PhotoField({
   ratio?: number;
   label?: string;
   open?: boolean;
+  complete?: boolean;
 }) {
   const media = useStaffQuery(['media', 'active'], '/v1/staff/media', z.array(mediaSchema));
   const id = value?.startsWith('media:') ? value.slice(6) : null;
@@ -52,7 +54,7 @@ export function PhotoField({
   const source = usePhotoSource(value);
   const summary = chosen ? [chosen.filename, chosen.altText ? t('photo.altAdded') : t('photo.altMissing')].join(' · ') : value && !id ? value : t('svc.photoNone');
   return (
-    <FormSection title={label} summary={summary} open={open} error={error}>
+    <FormSection title={label} summary={summary} open={open} error={error} complete={complete}>
       <ImagePicker
         source={source}
         state={chosen ? pickState(chosen) : source ? 'uploaded' : 'empty'}

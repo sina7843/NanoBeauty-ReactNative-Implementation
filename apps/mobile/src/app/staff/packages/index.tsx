@@ -3,10 +3,9 @@ import { Button } from '../../../components';
 import { t } from '../../../i18n';
 import { EntityList } from '../../../staff/EntityList';
 import { StaffScreen } from '../../../staff/StaffScreen';
+import { NEW_PACKAGE } from '../../../staff/newDrafts';
 import { startNewDraft } from '../../../staff/useEntityEditor';
 
-/** A new package starts empty in the editor; nobody can buy it until it is published (NG-ST-other e). */
-export const NEW_PACKAGE = { name: '', serviceId: null, sessions: 3, priceCents: 10000, regularCents: null, validityMonths: 12, terms: [], visibility: 'live', photo: null };
 
 /** `/staff/packages` — STF-15. */
 export default function Packages() {

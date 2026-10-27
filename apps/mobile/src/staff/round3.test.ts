@@ -39,6 +39,11 @@ describe('NANO-13 phase 4 staff helpers', () => {
     const live = { settings: { freeChangeHours: 48, deposit: null } as unknown as Settings, features: { legacyMembership: false } as Features };
     const form = { settings: { freeChangeHours: 24, deposit: null } as unknown as Settings, features: { legacyMembership: true } as Features };
     expect(changedKeys(live, form)).toEqual(['freeChangeHours', 'features']);
+    // R4-SEL-8: each payment method counts on its own.
+    const methods = (applePay: boolean) => ({ card: true, applePay, googlePay: false, klarna: false, affirm: false });
+    const a = { settings: { paymentMethods: methods(false) } as unknown as Settings, features: { legacyMembership: false } as Features };
+    const b = { settings: { paymentMethods: methods(true) } as unknown as Settings, features: { legacyMembership: false } as Features };
+    expect(changedKeys(a, b)).toEqual(['paymentMethods.applePay']);
   });
 
   it('lists what archiving a treatment affects (NG-ST-24 h)', () => {

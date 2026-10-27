@@ -73,7 +73,9 @@ export const professionalDraftSchema = z.object({
   consent: z.boolean(),
   visible: z.boolean(),
   /** Services this person performs (TAB-04 "Services performed"); publishing updates those services. */
-  services: z.array(z.string().min(1).max(80)).max(60).default([]),
+  services: z.array(z.string().min(1).max(80)).max(60).optional(),
+  /** The services list this draft started from, so publishing applies only this draft's own changes (R4-SEL-5). */
+  servicesBase: z.array(z.string().min(1).max(80)).max(60).optional(),
 });
 export type ProfessionalDraft = z.infer<typeof professionalDraftSchema>;
 
@@ -288,6 +290,8 @@ export const inboxThreadSchema = inboxRowSchema.extend({
   channel: z.enum(['text', 'email', 'app']),
   message: z.string(),
   replies: z.array(z.object({ id: z.string(), message: z.string(), channel: z.enum(['text', 'email', 'app']), delivery: z.enum(['pending', 'sent', 'failed']), createdAt: isoTime, by: z.string() })),
+  /** The customer has an email address, so "Send by email instead" can work (R4-STF-5). */
+  hasEmail: z.boolean().optional(),
 });
 export type InboxThread = z.infer<typeof inboxThreadSchema>;
 export const replySchema = z.object({ message: z.string().trim().min(2).max(2000), channel: z.enum(['text', 'email', 'app']), idempotencyKey: z.string().min(8).max(64) });
@@ -366,7 +370,17 @@ export const pushListSchema = z.object({
 const metric = z.object({ value: z.number().nullable(), unavailable: z.string().nullable() });
 export const reportPeriodSchema = z.enum(['this_month', 'last_month', 'year']);
 /** STF-37 StatTile: the number, the same span before it (for the change), six bars; or why it isn't measured. */
-const statTile = z.object({ key: z.enum(['bookingsStarted', 'bookingsCompleted', 'giftCards', 'packages']), value: z.number().nullable(), previous: z.number().nullable(), bars: z.array(z.number()), unavailable: z.string().nullable() });
+const statTile = z.object({
+  key: z.enum(['bookingsStarted', 'bookingsCompleted', 'giftCards', 'packages']),
+  value: z.number().nullable(),
+  previous: z.number().nullable(),
+  bars: z.array(z.number()),
+  unavailable: z.string().nullable(),
+  /** STF-37: gift cards are money sold, the rest counts (R4-SEL-11). */
+  unit: z.enum(['count', 'cents']).optional(),
+  /** Sales tiles show the change in number sold ("+1"); null for the booking tiles (they show a percent). */
+  countDelta: z.number().int().nullable().optional(),
+});
 export const reportsSchema = z.object({
   period: reportPeriodSchema,
   from: isoTime.nullable(),

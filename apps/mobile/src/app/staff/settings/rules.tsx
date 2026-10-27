@@ -31,7 +31,9 @@ const hoursOf = (v: string) => v.split(',').map((x) => Number.parseInt(x.trim(),
 
 /** STF-32 changed: which saved settings (and feature flags) differ from what is live (N-SEL-12). */
 export function changedKeys(live: { settings: Settings; features: Features }, form: { settings: Settings; features: Features }): string[] {
-  const out: string[] = SAVED.filter((k) => JSON.stringify(live.settings[k]) !== JSON.stringify(form.settings[k]));
+  const out: string[] = SAVED.filter((k) => k !== 'paymentMethods' && JSON.stringify(live.settings[k]) !== JSON.stringify(form.settings[k]));
+  // R4-SEL-8: each payment method counts (and is marked) on its own.
+  for (const [m, on] of Object.entries(form.settings.paymentMethods ?? {})) if (live.settings.paymentMethods?.[m as keyof Settings['paymentMethods']] !== on) out.push(`paymentMethods.${m}`);
   if (JSON.stringify(live.features) !== JSON.stringify(form.features)) out.push('features');
   return out;
 }

@@ -76,9 +76,11 @@ export interface ListRowProps {
   destructive?: boolean;
   disabled?: boolean;
   onPress?: () => void;
+  /** Controls at the end of the row (PublishState + "More actions"), outside the row's own press target (R4-STF-7). */
+  trailing?: ReactNode;
 }
 
-export function ListRow({ icon, title, subtitle, value, chevron = true, destructive, disabled, onPress }: ListRowProps) {
+export function ListRow({ icon, title, subtitle, value, chevron = true, destructive, disabled, onPress, trailing }: ListRowProps) {
   const { colors } = useTheme();
   const fg = destructive ? colors.danger : colors.ink;
   const content = (
@@ -103,10 +105,32 @@ export function ListRow({ icon, title, subtitle, value, chevron = true, destruct
           {value}
         </Text>
       ) : null}
-      {onPress && chevron ? <Icon name="caret-right" size={18} tone="inkMuted" /> : null}
+      {onPress && chevron && !trailing ? <Icon name="caret-right" size={18} tone="inkMuted" /> : null}
     </>
   );
   const base = [styles.row, disabled && { opacity: OPACITY_DISABLED }];
+  if (trailing) {
+    // The trailing controls stay separate targets so a screen reader reaches "More actions" on its own.
+    return (
+      <View testID="list-row" style={styles.rowWithTrailing}>
+        {onPress ? (
+          <FocusPressable
+            accessibilityRole="button"
+            accessibilityLabel={[title, subtitle, value].filter(Boolean).join(', ')}
+            accessibilityState={{ disabled: !!disabled }}
+            disabled={disabled}
+            onPress={onPress}
+            {...pressFeedback([...base, styles.rowMain], { pressedColor: colors.surfacePressed, rippleColor: colors.surfacePressed })}
+          >
+            {content}
+          </FocusPressable>
+        ) : (
+          <View style={[...base, styles.rowMain]}>{content}</View>
+        )}
+        <View style={styles.trailing}>{trailing}</View>
+      </View>
+    );
+  }
   if (!onPress) return <View style={base}>{content}</View>;
   return (
     <FocusPressable
@@ -153,6 +177,9 @@ export function ListGroup({ header, footer, children }: { header?: string; foote
 }
 
 const styles = StyleSheet.create({
+  rowWithTrailing: { flexDirection: 'row', alignItems: 'center' },
+  rowMain: { flex: 1 },
+  trailing: { flexDirection: 'row', alignItems: 'center', gap: space['2'], paddingRight: space['3'] },
   card: { borderRadius: radius.lg, borderWidth: 1, overflow: 'hidden' },
   padded: { padding: space['4'] },
   row: { flexDirection: 'row', alignItems: 'center', gap: space['3'], minHeight: 56, paddingVertical: space['2'], paddingHorizontal: space['4'] },

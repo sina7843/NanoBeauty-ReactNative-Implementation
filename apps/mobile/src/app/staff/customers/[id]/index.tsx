@@ -53,7 +53,7 @@ export default function CustomerProfile() {
               {t('cust.matchBody')}
             </Banner>
           ) : null}
-          <ListGroup header={t('cust.visits')} footer={p.visits.length ? undefined : t('cust.noVisits')}>
+          <ListGroup header={t('cust.visits')} footer={!next && !p.pastVisitCount ? t('cust.noVisits') : undefined}>
             {next ? <ListRow icon="calendar-check" title={t('cust.next', { service: next.service })} subtitle={[clinicDayTimeShort(next.at, tz), next.professional].filter(Boolean).join(' · ')} chevron={false} /> : null}
             {p.pastVisitCount > 0 ? (
               <ListRow

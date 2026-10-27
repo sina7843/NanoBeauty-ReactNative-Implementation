@@ -14,7 +14,7 @@ import { ApprovalItem, approvalKind, AuditEntry, PublishConfirmBody } from '../.
 import { splitDiff } from '../../../staff/readable';
 import { StaffScreen } from '../../../staff/StaffScreen';
 
-const ITEM_PATH = { service: 'services', package: 'packages', campaign: 'campaigns', promo: 'promo-codes', professional: 'professionals', policy: 'policies', article: 'support-content', home_layout: null } as const;
+const ITEM_PATH = { service: 'services', package: 'packages', campaign: 'campaigns', promo: 'promo-codes', professional: 'professionals', policy: 'policies', article: 'support-content', home_layout: null, category: 'taxonomy' } as const;
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
@@ -136,7 +136,9 @@ export default function ApprovalDetail() {
         variant="tertiary"
         icon="eye"
         // The Home layout has one screen (STF-34); everything else opens its own item.
-        onPress={() => router.push((ITEM_PATH[a.itemType] ? `/staff/${ITEM_PATH[a.itemType]}/${encodeURIComponent(a.itemId)}` : '/staff/home-layout') as Href)}
+        onPress={() =>
+          router.push((a.itemType === 'category' ? '/staff/taxonomy' : ITEM_PATH[a.itemType] ? `/staff/${ITEM_PATH[a.itemType]}/${encodeURIComponent(a.itemId)}` : '/staff/home-layout') as Href)
+        }
       >
         {t('svc.preview')}
       </Button>

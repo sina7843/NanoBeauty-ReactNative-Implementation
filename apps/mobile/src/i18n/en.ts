@@ -487,6 +487,7 @@ export const enCustomer = {
   'common.back': 'Back',
   'svc.minutes': '{n} min',
   'svc.previewCaption': 'Preview of how the card looks in Treatments.',
+  'svc.previewNote': "This is how clients will see the treatment. It isn't live.",
   'svc.publishAudit': 'Recorded in the audit log',
   'svc.preview': 'Preview as a customer',
   'svc.savedAgo': 'Saved {time}',
@@ -1190,6 +1191,12 @@ export const enCustomer = {
   'kit.dtr.tz': 'Times are Pacific Time ({tz}), the clinic’s time zone',
   'giftui.hidden': 'Hidden',
   'wal.dateWith': '{date} with {name}',
+  'team.rolesSaved': 'Roles saved',
+  'team.accessRemovedToast': 'Access removed',
+  'team.inviteCancelled': 'Invite cancelled',
+  'team.cancelInviteTitle': 'Cancel the invite for {name}?',
+  'team.cancelInviteBody': 'The invite link stops working.',
+  'team.noAccess': 'No access',
 } as const;
 
 export const en = { ...enOps, ...enCustomer } as const;

@@ -56,6 +56,7 @@ export function PublishState({ state, phase }: { state: EntityRow['state']; phas
 export function approvalKind(a: Pick<Approval, 'fields' | 'itemType'>): string | undefined {
   const field = a.fields[0];
   if (field === 'price' || field === 'offerTerms' || field === 'policy') return t(`appr.kind.${field}`);
+  if (a.itemType === 'category') return t('appr.kind.category');
   return auditItemName(`${a.itemType}:`).type ?? undefined;
 }
 

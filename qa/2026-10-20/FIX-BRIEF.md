@@ -294,7 +294,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Design-system components not built** · Medium · Round 3 item · team status 'fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** partly fixed: STF-31 Hours FormSection with grouped ListRows (groupWeekly; 'Weekly hours (clinic to confirm)' while sample) and a per-group Sheet editor; Holiday closures as DateTimeRange blocks with DayField (new staff/DayField.tsx), add/remove, saved back as the day list; STF-33 body SimpleTextEditor max 1200 rows 7 with '{title} (v{n} draft)' label and Save blocked over 1200; STF-32/TAB-05 SettingRow (N-DS-9). Tests: readable.test groupWeekly/closureRanges, staffOps.test STF-31. Left: STF-36 MediaTile grid (child item N-SEL-15, phase 4).
+- [x] **Status:** fixed — STF-31 grouped hours + closure DateTimeRanges (DayField), STF-33 SimpleTextEditor, STF-32/TAB-05 SettingRows (N-DS-9), STF-36 MediaTile grid (N-SEL-15). Tests: readable.test, staffOps.test STF-31 / STF-32 / N-SEL-15.
 - **Screens:** STF-03/06/16/22/23/29/31/32/36/37
 - **Design:** design-system/components/{EditConflict,FormSection,ImagePicker,SettingRow,ReorderList,SimpleTextEditor,StatTile,QueueItem,DateTimeRange}; canvas/STF-03.dc.html (state=conflict), STF-06, STF-16, STF-22, STF-23, STF-29, STF-31, STF-32, STF-36, STF-37
 - **Expected:** Staff boards use the DS components (design-system/components/*): STF-32/TAB-05 SettingRow; STF-36 MediaTile grid + ImagePicker uploading tile; STF-31 FormSection 'Hours' containing ListGroup header 'Weekly hours (clinic to confirm)' with ListRows ('Mon–Fri' value '[10:00–19:00]', 'Saturday', 'Sunday' 'Closed') and FormSection 'Holiday closures' with DateTimeRange label 'Closed' start '24 Dec, 00:00' end '26 Dec, 23:59' (warning '3 bookings in this range'); STF-33 editor SimpleTextEditor label 'Refund policy (v3 draft)' max 1200 rows 7. EditConflict, FormSection, ReorderList, StatTile, QueueItem already adopted.
@@ -632,7 +632,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Smaller drifts** · Low · Round 2 catch-all, re-checked in round 4
 
-- [ ] **Status:** partly fixed: (b) 'pkg.endedBody.one'; (c) policy updated_on is the clinic-zone date; (l) approval_withdrawn names the treatment (draft name). Tests: keys.test 'NG-ST-other b', ops.test policies (6:30 pm PT → 2026-10-06), staff.test 'NG-ST-other l'. Left: (i) and (k) are the phase 4 items R4-STF-7, N-STF-23, R4-STF-5, N-SEL-15.
+- [x] **Status:** fixed — (b) 'pkg.endedBody.one'; (c) policy dates in the clinic zone; (l) approval_withdrawn names the treatment; (i) list rows with trailing PublishState + More (R4-STF-7); (k) STF-30 states (N-STF-23, R4-STF-5) and STF-36 grid (N-SEL-15). Tests: keys.test, ops.test policies, staff.test 'NG-ST-other l', components/staffOps tests of those items.
 - **Screens:** Various
 - **Expected:** Round-2 sub-points a–m re-checked at 27f66de. Fixed: (a) IntField everywhere (staff/IntField.tsx + test); (d) STF-01 per role (Today tiles, Editor 'Submitted' banner, sections by permission); (e) New opens an unsaved editor (D-N13-25); (g) STF-30 badge tones; (h) STF-14 title + 'Back to staff home'; (j) 'Saved …' in the clinic zone; (m) STF-03 header row. Superseded: (f) by D-QA-33 (Editors edit categories as drafts — R4-STF-4). Still open: (b) one plural missing — wallet 'pkg.endedBody' reads '1 unused sessions ended…'; (c) policy publish dates are UTC dates (`iso(now).slice(0, 10)`), so a publish after 5 pm PT shows tomorrow's date; (i) list-row layout (badge + ⋯ on a second line) — tracked as R4-STF-7; (k) STF-30 failed/sent and STF-36 media — tracked as N-STF-23, R4-STF-5, N-SEL-15; (l) the 'Approval withdrawn' staff push names the item by its id slug ('svc_hifu') instead of its name.
 - **Actual:** 
@@ -662,7 +662,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Web pages: display, label and gift-amount weights differ from the tokens, and there's no font fallback** · Low · Round 4 (new) · type: typography
 
-- [ ] **Status:** partly fixed: ty() reads the typography token (weight, size, line height, letter-spacing, uppercase, tabular-nums) for every web style; Fraunces-Light + Sora-Medium served; label Sora 500, buttons labelLg, gift amount = amount. Left: the fallback stack is brand font + generic keyword only ('Sora', sans-serif), not the named system fonts the brief asks for, because D-QA-02 forbids system-font fallback — asked as Q-R4-1. Test: web.test 'NG-API-7 / R4-ACC-3'.
+- [x] **Status:** fixed — ty() reads the typography token (weight, size, line height, letter-spacing, uppercase, tabular-nums) for every web style; Fraunces-Light + Sora-Medium served; label Sora 500, buttons labelLg, gift amount = amount; fallback = brand font + generic keyword only ('Sora', sans-serif), per owner decision D-QA-37 (Q-R4-1). Test: web.test 'NG-API-7 / R4-ACC-3'.
 - **Screens:** WEB-01, WEB-02, WEB-03, WEB-04
 - **Design:** design-system/tokens.json typography; canvas/WEB-01.dc.html
 - **Expected:** Web pages use the tokens: label = Sora-Medium (500) 14/18; titleLg = Fraunces-Regular 26/32 letter-spacing −0.26; caption Sora-Regular 13/18; overline Sora-SemiBold 12/16 letter-spacing 0.96 uppercase; headline Sora-SemiBold 18/24 −0.09; gift amount = the DS GiftCard `amount` style (Sora-SemiBold 22/28, −0.22, tabular-nums); displayMd (if used) Fraunces-Light 32/38 −0.48. Every family has a generic fallback.
@@ -1073,7 +1073,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **'More actions' sheet opens the confirm dialog while its own Modal is still dismissing (iOS), and is a full-screen page on Android** · High · Round 4 (new) · confidence: Likely (confirm on a device first) · type: behaviour
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — ActionSheet is a transparent bottom-aligned Modal over the scrim (Sheet with Close, max 80%, scrolling list); a picked action runs after the sheet has gone: iOS onDismiss (400 ms fallback, never twice), Android next tick. Test: components.test 'R4-STF-2 ActionSheet'; staff flows (archive, move, outcome sheet) green. Device: OWNER-DEVICE-CHECKS #26.
 - **Screens:** STF-02, STF-04, STF-05, STF-10, STF-15, STF-19, STF-21, STF-39
 - **Design:** canvas/STF-05.dc.html (view=menu), canvas/STF-39.dc.html, design-system/components/Sheet
 - **Expected:** STF-05 view=menu: a bottom Sheet (DS Sheet over the scrim: title-lg row name + tonal IconButton x 'Close', ListGroup of actions: 'Pause', 'End now', 'Duplicate' / 'Reuse for next year' + caption 'Dates move forward', destructive 'Archive'); picking Archive / Delete / Restore / Rename / End now opens the STF-39 ConfirmDialog (or the rename field) every time, on iOS and Android; Android shows a bottom sheet, not a full screen.
@@ -1089,7 +1089,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Gift-card actions: voided/sent states, title, back target and action rows differ** · Medium · Round 3 item · team status 'fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — en.ops 'gift.voidCard' 'Void card' as the STF-18 action row title (dialog keeps 'Void'). Test: staffOps.test STF-18 presses 'Void card'.
 - **Screens:** STF-18
 - **Design:** canvas/STF-18.dc.html (state=sent, voided)
 - **Expected:** STF-18 action list row 'Void card' (icon prohibit, destructive) with caption 'Owner only · refund goes to the buyer'; other parts verified fixed.
@@ -1103,7 +1103,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Message: failed state lacks 'Not delivered' banner and 'Send by email instead'; copy differs** · Medium · Round 3 item · team status 'fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — STF-30: Badge in the header row; body line '{customer} · {topic}' + one caption (Ask us · reference · about · prefers · date) + 'Open profile'; failed Banner without a button; the footer holds 'Reply by' and the state's action: draft TextField + 'Send reply', sent 'Mark as done' (+ 'Write another reply'), failed 'Send by email/text instead', done 'Reopen'. Tests: staffOps.test STF-30 draft / sent / failed. Copy review row.
 - **Screens:** STF-30
 - **Design:** renders/light/STF-30__state=failed.webp, renders/light/STF-30.webp
 - **Expected:** STF-30 (states draft / sent / failed): header row '‹ Inbox' + Badge ('New' primary / 'Waiting on client' info / 'Not sent' danger); block: body 'Jenna T. · treatment question', caption 'Ask us · laser · SUP-3321 · prefers text', caption link 'Open profile'; customer message card; staff reply card (sent/failed); failed: Banner danger 'Not delivered' / 'The text didn’t go through. Check the number or send by email instead.' (no button inside the Banner). Bottom bar (fixed footer): SegmentedControl 'Reply by' Text | Email | In app; draft: TextField 'Reply' + primary full-width Button icon paper-plane-tilt 'Send reply'; sent: secondary full-width 'Mark as done'; failed: secondary full-width 'Send by email instead'.
@@ -1118,7 +1118,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Phone action buttons stack after the whole form** · Medium · Round 3 item · team status 'partly fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — footers: STF-25 (R4-STF-10), STF-07 (PreviewFrame), STF-30 (N-STF-23), STF-34 and STF-38 (R4-SEL-6); editors and settings already used footer. Tests: staffOps.test STF-25 / STF-30 / NG-ST-25, staff.test R4-STF-3.
 - **Screens:** STF-03/06/16/42
 - **Design:** canvas/STF-03.dc.html, STF-06.dc.html, STF-16.dc.html, STF-24.dc.html, STF-25.dc.html (bottom bar), canvas/TAB-01.dc.html
 - **Expected:** Phones: the action buttons are a fixed bottom bar above the inset, never at the end of the scroll: STF-03/06/16/42 'Save draft' | 'Publish' (Submit), STF-24 request actions, STF-25 CTA ('Use 1 session' / 'Next client'), STF-07 'Back to editing' (secondary, full width), STF-30 'Reply by' + Reply + 'Send reply' (or the after-send button), STF-31/32 'Save settings'. TAB layouts keep the right-hand column.
@@ -1133,7 +1133,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Home layout shows the state badge and preview eye twice, and the two can disagree** · Medium · Round 4 (new) · type: regression
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — home-layout.tsx: the body PublishState + eye removed; the header EditorHeader is the only state and eye. Test: staffOps.test NG-ST-16 (one 'Draft', no 'Live', one eye).
 - **Screens:** STF-34
 - **Design:** canvas/STF-34.dc.html, renders/light/STF-34.webp
 - **Expected:** STF-34: one header row — '‹ Staff home' left, PublishState (live / draft / in review) + outline eye 'Preview as a customer' (→ Main) right; nothing repeated in the body.
@@ -1147,7 +1147,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Owner import publish fails as a whole on a changed row whose service can't go live, then says "Resolve 0 duplicates"** · Medium · Round 4 (new) · confidence: Likely (confirm on a device first) · type: behaviour
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — import publish/submit: a changed row whose draft has gaps goes to keptAsDraft on every path (no publishRow on an incomplete service, no rollback); review.tsx shows 'Resolve n duplicates' only when counts.unresolved > 0, else the server's sentence. Test: staff.test 'R4-SEL-3'.
 - **Screens:** STF-42
 - **Design:** canvas/STF-42.dc.html (state=review); docs/deviations.md STF-42
 - **Expected:** NG-ST-1 / D-N13-10 (and STF-42 state=review): any new OR changed service that can't go live stays a draft and is listed in result.keptAsDraft; the rest of the import still publishes. A 409 only reads 'Resolve {n} duplicates' when there really are unresolved duplicates; otherwise the server's own sentence.
@@ -1161,7 +1161,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **'Preview as a customer' eye opens the live customer page, not the draft being edited** · Medium · Round 4 (new) · type: navigation
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — staff/PreviewFrame.tsx (STF-07 frame); campaign preview view=card (default, STF-07: card only) / view=page (header eye: card + body + terms); new /staff/services/[id]/preview (TRT-02 row + TRT-05 blocks of the unsaved draft); STF-03 and STF-40 eyes hand the draft over (EditorHeader preview accepts a callback); svc.previewNote + deviations row. Test: staff.test 'R4-STF-3'.
 - **Screens:** STF-03, STF-06, STF-40
 - **Design:** canvas/STF-03.dc.html (eye → STF-07), canvas/STF-06.dc.html (eye → OFR-01)
 - **Expected:** STF-03 header eye 'Preview as a customer' → STF-07 (a preview of the draft being edited, never the live customer page); STF-06 eye → OFR-01 (the offer page as the draft would look); STF-40 eye → TRT-05 (the treatment page with the FAQ being edited). STF-07 itself (board): StaffBar 'Preview', Banner info 'Preview only' / 'This is how clients will see the card on Home. It isn't live.', SegmentedControl 'Preview as' Light | Dark | Large text, the customer component, footer secondary 'Back to editing'.
@@ -1175,7 +1175,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Editors get a 'You can’t do this yet' PermissionNotice and a read-only Categories list** · Medium · Round 4 (new) · type: unapproved-deviation
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — migration 0017 categories.draft_name + in_review, approvals item_type 'category'; contracts categoryRow state/draftName, approval itemType 'category'; API: Editor create = draft + approval, rename = draft_name + approval ('Name: A → B'), move = service draft + approval ('Category: A → B'), delete of an own never-published draft; Owner acts live; 'category' approval handler; catalogue lists only published categories. App STF-04: no PermissionNotice, More actions + New category for Editors, Submit labels + toast, PublishState for draft/review, renaming note, bottom-sheet move; approvals open /staff/taxonomy, kind 'Category'. Tests: staff.test 'D-QA-33', staff.test 'R4-STF-4 / D-QA-33'. Copy review row.
 - **Screens:** STF-04
 - **Design:** canvas/STF-04.dc.html (role=Editor), renders/light/STF-04__role=Editor.webp
 - **Expected:** D-QA-33 (owner): STF-04 role=Editor = the same screen as the Owner's (board render STF-04__role=Editor): list rows 'Skin tightening' / '3 treatments' with pencil-simple + dots-three 'More actions for …', tertiary '+ New category', rename field 'Rename “Skin tightening”' helper 'Customers see the new name right away after publishing', 'Move 12D HIFU to…' sheet, blocked Banner warning '“Skin tightening” isn’t empty' / 'Move its 3 treatments to another category first.'. Editors create, rename and move as DRAFTS that go live after Owner approval in the approvals queue (STF-08/09), like services; Owners act live as today; Archive stays Owner-only (D-QA-19); Editors may delete a never-published category draft.
@@ -1190,7 +1190,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Media: empty state, upload icon, rights tone and status labels** · Low · Round 3 item · team status 'fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — STF-36: two-column MediaTile grid (useColumns, gap 10); the selected photo's alt/rights/actions edited under the grid (deviations row); uploading = ImagePicker uploading with the local photo, no percentage (ImagePicker progress optional); one rights Banner per photo above the grid; empty 'No photos yet'. Test: staffOps.test 'N-SEL-15'.
 - **Screens:** STF-36
 - **Design:** canvas/STF-36.dc.html (state=empty, uploading, rights)
 - **Expected:** STF-36 (library / empty / uploading / rights): SearchField 'Search photos'; uploading: ImagePicker state=uploading label 'Uploading prp-before.jpg' (with the local photo dimmed; no invented percentage); rights: Banner danger 'Rights not confirmed' / '{file} can’t be used until you confirm the clinic owns it or has permission.' above the grid; a two-column grid (gap 10) of MediaTile (src, name, rights, alt, selected) whose status reads 'Ready' / 'Alt text' / 'Rights'; empty: EmptyState icon image 'No photos yet' / 'Upload photos once and pick them in services, offers and profiles. JPG or PNG, 1,050 px wide or more.'; bottom bar Button icon upload-simple 'Upload photo'.
@@ -1204,7 +1204,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Team member: banner titles, badge tone and roles visibility** · Low · Round 3 item · team status 'partly fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — API PUT /v1/staff/team/:id/roles accepts invite:<uuid> (open invites only, audited); STF-38 shows the roles as ConsentRow checkboxes (new tag={false}) for every status in a ListGroup; removed banner tone info, badge 'No access'. Tests: staff.test 'N-SEL-17', staffOps.test NG-ST-25 (checkboxes).
 - **Screens:** STF-38
 - **Design:** canvas/STF-38.dc.html (state=invited, removed)
 - **Expected:** STF-38: invited → Badge warning 'Invited'; Banner info 'Invite not accepted yet' / 'Sent 23 Sep. The link works for 7 days.' + secondary sm icon paper-plane-tilt 'Resend invite'; roles editable. Removed → Badge neutral 'No access'; Banner INFO 'Access removed' / 'Removed 25 Sep by Naz. Her past actions stay in the audit log.' (pronoun-free per D-N13-34); roles still listed. Roles: ListGroup header 'Roles (one or more)' of ConsentRow checkboxes 'Owner' / 'Everything, including publishing and money', 'Editor' / 'Draft and submit content', 'Front desk' / 'Appointments, redemption, customers, inbox'.
@@ -1218,7 +1218,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **FAQ editor: Sample badge, FAQBlock preview and Add question style** · Low · Round 3 item · team status 'fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — STF-40 Badge sample 'Sample answers · clinic to approve'; phones show the FAQBlock first, tablets in the aside (useTwoColumns). Eye: R4-STF-3. Visual: SCREEN-CHECKLIST STF-40.
 - **Screens:** STF-40
 - **Design:** canvas/STF-40.dc.html
 - **Expected:** STF-40: Badge tone sample 'Sample answers · clinic to approve' (while the service is sample data); FAQBlock 'Shown on 12D HIFU' previewing all filled answers FIRST on phones (above the editor); one FormSection 'Question 3 (editing)' with SimpleTextEditor (max 400); tertiary Button icon plus 'Add question'.
@@ -1232,7 +1232,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Header row: PublishState detail and "Preview as a customer" eye button missing** · Low · Round 3 item · team status 'fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — STF-32 keeps no eye (BKG-05 gated, deviations row 'STF-32 no Preview eye'); STF-34 via R4-SEL-1; header eyes are the 48 outline IconButton (N-DS-5).
 - **Screens:** STF-16, STF-17, STF-20, STF-22, STF-31, STF-32, STF-33, STF-34, STF-35, STF-40
 - **Design:** renders/light/STF-16.webp, STF-17.webp, STF-34.webp
 - **Expected:** Header row under the StaffBar: '‹ Back' left; PublishState (+ detail, e.g. 'Saved 1 min ago' / 'Owner only') and outline IconButton eye 'Preview as a customer' right, on STF-16, 17, 20, 22, 31, 32, 33, 34, 35, 40 (links WAL-07, WAL-08, OFR-03, TRT-06, SUP-01, BKG-05, ACC-11, Main, TRT-05). Left at 27f66de: STF-32 eye (board → BKG-05) and STF-34 doubled header.
@@ -1246,7 +1246,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **"No one to send to" suggests an Inbox-only send that doesn't exist** · Low · Round 4 (new) · type: wrong-copy
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — 'push.noAudience' drops 'or send in Inbox only'; deviations Copy review row 'STF-35 no audience'.
 - **Screens:** STF-35
 - **Design:** canvas/STF-35.dc.html (state=noaudience)
 - **Expected:** STF-35 state=noaudience Banner warning 'No one to send to'. The board's second sentence ('…or send in Inbox only.') points to a delivery option that doesn't exist, and sending offers to people who haven't turned offers on would break their consent choice; keep the closest truthful copy (D-QA-32).
@@ -1260,7 +1260,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **"Gift cards sold" tile shows a count where the board shows the amount** · Low · Round 4 (new) · type: wrong-copy
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — stat tiles get unit + countDelta (contract); API gift-card tile = money sold (cents), countDelta = gift count change; packages countDelta = value − previous; STF-37 shows '$350' and '+1' for sales tiles, percent for bookings. Test: ops.test reports (35000 cents, countDelta 1).
 - **Screens:** STF-37
 - **Design:** canvas/STF-37.dc.html, renders/light/STF-37.webp
 - **Expected:** STF-37 StatTiles (board renderVals): 'Bookings started' 146 change '+12%'; 'Bookings completed' 118 '+8%'; 'Gift cards sold' value '$2,350' (money for the period) change '+3' (cards sold vs the period before); 'Packages sold' 9 change '−1' trend down (count delta). Bars per tile.
@@ -1274,7 +1274,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Gift-card settings StaffBar title differs** · Low · Round 4 (new) · type: wrong-copy
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — STF-17 title t('stf.giftCards') 'Gift cards'.
 - **Screens:** STF-17
 - **Design:** canvas/STF-17.dc.html
 - **Expected:** STF-17 StaffBar title 'Gift cards'.
@@ -1288,7 +1288,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **On phones the Photo section renders after Visibility** · Low · Round 4 (new) · type: layout
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — professionals/[id]: photo + consent in the aside on two columns, after Profile (before Services performed) on phones. Visual: SCREEN-CHECKLIST STF-22.
 - **Screens:** STF-22
 - **Design:** canvas/STF-22.dc.html, renders/light/STF-22.webp
 - **Expected:** STF-22 (phone) section order: Profile, Photo (+ consent switch), Services performed, Visibility. TAB-04 keeps the photo in the aside.
@@ -1302,7 +1302,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Opening /staff/<kind>/new without "New" crashes the editor** · Low · Round 4 (new) · confidence: Likely (confirm on a device first) · type: behaviour
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — staff/newDrafts.ts blanks; useEntityEditor blank() merges the per-kind default and sets the right type; promo-codes and campaigns /new redirect to their lists without a chosen code/template (hasNewDraft). Test: staffOps.test 'R4-SEL-4'.
 - **Screens:** STF-15, STF-19, STF-21
 - **Design:** canvas/STF-16.dc.html
 - **Expected:** Opening /staff/<kind>/new (deep link, restored route, or a second 'New' after a save) always shows a full blank draft and never crashes; promo codes ask for the code first.
@@ -1316,7 +1316,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Publishing a profile can remove the professional from services edited since the draft was saved** · Low · Round 4 (new) · confidence: Likely (confirm on a device first) · type: behaviour
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — professionalDraftSchema services optional + servicesBase; draft save records the services list the draft started from; publish adds/removes only this draft's own changes (skips the sync when services is absent). Test: ops.test 'R4-SEL-5' (a later service edit survives publishing the older profile draft).
 - **Screens:** STF-22
 - **Design:** canvas/STF-22.dc.html, TAB-04
 - **Expected:** D-N13-27: 'Services performed' = the services that name the person; publishing a profile changes only the services the profile editor actually added or removed, never undoes service edits made since the profile draft started.
@@ -1330,7 +1330,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Home layout and Team member actions are in the scroll, not the fixed footer** · Low · Round 4 (new) · type: layout
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — home-layout Save draft | Publish (Submit) and team Save roles + Remove access / Cancel invite (or Give access again) are StaffScreen footers. Tests: staffOps.test NG-ST-25 (footer), NG-ST-16 home layout still saves/publishes.
 - **Screens:** STF-34, STF-38
 - **Design:** renders/light/STF-34.webp, STF-38.webp
 - **Expected:** STF-34 footer (fixed bottom bar): Save draft (secondary) | Publish (Owner) / Submit (Editor) side by side. STF-38 footer: active/invited: 'Save roles' (primary, full width) over 'Remove access' (destructive, full width); removed: 'Give access again' (secondary, full width).
@@ -1344,7 +1344,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Changing one payment method marks every method row "Changed"** · Low · Round 4 (new) · type: behaviour
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — per-method changed dot on the SettingRows; changedKeys counts each payment method separately ('paymentMethods.applePay'). Test: round3.test changedKeys.
 - **Screens:** STF-32
 - **Design:** canvas/STF-32.dc.html (state=changed)
 - **Expected:** STF-32 state=changed: only the edited rows are marked (renderVals: Free change window changed=chg, Apple Pay changed=chg); Google Pay, Klarna, Affirm unmarked.
@@ -1358,7 +1358,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Team member success toasts repeat the button label** · Low · Round 4 (new) · type: wrong-copy
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — team toasts 'Roles saved' / 'Access removed' / 'Invite cancelled'; invite dialog 'Cancel the invite for {name}?' / 'The invite link stops working.'; Copy review row. Test: staffOps.test NG-ST-25 (invite dialog title).
 - **Screens:** STF-38
 - **Design:** canvas/STF-38.dc.html
 - **Expected:** STF-38 toasts say what happened: 'Roles saved', 'Access removed', 'Invite cancelled', 'Access given again'; the invite confirm dialog matches its action.
@@ -1372,7 +1372,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Failed-reply banner always blames 'the text'** · Low · Round 4 (new) · type: wrong-copy
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — failed email / in-app bodies, resendBy('email'|'text') with toasts, footer fallback by channel, email fallback hidden when hasEmail is false (contract + API thread). Copy review row. Test: staffOps.test STF-30 failed text reply (posts channel email).
 - **Screens:** STF-30
 - **Design:** canvas/STF-30.dc.html (state=failed)
 - **Expected:** STF-30 failed (board shows a text reply): Banner danger 'Not delivered' / 'The text didn’t go through. Check the number or send by email instead.' + footer 'Send by email instead'. For a failed email or in-app reply the body names that channel and offers text instead (no board: short house-style copy, Copy review).
@@ -1386,7 +1386,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Preview screen: extra back link, 'Back to editing' not a footer, hard-coded surface metrics** · Low · Round 4 (new) · type: layout
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — PreviewFrame: back={null}, 'Back to editing' in the footer, PreviewSurface with tokens (space 3, radius lg); STF-07 card view shows only the OfferCard. Test: staff.test 'R4-STF-3' (footer button, no back link).
 - **Screens:** STF-07
 - **Design:** canvas/STF-07.dc.html
 - **Expected:** STF-07: StaffBar 'Preview' with no back link under it; Banner info 'Preview only' / 'This is how clients will see the card on Home. It isn't live.'; SegmentedControl 'Preview as' (Light / Dark / Large text); OfferCard only; 'Back to editing' secondary full width in the bottom bar; preview surface uses tokens.
@@ -1401,7 +1401,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **PublishState and ⋯ sit on a second line under each row instead of on the right of the row** · Low · Round 4 (new) · type: layout
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — ListRow trailing (row + separate trailing controls, no caret); EntityRowView and the services list put PublishState + MoreButton on the row. Test: components.test 'ListRow trailing…'.
 - **Screens:** STF-02, STF-05, STF-10
 - **Design:** renders/light/STF-02.webp, renders/light/STF-05.webp
 - **Expected:** STF-02 / STF-05 / STF-10 list rows (board): one row per item — left a pressable area with name (body) + caption, right PublishState badge + IconButton dots-three 'More actions for {name}' on the same line, no chevron.
@@ -1416,7 +1416,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **An empty ListGroup box renders under the Today empty state (and in other empty groups)** · Low · Round 4 (new) · type: regression
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — ListGroup draws no empty box (R4-DS-7) so Today's empty requests group is gone; customer Visits footer 'No visits yet' only with no next and no past visits (pastVisitCount). Test: components.test 'R4-DS-7 ListGroup'.
 - **Screens:** STF-23, STF-27
 - **Design:** renders/light/STF-23__state=empty.webp
 - **Expected:** STF-23 state=empty: StaffBar 'Today', hand-off Banner, EmptyState 'Nothing waiting' — no other box. Empty ListGroups are never drawn (STF-27 Visits with nothing to list shows only the group's footer text 'No visits yet').
@@ -1430,7 +1430,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Service form: no 'Complete' markers, error sections don't open, FAQ shown twice** · Low · Round 4 (new) · type: wrong-component
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — FormSection opens itself when an error arrives and supports onNavigate (caret-right, summary, no body); STF-03 sections pass complete (Details, Category and concerns, Description, Care, Price and duration with priceValid, Professionals, Photo); FAQ is a navigating FormSection ('Save the draft first to add questions' for a new service). Test: components.test 'FormSection opens itself…'.
 - **Screens:** STF-03
 - **Design:** renders/light/STF-03.webp, renders/light/STF-03__state=invalid.webp, design-system/components/FormSection
 - **Expected:** STF-03 FormSections (board): header shows 'Complete' with check-circle (success) for finished sections (Details, Category and concerns, Description, Preparation and aftercare, Professionals, Photos and alt text); a section with an error has the red border + error text in the header AND is open (invalid state: Price and duration error 'Required', Photos 'Alt text'); FAQ is a FormSection 'FAQ' summary '3 questions · edit in FAQ editor' that opens STF-40.
@@ -1446,7 +1446,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Missing handover records** · Medium · Round 3 item · team status 'partly fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** open
+- [ ] **Status:** partly fixed: prompts 12, 13, 14 tracked (git add -f) and listed in prompt-manifest.json qa_prompts (3); the Android run is the owner's (OWNER-DEVICE-CHECKS #33, D-QA-35). Left: STATUS / IMPLEMENTATION_STATUS / PROJECT_STATUS name NANO-14 — written with the QA report.
 - **Screens:** Handover
 - **Design:** qa/2026-10-10/FIX-BRIEF.md (How to finish), DECISIONS.md
 - **Expected:** Handover records complete: the NANO-12, NANO-13 and NANO-14 prompts are in the repo and listed in prompts/prompt-manifest.json; Android run evidence exists (QA gate).
@@ -1462,7 +1462,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Outdated deviation rows remain** · Low · Round 3 item · team status 'fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — STF-16 / STF-04 rows cite D-QA-21 / D-QA-22 (Revisit —); rows rewritten with their items this round (HOM-02, STF-01, STF-24, Prices, WAL-01 removed, AUT-08, OFR-03); the 68 rows citing no owner decision are marked 'D-QA-32 review' so the gate re-checks each against its board. check-md-tables passes; no 'Asked as Q-4'.
 - **Screens:** D-QA-09
 - **Design:** docs/deviations.md; DECISIONS D-QA-09
 - **Expected:** D-QA-09 / D-QA-17 / D-QA-32: docs/deviations.md lists only differences that still exist and either cite an owner decision or are truthful 'Copy review' rows; team rows the owner never approved and that contradict a board are removed once the board version is built.
@@ -1476,7 +1476,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Statuses not fully honest** · Low · Round 3 item · team status 'fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** open
+- [ ] **Status:** partly fixed: qa/2026-10-19 NG-X-1, N-DS-5, N-DS-11, N-DS-9, NG-DS-18 now read 'partly fixed in NANO-13; finished in NANO-14'; every round-4 status names its test/evidence or what is left. Left: the round-4 SCREEN-CHECKLIST (which replaces the round-3 one) is filled by the QA gate.
 - **Screens:** FIX-BRIEF
 - **Design:** qa/2026-10-10/FIX-BRIEF.md
 - **Expected:** Status lines are honest: allowed values only (fixed / partly fixed + what is left / not a bug + decision); 'fixed' only with a test or code evidence; the QA gate (SCREEN-CHECKLIST) filled.

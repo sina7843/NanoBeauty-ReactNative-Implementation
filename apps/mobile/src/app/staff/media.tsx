@@ -1,17 +1,18 @@
 import { mediaSchema, type Media } from '@nano/contracts';
-import { radius, space } from '@nano/design-tokens';
+import { space } from '@nano/design-tokens';
 import { useQueryClient } from '@tanstack/react-query';
-import * as ImagePicker from 'expo-image-picker';
+import * as DevicePhotos from 'expo-image-picker';
 import { useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 import { useAuth } from '../../auth/AuthProvider';
 import { getEnv } from '../../config/env';
-import { Badge, Banner, Button, Card, ConfirmDialog, EmptyState, SearchField, Switch, Text, TextField, useToast } from '../../components';
+import { Badge, Banner, Button, Card, ConfirmDialog, EmptyState, ImagePicker, MediaTile, SearchField, Switch, Text, TextField, useToast } from '../../components';
+import { useColumns } from '../../components/grid';
 import { t } from '../../i18n';
 import { useStaffQuery, problemText } from '../../staff/api';
 import { StaffLoad, StaffScreen } from '../../staff/StaffScreen';
-import { useTheme } from '../../theme/ThemeProvider';
+
 
 /**
  * `/staff/media` — STF-36 (library, empty, uploading, rights). A photo is usable only with alt text and the
@@ -25,19 +26,22 @@ export default function MediaLibrary() {
   const [q, setQ] = useState('');
   const [archived, setArchived] = useState(false);
   const list = useStaffQuery(['media', archived, q], `/v1/staff/media?archived=${archived}${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ''}`, z.array(mediaSchema));
-  const [uploading, setUploading] = useState<string | null>(null);
+  const [uploading, setUploading] = useState<{ name: string; uri: string } | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const grid = useColumns(2, 10, '48%');
+  const api = getEnv().apiUrl;
   /** The server's own sentence ("Photos must be 1,050 px wide or more."), NG-ST-13. */
   const [failed, setFailed] = useState<string | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['staff', 'media'] });
 
   async function upload() {
     setFailed(null);
-    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], base64: true, quality: 0.85, allowsMultipleSelection: false });
+    const picked = await DevicePhotos.launchImageLibraryAsync({ mediaTypes: ['images'], base64: true, quality: 0.85, allowsMultipleSelection: false });
     const asset = picked.canceled ? null : picked.assets[0];
     if (!asset?.base64) return;
     const name = asset.fileName ?? 'photo.jpg';
     const contentType = asset.mimeType === 'image/png' ? 'image/png' : asset.mimeType === 'image/webp' ? 'image/webp' : 'image/jpeg';
-    setUploading(name);
+    setUploading({ name, uri: asset.uri });
     try {
       await session.authed('/v1/staff/media', { method: 'POST', body: { filename: name, contentType, data: asset.base64, width: asset.width || undefined, height: asset.height || undefined } });
       await refresh();
@@ -53,15 +57,23 @@ export default function MediaLibrary() {
       title={t('media.title')}
       tabletFooter
       footer={
-        <Button icon="upload-simple" fullWidth loading={!!uploading} loadingLabel={uploading ? t('media.uploading', { name: uploading }) : undefined} onPress={upload}>
+        <Button icon="upload-simple" fullWidth loading={!!uploading} loadingLabel={uploading ? t('media.uploading', { name: uploading.name }) : undefined} onPress={upload}>
           {t('media.upload')}
         </Button>
       }
     >
       <SearchField value={q} onChangeText={setQ} placeholder={t('media.search')} />
       <Switch label={t('media.archivedList')} value={archived} onValueChange={setArchived} />
-      {/* No made-up percentage: the upload is one request, so this says only that it is under way. */}
-      {uploading ? <Banner tone="info" title={t('media.uploading', { name: uploading })} /> : null}
+      {/* STF-36 uploading: the chosen photo dimmed in an ImagePicker; no made-up percentage (one request). */}
+      {uploading ? <ImagePicker state="uploading" source={{ uri: uploading.uri }} label={t('media.uploading', { name: uploading.name })} /> : null}
+      {/* STF-36 rights: one Banner per active photo the clinic hasn't confirmed, above the grid. */}
+      {(list.data ?? [])
+        .filter((m) => m.status !== 'archived' && !m.rightsConfirmed)
+        .map((m) => (
+          <Banner key={`r-${m.id}`} tone="danger" title={t('media.rightsTitle')}>
+            {t('media.rightsBody', { name: m.filename })}
+          </Banner>
+        ))}
       {failed ? (
         <Banner tone="danger" title={t('media.uploadFailed')}>
           {failed}
@@ -69,7 +81,28 @@ export default function MediaLibrary() {
       ) : null}
       {list.data ? (
         list.data.length ? (
-          list.data.map((m) => <MediaCard key={m.id} media={m} canPublish={canPublish} onChanged={refresh} onProblem={(msg) => toast({ tone: 'warning', message: msg })} />)
+          <>
+            {/* STF-36: a two-column MediaTile grid (gap 10); the selected photo's details are edited under it. */}
+            <View style={styles.grid} onLayout={grid.onLayout}>
+              {list.data.map((m) => (
+                <View key={m.id} style={grid.cell}>
+                  <MediaTile
+                    source={api && m.status === 'active' ? { uri: `${api}/v1/media/${m.id}` } : null}
+                    name={m.filename}
+                    rights={m.rightsConfirmed}
+                    alt={!!m.altText}
+                    selected={selected === m.id}
+                    onPress={() => setSelected(selected === m.id ? null : m.id)}
+                  />
+                </View>
+              ))}
+            </View>
+            {list.data
+              .filter((m) => m.id === selected)
+              .map((m) => (
+                <MediaCard key={m.id} media={m} canPublish={canPublish} onChanged={refresh} onProblem={(msg) => toast({ tone: 'warning', message: msg })} />
+              ))}
+          </>
         ) : q.trim() || archived ? (
           <EmptyState icon="magnifying-glass" title={t('stf.nothingHere')} />
         ) : (
@@ -87,13 +120,11 @@ export default function MediaLibrary() {
 
 function MediaCard({ media: m, canPublish, onChanged, onProblem }: { media: Media; canPublish: boolean; onChanged: () => void; onProblem: (msg: string) => void }) {
   const { session } = useAuth();
-  const { colors } = useTheme();
   const [alt, setAlt] = useState(m.altText ?? '');
   const [rights, setRights] = useState(m.rightsConfirmed);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<'archive' | 'restore' | 'delete' | null>(null);
   const dirty = alt !== (m.altText ?? '') || rights !== m.rightsConfirmed;
-  const api = getEnv().apiUrl;
 
   async function call(path: string, method: 'POST' | 'PUT', body: object) {
     setBusy(true);
@@ -111,11 +142,6 @@ function MediaCard({ media: m, canPublish, onChanged, onProblem }: { media: Medi
   return (
     <Card>
       <View style={styles.head}>
-        {m.status === 'active' && api ? (
-          <Image source={{ uri: `${api}/v1/media/${m.id}` }} accessibilityLabel={m.altText ?? ''} style={[styles.thumb, { backgroundColor: colors.surfaceMuted }]} />
-        ) : (
-          <View style={[styles.thumb, { backgroundColor: colors.surfaceMuted }]} />
-        )}
         <View style={styles.flex}>
           <Text variant="body" strong numberOfLines={1}>
             {m.filename}
@@ -139,11 +165,6 @@ function MediaCard({ media: m, canPublish, onChanged, onProblem }: { media: Medi
         <Text variant="caption" tone="inkMuted">
           {t('media.small', { width: m.width })}
         </Text>
-      ) : null}
-      {!m.rightsConfirmed && m.status !== 'archived' ? (
-        <Banner tone="danger" title={t('media.rightsTitle')}>
-          {t('media.rightsBody', { name: m.filename })}
-        </Banner>
       ) : null}
       {m.status !== 'archived' ? (
         <>
@@ -184,6 +205,6 @@ function MediaCard({ media: m, canPublish, onChanged, onProblem }: { media: Medi
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   head: { flexDirection: 'row', gap: space['3'], alignItems: 'center' },
-  thumb: { width: 64, height: 64, borderRadius: radius.md },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'], alignItems: 'center' },
 });

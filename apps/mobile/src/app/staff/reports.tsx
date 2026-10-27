@@ -37,12 +37,15 @@ export default function Reports() {
         <>
           <View style={styles.grid} onLayout={grid.onLayout}>
             {(d.tiles ?? []).map((tile) => {
-              const c = changeOf(tile);
+              // R4-SEL-11: gift cards sold in money ("$350"); sales tiles change by number sold ("+1"), bookings by percent.
+              const pct = changeOf(tile);
+              const d = tile.countDelta;
+              const c = d === null || d === undefined ? pct : { change: `${d >= 0 ? '+' : '−'}${Math.abs(d)}`, trend: d < 0 ? ('down' as const) : ('up' as const) };
               return (
                 <View key={tile.key} style={grid.cell}>
                   <StatTile
                     label={t(`rep.tile.${tile.key}`)}
-                    value={tile.value === null ? undefined : String(tile.value)}
+                    value={tile.value === null ? undefined : tile.unit === 'cents' ? money(tile.value / 100) : String(tile.value)}
                     state={tile.value === null || empty ? 'empty' : 'ready'}
                     change={c.change}
                     trend={c.trend}

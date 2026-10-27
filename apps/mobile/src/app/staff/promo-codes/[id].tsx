@@ -1,6 +1,6 @@
 import { categoryRowSchema, entityRowSchema, type PromoDraft } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
-import { useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
@@ -13,7 +13,7 @@ import { fieldGap } from '../../../staff/EditorChrome';
 import { EntityEditScreen, PreviewCard } from '../../../staff/EntityEditScreen';
 import { IntField } from '../../../staff/IntField';
 import { MoneyField } from '../../../staff/MoneyField';
-import { useEntityEditor } from '../../../staff/useEntityEditor';
+import { hasNewDraft, useEntityEditor } from '../../../staff/useEntityEditor';
 import { WallTimeField } from '../../../staff/WallTimeField';
 
 type Kind = 'category' | 'package' | 'gift' | 'all';
@@ -25,7 +25,14 @@ export const kindOf = (appliesTo: string): Kind => (appliesTo.startsWith('packag
  * `/staff/promo-codes/[id]` — STF-20: Code, Discount, Eligible items (picked from the catalogue, NG-ST-19), Limits,
  * Dates. Field-level errors (N-SEL-8); a mistyped date blocks saving (NG-ST-3). Discount changes are offer terms (D35).
  */
-export default function PromoEdit() {
+/** R4-SEL-4: the code / template is chosen on the list first, so `/new` without it goes back there. */
+export default function PromoEditRoute() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  if (id === 'new' && !hasNewDraft('promo-codes')) return <Redirect href="/staff/promo-codes" />;
+  return <PromoEdit />;
+}
+
+function PromoEdit() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const editor = useEntityEditor<PromoDraft>('promo-codes', id);
   const campaigns = useStaffQuery(['campaigns', 'list', 'all', ''], '/v1/staff/campaigns?filter=all', z.array(entityRowSchema));

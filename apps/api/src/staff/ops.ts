@@ -500,8 +500,10 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
       'SELECT r.id, r.message, r.channel, r.delivery, r.created_at, c.first_name FROM support_replies r LEFT JOIN customers c ON c.id = r.author_id WHERE r.question_id = $1 ORDER BY r.created_at',
       [id],
     );
+    const [who] = await db.query<{ email: string | null }>('SELECT email FROM customers WHERE id = $1', [q.customer_id]);
     return {
       ...toRow(q),
+      hasEmail: !!who?.email,
       customerId: q.customer_id,
       channel: q.channel,
       message: q.message,
@@ -711,19 +713,31 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
     const TILE_SQL = {
       bookingsStarted: `SELECT COUNT(*)::text AS n FROM booking_handoffs WHERE created_at >= $1 AND created_at < $2`,
       bookingsCompleted: `SELECT COUNT(*)::text AS n FROM visits WHERE status = 'completed' AND starts_at >= $1 AND starts_at < $2`,
-      giftCards: `SELECT COUNT(*)::text AS n FROM orders WHERE kind = 'gift' AND paid_at >= $1 AND paid_at < $2`,
+      // R4-SEL-11: gift cards in money sold (cents); the count only feeds the "+1" change.
+      giftCards: `SELECT COALESCE(SUM(amount_cents), 0)::text AS n FROM orders WHERE kind = 'gift' AND paid_at >= $1 AND paid_at < $2`,
       packages: `SELECT COUNT(*)::text AS n FROM orders WHERE kind = 'package' AND paid_at >= $1 AND paid_at < $2`,
     } as const;
     const tiles = await Promise.all(
       (Object.keys(TILE_SQL) as (keyof typeof TILE_SQL)[]).map(async (key) => {
         if (key === 'bookingsCompleted' && !connected) return { key, value: null, previous: null, bars: [], unavailable: 'Bookings are made in Fresha and there is no read-back yet, so completed visits can’t be counted here.' };
         const sql = TILE_SQL[key];
+        const value = await between(sql, range.from, range.to);
+        const previous = await between(sql, range.prev.from, range.prev.to);
+        const giftCount = `SELECT COUNT(*)::text AS n FROM orders WHERE kind = 'gift' AND paid_at >= $1 AND paid_at < $2`;
+        const countDelta =
+          key === 'giftCards'
+            ? (await between(giftCount, range.from, range.to)) - (await between(giftCount, range.prev.from, range.prev.to))
+            : key === 'packages'
+              ? value - previous
+              : null;
         return {
           key,
-          value: await between(sql, range.from, range.to),
-          previous: await between(sql, range.prev.from, range.prev.to),
+          value,
+          previous,
           bars: await Promise.all(range.buckets.map((b) => between(sql, b.from, b.to))),
           unavailable: null,
+          unit: key === 'giftCards' ? ('cents' as const) : ('count' as const),
+          countDelta,
         };
       }),
     );

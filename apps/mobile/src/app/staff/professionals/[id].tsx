@@ -23,6 +23,12 @@ export default function ProfessionalEdit() {
   const f = editor.form;
   const ro = editor.readOnly || editor.service?.state === 'archived';
   const twoCol = useTwoColumns();
+  const photoBlock = f ? (
+    <>
+      <PhotoField label={t('pro.photo')} value={f.photo} onChange={(photo) => editor.setForm({ photo })} disabled={ro} ratio={4 / 3} error={fieldGap(editor, 'photo', t('photo.altText'))} />
+      <Switch label={t('pro.consent')} detail={t('pro.consentSub')} value={f.consent} disabled={ro} onValueChange={(v) => editor.setForm({ consent: v })} />
+    </>
+  ) : null;
   const performed = f?.services ?? [];
   const toggle = (sid: string) => editor.setForm({ services: performed.includes(sid) ? performed.filter((x) => x !== sid) : [...performed, sid] });
   const names = (services.data ?? []).filter((x) => performed.includes(x.id)).map((x) => x.name);
@@ -35,14 +41,8 @@ export default function ProfessionalEdit() {
       publishPermission="professionals.publish"
       customerPreview={id && id !== 'new' ? (`/professionals/${id}` as const) : undefined}
       liveNote={{ title: t('pro.liveTitle'), body: t('pro.liveBody') }}
-      preview={
-        f ? (
-          <>
-            <PhotoField label={t('pro.photo')} value={f.photo} onChange={(photo) => editor.setForm({ photo })} disabled={ro} ratio={4 / 3} error={fieldGap(editor, 'photo', t('photo.altText'))} />
-            <Switch label={t('pro.consent')} detail={t('pro.consentSub')} value={f.consent} disabled={ro} onValueChange={(v) => editor.setForm({ consent: v })} />
-          </>
-        ) : null
-      }
+      // R4-SEL-13: TAB-04 puts the photo and consent in the aside; STF-22 phones show them after Profile.
+      preview={twoCol && photoBlock ? photoBlock : null}
     >
       {f ? (
         <>
@@ -63,6 +63,7 @@ export default function ProfessionalEdit() {
               )}
             </FullRow>
           </FormSection>
+          {!twoCol ? photoBlock : null}
           <FormSection title={t('pro.services')} summary={names.join(', ') || t('pro.noServices')}>
             <View style={styles.chips}>
               {(services.data ?? [])

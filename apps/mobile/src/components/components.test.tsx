@@ -3,12 +3,14 @@ import { act, fireEvent, render, renderHook, screen } from '@testing-library/rea
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ReactElement, ReactNode } from 'react';
-import { Image, Platform, StyleSheet } from 'react-native';
+import { Image, Modal, Platform, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { HeaderBack } from '../navigation/HeaderBack';
+
+import { ActionSheet } from '../staff/ActionSheet';
 import { ConsentRow } from './Auth';
-import { ListGroup } from './Card';
+import { ListGroup, ListRow } from './Card';
 import { Badge, SampleBadge } from './Badge';
 import { Banner } from './Banner';
 import { ContentGate } from '../content/ContentGate';
@@ -64,6 +66,66 @@ describe('R4-BKG-2 Screen footer', () => {
     const style = StyleSheet.flatten(screen.getByTestId('screen-footer').props.style);
     expect(style.backgroundColor).toBeUndefined();
     expect(style.borderTopWidth ?? 0).toBe(0);
+  });
+});
+
+describe('R4-STF-2 ActionSheet', () => {
+  it('is a transparent bottom sheet; the action runs only after the sheet has gone', () => {
+    jest.useFakeTimers();
+    try {
+      const spy = jest.fn();
+      const close = jest.fn();
+      const view = renderThemed(<ActionSheet title="12D HIFU" actions={[{ label: 'Archive', onPress: spy }]} onClose={close} />);
+      const modal = view.UNSAFE_getByType(Modal);
+      expect(modal.props.transparent).toBe(true);
+      expect(modal.props.presentationStyle).toBeUndefined();
+      fireEvent.press(screen.getByRole('button', { name: 'Archive' }));
+      expect(close).toHaveBeenCalled();
+      expect(spy).not.toHaveBeenCalled();
+      act(() => modal.props.onDismiss());
+      expect(spy).toHaveBeenCalledTimes(1);
+      act(() => jest.runAllTimers());
+      expect(spy).toHaveBeenCalledTimes(1); // the fallback never runs it twice
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+describe('R4-STF-7 / R4-STF-9 staff rows and sections', () => {
+  it('ListRow trailing sits on the row, outside the row press, with no caret', () => {
+    const open = jest.fn();
+    const more = jest.fn();
+    renderThemed(<ListRow title="12D HIFU" onPress={open} trailing={<IconButton icon="dots-three" label="More actions for 12D HIFU" onPress={more} />} />);
+    fireEvent.press(screen.getByRole('button', { name: 'More actions for 12D HIFU' }));
+    expect(more).toHaveBeenCalledTimes(1);
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByRole('button', { name: '12D HIFU' }));
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+  it('FormSection opens itself when an error arrives; onNavigate has no body', () => {
+    const view = renderThemed(
+      <FormSection title="Price and duration" open={false}>
+        <Text>Body</Text>
+      </FormSection>,
+    );
+    expect(screen.queryByText('Body')).toBeNull();
+    view.rerender(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ThemeProvider scheme="light">
+          <FormSection title="Price and duration" open={false} error="Required">
+            <Text>Body</Text>
+          </FormSection>
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+    expect(screen.getByText('Body')).toBeTruthy();
+    view.unmount();
+    const go = jest.fn();
+    renderThemed(<FormSection title="FAQ" summary="3 questions · edit in FAQ editor" onNavigate={go} />);
+    expect(screen.getByText('3 questions · edit in FAQ editor')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: /^FAQ/ }));
+    expect(go).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -1,4 +1,5 @@
-import { catalogSchema, importReviewSchema, otpVerifyResponseSchema, staffServiceSchema, teamMemberSchema, type ServiceDraft } from '@nano/contracts';
+import { catalogSchema, categoryRowSchema, importReviewSchema, otpVerifyResponseSchema, staffServiceSchema, teamMemberSchema, type ServiceDraft } from '@nano/contracts';
+import { z } from 'zod';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app';
 import { openDb } from '../db';
@@ -314,6 +315,23 @@ describe('catalogue import (STF-41/42)', () => {
     expect(waiting[0]!.item_id).not.toBe(kept);
   });
 
+  it('R4-SEL-3: an Owner import keeps a changed service that can’t go live as a draft', async () => {
+    const t = await setup();
+    const owner = await t.signIn(...OWNER, 'Owner');
+    // 12D HIFU points at a photo that isn't usable, so it can't go live as it is.
+    await t.db.query(`UPDATE services SET photo = 'media:00000000-0000-4000-8000-000000000000' WHERE id = 'svc_hifu'`);
+    const [cat] = await t.db.query<{ name: string }>(`SELECT c.name FROM categories c JOIN services s ON s.category_id = c.id WHERE s.id = 'svc_hifu'`);
+    const before = (await t.catalog()).services.find((s) => s.id === 'svc_hifu')!.price;
+    const csv = `Name,Category,Price,Duration\n12D HIFU,${cat!.name},$330,60\nGlow peel,${cat!.name},$120,30`;
+    const job = (await t.req('POST', '/v1/staff/imports', owner, { filename: 'o.csv', csv })).json();
+    const res = await t.req('POST', `/v1/staff/imports/${job.id}/publish`, owner);
+    expect(res.statusCode).toBe(200);
+    const r = importReviewSchema.parse(res.json());
+    expect(r.result).toMatchObject({ created: 1, keptAsDraft: [expect.objectContaining({ id: 'svc_hifu' })] });
+    expect((await t.catalog()).services.find((s) => s.id === 'svc_hifu')!.price).toEqual(before);
+    expect((await t.service(owner, 'svc_hifu')).draft.price).toMatchObject({ amount: 330 });
+  });
+
   it('an import never overwrites unpublished work or a waiting approval', async () => {
     const t = await setup();
     const owner = await t.signIn(...OWNER, 'Owner');
@@ -382,6 +400,54 @@ describe('team and audit (STF-12/13/38)', () => {
     const start = (await t.req('POST', '/v1/me/deletion/start', owner)).json();
     const res = await t.req('POST', '/v1/me/deletion', owner, { challengeId: start.challengeId, code: t.dev.otpSink.get(OWNER[1]) });
     expect(res.statusCode).toBe(409);
+  });
+
+  it('D-QA-33: an Editor’s category changes wait for the Owner', async () => {
+    const t = await setup();
+    const editor = await t.signIn(...EDITOR, 'Editor');
+    const owner = await t.signIn(...OWNER, 'Owner');
+    const catNames = async () => catalogSchema.parse((await t.req('GET', '/v1/catalog')).json()).categories.map((c) => c.name);
+    const waiting = async () => (await t.req('GET', '/v1/staff/approvals', owner)).json().waiting as { id: string; itemType: string; summary: string }[];
+    const approve = async (type: string) => {
+      const a = (await waiting()).find((x) => x.itemType === type)!;
+      expect((await t.req('POST', `/v1/staff/approvals/${a.id}/decide`, owner, { decision: 'approve' })).statusCode).toBe(200);
+    };
+    // New category: a draft customers don't see until the Owner approves it.
+    const created = categoryRowSchema.parse((await t.req('POST', '/v1/staff/categories', editor, { name: 'Lifting' })).json());
+    expect(created.state).toBe('review');
+    expect(await catNames()).not.toContain('Lifting');
+    expect((await waiting()).filter((a) => a.itemType === 'category')).toHaveLength(1);
+    await approve('category');
+    expect(await catNames()).toContain('Lifting');
+    // Rename: the live name stays until approved.
+    const rows = z.array(categoryRowSchema).parse((await t.req('GET', '/v1/staff/categories', editor)).json());
+    const skin = rows.find((c) => c.id !== created.id && c.treatments > 0 && c.state === 'live')!;
+    const renamed = categoryRowSchema.parse((await t.req('PUT', `/v1/staff/categories/${skin.id}`, editor, { version: skin.version, name: 'Renamed group' })).json());
+    expect(renamed).toMatchObject({ name: skin.name, draftName: 'Renamed group', state: 'review' });
+    expect((await waiting()).find((a) => a.itemType === 'category')!.summary).toBe(`Name: ${skin.name} → Renamed group`);
+    await approve('category');
+    expect(await catNames()).toContain('Renamed group');
+    // Move: a service draft waiting for approval; the live category is unchanged.
+    const hifu = await t.service(editor, 'svc_hifu');
+    const moved = staffServiceSchema.parse((await t.req('POST', '/v1/staff/services/svc_hifu/move', editor, { version: hifu.version, categoryId: created.id })).json());
+    expect(moved.draft.categoryId).toBe(created.id);
+    expect((await t.catalog()).services.find((s) => s.id === 'svc_hifu')!.categoryId).toBe(hifu.live!.categoryId);
+    expect((await waiting()).find((a) => a.itemType === 'service')!.summary).toMatch(/^Category: /);
+    // Archive stays Owner-only; an Editor may delete their own never-published draft.
+    const lifting = z.array(categoryRowSchema).parse((await t.req('GET', '/v1/staff/categories', editor)).json()).find((c) => c.id === created.id)!;
+    expect((await t.req('POST', `/v1/staff/categories/${created.id}/archive`, editor, { version: lifting.version })).statusCode).toBe(403);
+    const draft = categoryRowSchema.parse((await t.req('POST', '/v1/staff/categories', editor, { name: 'Scratch' })).json());
+    expect((await t.req('POST', `/v1/staff/categories/${draft.id}/delete`, editor, { version: draft.version })).statusCode).toBe(200);
+  });
+
+  it('N-SEL-17: an Owner can change an open invite’s roles', async () => {
+    const t = await setup();
+    const owner = await t.signIn(...OWNER, 'Owner');
+    const invited = teamMemberSchema.array().parse((await t.req('POST', '/v1/staff/team/invites', owner, { phone: NEWBIE[0], roles: ['Front desk'] })).json()).find((m) => m.status === 'invited')!;
+    const res = await t.req('PUT', `/v1/staff/team/${invited.id}/roles`, owner, { roles: ['Editor'] });
+    expect(res.statusCode).toBe(200);
+    expect(teamMemberSchema.array().parse(res.json()).find((m) => m.id === invited.id)?.roles).toEqual(['Editor']);
+    expect((await t.req('PUT', '/v1/staff/team/invite:00000000-0000-4000-8000-000000000000/roles', owner, { roles: ['Editor'] })).statusCode).toBe(404);
   });
 
   it('NG-ST-25 (D-QA-14): Resend invite and Give access again, Owner only and audited', async () => {

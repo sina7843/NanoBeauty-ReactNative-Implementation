@@ -48,7 +48,8 @@ export default function GiftSettings() {
   const blocked = !f || f.min === null || f.max === null || !!rangeError || !!presetError || !!designError || !f.presets.length;
   return (
     <StaffScreen
-      title={t('gift.settings')}
+      // R4-SEL-12: STF-17 is titled "Gift cards" (the entry row keeps "Gift card settings").
+      title={t('stf.giftCards')}
       headerRight={<EditorHeader state="live" detail={t('stf.ownerOnly')} preview="/wallet/gift/value" />}
       footer={
         f ? (

@@ -117,13 +117,18 @@ export default function StaffServices() {
         list.data.length ? (
           <ListGroup>
             {list.data.map((r) => (
-              <View key={r.id}>
-                <ListRow title={r.name} subtitle={subtitle(r)} onPress={() => router.push((pickFaq ? `/staff/services/${r.id}/faq` : `/staff/services/${r.id}`) as Href)} />
-                <View style={styles.rowActions}>
-                  <PublishState state={r.state} />
-                  {actionsFor(r).length ? <MoreButton name={r.name} onPress={() => setMenu(r)} /> : null}
-                </View>
-              </View>
+              <ListRow
+                key={r.id}
+                title={r.name}
+                subtitle={subtitle(r)}
+                onPress={() => router.push((pickFaq ? `/staff/services/${r.id}/faq` : `/staff/services/${r.id}`) as Href)}
+                trailing={
+                  <>
+                    <PublishState state={r.state} />
+                    {actionsFor(r).length ? <MoreButton name={r.name} onPress={() => setMenu(r)} /> : null}
+                  </>
+                }
+              />
             ))}
           </ListGroup>
         ) : (
@@ -157,5 +162,4 @@ export default function StaffServices() {
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
-  rowActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space['4'], paddingBottom: space['2'] },
 });

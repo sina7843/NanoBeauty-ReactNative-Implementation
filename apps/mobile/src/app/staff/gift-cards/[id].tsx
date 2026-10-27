@@ -97,7 +97,7 @@ export default function GiftCardActions() {
             <ListGroup header={t('gift.actions')}>
               {!g.claimed ? <ListRow icon="paper-plane-tilt" title={t('gift.resend')} subtitle={t('gift.resendCaption')} onPress={() => setOpen('resend')} /> : null}
               {!g.claimed ? <ListRow icon="pencil-simple" title={t('gift.changeRecipient')} subtitle={t('gift.beforeClaimed')} onPress={() => setOpen('recipient')} /> : null}
-              {canVoid ? <ListRow icon="prohibit" title={t('gift.void')} subtitle={t('gift.voidCaption')} destructive onPress={() => setOpen('void')} /> : null}
+              {canVoid ? <ListRow icon="prohibit" title={t('gift.voidCard')} subtitle={t('gift.voidCaption')} destructive onPress={() => setOpen('void')} /> : null}
             </ListGroup>
           ) : null}
         </>

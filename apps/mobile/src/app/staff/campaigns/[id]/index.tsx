@@ -1,6 +1,6 @@
 import { campaignDraftSchema, entitySchema, homeLayoutViewSchema, type CampaignDraft } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../../../../auth/AuthProvider';
@@ -16,7 +16,7 @@ import { useTwoColumns } from '../../../../staff/StaffScreen';
 import { joinEligible, ListTextField, splitEligible, splitLines } from '../../../../staff/ListTextField';
 import { PhotoField } from '../../../../staff/PhotoField';
 import { draftAsOffer, homeSlot, setPreviewDraft } from '../../../../staff/previewDraft';
-import { useEntityEditor } from '../../../../staff/useEntityEditor';
+import { hasNewDraft, useEntityEditor } from '../../../../staff/useEntityEditor';
 import { WallTimeField } from '../../../../staff/WallTimeField';
 
 const TEMPLATES = ['halloween', 'canada_day', 'black_friday', 'holidays', 'own'] as const;
@@ -26,7 +26,14 @@ const TEMPLATES = ['halloween', 'canada_day', 'black_friday', 'holidays', 'own']
  * Terms, Photo, Placement (NG-ST-22). Lifecycle actions save unsaved edits first (NG-ST-7); a mistyped date blocks
  * saving (NG-ST-3); the header shows the lifecycle phase (NG-ST-8).
  */
-export default function CampaignEdit() {
+/** R4-SEL-4: the code / template is chosen on the list first, so `/new` without it goes back there. */
+export default function CampaignEditRoute() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  if (id === 'new' && !hasNewDraft('campaigns')) return <Redirect href="/staff/campaigns" />;
+  return <CampaignEdit />;
+}
+
+function CampaignEdit() {
   const router = useRouter();
   const toast = useToast();
   const { session, me } = useAuth();
@@ -75,10 +82,11 @@ export default function CampaignEdit() {
     }
   }
 
-  const preview = () => {
+  // STF-07 from the form shows the card; the header eye shows the offer page as the draft would look (R4-STF-3).
+  const preview = (view?: 'page') => {
     if (!f || !id) return;
     setPreviewDraft(`campaigns:${id}`, f);
-    router.push(`/staff/campaigns/${id}/preview` as Href);
+    router.push((view ? `/staff/campaigns/${id}/preview?view=${view}` : `/staff/campaigns/${id}/preview`) as Href);
   };
 
   return (
@@ -88,14 +96,14 @@ export default function CampaignEdit() {
       back={{ to: '/staff/campaigns', label: t('stf.campaigns') }}
       name={f?.title ?? ''}
       publishPermission="selling.publish"
-      customerPreview={id && id !== 'new' ? (`/offers/${id}` as Href) : undefined}
+      customerPreview={() => preview('page')}
       missingTitle="cmp.missingTitle"
       blocked={!startOk || !endOk}
       preview={
         f && id ? (
           <>
-            <OfferCard offer={draftAsOffer(id, f, nowMs)} timeZone={tz} onOpen={preview} onTerms={preview} />
-            <Button variant="tertiary" size="sm" icon="eye" onPress={preview}>
+            <OfferCard offer={draftAsOffer(id, f, nowMs)} timeZone={tz} onOpen={() => preview()} onTerms={() => preview()} />
+            <Button variant="tertiary" size="sm" icon="eye" onPress={() => preview()}>
               {t('cmp.preview')}
             </Button>
           </>

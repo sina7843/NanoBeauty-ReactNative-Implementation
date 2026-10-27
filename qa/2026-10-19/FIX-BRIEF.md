@@ -446,7 +446,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **An API test depends on the Vancouver winter offset** · Medium · Round 2 (still open)
 
-- [x] **Status:** fixed in round 4 (notifications.test.ts:246 moved to a summer instant)
+- [ ] **Status:** partly fixed in NANO-13; finished in NANO-14 (qa/2026-10-20 NG-X-1)
 - **Screens:** Gate
 - **Design:** n/a (test gate); DECISIONS.md D-N12-C9, D-QA-13
 - **Expected:** D-QA-13: the app follows official tz data (BC on permanent UTC-7 from Nov 2026). Tests and fixtures must give the same result on any tz version (D-N12-C9 rule), so `npm run check` passes on node:22 (tz 2026c) and Node 24 (tz 2025b).
@@ -615,7 +615,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Design-system components not built** · Medium · Round 2 (still open)
 
-- [x] **Status:** fixed (components/StaffKit.tsx: EditConflict, FormSection, ImagePicker, MediaTile, SettingRow, ReorderList (+ drag handle), SimpleTextEditor, StatTile, QueueItem, DateTimeRange, exported from components/index.ts, one render test each, all in the /dev gallery. In use: EditConflict on every staff editor and settings screen (409 now carries changedBy/changedAt, D-N13-16), QueueItem on STF-23/STF-29, ReorderList on STF-34 and STF-40, SimpleTextEditor (max 280) and DateTimeRange on STF-06/STF-20. The remaining board adoptions are their own phase-4 items: FormSection N-SEL-5/NG-ST-19/N-STF-6, SettingRow NG-ST-2/NG-ST-18/N-SEL-6/N-DS-9, StatTile NG-ST-24/N-SEL-16/N-DS-11, ImagePicker/MediaTile N-SEL-15/N-DS-6, SimpleTextEditor on STF-40 N-SEL-19. Toolbar = Bulleted list only, D-N13-13)
+- [ ] **Status:** partly fixed in NANO-13; finished in NANO-14 (qa/2026-10-20 NG-DS-18)
 - **Screens:** STF-03/06/16/22/23/29/31/32/36/37
 - **Design:** design-system/components/{EditConflict,FormSection,ImagePicker,SettingRow,ReorderList,SimpleTextEditor,StatTile,QueueItem,DateTimeRange}; canvas/STF-03.dc.html (state=conflict), STF-06, STF-16, STF-22, STF-23, STF-29, STF-31, STF-32, STF-36, STF-37
 - **Expected:** Design-system components used by the staff boards must exist and be used: EditConflict (Banner tone warning, title '{who} saved this {when}', body 'Your changes aren’t saved yet. Review theirs first so neither version is lost.', actions secondary sm 'Review their changes' + tertiary sm 'Copy my edits'); FormSection (title, summary when collapsed, open, error, complete, columns 2 on tablet); ImagePicker (states empty/uploading/uploaded/small/rights/alt, ratio 16/10) + MediaTile (src, name, rights, alt, selected); SettingRow (label, detail, kind toggle/value/stepper, unit, locked 'Owner only', changed = amber dot 'Changed, not saved'); ReorderList (items {title, subtitle}, drag handle dots-six-vertical, up/down buttons); SimpleTextEditor (label, value, max e.g. 280 for STF-06 body, toolbar Bold/Bulleted list/Add link, counter); StatTile (label, value amount, change with arrow-up/down, period 'vs last month', bars, states ready/empty 'No data yet'/loading); QueueItem (icon, title, subtitle, status new 'New' info / progress 'In progress' warning / waiting 'Waiting on client' neutral / done 'Done' success, since); DateTimeRange (legend 'When it runs', fields 'Starts'/'Ends' with calendar-blank, caption 'Times are Pacific Time (PT), the clinic's time zone', warning Banner).
@@ -1762,7 +1762,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Tablet aside does not follow the TAB layout (state header, eye preview button, action card grid, column sizes)** · Medium · Round 3 (new)
 
-- [x] **Status:** fixed — StaffScreen tablet: aside fixed 360, main flexible, gap 24, each column scrolls on its own; editors put PublishState + "Saved …" + eye in the aside's first card and Save draft | Publish as a two-column card.
+- [ ] **Status:** partly fixed in NANO-13; finished in NANO-14 (qa/2026-10-20 N-DS-5)
 - **Screens:** TAB-01, TAB-02, TAB-03, TAB-04, TAB-07
 - **Design:** canvas/TAB-01.dc.html … TAB-04/07, renders/light/TAB-01.webp, TAB-01__role=Editor.webp
 - **Expected:** Right column fixed 360 wide (main flexible, gap 24, padding 16/32), scrolling independently of the form; first aside card: PublishState + "Saved 2 min ago" + outline eye IconButton "Preview as a customer", then the preview; second card: 2-column grid [Save draft (secondary, full width)] [Publish | Submit (primary, full width)].
@@ -2334,7 +2334,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Import review tablet: count tiles in the main column and no table** · Low · Round 3 (new)
 
-- [x] **Status:** fixed — Tablet: StatTiles and the duplicates banner move to the aside; rows are a table card (Service, Category, Price, Time, Status) on a muted header row.
+- [ ] **Status:** partly fixed in NANO-13; finished in NANO-14 (qa/2026-10-20 N-DS-11)
 - **Screens:** TAB-07
 - **Design:** canvas/TAB-07.dc.html, renders/light/TAB-07.webp
 - **Expected:** Main: filter chips then a table card (header row on surface-muted: Service, Category, Price, Time, Status; rows body-semibold name, caption cells, status Badge). Aside: three StatTiles (New, Changed, Duplicates) + warning Banner "Resolve duplicates first", then Save draft | Publish {n} / Submit.
@@ -2347,7 +2347,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **Rules aside copy differs from TAB-05** · Low · Round 3 (new)
 
-- [x] **Status:** fixed — Aside "What changes" with the board sentence and the "Used by BKG, VIS, PAY" info banner; Save rules full width in the aside card; sections two per row on tablets; Sample badge.
+- [ ] **Status:** partly fixed in NANO-13; finished in NANO-14 (qa/2026-10-20 N-DS-9)
 - **Screens:** TAB-05
 - **Design:** canvas/TAB-05.dc.html, renders/light/TAB-05.webp
 - **Expected:** Aside card: overline "What changes", body "New bookings use these rules. Visits already booked keep the rules they were booked under." and info Banner "Used by BKG, VIS, PAY — Customers read these values on booking, visits and payment screens. Nothing is hard-coded."; second card full-width "Save rules"; main: 2x2 grid of FormSections (Booking, Payment methods, Deposit, Approvals) with a Sample badge.

@@ -69,7 +69,8 @@ function Review({ id }: { id: string }) {
       await queryClient.invalidateQueries({ queryKey: ['staff', 'services'] });
     } catch (e) {
       const p = problemOf(e);
-      setError(p.kind === 'conflict' ? t('imp.resolve', { count: r.counts.unresolved }) : (p.message ?? t('error.body')));
+      // R4-SEL-3: "Resolve n duplicates" only when there really are some; otherwise the server's own sentence.
+      setError(p.kind === 'conflict' && r.counts.unresolved > 0 ? t('imp.resolve', { count: r.counts.unresolved }) : (p.message ?? t('error.body')));
     } finally {
       setBusy(false);
     }

@@ -15,3 +15,4 @@ Copy every row into the repo-root `DECISIONS.md` table (no blank lines). Never d
 
 | Date | ID | Decision | Reason | Affected items |
 | --- | --- | --- | --- | --- |
+| 2026-10-27 | D-QA-37 | Web pages (WEB-01…04): brand font then only the generic keyword (serif / sans-serif); no named system-font fallback (D-QA-02 stands). | Owner answer to Q-R4-1 in the NANO-14 chat. | R4-ACC-3 |

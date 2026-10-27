@@ -114,10 +114,12 @@ export interface ConsentRowProps {
   linkLabel?: string;
   onLink?: () => void;
   error?: string;
+  /** Show the Required / Optional tag (consent screens); role pickers (STF-38) have none (N-SEL-17). */
+  tag?: boolean;
 }
 
 /** One checkbox per consent purpose; terms, transactional texts and marketing are separate records. */
-export function ConsentRow({ label, required, checked, onChange, detail, linkLabel, onLink, error }: ConsentRowProps) {
+export function ConsentRow({ label, required, checked, onChange, detail, linkLabel, onLink, error, tag: showTag = true }: ConsentRowProps) {
   const { colors } = useTheme();
   const tag = required ? t('consent.required') : t('consent.optional');
   return (
@@ -125,7 +127,7 @@ export function ConsentRow({ label, required, checked, onChange, detail, linkLab
       <FocusPressable
         accessibilityRole="checkbox"
         accessibilityState={{ checked }}
-        accessibilityLabel={`${label}, ${tag}`}
+        accessibilityLabel={showTag ? `${label}, ${tag}` : label}
         accessibilityHint={detail}
         onPress={() => onChange(!checked)}
         style={styles.consentMain}
@@ -145,11 +147,13 @@ export function ConsentRow({ label, required, checked, onChange, detail, linkLab
           {/* `.nb-consent__tag` is a real View: RN ignores radius/padding on nested Text (NG-DS-14). */}
           <View style={styles.consentLabel}>
             <Text variant="body">{label}</Text>
-            <View testID="consent-tag" style={[styles.tag, { backgroundColor: required ? colors.surfaceTint : colors.surfaceMuted }]}>
-              <Text variant="caption" tone={required ? 'onTint' : 'inkMuted'}>
-                {tag}
-              </Text>
-            </View>
+            {showTag ? (
+              <View testID="consent-tag" style={[styles.tag, { backgroundColor: required ? colors.surfaceTint : colors.surfaceMuted }]}>
+                <Text variant="caption" tone={required ? 'onTint' : 'inkMuted'}>
+                  {tag}
+                </Text>
+              </View>
+            ) : null}
           </View>
           {detail ? (
             <Text variant="caption" tone="inkMuted">

@@ -7,6 +7,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { useIsOnline } from '../lib/network';
 import { mergeDraft } from './mergeDraft';
 import { problemOf, useStaffQuery, type ConflictInfo, type SaveProblem } from './api';
+import { NEW_ARTICLE, NEW_PACKAGE, NEW_PROFESSIONAL } from './newDrafts';
 
 /** Staff API path segment per draftable kind (NANO-08). */
 export type EntityPlural = 'packages' | 'campaigns' | 'promo-codes' | 'professionals' | 'policies' | 'articles';
@@ -19,13 +20,17 @@ const localKey = (plural: string, id: string) => `nano.staff.unsaved.${plural}.$
  */
 const newDrafts = new Map<string, Record<string, unknown>>();
 export const startNewDraft = (plural: EntityPlural, draft: Record<string, unknown>) => void newDrafts.set(plural, draft);
+/** A promo code or campaign is chosen on its list first (code / template); without that, /new goes back there. */
+export const hasNewDraft = (plural: EntityPlural) => newDrafts.has(plural);
 const NEW = 'new';
+const DEFAULTS: Partial<Record<EntityPlural, Record<string, unknown>>> = { packages: NEW_PACKAGE, articles: NEW_ARTICLE, professionals: NEW_PROFESSIONAL };
+const TYPE: Record<EntityPlural, Entity['type']> = { packages: 'package', campaigns: 'campaign', 'promo-codes': 'promo', professionals: 'professional', policies: 'policy', articles: 'article' };
 const blank = (plural: EntityPlural): Entity => ({
   id: NEW,
-  type: 'package',
+  type: TYPE[plural],
   state: 'draft',
   version: 0,
-  draft: newDrafts.get(plural) ?? {},
+  draft: { ...DEFAULTS[plural], ...newDrafts.get(plural) },
   live: null,
   highRiskChanges: [],
   missing: [],

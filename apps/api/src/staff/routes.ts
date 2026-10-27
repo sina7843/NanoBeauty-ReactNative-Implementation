@@ -362,13 +362,13 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
     }
   }
 
-  async function openApproval(tx: Queryable, request: FastifyRequest, row: ServiceRow, submittedBy: string, fields: string[], why: string) {
+  async function openApproval(tx: Queryable, request: FastifyRequest, row: ServiceRow, submittedBy: string, fields: string[], why: string, summaryText?: string) {
     const d = row.draft ?? liveOf(row);
     // ST-3: the same completeness rule as publish, so an Owner is never handed an item they can't approve.
     const missing = await missingFor(tx, d);
     if (missing.length) throw new HttpError(409, 'conflict', `${missing.length} thing${missing.length > 1 ? 's' : ''} missing: ${missing.join(', ')}.`);
     const live = row.published_at ? liveOf(row) : null;
-    const summary = fields.includes('price') && live ? serviceChangeLines(live, d).join('\n') : live ? 'Content changes' : 'New service';
+    const summary = summaryText ?? (fields.includes('price') && live ? serviceChangeLines(live, d).join('\n') : live ? 'Content changes' : 'New service');
     await tx.query(
       `INSERT INTO approvals (item_type, item_id, submitted_by, fields, summary, status, created_at) VALUES ('service', $1, $2, $3, $4, 'waiting', $5)
        ON CONFLICT (item_type, item_id) WHERE status = 'waiting' DO NOTHING`,
@@ -462,14 +462,23 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
     return { deleted: true };
   });
 
-  // STF-04 move (live categorisation, not a price change): Owner-level, audited.
-  app.post('/v1/staff/services/:id/move', pre('content.publish'), async (request) => {
+  // STF-04 move: the Owner moves it live (audited); an Editor's move is a service draft that waits for the Owner (D-QA-33).
+  app.post('/v1/staff/services/:id/move', pre('content.draft'), async (request) => {
     const { id } = z.object({ id: z.string().max(80) }).parse(request.params);
     const body = moveServiceSchema.parse(request.body);
     return db.transaction(async (tx) => {
       const row = await versioned(tx, id, body.version);
-      const [cat] = await tx.query<{ archived: boolean }>('SELECT archived FROM categories WHERE id = $1', [body.categoryId]);
+      const [cat] = await tx.query<{ archived: boolean; name: string }>('SELECT archived, name FROM categories WHERE id = $1', [body.categoryId]);
       if (!cat || cat.archived) throw new HttpError(409, 'conflict', 'Choose a live category.');
+      if (!auth(request).permissions.includes('content.publish')) {
+        const base = row.draft ?? liveOf(row);
+        const draft = { ...base, categoryId: body.categoryId };
+        await tx.query('UPDATE services SET draft = $2, draft_by = $3, version = version + 1, updated_at = $4 WHERE id = $1', [id, JSON.stringify(draft), auth(request).customerId, iso(now())]);
+        await audit(tx, request, `service:${id}`, 'draft.categoryId', base.categoryId, body.categoryId, 'moved (draft)');
+        const [from] = await tx.query<{ name: string }>('SELECT name FROM categories WHERE id = $1', [base.categoryId]);
+        await openApproval(tx, request, await loadService(tx, id), auth(request).customerId, ['category'], 'moved', `Category: ${from?.name ?? base.categoryId} → ${cat.name}`);
+        return viewService(tx, await loadService(tx, id), auth(request).customerId);
+      }
       await tx.query(
         `UPDATE services SET category_id = $2, draft = CASE WHEN draft IS NULL THEN NULL ELSE jsonb_set(draft, '{categoryId}', to_jsonb($2::text)) END, version = version + 1, updated_at = $3 WHERE id = $1`,
         [id, body.categoryId, iso(now())],
@@ -483,20 +492,63 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
   // ---------- Categories (STF-04) ----------
 
   async function categoryRows(tx: Queryable): Promise<CategoryRow[]> {
-    const rows = await tx.query<{ id: string; name: string; archived: boolean; version: number; published_at: Date | null; n: string }>(
-      `SELECT c.id, c.name, c.archived, c.version, c.published_at, COUNT(s.id) FILTER (WHERE s.status <> 'archived')::text AS n
+    const rows = await tx.query<{ id: string; name: string; archived: boolean; version: number; published_at: Date | null; draft_name: string | null; in_review: boolean; n: string }>(
+      `SELECT c.id, c.name, c.archived, c.version, c.published_at, c.draft_name, c.in_review, COUNT(s.id) FILTER (WHERE s.status <> 'archived')::text AS n
          FROM categories c LEFT JOIN services s ON s.category_id = c.id GROUP BY c.id ORDER BY c.archived, c.sort, c.name`,
     );
-    return rows.map((r) => ({ id: r.id, name: r.name, treatments: Number(r.n), archived: r.archived, deletable: !r.published_at && Number(r.n) === 0, version: r.version }));
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      treatments: Number(r.n),
+      archived: r.archived,
+      deletable: !r.published_at && Number(r.n) === 0,
+      version: r.version,
+      state: r.archived ? ('archived' as const) : r.in_review ? ('review' as const) : !r.published_at ? ('draft' as const) : ('live' as const),
+      draftName: r.draft_name,
+    }));
   }
+  /** D-QA-33: one waiting approval per category (created or renamed by an Editor), NTF-12 to whoever publishes. */
+  async function openCategoryApproval(tx: Queryable, request: FastifyRequest, id: string, name: string, summary: string, fresh: boolean) {
+    const [waiting] = await tx.query<{ id: string }>(`SELECT id FROM approvals WHERE item_type = 'category' AND item_id = $1 AND status = 'waiting'`, [id]);
+    if (waiting) await tx.query('UPDATE approvals SET summary = $2, item_name = $3 WHERE id = $1', [waiting.id, summary, name]);
+    else
+      await tx.query(
+        `INSERT INTO approvals (item_type, item_id, item_name, submitted_by, fields, summary, status, created_at) VALUES ('category', $1, $2, $3, '{}', $4, 'waiting', $5)`,
+        [id, name, auth(request).customerId, summary, iso(now())],
+      );
+    await audit(tx, request, `category:${id}`, 'state', fresh ? 'draft' : 'live', 'review', 'submitted');
+    const [who] = await tx.query<{ first_name: string | null }>('SELECT first_name FROM customers WHERE id = $1', [auth(request).customerId]);
+    const [a] = await tx.query<{ id: string }>(`SELECT id FROM approvals WHERE item_type = 'category' AND item_id = $1 AND status = 'waiting'`, [id]);
+    await notify(tx, { audience: 'staff', permission: 'content.publish', template: 'NTF-12.approval_needed', data: { item: name, who: who?.first_name ?? '', change: fresh ? 'a new category' : 'a name change', approvalId: a?.id ?? '' }, now: now() });
+  }
+  app.approvalHandlers.set('category', {
+    publish: async (tx, request, id) => {
+      const [c] = await tx.query<{ name: string; draft_name: string | null; published_at: Date | null }>('SELECT name, draft_name, published_at FROM categories WHERE id = $1 FOR UPDATE', [id]);
+      if (!c) throw new HttpError(404, 'not_found', 'Category not found.');
+      await tx.query(
+        `UPDATE categories SET name = COALESCE(draft_name, name), draft_name = NULL, in_review = false, published_at = COALESCE(published_at, $2), version = version + 1 WHERE id = $1`,
+        [id, iso(now())],
+      );
+      if (c.draft_name && c.draft_name !== c.name) await audit(tx, request, `category:${id}`, 'name', c.name, c.draft_name, 'approved');
+      await audit(tx, request, `category:${id}`, 'state', 'review', 'live', 'approved');
+    },
+    reject: async (tx, request, id, reason) => {
+      await tx.query('UPDATE categories SET in_review = false, version = version + 1 WHERE id = $1', [id]);
+      await audit(tx, request, `category:${id}`, 'state', 'review', 'draft', `sent back: ${reason}`);
+    },
+    name: async (id) => (await db.query<{ name: string }>('SELECT name FROM categories WHERE id = $1', [id]))[0]?.name ?? id,
+  });
   app.get('/v1/staff/categories', pre('content.draft'), async () => categoryRows(db));
-  app.post('/v1/staff/categories', pre('content.publish'), async (request) => {
+  // D-QA-33: an Owner's new category is live at once; an Editor's is a draft that waits for the Owner.
+  app.post('/v1/staff/categories', pre('content.draft'), async (request) => {
     const { name } = categoryCreateSchema.parse(request.body);
     const id = `cat_${slug(name)}_${randomBytes(2).toString('hex')}`;
+    const live = auth(request).permissions.includes('content.publish');
     await db.transaction(async (tx) => {
       const [{ max }] = (await tx.query<{ max: number | null }>('SELECT MAX(sort) AS max FROM categories')) as [{ max: number | null }];
-      await tx.query('INSERT INTO categories (id, name, sort, created_at, published_at) VALUES ($1, $2, $3, $4, $4)', [id, name, (max ?? 0) + 1, iso(now())]);
+      await tx.query('INSERT INTO categories (id, name, sort, created_at, published_at, in_review) VALUES ($1, $2, $3, $4, $5, $6)', [id, name, (max ?? 0) + 1, iso(now()), live ? iso(now()) : null, !live]);
       await audit(tx, request, `category:${id}`, 'name', null, name, 'created');
+      if (!live) await openCategoryApproval(tx, request, id, name, 'New category', true);
     });
     return (await categoryRows(db)).find((c) => c.id === id);
   });
@@ -507,13 +559,27 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
     const [{ n }] = (await tx.query<{ n: string }>(`SELECT COUNT(*)::text AS n FROM services WHERE category_id = $1 AND status <> 'archived'`, [id])) as [{ n: string }];
     return { ...c, treatments: Number(n) };
   }
-  app.put('/v1/staff/categories/:id', pre('content.publish'), async (request) => {
+  // D-QA-33: the Owner renames live; an Editor's rename is kept as draft_name until the Owner approves it.
+  app.put('/v1/staff/categories/:id', pre('content.draft'), async (request) => {
     const { id } = z.object({ id: z.string().max(80) }).parse(request.params);
     const body = categoryRenameSchema.parse(request.body);
     await db.transaction(async (tx) => {
       const c = await lockCategory(tx, id, body.version);
-      await tx.query('UPDATE categories SET name = $2, version = version + 1 WHERE id = $1', [id, body.name]);
-      await audit(tx, request, `category:${id}`, 'name', c.name, body.name, 'renamed');
+      if (auth(request).permissions.includes('content.publish')) {
+        await tx.query('UPDATE categories SET name = $2, draft_name = NULL, version = version + 1 WHERE id = $1', [id, body.name]);
+        await audit(tx, request, `category:${id}`, 'name', c.name, body.name, 'renamed');
+        return;
+      }
+      if (!c.published_at) {
+        // A never-published draft just takes the new name; its "New category" approval keeps waiting.
+        await tx.query('UPDATE categories SET name = $2, version = version + 1 WHERE id = $1', [id, body.name]);
+        await audit(tx, request, `category:${id}`, 'name', c.name, body.name, 'renamed (draft)');
+        await openCategoryApproval(tx, request, id, body.name, 'New category', true);
+        return;
+      }
+      await tx.query('UPDATE categories SET draft_name = $2, in_review = true, version = version + 1 WHERE id = $1', [id, body.name]);
+      await audit(tx, request, `category:${id}`, 'draft.name', c.name, body.name, 'renamed (draft)');
+      await openCategoryApproval(tx, request, id, c.name, `Name: ${c.name} → ${body.name}`, false);
     });
     return (await categoryRows(db)).find((c) => c.id === id);
   });
@@ -540,7 +606,8 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
     });
     return (await categoryRows(db)).find((c) => c.id === id);
   });
-  app.post('/v1/staff/categories/:id/delete', pre('content.publish'), async (request) => {
+  // Editors may delete a never-published category draft; a published one can't be deleted by anyone (archive instead).
+  app.post('/v1/staff/categories/:id/delete', pre('content.draft'), async (request) => {
     const { id } = z.object({ id: z.string().max(80) }).parse(request.params);
     const { version } = versionedSchema.parse(request.body);
     await db.transaction(async (tx) => {
@@ -548,6 +615,7 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
       if (c.treatments > 0) throw new HttpError(409, 'conflict', `Move its ${c.treatments} treatments to another category first.`);
       const [anyRef] = await tx.query('SELECT 1 FROM services WHERE category_id = $1 LIMIT 1', [id]);
       if (c.published_at || anyRef) throw new HttpError(409, 'conflict', 'Customers have seen this category: archive it instead.');
+      await tx.query(`DELETE FROM approvals WHERE item_type = 'category' AND item_id = $1`, [id]);
       await tx.query('DELETE FROM categories WHERE id = $1', [id]);
       await audit(tx, request, `category:${id}`, 'state', 'draft', 'deleted', 'deleted');
     });
@@ -557,9 +625,9 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
   // ---------- Approvals (STF-08/09) ----------
 
   /** Who may decide an approval: the publish permission of its item type (services: content.publish). */
-  const publishPerm = (type: string): Permission => (type === 'service' ? 'content.publish' : type === 'home_layout' ? 'selling.publish' : ENTITY_PERMS[type as EntityType].publish);
-  const draftPerm = (type: string): Permission => (type === 'service' ? 'content.draft' : type === 'home_layout' ? 'selling.draft' : ENTITY_PERMS[type as EntityType].draft);
-  const publishable = (request: FastifyRequest) => ['service', 'home_layout', ...ENTITY_TYPES].filter((t) => auth(request).permissions.includes(publishPerm(t)));
+  const publishPerm = (type: string): Permission => (type === 'service' || type === 'category' ? 'content.publish' : type === 'home_layout' ? 'selling.publish' : ENTITY_PERMS[type as EntityType].publish);
+  const draftPerm = (type: string): Permission => (type === 'service' || type === 'category' ? 'content.draft' : type === 'home_layout' ? 'selling.draft' : ENTITY_PERMS[type as EntityType].draft);
+  const publishable = (request: FastifyRequest) => ['service', 'category', 'home_layout', ...ENTITY_TYPES].filter((t) => auth(request).permissions.includes(publishPerm(t)));
   const approverGate = {
     onRequest: async (request: FastifyRequest) => {
       await can()(request);
@@ -837,8 +905,22 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
     return Number(n);
   }
   app.put('/v1/staff/team/:id/roles', pre('team.manage'), async (request) => {
-    const { id } = z.object({ id: z.uuid() }).parse(request.params);
+    const { id } = z.object({ id: z.union([z.uuid(), z.string().regex(/^invite:[0-9a-f-]{36}$/)]) }).parse(request.params);
     const { roles } = rolesUpdateSchema.parse(request.body);
+    // N-SEL-17: an open invite's roles can change before it is accepted.
+    if (id.startsWith('invite:')) {
+      await db.transaction(async (tx) => {
+        const [inv] = await tx.query<{ phone_e164: string; roles: string[] }>(
+          'SELECT phone_e164, roles FROM staff_invites WHERE id::text = $1 AND accepted_at IS NULL AND revoked_at IS NULL FOR UPDATE',
+          [id.slice(7)],
+        );
+        if (!inv) throw new HttpError(404, 'not_found', 'Invite not found.');
+        const next = [...new Set(roles)];
+        await tx.query('UPDATE staff_invites SET roles = $2 WHERE id::text = $1', [id.slice(7), next]);
+        await audit(tx, request, `invite:${maskPhone(inv.phone_e164)}`, 'roles', [...inv.roles].sort().join(','), [...next].sort().join(','), 'invite roles changed');
+      });
+      return team();
+    }
     await db.transaction(async (tx) => {
       await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['staff_roles']);
       const current = (await tx.query<{ role: string }>('SELECT role FROM staff_roles WHERE customer_id = $1', [id])).map((r) => r.role);
@@ -1160,13 +1242,14 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
           for (const change of diff(base, draft)) await audit(tx, request, `service:${target}`, `draft.${change.field}`, change.old, change.new, `import ${j.filename}`);
           const fresh = await loadService(tx, target, true);
           const risky = !same(s.price, fields.price);
+          // R4-SEL-3 / NG-ST-1: a changed row that can't go live stays a draft on every path (publish too), and the
+          // rest of the import still goes — never a 409 that rolls the whole import back.
+          const missing = await missingFor(tx, draft);
+          if (missing.length) {
+            result.keptAsDraft.push({ id: target, name: draft.name, missing });
+            continue;
+          }
           if (action === 'submit' || (second.on && risky && second.fields.includes('price'))) {
-            // Incomplete rows stay drafts; the rest of the import still goes (NG-ST-1).
-            const missing = await missingFor(tx, draft);
-            if (missing.length) {
-              result.keptAsDraft.push({ id: target, name: draft.name, missing });
-              continue;
-            }
             await openApproval(tx, request, fresh, ctx.customerId, risky ? ['price'] : [], `import ${j.filename}`);
             result.waiting++;
           } else {

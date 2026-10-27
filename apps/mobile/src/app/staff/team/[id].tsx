@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 import { useAuth } from '../../../auth/AuthProvider';
-import { Badge, Banner, Button, Dialog, RoleBadge, Skeleton, Switch, Text, useToast } from '../../../components';
+import { Badge, Banner, Button, ConsentRow, Dialog, ListGroup, Skeleton, Text, useToast } from '../../../components';
 import { t } from '../../../i18n';
 import { clinicDate } from '../../../i18n/format';
 import { useSettings } from '../../../settings/useSettings';
@@ -61,22 +61,48 @@ export default function TeamMember() {
     }
   }
 
+  const name = member.name ?? member.phoneMasked;
+  // R4-SEL-6: the actions are the fixed bottom bar.
+  const footer =
+    member.status === 'removed' ? (
+      <Button
+        variant="secondary"
+        fullWidth
+        loading={busy}
+        disabled={!current.length}
+        onPress={async () => {
+          if (await call(`/v1/staff/team/${member.id}/restore`, 'POST', { roles: current }, t('team.accessGiven'))) setRoles(null);
+        }}
+      >
+        {t('team.giveAccess')}
+      </Button>
+    ) : (
+      <View style={styles.group}>
+        <Button
+          fullWidth
+          loading={busy}
+          disabled={!roles || !current.length}
+          onPress={async () => {
+            if (await call(`/v1/staff/team/${encodeURIComponent(member.id)}/roles`, 'PUT', { roles: current }, t('team.rolesSaved'))) setRoles(null);
+          }}
+        >
+          {t('team.saveRoles')}
+        </Button>
+        <Button variant="destructive" fullWidth onPress={() => setConfirm(true)}>
+          {member.status === 'invited' ? t('team.revoke') : t('team.remove')}
+        </Button>
+      </View>
+    );
+
   return (
-    <StaffScreen title={t('team.member')} back={back}>
-      <Text variant="titleLg">{member.name ?? member.phoneMasked}</Text>
+    <StaffScreen title={t('team.member')} back={back} footer={footer}>
+      <Text variant="titleLg">{name}</Text>
       <Text variant="body" tone="inkMuted">
         {member.phoneMasked}
       </Text>
-      {member.status !== 'active' ? <Badge tone={member.status === 'invited' ? 'warning' : 'neutral'}>{member.status === 'invited' ? t('team.invited') : t('team.removed')}</Badge> : null}
-      {member.status === 'invited' ? (
-        <View style={styles.badges}>
-          {member.roles.map((r) => (
-            <RoleBadge key={r} role={r} />
-          ))}
-        </View>
-      ) : null}
+      {member.status !== 'active' ? <Badge tone={member.status === 'invited' ? 'warning' : 'neutral'}>{member.status === 'invited' ? t('team.invited') : t('team.noAccess')}</Badge> : null}
       {member.status === 'removed' ? (
-        <Banner tone="neutral" title={t('team.accessRemoved')}>
+        <Banner tone="info" title={t('team.accessRemoved')}>
           {member.removedAt
             ? t(member.removedBy ? 'team.removedOnBy' : 'team.removedOn', { date: clinicDate(member.removedAt, zone), name: member.removedBy ?? '' })
             : t('team.removedNote')}
@@ -103,67 +129,31 @@ export default function TeamMember() {
           {member.invitedAt ? t('team.inviteSent', { date: clinicDate(member.invitedAt, zone) }) : t('team.inviteNote')}
         </Banner>
       ) : null}
-      {member.status !== 'invited' ? (
-        <>
-          <Text variant="label">{t('team.rolesHeader')}</Text>
-          <View style={styles.group}>
-            {ROLES.map((r) => (
-              <Switch
-                key={r}
-                label={r}
-                detail={t(`team.role.${r}`)}
-                value={current.includes(r)}
-                onValueChange={(on) => setRoles(on ? [...current, r] : current.filter((x) => x !== r))}
-              />
-            ))}
+      {/* STF-38 roles as checkbox rows for every status, invites included (N-SEL-17). */}
+      <ListGroup header={t('team.rolesHeader')}>
+        {ROLES.map((r) => (
+          <View key={r} style={styles.role}>
+            <ConsentRow label={r} detail={t(`team.role.${r}`)} tag={false} checked={current.includes(r)} onChange={(on) => setRoles(on ? [...current, r] : current.filter((x) => x !== r))} />
           </View>
-          {member.status === 'removed' ? (
-            <Button
-              variant="secondary"
-              fullWidth
-              loading={busy}
-              disabled={!current.length}
-              onPress={async () => {
-                if (await call(`/v1/staff/team/${member.id}/restore`, 'POST', { roles: current }, t('team.accessGiven'))) setRoles(null);
-              }}
-            >
-              {t('team.giveAccess')}
-            </Button>
-          ) : (
-            <Button
-              loading={busy}
-              disabled={!roles || !current.length}
-              onPress={async () => {
-                if (await call(`/v1/staff/team/${member.id}/roles`, 'PUT', { roles: current }, t('team.saveRoles'))) setRoles(null);
-              }}
-            >
-              {t('team.saveRoles')}
-            </Button>
-          )}
-        </>
-      ) : null}
+        ))}
+      </ListGroup>
       {problem ? <Banner tone="danger" title={problem} /> : null}
-      {member.status !== 'removed' ? (
-        <Button variant="destructive" onPress={() => setConfirm(true)}>
-          {t('team.remove')}
-        </Button>
-      ) : null}
       <Dialog
         visible={confirm}
-        title={t('team.removeTitle', { name: member.name ?? member.phoneMasked })}
+        title={member.status === 'invited' ? t('team.cancelInviteTitle', { name }) : t('team.removeTitle', { name })}
         confirmLabel={member.status === 'invited' ? t('team.revoke') : t('team.remove')}
         cancelLabel={t('common.cancel')}
         destructive
         loading={busy}
         onCancel={() => setConfirm(false)}
         onConfirm={async () => {
-          const ok = await call(`/v1/staff/team/${encodeURIComponent(member.id)}/remove`, 'POST', {}, t('team.remove'));
+          const ok = await call(`/v1/staff/team/${encodeURIComponent(member.id)}/remove`, 'POST', {}, member.status === 'invited' ? t('team.inviteCancelled') : t('team.accessRemovedToast'));
           setConfirm(false);
           if (ok && member.status === 'invited') router.replace('/staff/team');
         }}
       >
         <Text variant="body" tone="inkMuted">
-          {t('team.removeBody')}
+          {member.status === 'invited' ? t('team.cancelInviteBody') : t('team.removeBody')}
         </Text>
       </Dialog>
     </StaffScreen>
@@ -171,6 +161,6 @@ export default function TeamMember() {
 }
 
 const styles = StyleSheet.create({
-  group: { gap: space['2'] },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space['1'] },
+  group: { gap: space['2'], flexBasis: '100%' },
+  role: { paddingHorizontal: space['4'], paddingVertical: space['2'] },
 });

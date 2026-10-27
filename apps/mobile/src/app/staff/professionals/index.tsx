@@ -1,3 +1,4 @@
+import { NEW_PROFESSIONAL } from '../../../staff/newDrafts';
 import { useRouter, type Href } from 'expo-router';
 import { Button } from '../../../components';
 import { t } from '../../../i18n';
@@ -18,7 +19,7 @@ export default function Professionals() {
           icon="plus"
           fullWidth
           onPress={() => {
-            startNewDraft('professionals', { name: '', title: null, bio: null, photo: null, consent: false, visible: true, services: [] });
+            startNewDraft('professionals', NEW_PROFESSIONAL);
             router.push('/staff/professionals/new' as Href);
           }}
         >

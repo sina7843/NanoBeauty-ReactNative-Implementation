@@ -555,6 +555,22 @@ describe('push composer and reports (STF-35/37)', () => {
     expect((await t.req('GET', '/v1/staff/push', owner)).json().audience).toBe(0);
   });
 
+  it('R4-SEL-5: publishing an older profile draft keeps later service edits', async () => {
+    const t = await opsSetup();
+    const owner = await t.signIn(...OWNER, 'Owner');
+    await t.db.query(`UPDATE professionals SET profile_consent = true WHERE id = 'stf_maria'`);
+    const p = await t.entity(owner, 'professionals', 'stf_maria');
+    const base = (p.live?.services as string[] | undefined) ?? [];
+    // The profile draft is saved first, with the services as they were.
+    const saved = entitySchema.parse((await t.req('PUT', '/v1/staff/professionals/stf_maria/draft', owner, { version: p.version, draft: { ...p.draft, services: base } })).json());
+    // Later, a service editor adds Maria to another treatment and publishes it.
+    const [other] = await t.db.query<{ id: string }>(`SELECT id FROM services WHERE NOT ('stf_maria' = ANY(professionals)) AND status = 'live' LIMIT 1`);
+    await t.db.query(`UPDATE services SET professionals = array_append(professionals, 'stf_maria') WHERE id = $1`, [other!.id]);
+    expect((await t.req('POST', '/v1/staff/professionals/stf_maria/publish', owner, { version: saved.version })).json().outcome).toBe('published');
+    const [after] = await t.db.query<{ professionals: string[] }>('SELECT professionals FROM services WHERE id = $1', [other!.id]);
+    expect(after!.professionals).toContain('stf_maria');
+  });
+
   it('reports use real counts and say which metrics aren’t measured', async () => {
     const t = await opsSetup();
     const owner = await t.signIn(...OWNER, 'Owner');
@@ -564,6 +580,18 @@ describe('push composer and reports (STF-35/37)', () => {
     expect(r).toMatchObject({ bookingsStarted: { value: 0, unavailable: null }, bookingsCompleted: { value: null }, giftCards: { count: 0, cents: 0 } });
     expect(r.bookingsCompleted.unavailable).toMatch(/Fresha/);
     for (const c of r.campaigns) expect(c.views.value).toBeNull();
+    // R4-SEL-11: the gift-card tile is money sold; its change is the number sold.
+    const [me] = await t.db.query<{ id: string }>('SELECT id FROM customers WHERE phone_e164 = $1', [OWNER[1]]);
+    const at = new Date(t.clock.t - 3600_000).toISOString();
+    const lastMonth = new Date(Date.parse(r.from) - 28 * 86_400_000).toISOString(); // inside the month-to-date comparison window
+    for (const [ref, cents, paid] of [['NB-G1', 15000, at], ['NB-G2', 20000, at], ['NB-G0', 5000, lastMonth]] as const) {
+      await t.db.query(
+        `INSERT INTO orders (reference, customer_id, kind, gift, amount_cents, status, idempotency_key, created_at, paid_at) VALUES ($1, $2, 'gift', '{}', $3, 'paid', $1, $4, $4)`,
+        [ref, me!.id, cents, paid],
+      );
+    }
+    const after = (await t.req('GET', '/v1/staff/reports?period=this_month', owner)).json();
+    expect(after.tiles.find((x: { key: string }) => x.key === 'giftCards')).toMatchObject({ unit: 'cents', value: 35000, countDelta: 1 });
   });
 });
 

@@ -400,7 +400,10 @@ export const DEFS: Def[] = [
     apply: async ({ tx, now }, r, d) => {
       const [{ n }] = (await tx.query<{ n: string }>('SELECT COUNT(*)::text AS n FROM policy_versions WHERE policy_id = $1', [r.id])) as [{ n: string }];
       const label = `v${Number(n) + 1}`;
-      await tx.query('UPDATE policies SET title = $2, sections = $3, version_label = $4, updated_on = $5, sample = false WHERE id = $1', [r.id, d.title, JSON.stringify(d.sections), label, iso(now).slice(0, 10)]);
+      // NG-ST-other c: the clinic's date, not UTC (a publish after 5 pm PT is still today in the clinic).
+      const [s] = await tx.query<{ clinic: { timezone?: string } }>('SELECT clinic FROM app_settings WHERE id = 1');
+      const day = new Date(now).toLocaleDateString('en-CA', { timeZone: s?.clinic.timezone ?? 'America/Vancouver' });
+      await tx.query('UPDATE policies SET title = $2, sections = $3, version_label = $4, updated_on = $5, sample = false WHERE id = $1', [r.id, d.title, JSON.stringify(d.sections), label, day]);
       await tx.query('INSERT INTO policy_versions (policy_id, version_label, title, sections, change_note, published_at) VALUES ($1, $2, $3, $4, $5, $6)', [
         r.id,
         label,

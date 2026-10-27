@@ -63,6 +63,8 @@ function Leave({ attempt, order: orderId, name }: { attempt: string; order: stri
   return (
     <Sheet
       title={t('pay.provider.title', { provider: name })}
+      // R4-PAY-3: Close cancels this attempt and goes back to PAY-01, like "Choose another method".
+      onClose={other}
       actions={
         <View style={styles.actions}>
           <Button size="lg" fullWidth iconAfter="arrow-square-out" loading={busy} onPress={go}>
@@ -74,7 +76,7 @@ function Leave({ attempt, order: orderId, name }: { attempt: string; order: stri
         </View>
       }
     >
-      <Text variant="body" tone="inkMuted">
+      <Text variant="body">
         {t('pay.provider.body', { provider: name })}
       </Text>
       <ListGroup>

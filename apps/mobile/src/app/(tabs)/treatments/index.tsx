@@ -23,6 +23,7 @@ export default function Treatments() {
   return (
     <Screen
       tabbed
+      gap={space['5']}
       title={t('tab.treatments')}
       fab={
         <Button icon="calendar-plus" onPress={() => router.push('/book/service')}>

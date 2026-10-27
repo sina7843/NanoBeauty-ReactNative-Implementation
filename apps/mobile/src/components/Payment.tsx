@@ -1,7 +1,7 @@
 import { radius, space } from '@nano/design-tokens';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
-import { money } from '../i18n/format';
+import { centsExact } from '../payments/queries';
 import { Text } from '../theme/Text';
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon, type IconName } from './Icon';
@@ -72,15 +72,15 @@ export function PaymentMethodRow({
 
 /**
  * PAY-01 / PAY-02 order summary on the page background (NG-WP-other c): overline kind ("Package" / "Gift card"),
- * display-md amount ("$1,200"), caption muted ("SQT Bio-Microneedling · 4 sessions", "For Sara · sent by text").
+ * display-md amount with cents as on the boards ("$1,200.00", R4-PAY-5), caption muted ("SQT Bio-Microneedling · 4 sessions", "For Sara · sent by text").
  */
 export function OrderSummary({ kind, amountCents, caption }: { kind: string; amountCents: number; caption: string }) {
   return (
-    <View style={styles.summary} accessible accessibilityLabel={`${kind}, ${money(amountCents / 100)}, ${caption}`}>
+    <View style={styles.summary} accessible accessibilityLabel={`${kind}, ${centsExact(amountCents)}, ${caption}`}>
       <Text variant="overline" tone="inkMuted">
         {kind}
       </Text>
-      <Text variant="displayMd">{money(amountCents / 100)}</Text>
+      <Text variant="displayMd">{centsExact(amountCents)}</Text>
       <Text variant="caption" tone="inkMuted">
         {caption}
       </Text>

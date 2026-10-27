@@ -10,6 +10,7 @@ import { basket } from '../../booking/basket';
 import { clearPendingHandoff } from '../../booking/pendingHandoff';
 import { hoursLabel } from '../../content/clinic';
 import { t } from '../../i18n';
+import { HeaderBack } from '../../navigation/HeaderBack';
 import { clinicDay, clinicTime } from '../../i18n/format';
 import { analytics } from '../../lib/analytics';
 import { OLD_LINK_HREF } from '../../navigation/routes';
@@ -50,7 +51,7 @@ function StatusScreen({ footer, header = false, children }: { footer?: ReactNode
   return (
     <>
       <Stack.Screen options={{ headerShown: header }} />
-      <Screen topInset={!header} footer={footer}>
+      <Screen topInset={!header} footer={footer} footerVariant="plain">
         {children}
       </Screen>
     </>
@@ -175,11 +176,7 @@ function Check({ id }: { id: string }) {
         {/* The only way out besides "Check again" (BKG-09 has one button): a header Close, as on the booking modal. */}
         <Stack.Screen
           options={{
-            headerLeft: () => (
-              <Button variant="tertiary" size="sm" onPress={() => leave('/home')}>
-                {t('common.close')}
-              </Button>
-            ),
+            headerLeft: () => <HeaderBack label={t('common.close')} onPress={() => leave('/home')} />,
           }}
         />
         <AsyncStatus state="timeout" title={t('ret.notyet.title')}>

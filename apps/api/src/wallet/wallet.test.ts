@@ -210,6 +210,9 @@ describe('refunds (PAY 09)', () => {
     const receipt = receiptSchema.parse((await t.req('GET', `/v1/receipts/${o.id}`, token)).json());
     expect(receipt.status).toBe('partially_refunded');
     expect(receipt.refunds).toEqual([expect.objectContaining({ amountCents: 4000, status: 'succeeded' })]);
+    // R4-PAY-7: WAL-06 refund rows say what was refunded and to which method.
+    const history = (await t.req('GET', '/v1/wallet/history', token)).json() as { id: string; title: string; subtitle: string }[];
+    expect(history.find((h) => h.id.startsWith('refund:'))).toMatchObject({ title: 'Refund · Gift card for Me', subtitle: 'to Visa •••• 4242' });
     // A provider failure returns the held value.
     t.dev.integrations.payments.refund = async () => ({ refundRef: 'dev_re_fail', status: 'failed' });
     expect((await refund(owner, 1000, 'refund-key-3')).json().status).toBe('failed');
@@ -512,6 +515,8 @@ describe('NANO-12 QA fixes', () => {
     await t.confirm(maria, (await t.attempt(maria, o.id)).id, 'tok_visa');
     expect(await t.db.query(`SELECT 1 FROM notifications WHERE template = 'gift_scheduled'`)).toHaveLength(0);
     const later = await t.order(maria, gift({ sendAt: '2027-06-24T16:00:00.000Z' }), 'order-key-later');
+    // R4-PAY-6: a scheduled gift's PAY-01 caption names its day (summer instant, D-QA-13).
+    expect(later.detail).toBe('For Sara · sends Thu 24 Jun, by text');
     await t.confirm(maria, (await t.attempt(maria, later.id, 'card', 'attempt-key-later')).id, 'tok_visa');
     const [scheduled] = await t.db.query<{ data: { when: string } }>(`SELECT data FROM notifications WHERE template = 'gift_scheduled'`);
     // WP-28 house style, clinic time; summer instant so the result does not depend on BC tz data (D-QA-13). Q-3b-4: with the zone, like the app.

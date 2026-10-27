@@ -46,7 +46,10 @@ export const serviceSchema = z.object({
   aliases: z.array(z.string()),
   concerns: z.array(z.string()),
   description: z.string().nullable(),
+  /** The stored regular price (never the promo; R4-TRT-1). */
   price: priceSchema,
+  /** A live offer's price for this treatment and when it ends; the app shows it only until endsAt by server time. */
+  promo: z.object({ amount: z.number().nonnegative(), was: z.number().nonnegative(), endsAt: isoTime }).nullable().optional(),
   durationLabel: z.string().nullable(),
   durationMin: z.number().int().nullable(),
   perArea: z.boolean(),
@@ -68,6 +71,8 @@ export const catalogSchema = z.object({
   concerns: z.array(concernSchema),
   services: z.array(serviceSchema),
   professionals: z.array(professionalSchema),
+  /** The server's clock when this was built, so a saved copy can still end a promo on time (R4-TRT-1). */
+  serverTime: isoTime.optional(),
 });
 export type Catalog = z.infer<typeof catalogSchema>;
 

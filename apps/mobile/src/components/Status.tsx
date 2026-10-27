@@ -144,6 +144,24 @@ export interface PriceTagProps {
   size?: 'md' | 'lg';
 }
 
+/** What a PriceTag says to a screen reader ("From $350", "$320, was $400", "Consultation"); R4-TRT-3. */
+export function priceTagLabel({ kind = 'fixed', amount = 0, min = 0, max = 0, unit = 'unit', was }: Pick<PriceTagProps, 'kind' | 'amount' | 'min' | 'max' | 'unit' | 'was'>): string {
+  switch (kind) {
+    case 'from':
+      return `${t('price.from')} ${money(amount)}`;
+    case 'range':
+      return `${money(min)} – ${money(max)}`;
+    case 'perUnit':
+      return `${money(amount)} / ${unit}`;
+    case 'consultation':
+      return t('price.consultation');
+    case 'promo':
+      return t('price.promoLabel', { price: money(amount), was: money(was ?? 0) });
+    default:
+      return money(amount);
+  }
+}
+
 /** Each price kind reads differently so "From" or "Consultation required" can't pass as a fixed price. */
 export function PriceTag({ kind = 'fixed', amount = 0, min = 0, max = 0, unit = 'unit', was, endsAt, size = 'md' }: PriceTagProps) {
   const variant = size === 'lg' ? 'amount' : 'headline';
@@ -151,10 +169,9 @@ export function PriceTag({ kind = 'fixed', amount = 0, min = 0, max = 0, unit = 
   const muted = { color: useTheme().colors.inkMuted, fontFamily: 'Sora-Regular' };
   let main: ReactNode;
   let note: string | null = null;
-  let label: string;
+  const label = priceTagLabel({ kind, amount, min, max, unit, was });
   switch (kind) {
     case 'from':
-      label = `${t('price.from')} ${money(amount)}`;
       main = (
         <>
           <RNText style={muted}>{`${t('price.from')} `}</RNText>
@@ -163,12 +180,10 @@ export function PriceTag({ kind = 'fixed', amount = 0, min = 0, max = 0, unit = 
       );
       break;
     case 'range':
-      label = `${money(min)} – ${money(max)}`;
       main = `${money(min)}–${money(max)}`;
       note = t('price.rangeNote');
       break;
     case 'perUnit':
-      label = `${money(amount)} / ${unit}`;
       main = (
         <>
           {money(amount)}
@@ -191,7 +206,6 @@ export function PriceTag({ kind = 'fixed', amount = 0, min = 0, max = 0, unit = 
         </View>
       );
     case 'promo':
-      label = t('price.promoLabel', { price: money(amount), was: money(was ?? 0) });
       main = (
         <>
           <Text variant={variant} tone="primary">
@@ -203,7 +217,6 @@ export function PriceTag({ kind = 'fixed', amount = 0, min = 0, max = 0, unit = 
       note = endsAt ? t('price.offerEnds', { endsAt }) : null;
       break;
     default:
-      label = money(amount);
       main = money(amount);
   }
   return (

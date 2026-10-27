@@ -1,9 +1,9 @@
 import { deletionStatusSchema, otpStartResponseSchema, type DeletionPreview, type OtpStartResponse } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
-import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { BackHandler, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CodeStep } from '../../account/CodeStep';
 import { forgetDeletionToken, loadDeletionToken, saveDeletionToken, useDeletionPreview, useDeletionStatus } from '../../account/queries';
@@ -75,6 +75,9 @@ function Flow({ onRequested }: { onRequested: (token: string) => void }) {
 
   if (challenge) {
     return (
+      <>
+      {/* R4-ACC-4: ACC-09's back reads "Back" (to ACC-08). */}
+      <Stack.Screen options={{ headerBackTitle: t('common.back') }} />
       <CodeStep
           initial={challenge}
           resend={() => session.authed('/v1/me/deletion/start', { method: 'POST', body: {} })}
@@ -83,9 +86,10 @@ function Flow({ onRequested }: { onRequested: (token: string) => void }) {
             const status = deletionStatusSchema.parse(res.body);
             await saveDeletionToken(status.token);
             analytics.track('account_deletion_requested', { route: 'app' });
+            // R4-ACC-2: switch to ACC-10 first, so the sign-in gate never flashes while the device signs out.
+            onRequested(status.token);
             // The server has already ended every session; this clears the device (tokens, private caches).
             await signOut();
-            onRequested(status.token);
           }}
           describe={(e) => (e.code === 'conflict' ? t('del.lastOwner') : undefined)}
           submit={{
@@ -122,6 +126,7 @@ function Flow({ onRequested }: { onRequested: (token: string) => void }) {
             ),
           }}
         />
+      </>
     );
   }
 
@@ -217,10 +222,20 @@ function Status({ token }: { token: string }) {
   const days = useSettings().data?.data.settings.deletionGraceDays ?? 30;
   const s = status.data;
   const finished = s?.status === 'completed' || s?.status === 'cancelled';
-  const done = async () => {
+  const done = useCallback(async () => {
     if (finished || status.isError) await forgetDeletionToken();
     router.dismissTo('/home');
-  };
+  }, [finished, status.isError, router]);
+  // N-ACC-15: Android hardware / predictive Back acts like "Done" (leaves to Home), never back to the signed-out steps.
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        void done();
+        return true;
+      });
+      return () => sub.remove();
+    }, [done]),
+  );
   const action = (
     <Button variant="secondary" fullWidth onPress={done}>
       {t('del.done')}

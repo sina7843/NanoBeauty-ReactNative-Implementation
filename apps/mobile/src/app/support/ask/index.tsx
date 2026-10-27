@@ -82,6 +82,7 @@ export default function AskUs() {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Screen
           topInset={false}
+          gap={space['3']}
           footer={
             <Button size="lg" fullWidth loading={busy} loadingLabel={t('ask.sending')} disabled={online === false || !chosenTopic} onPress={send}>
               {t('ask.send')}

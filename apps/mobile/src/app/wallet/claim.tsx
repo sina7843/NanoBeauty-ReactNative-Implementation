@@ -2,7 +2,7 @@ import { giftLookupSchema, walletSchema, type GiftLookup } from '@nano/contracts
 import { useQueryClient } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { apiRequest, ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { SignInGate } from '../../auth/SignInGate';
@@ -95,10 +95,13 @@ function ClaimForm() {
 
   if (done) {
     return (
-      <Screen topInset={false}>
-        <AsyncStatus state="success" title={t('claim.added')} actions={<Button size="lg" fullWidth onPress={() => router.dismissTo('/wallet')}>{t('help.back')}</Button>}>
-          {found?.amountCents ? cents(found.amountCents) : undefined}
-        </AsyncStatus>
+      // R4-PAY-11: "Back to Wallet" in the footer bar, the status 96 from the top.
+      <Screen topInset={false} footer={<Button size="lg" fullWidth onPress={() => router.dismissTo('/wallet')}>{t('help.back')}</Button>}>
+        <View style={styles.result}>
+          <AsyncStatus state="success" title={t('claim.added')}>
+            {found?.amountCents ? cents(found.amountCents) : undefined}
+          </AsyncStatus>
+        </View>
       </Screen>
     );
   }
@@ -160,4 +163,4 @@ function ClaimForm() {
   );
 }
 
-const styles = StyleSheet.create({ flex: { flex: 1 } });
+const styles = StyleSheet.create({ flex: { flex: 1 }, result: { paddingTop: 96 } });

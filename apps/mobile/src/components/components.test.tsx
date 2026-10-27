@@ -3,9 +3,10 @@ import { act, fireEvent, render, renderHook, screen } from '@testing-library/rea
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ReactElement, ReactNode } from 'react';
-import { Image, StyleSheet } from 'react-native';
+import { Image, Platform, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '../theme/ThemeProvider';
+import { HeaderBack } from '../navigation/HeaderBack';
 import { ConsentRow } from './Auth';
 import { ListGroup } from './Card';
 import { Badge, SampleBadge } from './Badge';
@@ -35,6 +36,36 @@ const renderThemed = (ui: ReactElement, scheme: 'light' | 'dark' = 'light') =>
       <ThemeProvider scheme={scheme}>{ui}</ThemeProvider>
     </SafeAreaProvider>,
   );
+
+describe('R4-PAY-13 HeaderBack', () => {
+  it('iOS: caret and the label in body; Android: the caret alone, still labelled', () => {
+    const onPress = jest.fn();
+    const ios = renderThemed(<HeaderBack label="Review" onPress={onPress} />);
+    expect(StyleSheet.flatten(screen.getByText('Review').props.style).fontFamily).toBe('Sora-Regular');
+    fireEvent.press(screen.getByRole('button', { name: 'Review' }));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    ios.unmount();
+    const os = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { get: () => 'android', configurable: true });
+    renderThemed(<HeaderBack label="Review" onPress={onPress} />);
+    expect(screen.queryByText('Review')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Review' })).toBeTruthy();
+    Object.defineProperty(Platform, 'OS', { get: () => os, configurable: true });
+  });
+});
+
+describe('R4-BKG-2 Screen footer', () => {
+  it('plain has no surface bar or top border', () => {
+    renderThemed(
+      <Screen footer={<Text>x</Text>} footerVariant="plain">
+        <Text>body</Text>
+      </Screen>,
+    );
+    const style = StyleSheet.flatten(screen.getByTestId('screen-footer').props.style);
+    expect(style.backgroundColor).toBeUndefined();
+    expect(style.borderTopWidth ?? 0).toBe(0);
+  });
+});
 
 describe('R4-DS-7 ListGroup', () => {
   it('draws no box without rows', () => {
@@ -590,9 +621,9 @@ describe('NANO-13 phase 3b components', () => {
     expect(screen.getByTestId('option-radio')).toBeTruthy();
   });
 
-  it('NG-WP-other c: OrderSummary reads overline, whole-dollar amount and caption', () => {
+  it('NG-WP-other c: OrderSummary reads overline, amount with cents (R4-PAY-5) and caption', () => {
     renderThemed(<OrderSummary kind="Gift card" amountCents={10000} caption="For Sara · sent by text" />);
-    expect(screen.getByLabelText('Gift card, $100, For Sara · sent by text')).toBeTruthy();
-    expect(screen.getByText('$100')).toBeTruthy();
+    expect(screen.getByLabelText('Gift card, $100.00, For Sara · sent by text')).toBeTruthy();
+    expect(screen.getByText('$100.00')).toBeTruthy();
   });
 });

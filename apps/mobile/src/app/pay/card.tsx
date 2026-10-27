@@ -24,7 +24,8 @@ export default function PayCard() {
   const { attempt, order } = useLocalSearchParams<{ attempt: string; order: string }>();
   return (
     <>
-      <Stack.Screen options={{ title: t('pay.card.title') }} />
+      {/* R4-PAY-4: PAY-02 back label "Methods". */}
+      <Stack.Screen options={{ title: t('pay.card.title'), headerBackTitle: t('pay.methods') }} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <SignInGate>
           <CardForm attemptId={attempt} orderId={order} />

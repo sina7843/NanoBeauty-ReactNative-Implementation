@@ -35,7 +35,7 @@ import { authenticate, type AuthContext } from '../auth/session';
 import type { Db, Queryable } from '../db';
 import { HttpError } from '../errors';
 import type { Integrations, PaymentMethodId, ProviderPayment } from '../integrations';
-import { formatWhenZoned, giftReceivedCopy } from '../notifications/templates';
+import { formatWhenZoned, giftReceivedCopy, visitWhen } from '../notifications/templates';
 import { clinicTz, notify } from '../visits/routes';
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -245,8 +245,14 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
       reference: o.reference,
       kind: o.kind,
       title: orderTitle(o, p?.name ?? null),
-      // PAY-01/02 caption (NG-WP-other c): "For Sara · sent by text"; a package's name already carries "· 4 sessions".
-      detail: o.kind === 'gift' ? `For ${o.gift!.recipientName} · sent by text${o.gift!.sendAt ? ' at the chosen time' : ''}` : null,
+      // PAY-01/02 caption (NG-WP-other c): "For Sara · sent by text"; a scheduled gift names its day like WAL-10
+      // ("For Sara · sends Wed 24 Dec, by text", R4-PAY-6); a package's name already carries "· 4 sessions".
+      detail:
+        o.kind === 'gift'
+          ? o.gift!.sendAt
+            ? `For ${o.gift!.recipientName} · sends ${visitWhen(new Date(o.gift!.sendAt), await clinicTz(db)).day}, by text`
+            : `For ${o.gift!.recipientName} · sent by text`
+          : null,
       amountCents: o.amount_cents,
       status: o.status,
       createdAt: o.created_at.toISOString(),
@@ -830,9 +836,14 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
         WHERE o.customer_id = $1 AND o.paid_attempt_id IS NOT NULL`,
       [customerId],
     );
-    const refunds = await db.query<{ id: string; reference: string; amount_cents: number; status: string; created_at: Date; order_id: string }>(
-      `SELECT r.id, r.reference, r.amount_cents, r.status, r.created_at, o.id AS order_id FROM refunds r
-         JOIN payment_attempts a ON a.id = r.attempt_id JOIN orders o ON o.id = a.order_id WHERE o.customer_id = $1`,
+    // R4-PAY-7: a refund row says what was refunded and to which method ("Refund · Consultation deposit", "to Visa •••• 4242").
+    const refunds = await db.query<
+      OrderRow & { pkg_name: string | null; method: PaymentMethod; card_brand: string | null; card_last4: string | null; refund_id: string; refund_reference: string; refund_cents: number; refund_status: string; refund_at: Date }
+    >(
+      `SELECT o.*, p.name AS pkg_name, a.method, a.card_brand, a.card_last4,
+              r.id AS refund_id, r.reference AS refund_reference, r.amount_cents AS refund_cents, r.status AS refund_status, r.created_at AS refund_at
+         FROM refunds r JOIN payment_attempts a ON a.id = r.attempt_id JOIN orders o ON o.id = a.order_id LEFT JOIN packages p ON p.id = o.package_id
+        WHERE o.customer_id = $1`,
       [customerId],
     );
     const moves = await db.query<{ id: string; label: string; kind: string; amount_cents: number | null; sessions: number | null; reference: string | null; created_at: Date; ilabel: string; ikind: 'credit' | 'package' | 'gift_card' | 'membership' }>(
@@ -854,15 +865,15 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
         createdAt: (o.paid_at ?? o.created_at).toISOString(),
       })),
       ...refunds.map((r) => ({
-        id: `refund:${r.id}`,
-        title: 'Refund',
-        subtitle: r.status === 'succeeded' ? 'Refunded' : r.status === 'failed' ? 'Refund failed' : 'Refund in progress',
-        amountCents: r.amount_cents,
+        id: `refund:${r.refund_id}`,
+        title: `Refund · ${orderTitle(r, r.pkg_name)}`,
+        subtitle: [`to ${methodLabel(r) ?? METHOD_NAMES[r.method]}`, r.refund_status === 'succeeded' ? null : r.refund_status === 'failed' ? 'Refund failed' : 'Refund in progress'].filter(Boolean).join(' · '),
+        amountCents: r.refund_cents,
         sessions: null,
-        reference: r.reference,
-        orderId: r.order_id,
+        reference: r.refund_reference,
+        orderId: r.id,
         itemKind: null,
-        createdAt: r.created_at.toISOString(),
+        createdAt: r.refund_at.toISOString(),
       })),
       ...moves.map((m) => ({
         id: `ledger:${m.id}`,

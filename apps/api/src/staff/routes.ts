@@ -353,9 +353,12 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
       `UPDATE approvals SET status = 'withdrawn', decided_by = $2, decided_at = $3 WHERE item_type = 'service' AND item_id = $1 AND status = 'waiting' RETURNING id, submitted_by`,
       [id, auth(request).customerId, iso(now())],
     );
+    // NG-ST-other l: the notice names the treatment, never its id slug.
+    const row = gone.length ? await loadService(tx, id) : null;
+    const item = row ? (row.draft ?? liveOf(row)).name : '';
     for (const a of gone) {
       await audit(tx, request, `approval:${a.id}`, 'status', 'waiting', 'withdrawn', why);
-      await notify(tx, { audience: 'staff', permission: 'content.draft', template: 'approval_withdrawn', data: { item: id, submitter: a.submitted_by, reason: why }, now: now() });
+      await notify(tx, { audience: 'staff', permission: 'content.draft', template: 'approval_withdrawn', data: { item, submitter: a.submitted_by, reason: why }, now: now() });
     }
   }
 

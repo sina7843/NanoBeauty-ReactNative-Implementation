@@ -251,12 +251,15 @@ describe('selling items share the draft model (STF-05/07/15/16, D35/D36)', () =>
 
   it('policies: each publish adds a version customers see; history is kept', async () => {
     const t = await opsSetup();
+    t.clock.t = Date.parse('2026-10-07T01:30:00Z');
     const owner = await t.signIn(...OWNER, 'Owner');
     const p = await t.entity(owner, 'policies', 'booking');
     const draft = { title: 'Booking policy', sections: [{ heading: 'Changes', body: 'Change up to 48 hours before.' }], changeNote: 'Clearer change window' };
     const s = entitySchema.parse((await t.req('PUT', '/v1/staff/policies/booking/draft', owner, { version: p.version, draft })).json());
     expect(s.highRiskChanges).toEqual(['policy']);
     await t.req('POST', '/v1/staff/policies/booking/publish', owner, { version: s.version });
+    // NG-ST-other c: published at 6:30 pm PT on 6 Oct (01:30 UTC on 7 Oct) → dated 6 Oct, the clinic's day.
+    expect((await t.req('GET', '/v1/policies/booking')).json().updatedOn).toBe('2026-10-06');
     const after = await t.entity(owner, 'policies', 'booking');
     expect((after.history ?? []).map((h) => h.note)).toEqual(['Clearer change window', 'First version']);
     const customer = (await t.req('GET', '/v1/policies/booking')).json();

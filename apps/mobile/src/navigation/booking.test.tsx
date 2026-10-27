@@ -5,6 +5,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { router as appRouter } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { join } from 'node:path';
+import { AppState } from 'react-native';
 import { basket } from '../booking/basket';
 import { goToNext, setReturnTo } from '../auth/flow';
 import { clinicDate } from '../i18n/format';
@@ -289,6 +290,30 @@ describe('Visits (BOOK 08, 18, 19) on the real screens', () => {
     renderRouter(APP_DIR, { initialUrl: '/visits' });
     expect(await screen.findByText('You’re offline')).toBeTruthy();
     expect(screen.queryByText(/^Synced from Fresha/)).toBeNull();
+    // R4-BKG-1: Upcoming / Past sits above the offline banner (VIS-01 order).
+    const order = screen.getAllByText(/^(Upcoming|You’re offline)$/).map((n) => n.props.children);
+    expect(order).toEqual(['Upcoming', 'You’re offline']);
+  });
+
+  it('NG-BV-8: coming back to the app re-checks the clock', async () => {
+    await signIn();
+    const start = Date.now() + 10 * 60_000;
+    scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits({ upcoming: [visit({ startsAt: new Date(start).toISOString() })] }) }) });
+    const appState = jest.spyOn(AppState, 'addEventListener');
+    renderRouter(APP_DIR, { initialUrl: '/visits' });
+    expect(await screen.findByText('Next appointment')).toBeTruthy();
+    // 20 minutes later the app comes back to the foreground: the visit has started, so it isn't the next one.
+    const real = Date.now;
+    Date.now = () => start + 10 * 60_000;
+    try {
+      act(() => {
+        for (const [event, handler] of appState.mock.calls) if (event === 'change') (handler as (s: string) => void)('active');
+      });
+      await waitFor(() => expect(screen.queryByText('Next appointment')).toBeNull());
+    } finally {
+      Date.now = real;
+      appState.mockRestore();
+    }
   });
 
   it('synced visits: next visit pass with Fresha status, past list, and detail with Change in Fresha', async () => {
@@ -454,6 +479,8 @@ describe('NANO-13 phase 3a: booking and visits (hand-off mode)', () => {
     const first = renderRouter(APP_DIR, { initialUrl: `/visits/${early.id}/late-change` });
     expect(await screen.findByText('Ask the clinic about your visit')).toBeTruthy();
     expect(screen.queryByText(/less than 48 hours/)).toBeNull();
+    // R4-BKG-6: no promise about Fresha's charges.
+    expect(screen.queryByText(/at no charge/)).toBeNull();
     expect(screen.queryByText('If you cancel now')).toBeNull();
     first.unmount();
     const late = visit({ startsAt: new Date(Date.now() + 2 * 3_600_000).toISOString() });
@@ -519,7 +546,7 @@ describe('NANO-13 phase 3a: signed-in Home (HOM-02 / HOM-03)', () => {
     const pkg = {
       id: '3b5c3e1a-4d2f-4a6b-9c8d-7e6f5a4b3c2d',
       kind: 'package',
-      label: 'Laser package',
+      label: 'Laser · Underarms · 6 sessions',
       source: 'purchase',
       status: 'active',
       balanceCents: null,
@@ -538,6 +565,9 @@ describe('NANO-13 phase 3a: signed-in Home (HOM-02 / HOM-03)', () => {
     expect(await screen.findByRole('button', { name: 'Messages' })).toBeTruthy();
     expect(await screen.findByText('Your value')).toBeTruthy();
     expect(screen.getByText('3 left')).toBeTruthy();
+    // R4-ENT-3: the HOM-02 row title and subtitle.
+    expect(screen.getByText('Laser package')).toBeTruthy();
+    expect(screen.getByText('Underarms, 6 sessions')).toBeTruthy();
     fireEvent.press(await screen.findByRole('button', { name: 'Before your visit: 1 step' }));
     await waitFor(() => expect(router.getPathname()).toBe('/care/a1111111-1111-4111-8111-111111111111'));
   });

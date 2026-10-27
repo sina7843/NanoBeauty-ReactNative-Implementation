@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Button } from '../components';
+import { HeaderBack } from './HeaderBack';
 import { t } from '../i18n';
 import { useIsStackRoot } from './headerOptions';
 
@@ -13,10 +13,7 @@ export function useModalClose(): { headerLeft?: () => React.ReactNode } {
   const root = useIsStackRoot();
   if (!root) return {};
   return {
-    headerLeft: () => (
-      <Button variant="tertiary" size="sm" onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))}>
-        {t('common.close')}
-      </Button>
-    ),
+    // R4-BKG-3: drawn like the TopBar back ("‹ Close" on iOS).
+    headerLeft: () => <HeaderBack label={t('common.close')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} />,
   };
 }

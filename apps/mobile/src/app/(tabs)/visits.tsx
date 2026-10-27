@@ -1,6 +1,6 @@
 import type { Visit, VisitsResponse } from '@nano/contracts';
 import { useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useAuth } from '../../auth/AuthProvider';
 import { setReturnTo } from '../../auth/flow';
 import { AppointmentPass, Banner, Button, EmptyState, IconButton, ListGroup, ListRow, Screen, SegmentedControl, Skeleton, Text, useToast } from '../../components';
@@ -11,6 +11,7 @@ import { clinicDate, clinicDateLong, clinicDay, clinicTime } from '../../i18n/fo
 
 import { useSettings } from '../../settings/useSettings';
 import { FocusPressable } from '../../components/press';
+import { useNow } from '../../lib/useNow';
 
 type Tab = 'upcoming' | 'past';
 
@@ -62,25 +63,34 @@ function SignedIn() {
   const zone = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
   // NG-BV-7: the Upcoming/Past control stays at the top in every signed-in state, synced or not.
   const [tab, setTab] = useState<Tab>('upcoming');
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   if (visits.data) {
     const { data, source, savedAt } = visits.data;
     // NG-BV-8: a copy from another day names the day ("saved Tue 14 Oct, 9:41 am").
     const sameDay = clinicDay(savedAt, zone, now) === clinicDay(new Date(now).toISOString(), zone, now);
+    // VIS-01 order (R4-BKG-1): Upcoming/Past, the sync note, the offline banner, then the pass and lists.
+    const banner =
+      source === 'cache' ? (
+        <Banner tone="offline" title={t('offline.title')}>
+          {sameDay ? t('vis.offline', { time: clinicTime(savedAt, zone) }) : t('vis.offlineDay', { day: clinicDay(savedAt, zone, now), time: clinicTime(savedAt, zone) })}
+        </Banner>
+      ) : null;
     return (
       <>
-        {source === 'cache' ? (
-          <Banner tone="offline" title={t('offline.title')}>
-            {sameDay ? t('vis.offline', { time: clinicTime(savedAt, zone) }) : t('vis.offlineDay', { day: clinicDay(savedAt, zone, now), time: clinicTime(savedAt, zone) })}
-          </Banner>
-        ) : null}
         <SegmentedControl
           label={t('tab.visits')}
           options={[t('vis.upcoming'), t('vis.past')]}
           value={tab === 'upcoming' ? t('vis.upcoming') : t('vis.past')}
           onChange={(v) => setTab(v === t('vis.past') ? 'past' : 'upcoming')}
         />
-        {data.sync === 'not_connected' ? <NotSynced /> : <Lists data={data} zone={zone} tab={tab} now={now} note={syncNote(data, source === 'cache', zone)} />}
+        {data.sync === 'not_connected' ? (
+          <>
+            {banner}
+            <NotSynced />
+          </>
+        ) : (
+          <Lists data={data} zone={zone} tab={tab} now={now} note={syncNote(data, source === 'cache', zone)} banner={banner} />
+        )}
       </>
     );
   }
@@ -102,7 +112,7 @@ function SignedIn() {
   return <Skeleton lines={3} />;
 }
 
-function Lists({ data: raw, zone, note, tab, now }: { data: VisitsResponse; zone: string; note: string | null; tab: Tab; now: number }) {
+function Lists({ data: raw, zone, note, tab, now, banner }: { data: VisitsResponse; zone: string; note: string | null; tab: Tab; now: number; banner: ReactNode }) {
   const router = useRouter();
   const toast = useToast();
   const address = useSettings().data?.data.clinic.address ?? t('pass.location');
@@ -133,14 +143,15 @@ function Lists({ data: raw, zone, note, tab, now }: { data: VisitsResponse; zone
 
   return (
     <>
+      {tab === 'upcoming' && next && note ? (
+        <Text variant="caption" tone="inkMuted">
+          {note}
+        </Text>
+      ) : null}
+      {banner}
       {tab === 'upcoming' ? (
         next ? (
           <>
-            {note ? (
-              <Text variant="caption" tone="inkMuted">
-                {note}
-              </Text>
-            ) : null}
             <AppointmentPass
               service={next.serviceName}
               date={clinicDay(next.startsAt, zone)}

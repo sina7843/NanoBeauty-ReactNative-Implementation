@@ -5,7 +5,7 @@ import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, EmptyState } from '../components';
 import { t } from '../i18n';
-import { clinicTime, timeZoneLabel } from '../i18n/format';
+import { clinicHour, timeZoneLabel } from '../i18n/format';
 import { useSettings } from '../settings/useSettings';
 import { useTheme } from '../theme/ThemeProvider';
 
@@ -66,7 +66,7 @@ export function Maintenance() {
   return (
     <EntryLayout>
       <EmptyState icon="hourglass-medium" title={t('ent.maintenance.title')}>
-        {until ? t('ent.maintenance.body', { time: clinicTime(until, zone), zone: timeZoneLabel(zone) }) : undefined}
+        {until ? t('ent.maintenance.body', { time: clinicHour(until, zone), zone: timeZoneLabel(zone) }) : undefined}
       </EmptyState>
       {call ? (
         <Button variant="secondary" icon="phone" fullWidth onPress={call}>

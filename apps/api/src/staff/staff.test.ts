@@ -130,6 +130,19 @@ describe('services: drafts, versions, publish (STF-02/03/09, D35)', () => {
     expect((await t.service(owner, created.id)).deletable).toBe(false);
   });
 
+  it('NG-ST-other l: the approval-withdrawn notice names the treatment', async () => {
+    const t = await setup();
+    const editor = await t.signIn(...EDITOR, 'Editor');
+    const hifu = await t.service(editor, 'svc_hifu');
+    const save = async (version: number, price: number) =>
+      staffServiceSchema.parse((await t.req('PUT', '/v1/staff/services/svc_hifu/draft', editor, { version, draft: { ...hifu.draft, price: { kind: 'from', amount: price } } })).json());
+    const v1 = await save(hifu.version, 320);
+    const sent = staffServiceSchema.parse((await t.req('POST', '/v1/staff/services/svc_hifu/submit', editor, { version: v1.version })).json());
+    await save(sent.version, 330); // edited after submitting: the waiting approval is withdrawn
+    const [note] = await t.db.query<{ data: Record<string, string> }>(`SELECT data FROM notifications WHERE template = 'approval_withdrawn'`);
+    expect(note!.data.item).toBe('12D HIFU');
+  });
+
   it('Owner publishes after confirm; price changes keep customers on the live price until published; audit has before/after', async () => {
     const t = await setup();
     const owner = await t.signIn(...OWNER, 'Owner');

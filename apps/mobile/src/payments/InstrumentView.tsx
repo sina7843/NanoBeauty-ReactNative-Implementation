@@ -8,8 +8,19 @@ import { Banner, Button, ListGroup, ListRow, Skeleton, Text, type GiftCardStatus
 import { t } from '../i18n';
 import { clinicDate, clinicDateLong, clinicDayTime, knownName } from '../i18n/format';
 import { OLD_LINK_HREF } from '../navigation/routes';
-import { cents, centsExact, useInstrument } from './queries';
+import { cents, useInstrument } from './queries';
 import { FocusPressable } from '../components/press';
+
+/**
+ * WAL-01 package row parts from the package name (N-PAY-5): 'Laser · Underarms · 6 sessions' → short 'Laser',
+ * detail 'Underarms'; the session count is dropped (the value says it). No detail → null.
+ */
+export function packageParts(label: string): { short: string; detail: string | null } {
+  const parts = label.split(' · ');
+  const short = parts[0] ?? label;
+  const middle = parts.slice(1).filter((p, i, all) => !(i === all.length - 1 && /^\d+ sessions?$/.test(p)));
+  return { short, detail: middle.length ? middle.join(' · ') : null };
+}
 
 /** One Wallet row (WAL-01): value from the server, never computed here. */
 export function InstrumentRow({ instrument: i, zone, onOpen: open }: { instrument: Instrument; zone: string; onOpen: (href: Href) => void }) {
@@ -36,7 +47,9 @@ export function InstrumentRow({ instrument: i, zone, onOpen: open }: { instrumen
         : i.source === 'legacy'
           ? t('wal.fromOld')
           : i.expiresAt && i.status === 'active'
-            ? t('wal.useBy', { date: clinicDateLong(i.expiresAt, zone) })
+            ? i.kind === 'package' && packageParts(i.label).detail
+              ? `${packageParts(i.label).detail} · ${t('wal.useByLower', { date: clinicDateLong(i.expiresAt, zone) })}`
+              : t('wal.useBy', { date: clinicDateLong(i.expiresAt, zone) })
             : undefined;
   const href: Href =
     i.kind === 'package'
@@ -49,7 +62,7 @@ export function InstrumentRow({ instrument: i, zone, onOpen: open }: { instrumen
   return (
     <ListRow
       icon={i.kind === 'package' ? 'package' : i.kind === 'gift_card' ? 'gift' : i.kind === 'membership' ? 'seal-check' : 'wallet'}
-      title={i.kind === 'credit' ? t('wal.credit') : i.kind === 'membership' ? t('wal.membership') : i.label}
+      title={i.kind === 'credit' ? t('wal.credit') : i.kind === 'membership' ? t('wal.membership') : i.kind === 'package' ? t('wal.packageTitle', { name: packageParts(i.label).short }) : i.label}
       subtitle={subtitle}
       value={value}
       onPress={() => open(href)}
@@ -127,8 +140,9 @@ function Load({ id, children }: { id: string | undefined; children: (detail: Ins
   );
 }
 
+/** WAL-02 / WAL-04 ledger lines in whole dollars as the boards draw them ("−$10", "+$50"; D-QA-11, R4-PAY-2). */
 const lineValue = (l: LedgerLine) =>
-  l.amountCents !== null ? `${l.amountCents > 0 ? '+' : '−'}${centsExact(Math.abs(l.amountCents))}` : `${l.sessions! > 0 ? '+' : '−'}${Math.abs(l.sessions!)}`;
+  l.amountCents !== null ? `${l.amountCents > 0 ? '+' : '−'}${cents(Math.abs(l.amountCents))}` : `${l.sessions! > 0 ? '+' : '−'}${Math.abs(l.sessions!)}`;
 
 const lineSign = (l: LedgerLine) => (l.amountCents ?? l.sessions ?? 0);
 

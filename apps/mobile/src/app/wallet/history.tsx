@@ -4,7 +4,7 @@ import { SignInGate } from '../../auth/SignInGate';
 import { useState } from 'react';
 import { Banner, Button, EmptyState, ListGroup, ListRow, Screen, SegmentedControl, Skeleton } from '../../components';
 import { t } from '../../i18n';
-import { clinicDateLong } from '../../i18n/format';
+import { clinicDate } from '../../i18n/format';
 import { centsExact, filterHistory, historyIcon, useHistory, type HistoryFilter } from '../../payments/queries';
 import { useSettings } from '../../settings/useSettings';
 
@@ -72,7 +72,8 @@ function List() {
               key={h.id}
               icon={historyIcon(h)}
               title={h.title}
-              subtitle={[clinicDateLong(h.createdAt, zone), h.subtitle, h.reference].filter(Boolean).join(' · ')}
+              // WAL-06: "12 Oct · Visa •••• 4242" — year only outside this year; the reference is on PAY-09 (R4-PAY-7).
+              subtitle={[clinicDate(h.createdAt, zone), h.subtitle].filter(Boolean).join(' · ')}
               value={value(h)}
               chevron={!!h.orderId}
               onPress={h.orderId ? () => router.push({ pathname: '/pay/receipt/[id]', params: { id: h.orderId! } }) : undefined}

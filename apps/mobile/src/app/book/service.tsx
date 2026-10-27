@@ -10,6 +10,7 @@ import { bookableService, bookingSteps, MAX_VISIT_MINUTES, priceLabel, summarize
 import { ContentGate } from '../../content/ContentGate';
 import { useCatalog } from '../../content/queries';
 import { t } from '../../i18n';
+import { HeaderBack } from '../../navigation/HeaderBack';
 import { useSettings } from '../../settings/useSettings';
 import { useTheme } from '../../theme/ThemeProvider';
 import { analytics } from '../../lib/analytics';
@@ -51,11 +52,7 @@ export default function BookService() {
         options={{
           title: t('bkg.title'),
           // BKG-01 opens the booking modal: Close leaves it (back label "Close" on the board).
-          headerLeft: () => (
-            <Button variant="tertiary" size="sm" onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))}>
-              {t('common.close')}
-            </Button>
-          ),
+          headerLeft: () => <HeaderBack label={t('common.close')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} />,
         }}
       />
       <Screen

@@ -3,6 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { join } from 'node:path';
+import { themes } from '@nano/design-tokens';
+import { StyleSheet } from 'react-native';
 import { giftDraft } from '../payments/giftDraft';
 import { haptics } from '../platform/haptics';
 
@@ -125,6 +127,20 @@ beforeEach(async () => {
   await SecureStore.deleteItemAsync('nano.session.v2');
 });
 
+/** The route names inside the `pay` modal stack (R4-PAY-1). */
+function payRoutes(state: unknown): string[] {
+  type S = { routes?: { name: string; state?: S }[] } | undefined;
+  const find = (s: S): string[] | null => {
+    for (const r of s?.routes ?? []) {
+      if (r.name === 'pay') return (r.state?.routes ?? []).map((x) => x.name);
+      const inner = find(r.state);
+      if (inner) return inner;
+    }
+    return null;
+  };
+  return find(state as S) ?? [];
+}
+
 describe('Wallet (WAL-01…06)', () => {
   it('guest can still send a gift; signed-in shows server balances, sent gifts and history', async () => {
     scriptApi();
@@ -138,6 +154,9 @@ describe('Wallet (WAL-01…06)', () => {
     scriptApi({ 'GET /v1/wallet': () => ({ status: 200, body: { instruments: [pkg, credit, sentGift], asOf: '2026-10-06T17:00:00.000Z' } }) });
     renderRouter(APP_DIR, { initialUrl: '/wallet' });
     expect(await screen.findByText('3 of 6 left')).toBeTruthy();
+    // N-PAY-5: "Laser package" / "Underarms · use by …" as on WAL-01.
+    expect(screen.getByText('Laser package')).toBeTruthy();
+    expect(screen.getByText(/^Underarms · use by /)).toBeTruthy();
     expect(screen.getByText('$40')).toBeTruthy();
     expect(screen.getByText('Gifts you sent')).toBeTruthy();
     expect(screen.getByText(/^Sends /)).toBeTruthy();
@@ -193,7 +212,7 @@ describe('payment (PAY-01…09)', () => {
     expect(await screen.findByText('Saves $200 · use within 12 months')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Continue to payment' }));
     await waitFor(() => expect(router.getPathname()).toBe('/pay/method'));
-    expect(await screen.findByText('$1,200')).toBeTruthy(); // PAY-01 summary in display-md, whole dollars (NG-WP-other c)
+    expect(await screen.findByText('$1,200.00')).toBeTruthy(); // PAY-01 summary in display-md, with cents as on the board (R4-PAY-5)
     fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(router.getPathname()).toBe('/pay/card'));
     fireEvent.changeText(await screen.findByLabelText('Card number'), '4242 4242 4242 4242');
@@ -212,10 +231,25 @@ describe('payment (PAY-01…09)', () => {
     expect(await AsyncStorage.getItem('nano.private.payment')).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'View receipt' }));
     expect(await screen.findByText('GST included')).toBeTruthy();
+    // R4-PAY-1: PAY-09 is the pay modal's only screen now, so it draws its "Wallet" back.
+    await waitFor(() => expect(router.getPathname()).toBe(`/pay/receipt/${ORDER_ID}`));
+    expect(payRoutes(router.getRouterState())).toEqual(['receipt/[id]']);
+    expect(screen.getByRole('button', { name: 'Wallet' })).toBeTruthy();
     expect(screen.getByText('$57.14')).toBeTruthy();
     expect(screen.getByText('PAY-88213')).toBeTruthy();
     // WP-21: the receipt also carries the order reference Receipts and history shows.
     expect(screen.getByText('NB-O-1A2B3C')).toBeTruthy();
+  });
+
+  it('R4-PAY-3: the PAY-03 sheet has Close, which cancels the attempt; the body is in ink', async () => {
+    await signIn();
+    scriptApi({ [`POST /v1/payments/attempts/${ATTEMPT_ID}/cancel`]: () => ({ status: 200, body: attempt('cancelled') }) });
+    renderRouter(APP_DIR, { initialUrl: `/pay/provider?attempt=${ATTEMPT_ID}&order=${ORDER_ID}&method=klarna` });
+    expect(await screen.findByText('Paying with Klarna')).toBeTruthy();
+    const body = screen.getByText(/^Klarna opens in a secure window/);
+    expect(StyleSheet.flatten(body.props.style).color).toBe(themes.light.ink);
+    fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(calls.some((c) => c.key === `POST /v1/payments/attempts/${ATTEMPT_ID}/cancel`)).toBe(true));
   });
 
   it('declined: nothing charged, another method can be chosen', async () => {
@@ -240,6 +274,8 @@ describe('payment (PAY-01…09)', () => {
     expect(screen.getByText('Nothing was charged. Try another card or method.')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Try another method' }));
     await waitFor(() => expect(router.getPathname()).toBe('/pay/method'));
+    // R4-PAY-1: one method screen in the pay stack, never a stale one under it.
+    expect(payRoutes(router.getRouterState()).filter((n) => n === 'method')).toHaveLength(1);
   });
 
   it('no method switched on: says so and offers the clinic instead', async () => {
@@ -421,7 +457,10 @@ describe('balance help (WAL-12)', () => {
     await signIn();
     let body: Record<string, unknown> = {};
     scriptApi({
-      'GET /v1/wallet': () => ({ status: 200, body: { instruments: [pkg], asOf: '2026-10-06T17:00:00.000Z' } }),
+      'GET /v1/wallet': () => ({
+        status: 200,
+        body: { instruments: [pkg, credit, { ...pkg, id: '7b5c3e1a-4d2f-4a6b-9c8d-7e6f5a4b3c2d', kind: 'membership', label: 'Gold', source: 'legacy', sessions: null, expiresAt: null }], asOf: '2026-10-06T17:00:00.000Z' },
+      }),
       'POST /v1/wallet/help': (b) => {
         body = b;
         return { status: 200, body: { reference: 'BH-1A2B3C' } };
@@ -429,9 +468,16 @@ describe('balance help (WAL-12)', () => {
     });
     renderRouter(APP_DIR, { initialUrl: '/wallet/help' });
     expect(await screen.findByText('Shows 3 of 6 left')).toBeTruthy();
+    // R4-PAY-9: credit with cents, no membership option, never an empty "Shows ".
+    expect(screen.getByText('Shows $40.00')).toBeTruthy();
+    expect(screen.queryByText('Gold')).toBeNull();
+    // R4-PAY-8: the note follows the clinic's reply time (none set here: no time clause).
+    expect(screen.getByText(/^We check against the clinic’s records[ .]/)).toBeTruthy();
     fireEvent.changeText(screen.getByLabelText('What did you expect?'), 'I thought I had 4 left');
     fireEvent.press(screen.getByRole('button', { name: 'Send to the clinic' }));
     expect(await screen.findByText('Sent to the clinic')).toBeTruthy();
+    // R4-PAY-11: "Back to Wallet" sits in the footer bar.
+    expect(within(screen.getByTestId('screen-footer')).getByRole('button', { name: 'Back to Wallet' })).toBeTruthy();
     expect(body).toMatchObject({ instrumentId: pkg.id, expected: 'I thought I had 4 left' });
   });
 });
@@ -467,6 +513,18 @@ describe('NANO-13 Wallet board states (N-PAY-5…9)', () => {
     renderRouter(APP_DIR, { initialUrl: '/wallet' });
     expect(await screen.findByText('Receipts and history')).toBeTruthy();
     expect(screen.queryByText('We’re checking this balance with the clinic’s records. It’ll show here once confirmed.')).toBeNull();
+  });
+
+  it('R4-PAY-2: WAL-02 ledger lines are whole dollars', async () => {
+    await signIn();
+    const line = (amountCents: number, createdAt: string) => ({ kind: amountCents < 0 ? ('redeem' as const) : ('adjust' as const), label: 'Line', amountCents, sessions: null, reference: 'NB-1', createdAt });
+    scriptApi({
+      [`GET /v1/wallet/instruments/${credit.id}`]: () => ({ status: 200, body: { instrument: credit, lines: [line(-1000, '2026-09-12T18:00:00.000Z'), line(5000, '2026-08-28T18:00:00.000Z')], terms: [] } }),
+    });
+    renderRouter(APP_DIR, { initialUrl: `/wallet/credit?id=${credit.id}` });
+    expect(await screen.findByText('−$10')).toBeTruthy();
+    expect(screen.getByText('+$50')).toBeTruthy();
+    expect(screen.queryByText('−$10.00')).toBeNull();
   });
 
   it('N-PAY-8: WAL-03 used sessions read "Session n" with the date and no value', async () => {
@@ -582,7 +640,7 @@ describe('NANO-13 phase 3b: wallet and payment', () => {
     await signIn();
     scriptApi({ [METHODS]: () => methods([]) });
     renderRouter(APP_DIR, { initialUrl: `/pay/method?order=${ORDER_ID}` });
-    expect(await screen.findByLabelText('Package, $1,200, SQT Bio-Microneedling · 4 sessions')).toBeTruthy();
+    expect(await screen.findByLabelText('Package, $1,200.00, SQT Bio-Microneedling · 4 sessions')).toBeTruthy();
     const footer = screen.getByTestId('screen-footer');
     expect(within(footer).getByRole('button', { name: 'Call the clinic' })).toBeTruthy();
     expect(within(footer).getByRole('button', { name: 'Try again' })).toBeTruthy();

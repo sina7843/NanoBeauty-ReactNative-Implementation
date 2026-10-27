@@ -446,7 +446,7 @@ The work order for one Claude Code session. Read it all before you edit anything
 
 **An API test depends on the Vancouver winter offset** · Medium · Round 2 (still open)
 
-- [x] **Status:** fixed — WP-4 test uses the summer instant 2027-06-24T16:00Z ('Thu 24 Jun, 9:00 am'); new templates tests use Oct 2025/2026 instants; NB-20533 sample is -07:00; rule D-N13-01. `apps/api` vitest ran green on node:22-bookworm-slim (v22.23.3, tz 2026c, 185 tests, Docker api-build stage) and on Node 24.13.1 (tz 2025c) locally; the old winter instant gives 10:00 vs 9:00 between them.
+- [x] **Status:** fixed in round 4 (notifications.test.ts:246 moved to a summer instant)
 - **Screens:** Gate
 - **Design:** n/a (test gate); DECISIONS.md D-N12-C9, D-QA-13
 - **Expected:** D-QA-13: the app follows official tz data (BC on permanent UTC-7 from Nov 2026). Tests and fixtures must give the same result on any tz version (D-N12-C9 rule), so `npm run check` passes on node:22 (tz 2026c) and Node 24 (tz 2025b).

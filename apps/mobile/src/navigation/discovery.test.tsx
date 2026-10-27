@@ -144,7 +144,7 @@ describe('guest discovery on the real screens (NANO-03)', () => {
   it('browse → list → detail with price kind, financing from settings, FAQ and a hand-off book action', async () => {
     const router = renderRouter(APP_DIR, { initialUrl: '/treatments/list?category=skin-tightening' });
     expect(await screen.findByText('1 treatment')).toBeTruthy();
-    fireEvent.press(await screen.findByLabelText('Skin tightening and resurfacing, 12D HIFU, 60 to 90 min'));
+    fireEvent.press(await screen.findByLabelText(/^Skin tightening and resurfacing, 12D HIFU, 60 to 90 min, From \$250$/));
     await waitFor(() => expect(router.getPathname()).toBe('/treatments/svc_hifu'));
     expect(await screen.findByText('Financing available: pay over time with Klarna')).toBeTruthy();
     expect(screen.getByLabelText('From $250')).toBeTruthy();
@@ -157,7 +157,9 @@ describe('guest discovery on the real screens (NANO-03)', () => {
   });
 
   it('NG-FE-9: TRT-05 price=promo shows the offer price, the struck regular price and when the offer ends', async () => {
-    catalog.services.push({ ...catalog.services[0]!, id: 'svc_promo', name: 'Laser promo', price: { kind: 'promo', amount: 320, was: 400, endsAt: '2026-11-01T06:59:00.000Z' } });
+    // The catalogue's own clock (serverTime) decides, never the phone's: here it is 20 Oct, before the offer ends.
+    catalog.services.push({ ...catalog.services[0]!, id: 'svc_promo', name: 'Laser promo', price: { kind: 'fixed', amount: 400 }, promo: { amount: 320, was: 400, endsAt: '2026-11-01T06:59:00.000Z' } });
+    catalog.serverTime = '2026-10-20T12:00:00.000Z';
     try {
       renderRouter(APP_DIR, { initialUrl: '/treatments/svc_promo' });
       expect(await screen.findByLabelText(/^\$320(\.00)?, was \$400(\.00)?\. Offer ends 31 Oct$/)).toBeTruthy();
@@ -165,6 +167,21 @@ describe('guest discovery on the real screens (NANO-03)', () => {
       expect(screen.getByText('Offer ends 31 Oct')).toBeTruthy();
     } finally {
       catalog.services.pop();
+      delete catalog.serverTime;
+    }
+  });
+
+  it('R4-TRT-1: once the offer has ended by server time the regular price shows', async () => {
+    catalog.services.push({ ...catalog.services[0]!, id: 'svc_promo', name: 'Laser promo', price: { kind: 'fixed', amount: 400 }, promo: { amount: 320, was: 400, endsAt: '2026-11-01T06:59:00.000Z' } });
+    catalog.serverTime = '2026-11-02T12:00:00.000Z';
+    try {
+      renderRouter(APP_DIR, { initialUrl: '/treatments/svc_promo' });
+      expect(await screen.findByText('$400')).toBeTruthy();
+      expect(screen.queryByText(/\$320/)).toBeNull();
+      expect(screen.queryByText(/Offer ends/)).toBeNull();
+    } finally {
+      catalog.services.pop();
+      delete catalog.serverTime;
     }
   });
 
@@ -207,7 +224,7 @@ describe('guest discovery on the real screens (NANO-03)', () => {
     expect(await screen.findByText('We don’t recognise that code. Check the letters and try again.')).toBeTruthy();
     fireEvent.changeText(screen.getByLabelText('Promo code'), 'glow25');
     fireEvent.press(screen.getByRole('button', { name: 'Apply code' }));
-    expect(await screen.findByText('GLOW25 applied')).toBeTruthy();
+    expect(await screen.findByText('GLOW25 is valid')).toBeTruthy();
     expect(await screen.findByRole('button', { name: 'Choose a package' })).toBeTruthy();
   });
 
@@ -215,7 +232,7 @@ describe('guest discovery on the real screens (NANO-03)', () => {
     renderRouter(APP_DIR, { initialUrl: '/promo?offer=cmp_autumn_laser' });
     fireEvent.changeText(await screen.findByLabelText('Promo code'), 'glow25');
     fireEvent.press(screen.getByRole('button', { name: 'Apply code' }));
-    expect(await screen.findByText('GLOW25 applied')).toBeTruthy();
+    expect(await screen.findByText('GLOW25 is valid')).toBeTruthy();
     expect(promoBodies).toEqual([{ code: 'glow25', appliesTo: 'offer:cmp_autumn_laser' }]);
   });
 
@@ -348,7 +365,7 @@ describe('guest discovery on the real screens (NANO-03)', () => {
     const first = renderRouter(APP_DIR, { initialUrl: '/promo?offer=cmp_autumn_laser' });
     fireEvent.changeText(await screen.findByLabelText('Promo code'), 'glow25');
     fireEvent.press(screen.getByRole('button', { name: 'Apply code' }));
-    expect(await screen.findByText('GLOW25 applied')).toBeTruthy();
+    expect(await screen.findByText('GLOW25 is valid')).toBeTruthy();
     expect(await screen.findByRole('button', { name: 'Choose a package' })).toBeTruthy();
     first.unmount();
     renderRouter(APP_DIR, { initialUrl: '/treatments/svc_prp' });

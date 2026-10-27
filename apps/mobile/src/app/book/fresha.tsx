@@ -30,7 +30,8 @@ export default function FreshaHandoff() {
   const close = useModalClose();
   return (
     <>
-      <Stack.Screen options={{ title: t('bkg.title'), ...close }} />
+      {/* R4-BKG-4: pushed inside the booking modal the back reads "Back". */}
+      <Stack.Screen options={{ title: t('bkg.title'), headerBackTitle: t('common.back'), ...close }} />
       {status === 'signedIn' ? (
         <Handoff />
       ) : (

@@ -105,11 +105,12 @@ export function registerContentRoutes(app: FastifyInstance, { now }: { now: () =
     const promoFor = (id: unknown) => {
       for (const c of live) {
         const e = c.eligible.find((x) => x.serviceId === id && x.now < x.was);
-        if (e) return { kind: 'promo', amount: e.now, was: e.was, endsAt: c.ends_at.toISOString() };
+        if (e) return { amount: e.now, was: e.was, endsAt: c.ends_at.toISOString() };
       }
       return null;
     };
     const catalog: Catalog = catalogSchema.parse({
+      serverTime: new Date(t).toISOString(),
       categories,
       concerns: concerns.map((c) => ({ id: c.id, name: c.name, homeRank: c.home_rank })),
       services: services.map((s) => ({
@@ -119,7 +120,9 @@ export function registerContentRoutes(app: FastifyInstance, { now }: { now: () =
         aliases: s.aliases,
         concerns: s.concerns,
         description: s.description,
-        price: promoFor(s.id) ?? s.price,
+        // R4-TRT-1: the regular price stays; the promo is separate so the app can drop it once the offer ends.
+        price: s.price,
+        promo: promoFor(s.id),
         durationLabel: s.duration_label,
         durationMin: s.duration_min,
         perArea: s.per_area,

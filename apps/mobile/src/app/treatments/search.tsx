@@ -66,7 +66,7 @@ export default function Search() {
                   </Text>
                   <View style={styles.chips}>
                     {data.concerns.slice(0, 3).map((c) => (
-                      <Chip key={c.id} onPress={() => router.push(`/treatments/list?concern=${c.id}` as Href)}>
+                      <Chip key={c.id} onPress={() => router.navigate(`/treatments/list?concern=${c.id}` as Href)}>
                         {c.name}
                       </Chip>
                     ))}
@@ -114,7 +114,7 @@ export default function Search() {
                         icon="compass"
                         title={g.name}
                         subtitle={g.count === 1 ? t('search.groupOne') : t('search.groupMany', { count: g.count })}
-                        onPress={() => router.push(`/treatments/list?${g.kind}=${g.id}` as Href)}
+                        onPress={() => router.navigate(`/treatments/list?${g.kind}=${g.id}` as Href)}
                       />
                     ))}
                   </ListGroup>
@@ -131,7 +131,7 @@ export default function Search() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: space['2'], paddingHorizontal: space['5'], paddingVertical: space['2'] },
-  body: { paddingHorizontal: space['5'], paddingBottom: space['8'], gap: space['4'] },
+  body: { paddingHorizontal: space['5'], paddingBottom: space['8'], gap: space['2'] },
   section: { gap: space['3'] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
 });

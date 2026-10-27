@@ -91,10 +91,27 @@ function Sent({ instrument: i, zone }: { instrument: Instrument; zone: string })
 
   let footer: ReactNode;
   if (!claimed && !ended) {
+    // R4-PAY-12: while the time picker is open, save it or keep the time as it was.
     footer = picking ? (
-      <Button size="lg" fullWidth loading={busy} onPress={() => call(`/v1/wallet/gifts/${i.id}/send-time`, { sendAt: when.toISOString() })}>
-        {t('gc.changeTime')}
-      </Button>
+      <View style={styles.row}>
+        <View style={styles.flex}>
+          <Button
+            variant="tertiary"
+            fullWidth
+            onPress={() => {
+              setPicking(false);
+              setWhen(new Date(g.sendAt ?? Date.now() + 3600_000));
+            }}
+          >
+            {t('gc.keepTime')}
+          </Button>
+        </View>
+        <View style={styles.flex}>
+          <Button fullWidth loading={busy} onPress={() => call(`/v1/wallet/gifts/${i.id}/send-time`, { sendAt: when.toISOString() })}>
+            {t('gc.saveTime')}
+          </Button>
+        </View>
+      </View>
     ) : (
       <View style={styles.row}>
         {g.delivery === 'scheduled' ? (

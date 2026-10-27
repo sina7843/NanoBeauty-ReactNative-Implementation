@@ -1,5 +1,5 @@
 import { t } from './index';
-import { clinicDate, clinicDateAtTime, clinicDateLong, clinicDateTime, clinicDay, clinicDayTime, clinicDayTimeShort, clinicTime, knownName, messageWhen, money, savedAtLabel, moneyExact, timeZoneLabel } from './format';
+import { clinicDate, clinicDateAtTime, clinicDateLong, clinicDateTime, clinicDay, clinicDayTime, clinicDayTimeShort, clinicTime, knownName, messageWhen, money, savedAtLabel, moneyExact, timeZoneLabel, clinicHour } from './format';
 
 describe('formatting', () => {
   it('formats CAD without cents for whole dollars (D-QA-11)', () => {
@@ -13,6 +13,9 @@ describe('formatting', () => {
   it('formats clinic-local times in house style', () => {
     // NG-WP-11: minutes are always shown ("11:00 pm", "9:00 am"), as on VIS-01, OFR-01 and WAL-04.
     expect(clinicTime('2026-10-07T06:00:00Z', 'America/Vancouver')).toBe('11:00 pm');
+    // R4-ENT-1: ENT-03 "about 11 pm PT" on the hour, "11:30 pm" otherwise.
+    expect(clinicHour('2026-10-21T06:00:00Z', 'America/Vancouver')).toBe('11 pm');
+    expect(clinicHour('2026-10-21T06:30:00Z', 'America/Vancouver')).toBe('11:30 pm');
     expect(clinicTime('2026-07-24T16:00:00Z', 'America/Vancouver')).toBe('9:00 am');
     expect(clinicTime('2026-10-16T21:30:00Z', 'America/Vancouver')).toBe('2:30 pm');
     expect(timeZoneLabel('America/Vancouver')).toBe('PT');

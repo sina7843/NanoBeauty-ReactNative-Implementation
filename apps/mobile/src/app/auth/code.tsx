@@ -8,8 +8,8 @@ import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { continueSignUp, startCode } from '../../auth/flow';
 import { Banner, Button, EmptyState, OTPInput, Text, TextLink } from '../../components';
-import { useClinicCall } from '../../entry/GateScreens';
 import { t } from '../../i18n';
+import { useSettings } from '../../settings/useSettings';
 import { useTheme } from '../../theme/ThemeProvider';
 
 type Params = { challengeId?: string; sentTo?: string; resendAt?: string; phone?: string; reason?: 'expired' | 'limited' };
@@ -131,19 +131,18 @@ function SessionExpired() {
   );
 }
 
-/** AUT-08 limited — the call action appears once the clinic phone exists (docs/deviations.md). */
+/** AUT-08 limited: always a way out — the board's button opens SUP-03 (contact the clinic), R4-ENT-4. */
 function Limited() {
-  const call = useClinicCall();
+  const router = useRouter();
+  const phone = useSettings().data?.data.clinic.phone ?? null;
   return (
     <CenteredState>
       <EmptyState icon="hourglass-medium" title={t('aut.limited.title')}>
         {t('aut.limited.body')}
       </EmptyState>
-      {call ? (
-        <Button variant="secondary" icon="phone" size="lg" fullWidth onPress={call}>
-          {t('ent.callClinic')}
-        </Button>
-      ) : null}
+      <Button variant="secondary" icon={phone ? 'phone' : 'chat-circle-text'} size="lg" fullWidth onPress={() => router.dismissTo('/support/contact')}>
+        {phone ? t('ent.callClinic') : t('aut.limited.contact')}
+      </Button>
     </CenteredState>
   );
 }

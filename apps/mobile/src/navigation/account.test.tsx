@@ -5,6 +5,7 @@ import * as SecureStore from 'expo-secure-store';
 import { router as appRouter } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { join } from 'node:path';
+import { BackHandler } from 'react-native';
 
 jest.mock('expo-application', () => ({ nativeApplicationVersion: '1.0.0', applicationId: 'com.nanobeauty.app.dev' }));
 jest.mock('../config/env', () => ({ getEnv: () => ({ appVariant: 'development', apiUrl: 'http://api.test' }) }));
@@ -220,6 +221,7 @@ describe('account (ACC-01…07) on the real screens', () => {
 
 describe('account deletion (ACC-08…10)', () => {
   it('explains, confirms with a code, signs out and shows the server status', async () => {
+    const back = jest.spyOn(BackHandler, 'addEventListener');
     scriptApi({
       'GET /v1/me/deletion/preview': () => ({ status: 200, body: preview }),
       'POST /v1/me/deletion/start': () => ({ status: 200, body: challenge('(604) •••-••23') }),
@@ -233,7 +235,7 @@ describe('account deletion (ACC-08…10)', () => {
         body: { token: '0b5c3e1a-4d2f-4a6b-9c8d-7e6f5a4b3c2d', reference: 'DEL-1A2B3C', status: 'pending', dueAt: '2026-11-05T17:00:00.000Z', completedAt: null },
       }),
     });
-    renderRouter(APP_DIR, { initialUrl: '/account/delete' });
+    const router = renderRouter(APP_DIR, { initialUrl: '/account/delete' });
     expect(await screen.findAllByText('Before you go')).toHaveLength(1); // WP-24: once, as the Banner title
     expect(screen.getByText(/You have 1 upcoming visit/)).toBeTruthy();
     expect(screen.getByText('Your profile, sign-in and devices')).toBeTruthy();
@@ -248,6 +250,15 @@ describe('account deletion (ACC-08…10)', () => {
     expect(await screen.findByText('Deletion requested')).toBeTruthy();
     expect(screen.getByText(/You’re signed out. Your account will be deleted within 30 days/)).toBeTruthy();
     expect(await SecureStore.getItemAsync('nano.session.v2')).toBeNull();
+    // N-ACC-15: Android Back on ACC-10 acts like Done and leaves to Home.
+    const handler = back.mock.calls.filter(([event]) => event === 'hardwareBackPress').at(-1)![1];
+    let handled: boolean | null | undefined;
+    act(() => {
+      handled = (handler as () => boolean)();
+    });
+    expect(handled).toBe(true);
+    await waitFor(() => expect(router.getPathname()).toBe('/home'));
+    back.mockRestore();
   });
 
   it('after sign-out the stored request shows "Account deleted" once the server completes it', async () => {

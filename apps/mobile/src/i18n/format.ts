@@ -31,6 +31,11 @@ export function clinicTime(iso: string, timeZone: string): string {
   return `${get('hour')}:${get('minute')} ${get('dayPeriod').toLowerCase()}`;
 }
 
+/** ENT-03 "about 11 pm PT": on the hour without ":00", otherwise "11:30 pm" (R4-ENT-1). */
+export function clinicHour(iso: string, timeZone: string): string {
+  return clinicTime(iso, timeZone).replace(/:00 /, ' ');
+}
+
 /** "Wed 24 Dec, 9:00 am PT": gift send times (WAL-04 Sends, WAL-09 Send on, WAL-10, WAL-01; NG-WP-11). */
 export function clinicDayTime(iso: string, timeZone: string, now: number = Date.now()): string {
   return `${clinicDay(iso, timeZone, now)}, ${clinicTime(iso, timeZone)} ${timeZoneLabel(timeZone)}`;

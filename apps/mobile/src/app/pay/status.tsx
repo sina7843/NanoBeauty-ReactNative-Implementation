@@ -90,7 +90,7 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
       queryClient.invalidateQueries({ queryKey: ['inbox'] });
       const band = order ? amountBand(order.amountCents) : undefined;
       analytics.track('payment_succeeded', { context: order?.kind ?? 'unknown', method: a.method, ...(band ? { amount_band: band } : {}) });
-      if (order?.kind === 'gift') analytics.track('gift_purchased', { ...(band ? { amount_band: band } : {}), scheduled: order.detail?.includes('chosen time') ?? false });
+      if (order?.kind === 'gift') analytics.track('gift_purchased', { ...(band ? { amount_band: band } : {}), scheduled: order.detail?.includes(' · sends ') ?? false });
       if (order?.kind === 'package') analytics.track('package_purchased', { method: a.method });
     } else {
       analytics.track('payment_failed', { context: order?.kind ?? 'unknown', method: a.method, reason: a.status === 'cancelled' ? 'cancelled' : 'declined' });
@@ -106,7 +106,8 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
       {t('pay.help')}
     </Button>
   );
-  const chooseMethod = () => router.replace({ pathname: '/pay/method', params: { order: orderId } });
+  // R4-PAY-1: back to the PAY-01 already in the stack, never a second one on top.
+  const chooseMethod = () => router.dismissTo({ pathname: '/pay/method', params: { order: orderId } });
 
   if (a?.status === 'succeeded') {
     return (
@@ -116,7 +117,16 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
             <Button size="lg" fullWidth onPress={() => router.dismissTo('/wallet')}>
               {t('pay.continue')}
             </Button>
-            <Button variant="tertiary" icon="receipt" fullWidth onPress={() => router.replace({ pathname: '/pay/receipt/[id]', params: { id: orderId } })}>
+            {/* R4-PAY-1: the receipt becomes the pay modal's only screen, so its back reads "Wallet". */}
+            <Button
+              variant="tertiary"
+              icon="receipt"
+              fullWidth
+              onPress={() => {
+                router.dismissAll();
+                router.replace({ pathname: '/pay/receipt/[id]', params: { id: orderId } });
+              }}
+            >
               {t('pay.paid.receipt')}
             </Button>
           </>

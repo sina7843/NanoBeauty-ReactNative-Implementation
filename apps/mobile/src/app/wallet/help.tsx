@@ -8,8 +8,7 @@ import { SignInGate } from '../../auth/SignInGate';
 import { AsyncStatus, Banner, Button, OptionRow, Screen, Skeleton, Text, TextField } from '../../components';
 import { newIdempotencyKey } from '../../booking/visits';
 import { t } from '../../i18n';
-import { shown } from '../../payments/InstrumentView';
-import { useWallet } from '../../payments/queries';
+import { centsExact, useWallet } from '../../payments/queries';
 import { useSettings } from '../../settings/useSettings';
 
 /** WAL-12 sent: names what the clinic checks ("your gift card"; NG-WP-14). */
@@ -35,7 +34,8 @@ function Form() {
   const reply = useSettings().data?.data.clinic.supportReplyTime ?? null;
   const params = useLocalSearchParams<{ id?: string }>();
   const wallet = useWallet();
-  const owned = wallet.data?.data.instruments.filter((i) => i.role === 'owner') ?? [];
+  // R4-PAY-9: credit, packages and gift cards (a membership has no balance to check; WAL-12 lists none).
+  const owned = wallet.data?.data.instruments.filter((i) => i.role === 'owner' && i.kind !== 'membership') ?? [];
   const [chosen, setChosen] = useState<string | null>(params.id ?? null);
   const [expected, setExpected] = useState('');
   const [error, setError] = useState<string>();
@@ -69,10 +69,13 @@ function Form() {
 
   if (sent) {
     return (
-      <Screen topInset={false}>
-        <AsyncStatus state="success" title={t('help.sentTitle')} reference={sent} actions={<Button size="lg" fullWidth onPress={() => router.dismissTo('/wallet')}>{t('help.back')}</Button>}>
-          {reply ? t('help.sentBody', { item: sentItem(), time: reply }) : t('help.sentBodyNoTime', { item: sentItem() })}
-        </AsyncStatus>
+      // R4-PAY-11: the PAY-05..08 result pattern — status at 96 from the top, "Back to Wallet" in the footer bar.
+      <Screen topInset={false} footer={<Button size="lg" fullWidth onPress={() => router.dismissTo('/wallet')}>{t('help.back')}</Button>}>
+        <View style={styles.result}>
+          <AsyncStatus state="success" title={t('help.sentTitle')} reference={sent}>
+            {reply ? t('help.sentBody', { item: sentItem(), time: reply }) : t('help.sentBodyNoTime', { item: sentItem() })}
+          </AsyncStatus>
+        </View>
       </Screen>
     );
   }
@@ -116,7 +119,8 @@ function Form() {
       </Text>
       <View style={styles.list} accessibilityRole="radiogroup">
         {owned.map((i) => {
-          const value = i.sessions ? t('wal.sessionsLeft', { remaining: i.sessions.remaining, total: i.sessions.total }) : shown(i);
+          // WAL-12 shows cents ("Shows $40.00"); never an empty "Shows ".
+          const value = i.sessions ? t('wal.sessionsLeft', { remaining: i.sessions.remaining, total: i.sessions.total }) : i.balanceCents !== null ? centsExact(i.balanceCents) : t('wal.reconciling');
           return (
             <OptionRow
               key={i.id}
@@ -141,7 +145,7 @@ function Form() {
         multiline
       />
       <Text variant="caption" tone="inkMuted">
-        {t('help.note')}
+        {reply ? t('help.note', { time: reply }) : t('help.noteNoTime')}
       </Text>
       {failed ? (
         <Banner tone="danger" title={t('error.title')}>
@@ -153,6 +157,7 @@ function Form() {
 }
 
 const styles = StyleSheet.create({
+  result: { paddingTop: 96 },
   flex: { flex: 1 },
   list: { gap: space['2'] },
 });

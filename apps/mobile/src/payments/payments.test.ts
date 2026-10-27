@@ -1,10 +1,18 @@
 import type { Instrument } from '@nano/contracts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { customGiftCents, giftCodeTooShort } from './giftDraft';
-import { packageState, sentGiftLine, sentGiftStatus } from './InstrumentView';
+import { packageParts, packageState, sentGiftLine, sentGiftStatus } from './InstrumentView';
 import { clearPendingPayment, loadPendingPayment, PAYMENT_RESUME_MS, resumablePayment, savePendingPayment } from './pendingPayment';
 import { cardErrors, tokenizeCard } from './provider';
 import { cents, filterHistory } from './queries';
+
+describe('N-PAY-5 package row parts', () => {
+  it('splits the package name into the board title and detail', () => {
+    expect(packageParts('Laser · Underarms · 6 sessions')).toEqual({ short: 'Laser', detail: 'Underarms' });
+    expect(packageParts('SQT Bio-Microneedling · 4 sessions')).toEqual({ short: 'SQT Bio-Microneedling', detail: null });
+    expect(packageParts('Winter glow')).toEqual({ short: 'Winter glow', detail: null });
+  });
+});
 
 describe('device-side card tokenising (PAY 01)', () => {
   const card = { number: '4242 4242 4242 4242', expiry: '12/29', cvc: '123', postal: 'V3L 5H1' };

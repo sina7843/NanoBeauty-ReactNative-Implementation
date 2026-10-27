@@ -101,7 +101,7 @@ function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
 
   return (
     <Screen topInset={false} footer={footer}>
-      <PhotoFrame source={imageFor(service.photo)} alt={service.name} ratio={service.faq.length ? '16 / 5' : '16 / 10'} />
+      <PhotoFrame source={imageFor(service.photo)} alt={service.name} ratio="16 / 10" />
       <View style={styles.heading}>
         {category ? (
           <Text variant="overline" tone="inkMuted">

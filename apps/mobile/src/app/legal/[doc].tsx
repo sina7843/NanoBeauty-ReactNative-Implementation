@@ -14,7 +14,8 @@ export default function LegalDoc() {
   const title = query.data?.data.title ?? '';
   return (
     <>
-      <Stack.Screen options={{ title }} />
+      {/* R4-ACC-4: ACC-11 back label "Back". */}
+      <Stack.Screen options={{ title, headerBackTitle: t('common.back') }} />
       <Screen topInset={false}>
         <ContentGate query={query} skeleton={<Skeleton lines={5} media={false} />} offlineBanner={false}>
           {(p) => (

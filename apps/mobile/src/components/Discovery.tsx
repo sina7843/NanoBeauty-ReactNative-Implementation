@@ -14,7 +14,7 @@ import { Button, IconButton, TextLink } from './Button';
 import { Card } from './Card';
 import { Icon } from './Icon';
 import { FocusPressable, pressFeedback } from './press';
-import { PhotoFrame, PriceTag } from './Status';
+import { PhotoFrame, PriceTag, priceTagLabel } from './Status';
 
 export interface ServiceCardProps {
   name: string;
@@ -61,7 +61,8 @@ export function ServiceCard({ name, category, duration, price, consultation, pho
       {price ? <PriceTag {...price} endsAt={undefined} /> : null}
     </>
   );
-  const label = [category, name, duration].filter(Boolean).join(', ');
+  // R4-TRT-3: the spoken label is what a sighted person reads, the price included.
+  const label = [category, name, duration, price && !consultation ? priceTagLabel(price) : null, consultation ? t('service.consultFirst') : null].filter(Boolean).join(', ');
   if (layout === 'row') {
     const source = photoSource ?? imageFor(photo);
     return (

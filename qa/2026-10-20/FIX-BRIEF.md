@@ -480,7 +480,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Payment modal's first screen has no Back/Close** · Medium · Round 3 item · team status 'fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — via R4-PAY-1 (PAY-09 root after View receipt) and R4-PAY-13 (drawn HeaderBack 'Review' / 'Wallet'). Tests: wallet.test R4-PAY-1 assertions. Device: OWNER-DEVICE-CHECKS #9.
 - **Screens:** PAY-01, PAY-09
 - **Design:** canvas/PAY-01.dc.html, canvas/PAY-09.dc.html
 - **Expected:** PAY-01 TopBar back 'Review'; PAY-09 TopBar back 'Wallet' whenever PAY-09 is the first screen of the pay modal (from WAL-04/WAL-06 and from PAY-05 'View receipt').
@@ -496,7 +496,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Klarna/Affirm hand-off is a full screen, not the designed sheet** · Medium · Round 3 item · team status 'fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — PAY-03 is the formSheet (pay/_layout) with the Sheet head Close and ink body (R4-PAY-3). Test: wallet.test 'R4-PAY-3'. Device: OWNER-DEVICE-CHECKS #10.
 - **Screens:** PAY-03
 - **Design:** canvas/PAY-03.dc.html, renders/light/PAY-03.webp
 - **Expected:** PAY-03 is a sheet over the scrim titled 'Paying with Klarna' with Close (x), body in ink, the two ListRows, the caption and the two buttons (see R4-PAY-3).
@@ -512,7 +512,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **iOS back labels don't match the boards** · Medium · Round 3 item · team status 'fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — TRT/OFR/SUP/CAR labels verified in round 4; ACC-09 / ACC-11 'Back' via R4-ACC-4. iOS: OWNER-DEVICE-CHECKS #11.
 - **Screens:** ACC-01, ACC-07, ACC-08, BKG-10, CAR-01, OFR-01, OFR-03, OFR-04, SUP-02, SUP-03, TRT-02, TRT-05, TRT-06
 - **Design:** canvas/TRT-02, TRT-05, TRT-06, OFR-01, OFR-03, SUP-02, SUP-03, SUP-04, CAR-01 TopBar back-label
 - **Expected:** Back labels: TRT-02 'Treatments', TRT-05/TRT-07 'Treatments', TRT-06 '12D HIFU', OFR-01/OFR-04 'Home', OFR-03 'Offer', SUP-02 'Help', SUP-03 'Visit', SUP-04 'Help', CAR-01 'Visit' (verified at 27f66de); left: ACC-09 'Back' and ACC-11 'Back'.
@@ -528,7 +528,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Receipt and retry screens stack on top of a stale PAY-01** · Medium · Round 4 (new) · type: navigation
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — PAY-05 'View receipt' dismissAll() + replace → PAY-09 is the pay stack's only screen (draws 'Wallet'); PAY-06/07 chooseMethod uses dismissTo PAY-01; PAY-01 refetches methods on focus. Tests: wallet.test receipt (pay stack ['receipt/[id]'], 'Wallet' button) and declined (one 'method' route). Device: OWNER-DEVICE-CHECKS #12.
 - **Screens:** PAY-05, PAY-09, PAY-06, PAY-07
 - **Design:** canvas/PAY-05.dc.html, canvas/PAY-09.dc.html (back-label Wallet), canvas/PAY-06.dc.html, canvas/PAY-07.dc.html
 - **Expected:** PAY-05 'View receipt' opens PAY-09 as the only screen of the pay modal, so its TopBar back reads 'Wallet' (board back-label 'Wallet'); PAY-06 / PAY-07 'Try another method' / 'Choose a method' return to the existing PAY-01 (one method screen in the stack, methods refetched).
@@ -544,7 +544,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Credit and gift-card ledger amounts show cents the boards don't** · Medium · Round 4 (new) · type: unapproved-deviation
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — InstrumentView lineValue uses cents() (whole dollars unless there are cents) for WAL-02/WAL-04 ledger lines; D-N13-12 and the deviations 'Prices (D-QA-11)' row corrected (WAL-04 Receipt row, WAL-06/10, PAY screens keep cents). Test: wallet.test 'R4-PAY-2'.
 - **Screens:** WAL-02, WAL-04
 - **Design:** canvas/WAL-02.dc.html, canvas/WAL-04.dc.html (role=mine)
 - **Expected:** WAL-02 ledger rows '−$10', '+$50'; WAL-04 (role=mine) ledger rows '−$20', '+$115' — whole dollars (D-QA-11: no cents unless that board shows them). Cents stay where the boards show them: WAL-04 Receipt row '$100.00', WAL-06 history values ('−$50.00'), PAY-09, WAL-10.
@@ -558,7 +558,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **An ended promo price keeps showing from a cached catalogue, and the regular price is lost** · Medium · Round 4 (new) · type: behaviour
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — catalogue service keeps the stored regular price and gets a separate promo { amount, was, endsAt } + catalogue serverTime (contracts, content/routes.ts); offerClock shownPrice(); useCatalog() maps every service's price by server time (useServerNow from serverTime/savedAt, offline copy too), so TRT-02/04/05, search, booking and summaries all show the regular price once the offer has ended. Tests: offerClock.test, discovery.test NG-FE-9 + 'R4-TRT-1' (server time pinned via serverTime), content.test NG-FE-9 / R4-TRT-1.
 - **Screens:** TRT-05, TRT-02, TRT-04
 - **Design:** canvas/TRT-05.dc.html (price=promo); DECISIONS.md D-N13-07, D-N12 'offer toward expired using the server-time offset'
 - **Expected:** TRT-05 price=promo (PriceTag promo '$320' + struck '$400' + 'Offer ends …'), TRT-02 ServiceCard and TRT-04 rows show the promo price only while the offer is live by server time (PROMO 09: the app only moves an offer toward ended, offerClock.effectiveState); once endsAt has passed — online within the 5 min staleTime or offline from the saved catalogue — the regular price shows.
@@ -572,7 +572,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Promo code copy still promises an in-app discount (D-QA-12)** · Medium · Round 4 (new) · type: wrong-copy
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — en.ts promo.intro / promo.applied '{code} is valid' / promo.appliedBody '… Show this code at the clinic; the discount is applied there.' (D-QA-12); OFR-03 deviations row lists the reworded strings. Test: discovery.test promo states ('GLOW25 is valid').
 - **Screens:** OFR-03
 - **Design:** canvas/OFR-03.dc.html (state=valid); qa/2026-10-19/DECISIONS.md D-QA-12
 - **Expected:** D-QA-12 (owner, outranks the OFR-03 board copy): promo codes are check-only and the discount is applied at the clinic; OFR-03 never promises an in-app discount. OFR-03 board layout stays: body intro, TextField 'Promo code', valid: success Banner + the offer's CTA button ('Choose a package'), not valid: 'Apply code' + caption link 'See current offers'.
@@ -587,7 +587,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Deletion steps share one route: header Back on ACC-09 skips ACC-08, and ACC-10 still shows a header with Back** · Low · Round 3 item · team status 'fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — delete.tsx Status: done in useCallback; useFocusEffect registers hardwareBackPress → done() (Home), returns true. Test: account.test deletion flow calls the registered handler → true and pathname /home. Device: OWNER-DEVICE-CHECKS #13.
 - **Screens:** ACC-09, ACC-10
 - **Design:** canvas/ACC-09.dc.html, canvas/ACC-10.dc.html
 - **Expected:** ACC-09 'Back' returns to ACC-08 (done at 27f66de, delete.tsx:58). ACC-10: a full-screen status with only 'Done' (secondary) and no way back to the signed-out Privacy/ACC-08 screens: iOS gesture off (done), and Android hardware/predictive Back behaves like 'Done' (leaves to Home).
@@ -603,7 +603,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Membership row has no "Active" value; package row subtitle lacks the detail** · Low · Round 3 item · team status 'partly fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — InstrumentView packageParts(); WAL-01 package row title '{name} package' ('Laser package'), subtitle '{detail} · use by {date}' when the name has a detail; membership 'Active' (round 3); deviations 'WAL-01 package row' removed; D-N13-18 part superseded. Tests: payments.test packageParts, wallet.test WAL-01 row.
 - **Screens:** WAL-01
 - **Design:** canvas/WAL-01.dc.html (member=yes), renders/light/WAL-01__member=yes.webp
 - **Expected:** WAL-01 (member=yes): Membership row value 'Active' (fixed). Package row: title 'Laser package', subtitle 'Underarm · use by 28 Feb 2027', value '3 of 6 left'. The package name in the data ('Laser · Underarms · 6 sessions') carries both parts, so the board split is truthful (D-QA-32 overrides deviations.md:116).
@@ -618,7 +618,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Saved copy not checked against the clock** · Low · Round 3 item · team status 'fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — new lib/useNow.ts (re-reads now on focus, on AppState 'active' and every minute); VIS-01 and Home (next visit / last visit) use it, so a started visit is never the next one after the app sat in the background. Offline copy from another day already named the day (round 3). Test: booking.test 'NG-BV-8: coming back to the app re-checks the clock'.
 - **Screens:** VIS-01 offline
 - **Design:** canvas/VIS-01.dc.html (state=offline)
 - **Expected:** VIS-01 offline: Banner 'You’re offline' / 'Showing visits saved at 9:41 am. Changes need a connection.'; a copy from another day names the day ('saved Tue 14 Oct, 9:41 am'); a visit whose start has passed is never the next/upcoming one — also after the app sat in the background.
@@ -632,7 +632,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Smaller drifts** · Low · Round 2 catch-all, re-checked in round 4
 
-- [ ] **Status:** open
+- [ ] **Status:** partly fixed: (b) 'pkg.endedBody.one'; (c) policy updated_on is the clinic-zone date; (l) approval_withdrawn names the treatment (draft name). Tests: keys.test 'NG-ST-other b', ops.test policies (6:30 pm PT → 2026-10-06), staff.test 'NG-ST-other l'. Left: (i) and (k) are the phase 4 items R4-STF-7, N-STF-23, R4-STF-5, N-SEL-15.
 - **Screens:** Various
 - **Expected:** Round-2 sub-points a–m re-checked at 27f66de. Fixed: (a) IntField everywhere (staff/IntField.tsx + test); (d) STF-01 per role (Today tiles, Editor 'Submitted' banner, sections by permission); (e) New opens an unsaved editor (D-N13-25); (g) STF-30 badge tones; (h) STF-14 title + 'Back to staff home'; (j) 'Saved …' in the clinic zone; (m) STF-03 header row. Superseded: (f) by D-QA-33 (Editors edit categories as drafts — R4-STF-4). Still open: (b) one plural missing — wallet 'pkg.endedBody' reads '1 unused sessions ended…'; (c) policy publish dates are UTC dates (`iso(now).slice(0, 10)`), so a publish after 5 pm PT shows tomorrow's date; (i) list-row layout (badge + ⋯ on a second line) — tracked as R4-STF-7; (k) STF-30 failed/sent and STF-36 media — tracked as N-STF-23, R4-STF-5, N-SEL-15; (l) the 'Approval withdrawn' staff push names the item by its id slug ('svc_hifu') instead of its name.
 - **Actual:** 
@@ -646,7 +646,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **After the deletion code is accepted, the sign-in gate can flash before ACC-10** · Low · Round 4 (new) · confidence: Likely (confirm on a device first) · type: behaviour
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — delete.tsx confirm: onRequested(token) (switches to ACC-10) before signOut(), so the sign-in gate never renders in between. Device: OWNER-DEVICE-CHECKS #14.
 - **Screens:** ACC-09, ACC-10
 - **Design:** canvas/ACC-09.dc.html → ACC-10.dc.html
 - **Expected:** ACC-09 'Delete my account' → straight to ACC-10 'Deletion requested' (no sign-in prompt in between).
@@ -676,7 +676,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **ACC-09 and ACC-11 back labels don't read 'Back'** · Low · Round 4 (new) · confidence: Likely (confirm on a device first) · type: navigation
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — en.ts 'common.back'; ACC-09 code step Stack.Screen headerBackTitle 'Back'; legal/[doc] (ACC-11) headerBackTitle 'Back'. iOS native back title: OWNER-DEVICE-CHECKS #15.
 - **Screens:** ACC-09, ACC-11
 - **Design:** canvas/ACC-09.dc.html, canvas/ACC-11.dc.html
 - **Expected:** TopBar back-label 'Back' on ACC-09 (the code step of /account/delete) and on ACC-11 (/legal/[doc]).
@@ -692,7 +692,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Offline banner sits above the Upcoming/Past control** · Low · Round 4 (new) · type: layout
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — visits.tsx: SegmentedControl first, then the sync note, then the offline Banner (passed into Lists; not-synced shows the banner above NotSynced), then the pass/lists. Test: booking.test BV-7 asserts 'Upcoming' comes before 'You’re offline'.
 - **Screens:** VIS-01
 - **Design:** canvas/VIS-01.dc.html (state=offline), renders/light/VIS-01__state=offline.webp
 - **Expected:** VIS-01 order (board): title row 'Visits' + Account → SegmentedControl 'Upcoming | Past' → sync note caption (when synced) → Banner tone offline 'You’re offline' 'Showing visits saved at 9:41 am…' → the pass / lists.
@@ -706,7 +706,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Status-screen footer uses the surface bar and a 16 dp gap** · Low · Round 4 (new) · type: layout
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Screen footerVariant 'plain' (page background, no surface or border, 12/20 padding); BKG-09 StatusScreen and VIS-05 use it; VIS-05 buttons 4 apart. Test: components.test 'R4-BKG-2 Screen footer'.
 - **Screens:** BKG-09, VIS-05
 - **Design:** canvas/BKG-09.dc.html, canvas/VIS-05.dc.html, renders/light/VIS-05.webp
 - **Expected:** BKG-09 and VIS-05 footers: a plain block `padding: 12px 20px 0` on the page background — no surface fill, no border-top; VIS-05's two buttons ('Book another time' lg primary, 'Back to visits' tertiary) are 4 px apart.
@@ -720,7 +720,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Header 'Close' has no chevron** · Low · Round 4 (new) · confidence: Likely (confirm on a device first) · type: wrong-component
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — HeaderBack (R4-PAY-13) as the Close on BKG-01 (book/service), BKG-12/BKG-08 as modal root (navigation/modalClose) and BKG-09 not-yet (fresha-return). Test: components.test HeaderBack; booking tests still find the Close by role/name. Device: OWNER-DEVICE-CHECKS #16.
 - **Screens:** BKG-01, BKG-08, BKG-12, BKG-09
 - **Design:** canvas/BKG-01.dc.html, design-system/components/TopBar
 - **Expected:** TopBar back (design-system TopBar): iOS chevron caret-left 24 + label in `.body` primary — BKG-01 '‹ Close' (renders/light/BKG-01.webp), BKG-12 / BKG-08 when they are the modal's first screen, BKG-09 'not yet' Close; Android caret-left in ink without label.
@@ -736,7 +736,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **BKG-12 and BKG-08 iOS back label reads 'Book' instead of 'Back'** · Low · Round 4 (new) · confidence: Likely (confirm on a device first) · type: navigation
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — how-it-works.tsx and fresha.tsx headerBackTitle 'Back' inside the booking modal. iOS: OWNER-DEVICE-CHECKS #17.
 - **Screens:** BKG-12, BKG-08
 - **Design:** canvas/BKG-12.dc.html, canvas/BKG-08.dc.html, renders/light/BKG-08.webp
 - **Expected:** BKG-12 and BKG-08 TopBar back-label 'Back' (when pushed inside the booking modal).
@@ -752,7 +752,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Visit cancelled is headerless before the visit loads** · Low · Round 4 (new) · confidence: Likely (confirm on a device first) · type: regression
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — VisitGate headerless(visit) + footerVariant: the header hides (and topInset applies) only for the cancelled result; loading, error and the sign-in gate keep the native header; cancelled.tsx passes headerless={(v) => v.status === 'cancelled'}. Device: OWNER-DEVICE-CHECKS #18.
 - **Screens:** VIS-05
 - **Design:** canvas/VIS-05.dc.html
 - **Expected:** VIS-05: the headerless layout applies to the cancelled result only; while loading, on a load error (Banner + 'Try again') and on the sign-in gate the native header (back) is shown.
@@ -766,7 +766,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **New states and copy shipped without deviations rows** · Low · Round 4 (new) · type: unapproved-deviation
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — late.early.body no longer promises 'at no charge' (the app can't confirm Fresha's outcome); deviations Copy review rows for VIS-06 early, BKG-08 not bookable / no phone, BKG-01 no match, BKG-09 without a time, VIS-01 older offline copy. Test: booking.test NG-BV-3 (no 'at no charge').
 - **Screens:** VIS-06, BKG-08, BKG-01, BKG-09, VIS-01
 - **Design:** canvas/VIS-06.dc.html, canvas/BKG-08.dc.html
 - **Expected:** docs/deviations.md lists every board-less state/copy under 'Copy review' (D-QA-32): VIS-06 early state, BKG-08 'A treatment isn’t bookable right now' + no-phone 'Send the clinic a question…', BKG-01 'No treatments match “{q}”', BKG-09 not-visible without a time, VIS-01 offline copy from another day. Copy asserts only what the app knows (truth first).
@@ -780,7 +780,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Maintenance time now reads 'about 11:00 pm PT' instead of 'about 11 pm PT'** · Low · Round 4 (new) · type: wrong-copy
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — format.ts clinicHour() ('11 pm' on the hour, '11:30 pm' otherwise); ENT-03 maintenance body uses it. Test: format.test clinicHour cases.
 - **Screens:** ENT-03
 - **Design:** canvas/ENT-03.dc.html, renders/light/ENT-03.webp
 - **Expected:** ENT-03 body: 'We're improving the app until about 11 pm PT. Your visits are unaffected. To change one now, call or text the clinic.' — on the hour without ':00' ('11 pm'), otherwise with minutes ('11:30 pm').
@@ -794,7 +794,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Concern chips section sits 36 dp below the hero actions instead of 20** · Low · Round 4 (new) · type: layout
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — home.tsx styles.section drops marginTop (only the Screen's 20 gap above the concern chips). Visual: SCREEN-CHECKLIST HOM-01 rows.
 - **Screens:** HOM-01
 - **Design:** canvas/Main.dc.html, renders/light/Main.webp
 - **Expected:** HOM-01 (Main board): one 20 px column gap between the hero block (Book appointment / Explore treatments) and 'What would you like to work on?'.
@@ -808,7 +808,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **'Your value' package row drops its subtitle although the session count is in the data** · Low · Round 4 (new) · type: unapproved-deviation
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — HOM-02 Your value: package rows 'Laser package' / 'Underarms, 6 sessions' (packageParts, home.sessions with .one) / '3 left'; gift cards 'Gift card'; deviations HOM-02/HOM-03 row corrected. Test: booking.test 'N-ENT-2/3/4'.
 - **Screens:** HOM-02
 - **Design:** canvas/HOM-02.dc.html, renders/light/HOM-02.webp
 - **Expected:** HOM-02 'Your value': ListRow icon package title 'Laser package' subtitle 'Underarm, 6 sessions' value '3 left'; ListRow icon gift 'Gift card' value '$95'.
@@ -822,7 +822,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Headerless 'Too many code attempts' has no visible way out while the clinic phone is missing** · Low · Round 4 (new) · confidence: Likely (confirm on a device first) · type: a11y
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — AUT-08 limited always shows the secondary lg button to SUP-03: 'Call the clinic' (phone icon) with a clinic phone, else 'Contact the clinic' (chat icon, new key); deviations AUT-08 limited row rewritten (Copy review). Test: auth-flow.test AUT-08 limited (button → /support/contact). Device: OWNER-DEVICE-CHECKS #19.
 - **Screens:** AUT-08
 - **Design:** canvas/AUT-08.dc.html (state=limited), renders/light/AUT-08__state=limited.webp
 - **Expected:** AUT-08 state=limited: EmptyState hourglass-medium 'Too many code attempts' / 'For your security, codes are paused for 10 minutes. Your account is safe.' + Button secondary icon phone size lg full width 'Call the clinic', which on the board links to SUP-03 (contact the clinic). There is always a visible way out.
@@ -838,7 +838,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **D-N13-18 contradicts the ledger rows that were built** · Low · Round 4 (new) · type: unapproved-deviation
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — D-N13-18 (DECISIONS.md and qa/2026-10-19/DECISIONS.md) no longer claims WAL-01 package / WAL-02/03/04 ledger rows lack the detail; marked superseded by D-QA-25 and N-PAY-5. No deviations row describes the old ledger rows. check-md-tables passes.
 - **Screens:** WAL-02, WAL-03, WAL-04
 - **Design:** qa/2026-10-19/DECISIONS.md D-QA-25
 - **Expected:** D-QA-25 (owner): ledger lines carry the treatment and professional so WAL-02/03/04 rows read like the boards (built). DECISIONS.md must not say otherwise.
@@ -852,7 +852,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Success states keep the button inline instead of the footer** · Low · Round 4 (new) · type: layout
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — WAL-12 sent and WAL-11 done: AsyncStatus in a 96-top View, 'Back to Wallet' (lg) in the Screen footer. Test: wallet.test 'sends the question…' (button inside screen-footer).
 - **Screens:** WAL-11, WAL-12
 - **Design:** canvas/WAL-12.dc.html (state=sent)
 - **Expected:** WAL-12 state=sent: AsyncStatus success 'Sent to the clinic' + reference in the body, and 'Back to Wallet' (lg, full width) in the bottom footer bar — the PAY-05..08 result pattern (status.tsx Result: footer button, 96 pt top padding). Same for WAL-11 done ('Added to your Wallet').
@@ -866,7 +866,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Changing the send time has no way to cancel** · Low · Round 4 (new) · type: behaviour
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — WAL-04 picker footer: tertiary 'Keep the time' (closes, restores the gift's time, no request) | primary 'Save send time'; Copy review row. Visual: SCREEN-CHECKLIST WAL-04 role=sent.
 - **Screens:** WAL-04
 - **Design:** canvas/WAL-04.dc.html (role=sent)
 - **Expected:** WAL-04 role=sent footer: secondary 'Change send time' + secondary icon paper-plane-tilt 'Resend' (scheduled: 'Change send time' + 'Send now'). While the time picker is open the person can save or back out.
@@ -880,7 +880,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Drawn back buttons don't look like the TopBar back** · Low · Round 4 (new) · confidence: Likely (confirm on a device first) · type: typography
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — new navigation/HeaderBack.tsx (iOS caret-left 24 + body label in primary, Android caret in ink, 48 min, FocusPressable) used by PAY-01 and PAY-09 headerLeft. Test: components.test 'R4-PAY-13 HeaderBack'. Device: OWNER-DEVICE-CHECKS #20.
 - **Screens:** PAY-01, PAY-09
 - **Design:** design-system/components/TopBar
 - **Expected:** design-system TopBar back (bundle.js TopBar, bundle.css .nb-topbar__back): iOS = Icon caret-left 24 + label in `.body` (Sora-Regular 15) in primary, gap 2, min height 48 (touch-min), padding 0 8; Android = Icon caret-left 24 in ink, 48 wide, no label. Same look as the native back (headerOptions.ts:16).
@@ -896,7 +896,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Klarna sheet has no Close button and the body is muted** · Low · Round 4 (new) · type: missing-element
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — provider.tsx Sheet onClose={other} (cancels the attempt, back to PAY-01); body text in ink. Test: wallet.test 'R4-PAY-3'.
 - **Screens:** PAY-03
 - **Design:** canvas/PAY-03.dc.html, renders/light/PAY-03.webp, design-system/components/Sheet
 - **Expected:** PAY-03 Sheet (design-system Sheet): head = title-lg 'Paying with Klarna' + tonal IconButton x 'Close'; body paragraph `.body` in ink ('Klarna opens in a secure window…'), then ListGroup rows package '…' / '$1,200.00' and clock 'Nothing is charged until Klarna approves' (no chevrons), caption 'If the app closes during payment…', buttons lg 'Continue to Klarna' (icon-after arrow-square-out) and tertiary 'Choose another method'.
@@ -911,7 +911,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Card screen back label is 'Payment', not 'Methods'** · Low · Round 4 (new) · type: navigation
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — card.tsx headerBackTitle t('pay.methods') 'Methods'. iOS native back title: OWNER-DEVICE-CHECKS #21.
 - **Screens:** PAY-02
 - **Design:** canvas/PAY-02.dc.html
 - **Expected:** PAY-02 TopBar title 'Card', back-label 'Methods'.
@@ -927,7 +927,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Order summary amount drops the cents shown on the board and on the Pay button** · Low · Round 4 (new) · confidence: Likely (confirm on a device first) · type: wrong-copy
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — OrderSummary (Payment.tsx) shows centsExact ('$1,200.00') in the text and the spoken label. Tests: wallet.test PAY-01 summary, components.test OrderSummary. Device: OWNER-DEVICE-CHECKS #22.
 - **Screens:** PAY-01, PAY-02
 - **Design:** canvas/PAY-01.dc.html, canvas/PAY-02.dc.html
 - **Expected:** PAY-01 / PAY-02 order summary: overline kind, display-md amount with cents as on the boards ('$1,200.00', '$50.00', '$100.00'; D-QA-11 allows cents because these boards show them), caption muted.
@@ -941,7 +941,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Scheduled gift caption reads 'sent by text at the chosen time'** · Low · Round 4 (new) · type: wrong-copy
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — API toOrder detail for a scheduled gift 'For {name} · sends {Wed 24 Dec}, by text' (clinic zone), send-now 'For {name} · sent by text'; status.tsx analytics 'scheduled' reads ' · sends '; Copy review row. Test: wallet.test (API) 'For Sara · sends Thu 24 Jun, by text'.
 - **Screens:** PAY-01, PAY-02
 - **Design:** canvas/PAY-01.dc.html (ctx=none caption), canvas/WAL-10.dc.html
 - **Expected:** PAY-01 ctx=none caption 'For Sara · sent by text' for send-now gifts; a scheduled gift states its day like WAL-10 ('{date}, by text'): 'For Sara · sends Wed 24 Dec, by text' (Copy review: the board only shows the send-now caption).
@@ -955,7 +955,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **History rows add the year and order reference; refund rows are generic** · Low · Round 4 (new) · type: wrong-copy
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — WAL-06 rows: '{clinicDate} · {method}' (year only outside this year, no reference); API refund rows 'Refund · {order title}' / 'to Visa •••• 4242' (+ ' · Refund in progress' / 'Refund failed'). Test: wallet.test (API) refund history row.
 - **Screens:** WAL-06
 - **Design:** canvas/WAL-06.dc.html
 - **Expected:** WAL-06 rows: subtitle '12 Oct · Visa •••• 4242' (date without the year inside the current year, then the method; no order reference); refunds: title 'Refund · Consultation deposit', subtitle '3 Sep · to Visa •••• 4242', value '+$50.00', icon arrow-clockwise.
@@ -969,7 +969,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Balance-help note ignores the clinic's reply time** · Low · Round 4 (new) · type: behaviour
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — help.note '…within {time}…' from clinic.supportReplyTime, help.noteNoTime without it (D-QA-31). Test: wallet.test 'sends the question…' (note without a reply time).
 - **Screens:** WAL-12
 - **Design:** canvas/WAL-12.dc.html (state=form)
 - **Expected:** WAL-12 form note: 'We check against the clinic’s records within 1 business day. Your balance won’t change while we look.' with the time from clinic.supportReplyTime; without a reply time (D-QA-31) 'We check against the clinic’s records. Your balance won’t change while we look.'
@@ -983,7 +983,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Membership option shows 'Shows ' with no value** · Low · Round 4 (new) · type: behaviour
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — WAL-12 options exclude memberships; balances centsExact ('Shows $40.00'), reconciling when unknown (never an empty 'Shows '). Test: wallet.test 'sends the question…'.
 - **Screens:** WAL-12
 - **Design:** canvas/WAL-12.dc.html
 - **Expected:** WAL-12 options (board): 'Clinic credit' / 'Shows $40.00', 'Laser package' / 'Shows 3 of 6 left', 'Gift card •••• 4821' / 'Shows $95.00' — only credit, packages and gift cards; amounts with cents as on the board.
@@ -997,7 +997,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **ServiceCard's spoken label leaves out the price** · Low · Round 4 (new) · type: a11y
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Status.tsx priceTagLabel() shared by PriceTag; ServiceCard spoken label adds the price text (and 'Consultation first'). Test: discovery.test browse (label '…, 60 to 90 min, From $250'). Device: OWNER-DEVICE-CHECKS #23.
 - **Screens:** TRT-02, TRT-04, OFR-04
 - **Design:** design-system/components/ServiceCard, guidelines (accessibility)
 - **Expected:** ServiceCard spoken label = what a sighted person reads: category, name, duration, the price text (incl. promo 'was'), and 'Consultation first' when shown — e.g. 'Skin tightening, 12D HIFU, 60 min, $320, was $400'.
@@ -1013,7 +1013,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Treatment hero is a 16:5 strip for every treatment with FAQ** · Low · Round 4 (new) · type: layout
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — TRT-05 hero PhotoFrame ratio '16 / 10' for every treatment. Visual: SCREEN-CHECKLIST TRT-05 view=standard.
 - **Screens:** TRT-05
 - **Design:** canvas/TRT-05.dc.html (view=standard vs view=faq), renders/light/TRT-05.webp
 - **Expected:** TRT-05 view=standard (12D HIFU, which has FAQ): hero PhotoFrame ratio '16 / 10'; 16/5 belongs only to the board's scrolled view=faq frame (renderVals heroR).
@@ -1027,7 +1027,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **'See all treatments' stacks a second TRT-01 inside the tab** · Low · Round 4 (new) · confidence: Likely (confirm on a device first) · type: navigation
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — TRT-02 empty 'See all treatments' uses router.dismissTo('/treatments') (back to the tab root). Device: OWNER-DEVICE-CHECKS #24.
 - **Screens:** TRT-02
 - **Design:** docs/deviations.md 'TRT-02 empty category'
 - **Expected:** TRT-02 state=empty 'See all treatments' returns to TRT-01, the Treatments tab root; Back from TRT-01 then leaves the tab stack (no second TRT-01).
@@ -1041,7 +1041,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Opening a concern or category from search may push a second tab navigator** · Low · Round 4 (new) · confidence: Likely (confirm on a device first) · type: navigation
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — TRT-04 concern chips and category/compass rows use router.navigate (reuse the existing tabs). Device: OWNER-DEVICE-CHECKS #25.
 - **Screens:** TRT-04, TRT-02
 - **Design:** canvas/TRT-04.dc.html (Browse by concern → TRT-02)
 - **Expected:** TRT-04 (search, a root-stack screen above the tabs): a concern chip or a category/compass row opens TRT-02 inside the existing Treatments tab; Back returns to the search screen; there is only one (tabs) navigator.
@@ -1057,7 +1057,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Screen content gaps differ from the boards** · Low · Round 4 (new) · type: layout
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — Screen gap: TRT-01 20, TRT-02 10 (card list gap 10), TRT-04 body 8, SUP-01 14, SUP-04 12. Visual: SCREEN-CHECKLIST rows.
 - **Screens:** TRT-01, TRT-02, TRT-04, SUP-01, SUP-04
 - **Design:** canvas/TRT-01, TRT-02, TRT-04, SUP-01, SUP-04 (.dc.html content container gap)
 - **Expected:** Board content gaps (content container `gap`): TRT-01 20, TRT-02 10 (list grid gap 10), TRT-04 8, SUP-01 14, SUP-04 12.

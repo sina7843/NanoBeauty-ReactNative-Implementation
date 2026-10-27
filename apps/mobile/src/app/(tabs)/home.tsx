@@ -2,7 +2,7 @@ import type { Catalog, Instrument, Visit } from '@nano/contracts';
 import type { Href } from 'expo-router';
 import { radius, space } from '@nano/design-tokens';
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useInbox } from '../../account/queries';
 import { useAuth } from '../../auth/AuthProvider';
@@ -32,12 +32,14 @@ import { imageFor } from '../../content/images';
 import { effectiveState, useServerNow } from '../../content/offerClock';
 import { useCatalog, useHomeContent } from '../../content/queries';
 import { t } from '../../i18n';
+import { useNow } from '../../lib/useNow';
 import { clinicDate, clinicDay, clinicTime, savedAtLabel } from '../../i18n/format';
 import { useIsOnline } from '../../lib/network';
 import { cents, useWallet } from '../../payments/queries';
 import { FocusPressable } from '../../components/press';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useSettings } from '../../settings/useSettings';
+import { packageParts } from '../../payments/InstrumentView';
 
 /**
  * HOM-01 guest home and the signed-in home. Priority (DISC 11): next visit, booking, value, then at most two
@@ -72,7 +74,7 @@ export default function Home() {
   const visits = visitsQuery.data?.data;
   // NG-BV-8: a visit whose start has passed is never the next one (a saved copy may be days old). The clock is read
   // once per mount, not on every render.
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   const clocked = visits ? byClock(visits, now) : undefined;
   const lastVisit = signedIn && visits && clocked && visits.sync !== 'not_connected' && !clocked.upcoming.length ? clocked.past.find((v) => v.status === 'completed') : undefined;
 
@@ -227,7 +229,8 @@ const styles = StyleSheet.create({
   hero: { gap: space['4'] },
   heroPhoto: { borderRadius: radius.xl, overflow: 'hidden' },
   actions: { gap: space['2'] },
-  section: { gap: space['3'], marginTop: space['4'] },
+  // HOM-01: the Screen's 20 gap is the only space above "What would you like to work on?" (R4-ENT-2).
+  section: { gap: space['3'] },
   // One scrolling row that runs to the screen edges (Main board).
   chipsBleed: { marginHorizontal: -space['5'] },
   chips: { flexDirection: 'row', gap: space['2'], paddingHorizontal: space['5'] },
@@ -250,7 +253,7 @@ function NextVisit({ zone, compact, eyebrow, catalog }: { zone: string; compact:
   const { colors } = useTheme();
   const address = useSettings().data?.data.clinic.address ?? t('pass.location');
   const visits = useVisits().data?.data;
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   if (!visits) return null;
   if (visits.sync === 'not_connected') return <NotSynced freshaUrl={visits.freshaUrl} />;
   // NG-BV-8: checked against the clock, like VIS-01.
@@ -338,7 +341,9 @@ function YourValue() {
         <ListRow
           key={i.id}
           icon={i.kind === 'package' ? 'package' : i.kind === 'gift_card' ? 'gift' : 'wallet'}
-          title={i.kind === 'credit' ? t('wal.credit') : i.label}
+          // HOM-02: "Laser package" / "Underarms, 6 sessions" / "3 left"; "Gift card" (R4-ENT-3).
+          title={i.kind === 'package' ? t('wal.packageTitle', { name: packageParts(i.label).short }) : i.kind === 'credit' ? t('wal.credit') : i.kind === 'gift_card' ? t('home.giftCard') : i.label}
+          subtitle={i.kind === 'package' && i.sessions ? [packageParts(i.label).detail, t('home.sessions', { n: i.sessions.total, count: i.sessions.total })].filter(Boolean).join(', ') : undefined}
           value={value}
           onPress={() =>
             router.push(

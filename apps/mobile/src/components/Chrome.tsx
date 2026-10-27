@@ -94,6 +94,7 @@ export function Screen({
   topInset = true,
   tabbed = false,
   gap,
+  footerVariant = 'bar',
 }: {
   title?: string;
   trailing?: ReactNode;
@@ -109,6 +110,8 @@ export function Screen({
   tabbed?: boolean;
   /** Content gap when the board's differs from the default 16 (Main 20, OFR-01 12, OFR-03 20; NG-FE-other j). */
   gap?: number;
+  /** `plain`: status screens (BKG-09, VIS-05) — the footer sits on the page background, no surface or top border (R4-BKG-2). */
+  footerVariant?: 'bar' | 'plain';
 }) {
   const { colors, elevation } = useTheme();
   const insets = useSafeAreaInsets();
@@ -151,9 +154,15 @@ export function Screen({
       ) : null}
       {/* Pushed-screen action bar: `.nb-phone__bottom.is-cta` (surface, top border, 12/20 padding). */}
       {footer ? (
-        <View testID="screen-footer" style={[styles.footerBar, { backgroundColor: colors.surface, borderTopColor: colors.line, paddingBottom: space['3'] + (tabbed ? 0 : insets.bottom) }]}>
-          <View style={styles.column}>{footer}</View>
-        </View>
+        footerVariant === 'plain' ? (
+          <View testID="screen-footer" style={[styles.footerPlain, { paddingBottom: space['3'] + (tabbed ? 0 : insets.bottom) }]}>
+            {footer}
+          </View>
+        ) : (
+          <View testID="screen-footer" style={[styles.footerBar, { backgroundColor: colors.surface, borderTopColor: colors.line, paddingBottom: space['3'] + (tabbed ? 0 : insets.bottom) }]}>
+            <View style={styles.column}>{footer}</View>
+          </View>
+        )
       ) : null}
     </SafeAreaView>
   );
@@ -187,6 +196,7 @@ const styles = StyleSheet.create({
   fab: { position: 'absolute', right: space['5'], alignItems: 'flex-end' },
   fabShadow: { borderRadius: radius.full },
   footerBar: { borderTopWidth: 1, paddingHorizontal: space['5'], paddingTop: space['3'], paddingBottom: space['3'] },
+  footerPlain: { paddingHorizontal: space['5'], paddingTop: space['3'] },
   tabbar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: space['1'] },
   tab: { flex: 1, minHeight: sizes.tabbarHeight, alignItems: 'center', justifyContent: 'center', gap: 2 },
   pill: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },

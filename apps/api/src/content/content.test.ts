@@ -72,13 +72,20 @@ describe('catalog (DISC 02, 03, 06, 07)', () => {
     expect(catalog.professionals.find((p) => p.id === 'stf_naz')?.profile).toMatchObject({ photo: 'team-naz' });
   });
 
-  it('NG-FE-9: a live campaign with an eligible service turns its price into promo', async () => {
+  it('NG-FE-9 / R4-TRT-1: a live campaign gives an eligible service a promo; the stored price stays', async () => {
     const t = await setup();
-    const priceOf = async () => catalogSchema.parse((await t.get('/v1/catalog')).json()).services.find((s) => s.id === 'svc_laser')!.price;
+    const svc = async () => catalogSchema.parse((await t.get('/v1/catalog')).json()).services.find((s) => s.id === 'svc_laser')!;
+    const priceOf = async () => {
+      const s = await svc();
+      return s.promo ? { kind: 'promo', amount: s.promo.amount, was: s.promo.was, endsAt: s.promo.endsAt } : s.price;
+    };
     const regular = await priceOf();
     await t.db.query(`UPDATE campaigns SET eligible = $1 WHERE id = 'cmp_autumn_laser'`, [JSON.stringify([{ title: 'Laser Hair Removal', serviceId: 'svc_laser', was: 400, now: 320 }])]);
     const [c] = await t.db.query<{ ends_at: Date }>(`SELECT ends_at FROM campaigns WHERE id = 'cmp_autumn_laser'`);
     expect(await priceOf()).toEqual({ kind: 'promo', amount: 320, was: 400, endsAt: c!.ends_at.toISOString() });
+    // The catalogue keeps the regular price and its own clock, so an app can drop the promo when it ends.
+    expect((await svc()).price).toEqual(regular);
+    expect(catalogSchema.parse((await t.get('/v1/catalog')).json()).serverTime).toEqual(expect.any(String));
     // Paused or ended: the regular price again, never a stale promo.
     await t.db.query(`UPDATE campaigns SET paused = true WHERE id = 'cmp_autumn_laser'`);
     expect(await priceOf()).toEqual(regular);

@@ -25,7 +25,7 @@ export default function SupportHub() {
   return (
     <>
       <Stack.Screen options={{ title: t('sup.title') }} />
-      <Screen topInset={false}>
+      <Screen topInset={false} gap={14}>
         {/* SUP-01: the field opens the search screen (TRT-04), it doesn't filter this list in place. */}
         <SearchField value="" onChangeText={() => undefined} onFocus={() => router.push('/treatments/search')} placeholder={t('sup.search')} />
         <ContentGate query={hub} skeleton={<Skeleton lines={3} media={false} />}>

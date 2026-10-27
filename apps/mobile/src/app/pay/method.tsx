@@ -1,7 +1,7 @@
 import { attemptSchema, type Attempt, type MethodOption } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
@@ -9,6 +9,7 @@ import { SignInGate } from '../../auth/SignInGate';
 import { Banner, Button, Icon, OrderSummary, PaymentMethodRow, Screen, Skeleton, Text, WalletPayButton } from '../../components';
 import { newIdempotencyKey } from '../../booking/visits';
 import { t } from '../../i18n';
+import { HeaderBack } from '../../navigation/HeaderBack';
 import { analytics } from '../../lib/analytics';
 import { useIsStackRoot } from '../../navigation/headerOptions';
 import { useIsOnline } from '../../lib/network';
@@ -28,13 +29,7 @@ export default function PayMethod() {
       <Stack.Screen
         options={{
           title: t('pay.title'),
-          headerLeft: root
-            ? () => (
-                <Button variant="tertiary" size="sm" icon="caret-left" onPress={() => (router.canGoBack() ? router.back() : router.replace('/wallet'))}>
-                  {t('gift.review')}
-                </Button>
-              )
-            : undefined,
+          headerLeft: root ? () => <HeaderBack label={t('gift.review')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/wallet'))} /> : undefined,
         }}
       />
       <SignInGate>
@@ -50,6 +45,13 @@ function Choose({ orderId }: { orderId: string | undefined }) {
   const { session } = useAuth();
   const phone = useSettings().data?.data.clinic.phone ?? null;
   const methods = useMethods(orderId);
+  // R4-PAY-1: coming back from a failed payment, the methods (and their availability) are read again.
+  const { refetch } = methods;
+  useFocusEffect(
+    useCallback(() => {
+      void refetch();
+    }, [refetch]),
+  );
   const [chosen, setChosen] = useState<MethodOption['method'] | null>(null);
   const [busy, setBusy] = useState<MethodOption['method'] | null>(null);
   const [failed, setFailed] = useState(false);

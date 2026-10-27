@@ -122,10 +122,13 @@ describe('sign-in flow on the real screens (AUT-01 → AUT-05)', () => {
     scriptApi({
       'POST /v1/auth/otp/start': () => ({ status: 429, body: envelope('rate_limited', { retryAfterSeconds: 600 }) }),
     });
-    renderRouter(APP_DIR, { initialUrl: '/auth/phone' });
+    const r = renderRouter(APP_DIR, { initialUrl: '/auth/phone' });
     fireEvent.changeText(await screen.findByLabelText('Mobile number'), '6045550123');
     fireEvent.press(screen.getByRole('button', { name: 'Send code' }));
     expect(await screen.findByText('Too many code attempts')).toBeTruthy();
+    // R4-ENT-4: always a way out — without a clinic phone it reads "Contact the clinic" and opens SUP-03.
+    fireEvent.press(screen.getByRole('button', { name: /^(Contact|Call) the clinic$/ }));
+    await waitFor(() => expect(r.getPathname()).toBe('/support/contact'));
   });
 
   it('offline: no code was sent, and the person can try again', async () => {

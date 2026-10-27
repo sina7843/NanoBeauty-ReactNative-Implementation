@@ -7,6 +7,7 @@ import { SignInGate } from '../../../auth/SignInGate';
 import { Badge, Banner, Button, Card, ListGroup, ListRow, Logo, Screen, Skeleton, Text } from '../../../components';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { t } from '../../../i18n';
+import { HeaderBack } from '../../../navigation/HeaderBack';
 import { clinicDateTime } from '../../../i18n/format';
 import { useIsStackRoot } from '../../../navigation/headerOptions';
 import { OLD_LINK_HREF } from '../../../navigation/routes';
@@ -25,13 +26,7 @@ export default function ReceiptScreen() {
       <Stack.Screen
         options={{
           title: t('rcpt.title'),
-          headerLeft: root
-            ? () => (
-                <Button variant="tertiary" size="sm" icon="caret-left" onPress={() => (router.canGoBack() ? router.back() : router.replace('/wallet'))}>
-                  {t('wal.title')}
-                </Button>
-              )
-            : undefined,
+          headerLeft: root ? () => <HeaderBack label={t('wal.title')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/wallet'))} /> : undefined,
         }}
       />
       {status === 'signedIn' ? (

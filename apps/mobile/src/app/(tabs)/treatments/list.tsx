@@ -48,6 +48,7 @@ export default function TreatmentList() {
       <Screen
         topInset={false}
         tabbed
+        gap={10}
         fab={
           <Button icon="calendar-plus" onPress={() => router.push('/book/service')}>
             {t('home.bookShort')}
@@ -70,7 +71,7 @@ export default function TreatmentList() {
                 icon="compass"
                 title={t('trt.emptyScope.title')}
                 actions={
-                  <Button variant="secondary" fullWidth onPress={() => router.replace('/treatments')}>
+                  <Button variant="secondary" fullWidth onPress={() => router.dismissTo('/treatments')}>
                     {t('trt.seeAll')}
                   </Button>
                 }
@@ -220,7 +221,7 @@ function FilterGroup({ label, children }: { label: string; children: ReactNode }
 }
 
 const styles = StyleSheet.create({
-  list: { gap: space['4'] },
+  list: { gap: 10 },
   flex: { flex: 1 },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space['2'] },
   sheetScroll: { flexGrow: 1 },

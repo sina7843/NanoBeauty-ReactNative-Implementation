@@ -6,7 +6,8 @@ export type StringKey = keyof typeof en;
 
 export const locale = 'en-CA';
 
-const plural = new Intl.PluralRules(locale);
+// Hermes (Android/iOS) has no Intl.PluralRules, so the constructor is optional; English is "one" only for exactly 1.
+const plural = typeof Intl.PluralRules === 'function' ? new Intl.PluralRules(locale) : { select: (n: number) => (n === 1 ? 'one' : 'other') };
 
 /** `{count}` picks the `.one` variant when the key has one ("1 thing missing", N-STF-16). */
 export function t(key: StringKey, params: Record<string, string | number> = {}): string {

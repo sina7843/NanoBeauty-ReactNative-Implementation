@@ -1,6 +1,6 @@
 import { space } from '@nano/design-tokens';
 import { useRouter, type Href } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { setReturnTo } from '../../auth/flow';
 import { Banner, Button, CreditRow, EmptyState, IconButton, ListGroup, ListRow, Screen, Skeleton, Text } from '../../components';
@@ -9,6 +9,7 @@ import { clinicDateLong, savedAtLabel } from '../../i18n/format';
 import { InstrumentRow, shown } from '../../payments/InstrumentView';
 import { useWallet } from '../../payments/queries';
 import { useSettings } from '../../settings/useSettings';
+import { FocusPressable } from '../../components/press';
 
 /** WAL-01 (full, reconciling, offline, empty, guest). Only server-confirmed balances; never a local guess. */
 export default function Wallet() {
@@ -99,13 +100,13 @@ function SignedIn() {
       ) : null}
       {/* WP-7: clinic credit is the CreditRow panel (never bank-card styling); it opens WAL-02. */}
       {credits.map((i) => (
-        <Pressable key={i.id} accessibilityRole="button" accessibilityLabel={`${t('wal.credit')}, ${shown(i)}`} onPress={() => open({ pathname: '/wallet/credit', params: { id: i.id } })}>
+        <FocusPressable key={i.id} accessibilityRole="button" accessibilityLabel={`${t('wal.credit')}, ${shown(i)}`} onPress={() => open({ pathname: '/wallet/credit', params: { id: i.id } })}>
           <CreditRow
             available={(i.balanceCents ?? 0) / 100}
             reconciling={i.status === 'reconciling' || i.balanceCents === null}
             expires={i.expiresAt && i.status === 'active' ? clinicDateLong(i.expiresAt, zone) : undefined}
           />
-        </Pressable>
+        </FocusPressable>
       ))}
       {owned.length ? (
         <ListGroup>
@@ -124,11 +125,11 @@ function SignedIn() {
       {!owned.length && sent.length ? <ListGroup>{history}</ListGroup> : null}
       {actions}
       {owned.length ? (
-        <Pressable accessibilityRole="link" hitSlop={12} onPress={() => router.push('/wallet/help')} style={styles.link}>
+        <FocusPressable accessibilityRole="link" hitSlop={12} onPress={() => router.push('/wallet/help')} style={styles.link}>
           <Text variant="label" tone="primary">
             {t('wal.help')}
           </Text>
-        </Pressable>
+        </FocusPressable>
       ) : null}
     </>
   );

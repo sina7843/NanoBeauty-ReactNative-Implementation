@@ -1,7 +1,7 @@
 import { approvalsResponseSchema } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
 import { useRouter, type Href } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Banner, Button, Card, EmptyState, Skeleton, Text } from '../../../components';
 import { t } from '../../../i18n';
 import { savedAtLabel } from '../../../i18n/format';
@@ -10,6 +10,7 @@ import { useSettings } from '../../../settings/useSettings';
 import { useStaffQuery } from '../../../staff/api';
 import { ApprovalItem, approvalKind, AuditEntry } from '../../../staff/Governance';
 import { StaffScreen } from '../../../staff/StaffScreen';
+import { FocusPressable } from '../../../components/press';
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -56,7 +57,7 @@ export default function Approvals() {
                 {t(q.data.secondApprover ? 'appr.waitingSecond' : 'appr.waiting', { count: q.data.waiting.length })}
               </Text>
               {q.data.waiting.map((a) => (
-                <Pressable key={a.id} accessibilityRole="button" accessibilityLabel={`${a.itemName}, ${a.summary}`} onPress={() => router.push(`/staff/approvals/${a.id}` as Href)}>
+                <FocusPressable key={a.id} accessibilityRole="button" accessibilityLabel={`${a.itemName}, ${a.summary}`} onPress={() => router.push(`/staff/approvals/${a.id}` as Href)}>
                   <ApprovalItem
                     kind={approvalKind(a)}
                     name={a.itemName}
@@ -65,7 +66,7 @@ export default function Approvals() {
                     at={capitalize(savedAtLabel(a.createdAt, zone))}
                     risk={q.data.secondApprover && a.fields.length > 0}
                   />
-                </Pressable>
+                </FocusPressable>
               ))}
             </View>
           ) : q.data.recent.length ? null : (

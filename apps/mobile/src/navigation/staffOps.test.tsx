@@ -388,6 +388,46 @@ describe('selling editors (STF-15/16, D35)', () => {
     facts: [{ label: 'Owners', value: '2' }],
     ...over,
   });
+  it('NG-ST-24 h: archiving a package lists what it affects', async () => {
+    me = { roles: ['Owner'], permissions: OWNER };
+    const row = { id: 'pkg_winter', name: 'Winter glow x3', subtitle: null, state: 'live', phase: null, hasDraft: false, deletable: false, archivedAt: null, version: 4 };
+    scriptApi({ 'GET /v1/staff/packages?filter=all': () => ({ status: 200, body: [row] }) });
+    renderRouter(APP_DIR, { initialUrl: '/staff/packages' });
+    fireEvent.press(await screen.findByRole('button', { name: 'More actions for Winter glow x3' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Archive' }));
+    expect(await screen.findByText('People who bought it keep using it until it expires')).toBeTruthy();
+    expect(screen.getByText('Old links show “no longer offered”')).toBeTruthy();
+    expect(screen.getByText('This is recorded in the audit log.')).toBeTruthy();
+  });
+
+  it('R4-DS-4: package terms are one SimpleTextEditor, one bullet per term', async () => {
+    me = { roles: ['Owner'], permissions: OWNER };
+    scriptApi({
+      'GET /v1/staff/packages/pkg_winter': () => ({ status: 200, body: entity() }),
+      'PUT /v1/staff/packages/pkg_winter/draft': (b) => ({ status: 200, body: entity({ version: 5, draft: b.draft as typeof draft }) }),
+    });
+    renderRouter(APP_DIR, { initialUrl: '/staff/packages/pkg_winter' });
+    fireEvent.press(await screen.findByRole('button', { name: /^Terms/ }));
+    const terms = await screen.findByDisplayValue('• Valid 12 months');
+    expect(screen.getByText('17 / 400')).toBeTruthy();
+    fireEvent.changeText(terms, '• Valid 12 months\n• Sessions can’t be refunded once used.');
+    fireEvent.press(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(calls.find((c) => c.key === 'PUT /v1/staff/packages/pkg_winter/draft')?.body).toMatchObject({ draft: { terms: ['Valid 12 months', 'Sessions can’t be refunded once used.'] } }));
+  });
+
+  it('R4-DS-5: a built-in photo shows as uploaded, not "Add a photo"', async () => {
+    me = { roles: ['Owner'], permissions: OWNER };
+    const withPhoto = { ...draft, photo: 'treatment-hifu' };
+    scriptApi({
+      'GET /v1/staff/packages/pkg_winter': () => ({ status: 200, body: entity({ draft: withPhoto, live: withPhoto }) }),
+      'GET /v1/staff/media': () => ({ status: 200, body: [] }),
+    });
+    renderRouter(APP_DIR, { initialUrl: '/staff/packages/pkg_winter' });
+    fireEvent.press(await screen.findByRole('button', { name: /^Photo/ }));
+    expect(await screen.findByText('No alt text yet')).toBeTruthy();
+    expect(screen.queryByText('Add a photo')).toBeNull();
+  });
+
   it('an Editor saves with the version and submits; never sees Publish; a price change is flagged', async () => {
     me = { roles: ['Editor'], permissions: EDITOR };
     scriptApi({
@@ -440,16 +480,60 @@ describe('gift cards (STF-18)', () => {
   });
 });
 
+describe('clinic info (STF-31, NG-DS-18, NG-ST-24 c)', () => {
+  it('hours are grouped rows; closures are date ranges; a booked closure warns before saving', async () => {
+    me = { roles: ['Owner'], permissions: [...OWNER, 'clinic.manage'] };
+    scriptApi({
+      'GET /v1/staff/settings/clinic/closure-check?dates=2026-12-24,2026-12-25,2026-12-26': () => ({
+        status: 200,
+        body: { count: 3, days: ['2026-12-24'], label: '3 visits are booked on 24 Dec. Closing doesn’t cancel them; contact each client first.' },
+      }),
+      'PUT /v1/staff/settings/clinic': () => ({ status: 200, body: { version: 8, notice: 'Saved.', warning: null } }),
+    });
+    const hours = { weekly: [1, 2, 3, 4, 5].map((day) => ({ day, opens: '10:00', closes: '19:00' })).concat([{ day: 6, opens: '10:00', closes: '17:00' }]), closures: [] };
+    Object.assign(SETTINGS.settings, { clinicHours: hours });
+    const r = renderRouter(APP_DIR, { initialUrl: '/staff/settings/clinic' });
+    // Grouped weekly rows (sample settings: "clinic to confirm").
+    expect(await screen.findByText('Weekly hours (clinic to confirm)')).toBeTruthy();
+    expect(screen.getByText('Mon–Fri')).toBeTruthy();
+    expect(screen.getByText('10:00–19:00')).toBeTruthy();
+    expect(screen.getByText('Sunday')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Add a closure' }));
+    const starts = screen.getAllByLabelText('Starts');
+    const ends = screen.getAllByLabelText('Ends');
+    fireEvent.changeText(starts.at(-1)!, '2026-12-24');
+    fireEvent.changeText(ends.at(-1)!, '2026-12-26');
+    expect(await screen.findByText('Closure overlaps bookings', {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.getByText('3 bookings in this range')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'See the 3 visits' }));
+    await waitFor(() => expect(r.getPathname()).toBe('/staff/today'));
+    Object.assign(SETTINGS.settings, { clinicHours: null });
+  });
+});
+
 describe('settings change behaviour without a rebuild (STF-32)', () => {
   it('rules save with the settings version; a stale copy shows the conflict state', async () => {
     scriptApi({ 'PUT /v1/staff/settings/rules': () => ({ status: 409, body: envelope('conflict', { message: 'Someone else changed this. Load the latest version to continue.' }) }) });
     renderRouter(APP_DIR, { initialUrl: '/staff/settings/rules' });
-    expect(await screen.findByText('In-app booking needs a booking connection that doesn’t exist yet.')).toBeTruthy();
-    fireEvent.changeText(screen.getByLabelText('Free change window (hours)'), '24');
-    // N-SEL-12: the edit shows as an unsaved change before saving.
+    // N-DS-9: SettingRows as on STF-32.
+    expect(await screen.findByText('Booking mode')).toBeTruthy();
+    expect(screen.getByText('Hand-off')).toBeTruthy();
+    expect(screen.getByText('Always on')).toBeTruthy();
+    const before = Number(/^(\d+) h$/.exec(screen.getByText(/^\d+ h$/).props.children)![1]);
+    fireEvent.press(screen.getByRole('button', { name: 'Decrease Free change window' }));
+    // N-SEL-12: the edit shows as an unsaved change before saving, and the row is marked.
     expect(await screen.findByText('1 unsaved change')).toBeTruthy();
+    expect(screen.getByLabelText('Changed, not saved')).toBeTruthy();
+    // One "Late cancel or no-show" row sets both outcomes.
+    fireEvent.press(screen.getByRole('button', { name: /^Late cancel or no-show/ }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Keep deposit' }));
     fireEvent.press(screen.getByRole('button', { name: 'Save rules' }));
-    await waitFor(() => expect(calls.find((c) => c.key === 'PUT /v1/staff/settings/rules')?.body).toMatchObject({ version: 7, settings: { freeChangeHours: 24, bookingMode: 'handoff' } }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.key === 'PUT /v1/staff/settings/rules')?.body).toMatchObject({
+        version: 7,
+        settings: { freeChangeHours: before - 1, bookingMode: 'handoff', lateCancelOutcome: 'keepDeposit', noShowOutcome: 'keepDeposit' },
+      }),
+    );
     expect(await screen.findByText('Someone else saved this while you were editing')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Review their changes' })).toBeTruthy();
   });

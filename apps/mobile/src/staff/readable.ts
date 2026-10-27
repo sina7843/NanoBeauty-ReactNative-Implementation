@@ -43,6 +43,53 @@ export function auditItemName(item: string): { type: string | null; name: string
 }
 
 /** One "Label: old → new" summary line split for a before/after view (STF-09); null when it isn't in that shape. */
+const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/**
+ * STF-31 weekly hours as the board's rows (NG-DS-18): consecutive days with the same times share one row, Monday
+ * first: "Mon–Fri · 10:00–19:00", "Saturday · 10:00–17:00", "Sunday · Closed". `days` lists the days in the row.
+ */
+export function groupWeekly(weekly: { day: number; opens: string; closes: string }[]): { title: string; value: string | null; days: number[] }[] {
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  const timeOf = (d: number) => {
+    const w = weekly.find((x) => x.day === d);
+    return w ? `${w.opens}–${w.closes}` : null;
+  };
+  const out: { value: string | null; days: number[] }[] = [];
+  for (const d of order) {
+    const v = timeOf(d);
+    const last = out.at(-1);
+    if (last && last.value === v) last.days.push(d);
+    else out.push({ value: v, days: [d] });
+  }
+  return out.map((g) => ({ ...g, title: g.days.length === 1 ? DAY_LONG[g.days[0]!]! : `${DAY_SHORT[g.days[0]!]}–${DAY_SHORT[g.days.at(-1)!]}` }));
+}
+
+/** Closure dates ("2026-12-24") as runs of consecutive days: [{ start, end }] (STF-31 DateTimeRange blocks). */
+export function closureRanges(dates: string[]): { start: string; end: string }[] {
+  const next = (d: string) => new Date(Date.parse(`${d}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const out: { start: string; end: string }[] = [];
+  for (const d of [...new Set(dates)].sort()) {
+    const last = out.at(-1);
+    if (last && next(last.end) === d) last.end = d;
+    else out.push({ start: d, end: d });
+  }
+  return out;
+}
+
+/** Back to the closure list the server stores: every day from start to end (whole days). Bad or reversed ranges give []. */
+export function expandRange(r: { start: string; end: string }): string[] {
+  const ok = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T12:00:00Z`));
+  if (!ok(r.start) || !ok(r.end) || r.end < r.start) return [];
+  const out: string[] = [];
+  for (let t = Date.parse(`${r.start}T12:00:00Z`); out.length < 60; t += 86_400_000) {
+    const d = new Date(t).toISOString().slice(0, 10);
+    out.push(d);
+    if (d === r.end) break;
+  }
+  return out;
+}
+
 export function splitDiff(summary: string): { label: string; before: string; after: string } | null {
   const m = /^([^:]+):\s*(.+?)\s*→\s*(.+)$/.exec(summary);
   return m ? { label: m[1]!.trim(), before: m[2]!.trim(), after: m[3]!.trim() } : null;

@@ -1,6 +1,6 @@
 import { radius, space } from '@nano/design-tokens';
 import { Stack, useRouter } from 'expo-router';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { Button, Icon, ListGroup, ListRow, SampleBadge, Screen, SearchField, Skeleton, Text, UrgentLine } from '../../components';
 import { ContentGate } from '../../content/ContentGate';
 import { directionsUrl, hoursLabel } from '../../content/clinic';
@@ -8,6 +8,7 @@ import { useSupportHub } from '../../content/queries';
 import { t } from '../../i18n';
 import { useSettings } from '../../settings/useSettings';
 import { useTheme } from '../../theme/ThemeProvider';
+import { FocusPressable } from '../../components/press';
 
 /** `/support` — SUP-01 hub: FAQ, Ask us, directions, parking, contact, urgent-care line (SUP 01, 03, 06). */
 export default function SupportHub() {
@@ -41,7 +42,7 @@ export default function SupportHub() {
 
         {/* NG-BV-13: always a contact route; without a published reply time the body names no time. */}
         {askBody ? (
-          <Pressable
+          <FocusPressable
             accessibilityRole="button"
             accessibilityLabel={`${t('sup.askTitle')} ${askBody}`}
             onPress={() => router.push('/support/ask')}
@@ -58,7 +59,7 @@ export default function SupportHub() {
               </Text>
             </View>
             <Icon name="caret-right" size={20} tone="onTint" />
-          </Pressable>
+          </FocusPressable>
         ) : null}
 
         {clinic ? (

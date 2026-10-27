@@ -11,6 +11,7 @@ import { Banner } from './Banner';
 import { Button, TextLink } from './Button';
 import { ListGroup, ListRow } from './Card';
 import { Icon, type IconName } from './Icon';
+import { FocusPressable } from './press';
 import { EmptyState } from './Status';
 
 export interface OTPInputProps {
@@ -121,7 +122,7 @@ export function ConsentRow({ label, required, checked, onChange, detail, linkLab
   const tag = required ? t('consent.required') : t('consent.optional');
   return (
     <View style={styles.consent}>
-      <Pressable
+      <FocusPressable
         accessibilityRole="checkbox"
         accessibilityState={{ checked }}
         accessibilityLabel={`${label}, ${tag}`}
@@ -156,7 +157,7 @@ export function ConsentRow({ label, required, checked, onChange, detail, linkLab
             </Text>
           ) : null}
         </View>
-      </Pressable>
+      </FocusPressable>
       {linkLabel && onLink ? (
         <View style={styles.consentLink}>
           <TextLink onPress={onLink}>{linkLabel}</TextLink>

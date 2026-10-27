@@ -5,13 +5,14 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../../../../auth/AuthProvider';
 import { useCatalog } from '../../../../content/queries';
-import { Button, Chip, DateTimeRange, Dialog, FormSection, OfferCard, SegmentedControl, SimpleTextEditor, Switch, Text, TextField, useToast } from '../../../../components';
+import { Button, Chip, DateTimeRange, Dialog, FormSection, FullRow, OfferCard, SegmentedControl, SimpleTextEditor, Switch, Text, TextField, useToast } from '../../../../components';
 import { timeZoneLabel } from '../../../../i18n/format';
 import { t } from '../../../../i18n';
 import { useSettings } from '../../../../settings/useSettings';
 import { problemText, useStaffQuery } from '../../../../staff/api';
 import { fieldGap } from '../../../../staff/EditorChrome';
 import { EntityEditScreen } from '../../../../staff/EntityEditScreen';
+import { useTwoColumns } from '../../../../staff/StaffScreen';
 import { joinEligible, ListTextField, splitEligible, splitLines } from '../../../../staff/ListTextField';
 import { PhotoField } from '../../../../staff/PhotoField';
 import { draftAsOffer, homeSlot, setPreviewDraft } from '../../../../staff/previewDraft';
@@ -38,6 +39,7 @@ export default function CampaignEdit() {
   const f = editor.form;
   const s = editor.service;
   const ro = editor.readOnly || s?.state === 'archived';
+  const twoCol = useTwoColumns();
   const canPublish = !!me?.permissions.includes('selling.publish');
   const [copying, setCopying] = useState(false);
   const [ending, setEnding] = useState(false);
@@ -152,18 +154,25 @@ export default function CampaignEdit() {
               {t('cmp.templateHint')}
             </Text>
           </FormSection>
-          <FormSection title={t('cmp.offerSection')} summary={f.title}>
-            <TextField label={t('cmp.eyebrow')} value={f.eyebrow} onChangeText={(v) => editor.setForm({ eyebrow: v })} maxLength={40} disabled={ro} />
+          {/* TAB-02: Title | Eyebrow side by side; summary, body and audience full width (R4-DS-3). */}
+          <FormSection title={t('cmp.offerSection')} summary={f.title} columns={twoCol ? 2 : 1}>
             <TextField label={t('cmp.title')} value={f.title} onChangeText={(v) => editor.setForm({ title: v })} maxLength={80} disabled={ro} />
-            <TextField label={t('cmp.summary')} value={f.summary ?? ''} onChangeText={(v) => editor.setForm({ summary: v || null })} maxLength={200} disabled={ro} optional />
+            <TextField label={t('cmp.eyebrow')} value={f.eyebrow} onChangeText={(v) => editor.setForm({ eyebrow: v })} maxLength={40} disabled={ro} />
+            <FullRow>
+              <TextField label={t('cmp.summary')} value={f.summary ?? ''} onChangeText={(v) => editor.setForm({ summary: v || null })} maxLength={200} disabled={ro} optional />
+            </FullRow>
             {/* STF-06: SimpleTextEditor with the board's 280-character counter (NG-DS-18). */}
-            <SimpleTextEditor label={t('cmp.body')} value={f.body ?? ''} onChangeText={(v) => editor.setForm({ body: v || null })} max={280} disabled={ro} />
-            <SegmentedControl
-              label={t('cmp.audience')}
-              options={[t('cmp.audience.all'), t('cmp.audience.returning')]}
-              value={t(`cmp.audience.${f.audience}`)}
-              onChange={(v) => !ro && editor.setForm({ audience: v === t('cmp.audience.all') ? 'all' : 'returning' })}
-            />
+            <FullRow>
+              <SimpleTextEditor label={t('cmp.body')} value={f.body ?? ''} onChangeText={(v) => editor.setForm({ body: v || null })} max={280} disabled={ro} />
+            </FullRow>
+            <FullRow>
+              <SegmentedControl
+                label={t('cmp.audience')}
+                options={[t('cmp.audience.all'), t('cmp.audience.returning')]}
+                value={t(`cmp.audience.${f.audience}`)}
+                onChange={(v) => !ro && editor.setForm({ audience: v === t('cmp.audience.all') ? 'all' : 'returning' })}
+              />
+            </FullRow>
             <TextField label={t('cmp.cta')} value={f.cta.label} onChangeText={(v) => editor.setForm({ cta: { ...f.cta, label: v } })} maxLength={60} disabled={ro} />
             <TextField label={t('cmp.ctaHref')} value={f.cta.href} onChangeText={(v) => editor.setForm({ cta: { ...f.cta, href: v } })} autoCapitalize="none" disabled={ro} />
           </FormSection>

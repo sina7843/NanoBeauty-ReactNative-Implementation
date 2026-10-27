@@ -1,4 +1,23 @@
-import { auditItemName, fieldLabel, fieldValue, groupByMonth, humanize, splitDiff, startMonth } from './readable';
+import { auditItemName, closureRanges, expandRange, fieldLabel, fieldValue, groupByMonth, groupWeekly, humanize, splitDiff, startMonth } from './readable';
+
+describe('STF-31 hours and closures (NG-DS-18)', () => {
+  it('groups consecutive days with the same times, Monday first', () => {
+    const weekly = [1, 2, 3, 4, 5].map((day) => ({ day, opens: '10:00', closes: '19:00' })).concat([{ day: 6, opens: '10:00', closes: '17:00' }]);
+    expect(groupWeekly(weekly).map(({ title, value }) => [title, value])).toEqual([
+      ['Mon–Fri', '10:00–19:00'],
+      ['Saturday', '10:00–17:00'],
+      ['Sunday', null],
+    ]);
+  });
+  it('closure days become ranges and back', () => {
+    expect(closureRanges(['2026-12-26', '2026-12-24', '2026-12-25', '2027-01-01'])).toEqual([
+      { start: '2026-12-24', end: '2026-12-26' },
+      { start: '2027-01-01', end: '2027-01-01' },
+    ]);
+    expect(expandRange({ start: '2026-12-24', end: '2026-12-26' })).toEqual(['2026-12-24', '2026-12-25', '2026-12-26']);
+    expect(expandRange({ start: '2026-12-26', end: '2026-12-24' })).toEqual([]);
+  });
+});
 
 describe('readable staff values', () => {
   it('turns audit item keys into names', () => {

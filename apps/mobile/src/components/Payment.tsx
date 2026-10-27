@@ -1,10 +1,11 @@
 import { radius, space } from '@nano/design-tokens';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { money } from '../i18n/format';
 import { Text } from '../theme/Text';
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon, type IconName } from './Icon';
+import { FocusPressable } from './press';
 
 const METHOD_ICON: Record<string, IconName> = { card: 'credit-card', debit: 'credit-card', klarna: 'receipt', affirm: 'receipt' };
 
@@ -31,7 +32,7 @@ export function PaymentMethodRow({
   const { colors } = useTheme();
   const unavailable = state === 'unavailable';
   return (
-    <Pressable
+    <FocusPressable
       accessibilityRole="radio"
       accessibilityState={{ checked: !!selected, disabled: unavailable }}
       accessibilityLabel={[label, detail].filter(Boolean).join(', ')}
@@ -65,7 +66,7 @@ export function PaymentMethodRow({
       ) : (
         <View style={[styles.radio, selected ? { borderWidth: 7, borderColor: colors.primary } : { borderWidth: 2, borderColor: colors.lineStrong }, { backgroundColor: colors.surface }]} />
       )}
-    </Pressable>
+    </FocusPressable>
   );
 }
 
@@ -109,7 +110,7 @@ export function OptionRow({
 }) {
   const { colors } = useTheme();
   return (
-    <Pressable
+    <FocusPressable
       accessibilityRole="radio"
       accessibilityState={{ checked: !!selected, disabled: !!disabled }}
       accessibilityLabel={[title, caption, value].filter(Boolean).join(', ')}
@@ -138,7 +139,7 @@ export function OptionRow({
         </Text>
       ) : null}
       <View testID="option-radio" style={[styles.radio, selected ? { borderWidth: 7, borderColor: colors.primary } : { borderWidth: 2, borderColor: colors.lineStrong }, { backgroundColor: colors.surface }]} />
-    </Pressable>
+    </FocusPressable>
   );
 }
 
@@ -165,7 +166,7 @@ export function WalletPayButton({
   const fg = scheme === 'dark' ? '#000000' : '#FFFFFF';
   const name = t(type === 'apple' ? 'payui.applePay' : 'payui.googlePay');
   return (
-    <Pressable
+    <FocusPressable
       accessibilityRole="button"
       accessibilityLabel={unavailable ? `${name}, ${t('payui.unavailable')}` : name}
       accessibilityState={{ disabled: unavailable || !!loading, busy: !!loading }}
@@ -177,7 +178,7 @@ export function WalletPayButton({
       <Text variant="labelLg" style={{ color: fg, fontSize: 18, lineHeight: 22 }}>
         {label ?? t('payui.walletPay')}
       </Text>
-    </Pressable>
+    </FocusPressable>
   );
 }
 

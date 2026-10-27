@@ -3,12 +3,13 @@ import { Redirect, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ApiError } from '../api/client';
 import { SignInGate } from '../auth/SignInGate';
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { Banner, Button, ListGroup, ListRow, Skeleton, Text, type GiftCardStatus, type IconName } from '../components';
 import { t } from '../i18n';
 import { clinicDate, clinicDateLong, clinicDayTime, knownName } from '../i18n/format';
 import { OLD_LINK_HREF } from '../navigation/routes';
 import { cents, centsExact, useInstrument } from './queries';
+import { FocusPressable } from '../components/press';
 
 /** One Wallet row (WAL-01): value from the server, never computed here. */
 export function InstrumentRow({ instrument: i, zone, onOpen: open }: { instrument: Instrument; zone: string; onOpen: (href: Href) => void }) {
@@ -96,11 +97,11 @@ export function sentGiftStatus(i: Instrument): GiftCardStatus | undefined {
 /** Inline text link ("Something's wrong with …", "Package terms"), 44 pt target. */
 export function HelpLink({ onPress, children }: { onPress: () => void; children: string }) {
   return (
-    <Pressable accessibilityRole="link" hitSlop={12} onPress={onPress} style={styles.link}>
+    <FocusPressable accessibilityRole="link" hitSlop={12} onPress={onPress} style={styles.link}>
       <Text variant="label" tone="primary">
         {children}
       </Text>
-    </Pressable>
+    </FocusPressable>
   );
 }
 
@@ -172,11 +173,11 @@ export function Terms({ terms, label = t('wal.terms') }: { terms: string[]; labe
   if (!terms.length) return null;
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} hitSlop={12} onPress={() => setOpen((o) => !o)} style={styles.link}>
+      <FocusPressable accessibilityRole="button" accessibilityState={{ expanded: open }} hitSlop={12} onPress={() => setOpen((o) => !o)} style={styles.link}>
         <Text variant="label" tone="primary">
           {label}
         </Text>
-      </Pressable>
+      </FocusPressable>
       {open ? (
         <ListGroup>
           {terms.map((line) => (

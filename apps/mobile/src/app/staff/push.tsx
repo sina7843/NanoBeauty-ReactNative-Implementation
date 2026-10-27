@@ -17,7 +17,7 @@ import { useSettings } from '../../settings/useSettings';
 import { problemText, useStaffQuery } from '../../staff/api';
 import { DEFAULT_PUSH_OPENS, validPushOpens } from '../../staff/pushLink';
 import { EditorHeader } from '../../staff/EntityEditScreen';
-import { FooterRow, StaffScreen } from '../../staff/StaffScreen';
+import { FooterRow, StaffScreen, useTwoColumns } from '../../staff/StaffScreen';
 import { WallTimeField } from '../../staff/WallTimeField';
 import { useTheme } from '../../theme/ThemeProvider';
 
@@ -56,6 +56,7 @@ export default function Push() {
   const mode = settings.data?.data.settings.bookingMode;
   const opensOk = validPushOpens(opens, mode);
   const ro = online === false;
+  const cols = useTwoColumns() ? 2 : 1;
   const segments = list.data?.segments ?? [];
   const audience = category ? (segments.find((s) => s.categoryId === category)?.count ?? 0) : (list.data?.audience ?? 0);
   const scheduleOk = when === 'now' || (!!sendAt && dateOk);
@@ -218,13 +219,14 @@ export default function Push() {
               {[t('push.people', { count: audience }), t('push.onlyOptedIn')].join(' · ')}
             </Text>
           </FormSection>
-          <FormSection title={t('push.messageSection')}>
+          {/* TAB-06: Text | Opens, Send | Send at (R4-DS-3). */}
+          <FormSection title={t('push.messageSection')} columns={cols}>
             <TextField label={t('push.text')} value={text} onChangeText={setText} maxLength={110} helper={`${text.length}/110`} disabled={ro} />
             <ListGroup>
               <ListRow title={t('push.opens')} subtitle={opensLabel} value={opensOk ? undefined : t('push.opensInvalidShort')} disabled={ro} onPress={() => setPicking(true)} />
             </ListGroup>
           </FormSection>
-          <FormSection title={t('push.whenSection')}>
+          <FormSection title={t('push.whenSection')} columns={cols}>
             <SegmentedControl label={t('push.whenSection')} options={[t('push.now'), t('push.scheduleOption')]} value={when === 'now' ? t('push.now') : t('push.scheduleOption')} onChange={(v) => setWhen(v === t('push.now') ? 'now' : 'schedule')} />
             {when === 'schedule' ? <WallTimeField key={editing?.id ?? 'new'} label={t('push.sendAt')} iso={sendAt} tz={tz} disabled={ro} onChange={setSendAt} onValidity={setDateOk} /> : null}
           </FormSection>

@@ -2,7 +2,7 @@ import type { Catalog } from '@nano/contracts';
 import { radius, space } from '@nano/design-tokens';
 import { Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Badge, BookingStepper, Button, Icon, Screen, SearchField, ServiceBasket, Skeleton, Text } from '../../components';
 import { FocusPressable } from '../../components/press';
 import { basket, useBasket } from '../../booking/basket';
@@ -127,7 +127,7 @@ function Picker({ catalog, consultation, credited, query, browse }: { catalog: C
               ? [s.durationLabel, t('bkg.credited')].filter(Boolean).join(' · ')
               : s.durationLabel;
           return (
-            <Pressable
+            <FocusPressable
               key={s.id}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: on }}
@@ -153,7 +153,7 @@ function Picker({ catalog, consultation, credited, query, browse }: { catalog: C
               <View style={[styles.check, on ? { backgroundColor: colors.primary, borderColor: colors.primary } : { borderColor: colors.lineStrong }]}>
                 {on ? <Icon name="check" size={16} color={colors.onPrimary} /> : null}
               </View>
-            </Pressable>
+            </FocusPressable>
           );
         })}
       </View>

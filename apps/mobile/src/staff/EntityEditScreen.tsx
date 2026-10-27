@@ -10,7 +10,7 @@ import { useSettings } from '../settings/useSettings';
 import { useStaffQuery } from './api';
 import { EditorActions, EditorBanners } from './EditorChrome';
 import { PublishState } from './Governance';
-import { StaffScreen, useTablet } from './StaffScreen';
+import { StaffScreen, useTwoColumns } from './StaffScreen';
 import type { useEntityEditor } from './useEntityEditor';
 
 type Editor = ReturnType<typeof useEntityEditor>;
@@ -32,10 +32,15 @@ export function EditorHeader({ state, phase, updatedAt, detail, preview }: { sta
           {saved}
         </Text>
       ) : null}
-      {preview ? <IconButton icon="eye" variant="outline" size="sm" label={t('svc.preview')} onPress={() => router.push(preview)} /> : null}
+      {/* TAB-01..04 / STF-03: the outline eye at the default size (48) at the end of the row (N-DS-5). */}
+      {preview ? <View style={styles.spacer} /> : null}
+      {preview ? <IconButton icon="eye" variant="outline" label={t('svc.preview')} onPress={() => router.push(preview)} /> : null}
     </>
   );
 }
+
+/** TAB-01..04 aside card 1 header row: PublishState, saved time, then the eye at the end (N-DS-5). */
+export const asideHeadStyle = { flexDirection: 'row', alignItems: 'center', gap: space['2'], flexWrap: 'wrap', marginBottom: space['3'] } as const;
 
 /**
  * STF-06/16/20/22/33 frame: state header, shared banners, form, and the preview + actions column (TAB-01 on
@@ -73,7 +78,7 @@ export function EntityEditScreen({
   children: ReactNode;
 }) {
   const summary = useStaffQuery(['summary'], '/v1/staff/summary', staffSummarySchema);
-  const tablet = useTablet();
+  const twoCol = useTwoColumns();
   const s = editor.service;
   if (!editor.form || !s) {
     return (
@@ -103,19 +108,19 @@ export function EntityEditScreen({
       title={title}
       back={back}
       // TAB-01: on tablets the state, saved time and eye open the aside's first card, above the preview (N-DS-5).
-      headerRight={tablet ? undefined : header}
+      headerRight={twoCol ? undefined : header}
       footer={<EditorActions {...actions} part="buttons" buttons="row" />}
       aside={
         <>
-          {tablet ? (
+          {twoCol ? (
             <Card>
-              <View style={styles.head}>{header}</View>
+              <View style={asideHeadStyle}>{header}</View>
               {preview}
             </Card>
           ) : (
             preview
           )}
-          {tablet ? <EditorActions {...actions} part="notices" /> : null}
+          {twoCol ? <EditorActions {...actions} part="notices" /> : null}
           {extraActions ? <Card>{extraActions}</Card> : null}
           {s.facts.length ? (
             <ListGroup header={t('stf.facts')}>
@@ -128,7 +133,7 @@ export function EntityEditScreen({
       }
     >
       <EditorBanners editor={editor} missingTitle={missingTitle} missingBody={missingBody} liveNote={liveNote} />
-      {tablet ? null : <EditorActions {...actions} part="notices" />}
+      {twoCol ? null : <EditorActions {...actions} part="notices" />}
       {children}
     </StaffScreen>
   );
@@ -152,7 +157,7 @@ export function PreviewCard({ overline, title, lines }: { overline?: string; tit
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: space['2'], flexWrap: 'wrap', marginBottom: space['3'] },
+  spacer: { flex: 1 },
 });
 
 export const editorStyles = StyleSheet.create({

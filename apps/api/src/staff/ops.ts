@@ -19,6 +19,7 @@ import {
   type Reports,
   type RequestDetail,
   type Settings,
+  type ClosureCheck,
   type Today,
 } from '@nano/contracts';
 import { money } from '../money';
@@ -66,6 +67,36 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
     return version;
   }
 
+  /**
+   * NG-ST-24 c: booked visits that fall on these closure days (clinic dates), and the STF-31 sentence about them.
+   * Used before saving (closure-check) and by the save itself, so both say the same thing.
+   */
+  async function closureOverlap(q: Queryable, dates: string[], tz: string) {
+    const days = new Set<string>();
+    let count = 0;
+    if (dates.length) {
+      const visits = await q.query<{ starts_at: Date }>(`SELECT starts_at FROM visits WHERE status IN ('confirmed', 'pending', 'changed') AND starts_at > $1`, [iso(now())]);
+      for (const v of visits) {
+        const d = v.starts_at.toLocaleDateString('en-CA', { timeZone: tz });
+        if (!dates.includes(d)) continue;
+        count++;
+        days.add(d);
+      }
+    }
+    const sorted = [...days].sort();
+    const on = sorted.map((d) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`))).join(', ');
+    const label = count ? `${count} visit${count > 1 ? 's are' : ' is'} booked on ${on}. Closing doesn’t cancel them; contact each client first.` : null;
+    return { count, days: sorted, label };
+  }
+
+  // STF-31 state=overlap: warn while editing, before Save.
+  app.get('/v1/staff/settings/clinic/closure-check', pre('clinic.manage'), async (request): Promise<ClosureCheck> => {
+    const { dates } = z.object({ dates: z.string().max(60 * 11).optional() }).parse(request.query);
+    const list = (dates ?? '').split(',').map((d) => d.trim()).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(0, 60);
+    const { tz } = await clinicTz();
+    return closureOverlap(db, list, tz);
+  });
+
   app.put('/v1/staff/settings/clinic', pre('clinic.manage'), async (request) => {
     const body = clinicUpdateSchema.parse(request.body);
     return db.transaction(async (tx) => {
@@ -76,20 +107,8 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
       const tz = String(before.clinic.timezone ?? 'America/Vancouver');
       const closures = new Set(body.clinicHours?.closures ?? []);
       const added = [...closures].filter((d) => !(before.settings.clinicHours?.closures ?? []).includes(d));
-      let affected = 0;
-      const days = new Set<string>();
-      if (added.length) {
-        const visits = await tx.query<{ starts_at: Date }>(`SELECT starts_at FROM visits WHERE status IN ('confirmed', 'pending', 'changed') AND starts_at > $1`, [iso(now())]);
-        const day = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: tz });
-        for (const v of visits) {
-          if (!added.includes(day(v.starts_at))) continue;
-          affected++;
-          days.add(day(v.starts_at));
-        }
-      }
       // NG-ST-24 c: booked visits on a new closure are a warning to act on, not part of the green "saved" notice.
-      const on = [...days].map((d) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`))).join(', ');
-      const warning = affected ? `${affected} visit${affected > 1 ? 's are' : ' is'} booked on ${on}. Closing doesn’t cancel them; contact each client first.` : null;
+      const { count: affected, label: warning } = await closureOverlap(tx, added, tz);
       const notice = added.length
         ? affected
           ? 'Saved. Customers see the closure now.'
@@ -259,9 +278,11 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
   }
   const isLate = (visitAt: Date, requestedAt: Date, hours: number) => visitAt.getTime() - requestedAt.getTime() < hours * 3600_000;
 
-  app.get('/v1/staff/today', pre('today.view'), async (): Promise<Today> => {
+  app.get('/v1/staff/today', pre('today.view'), async (request): Promise<Today> => {
     const { tz, settings } = await clinicTz();
-    const t = now();
+    // STF-23 for another clinic day ("See the 3 visits" from a closure, NG-ST-24 c); default today.
+    const { date } = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }).parse(request.query);
+    const t = date ? Date.parse(`${date}T12:00:00Z`) : now();
     const day = (d: Date | number) => new Date(d).toLocaleDateString('en-CA', { timeZone: tz });
     // Visits the app knows about (in-app bookings or Fresha read-back). Without a read-back, Fresha is the diary.
     // Only today's (clinic day) visits that are still on: cancelled and no-show ones aren't appointments (NG-ST-9).

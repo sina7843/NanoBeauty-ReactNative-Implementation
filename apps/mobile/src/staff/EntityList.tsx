@@ -13,6 +13,7 @@ import { problemText, useStaffQuery } from './api';
 import { DEFAULT_FILTERS, type ListFilter } from './filters';
 import { PublishState } from './Governance';
 import type { EntityPlural } from './useEntityEditor';
+import { affectsFor } from './affects';
 
 /** Copy for a list's empty state (STF-15 "No packages yet", N-SEL-4). */
 export type ListEmpty = { icon?: IconName; title: string; body?: string };
@@ -160,7 +161,7 @@ export function EntityList({
         visible={!!confirm}
         kind={confirm?.kind ?? 'archive'}
         item={confirm?.row.name ?? ''}
-        affects={confirm ? (affects?.(confirm.kind, confirm.row) ?? defaultAffects(confirm.kind)) : []}
+        affects={confirm ? (affects?.(confirm.kind, confirm.row) ?? affectsFor(plural, confirm.kind)) : []}
         loading={busy}
         onConfirm={act}
         onCancel={() => setConfirm(null)}

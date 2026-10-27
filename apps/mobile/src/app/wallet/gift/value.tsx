@@ -1,12 +1,13 @@
 import { radius, space } from '@nano/design-tokens';
 import { Redirect, Stack, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { BookingStepper, Button, GiftCard, Screen, Text, TextField } from '../../../components';
 import { t } from '../../../i18n';
 import { customGiftCents, defaultGiftCents, GIFT_STEPS, giftDraft, typedGiftDollars, useGiftDraft } from '../../../payments/giftDraft';
 import { useSettings } from '../../../settings/useSettings';
 import { useTheme } from '../../../theme/ThemeProvider';
+import { FocusPressable } from '../../../components/press';
 
 /** `/wallet/gift/value` — WAL-08 (preset, custom, error). Amounts and range are settings (A7); no expiry (BC). */
 export default function GiftValue() {
@@ -62,7 +63,7 @@ export default function GiftValue() {
             {presets.map((v) => {
               const on = !custom.trim() && draft.amountCents === v * 100;
               return (
-                <Pressable
+                <FocusPressable
                   key={v}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: on }}
@@ -74,7 +75,7 @@ export default function GiftValue() {
                   style={[styles.tile, { backgroundColor: on ? colors.surfaceTint : colors.surface, borderColor: on ? colors.primary : colors.line, borderWidth: on ? 2 : 1.5 }]}
                 >
                   <Text variant="headline">{`$${v}`}</Text>
-                </Pressable>
+                </FocusPressable>
               );
             })}
           </View>

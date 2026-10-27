@@ -1,5 +1,5 @@
 import { radius, space } from '@nano/design-tokens';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Children, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Image, PanResponder, StyleSheet, TextInput, View, type ImageSourcePropType } from 'react-native';
 import { t } from '../i18n';
 import { Text } from '../theme/Text';
@@ -11,6 +11,7 @@ import { Switch } from './Field';
 import { Icon, type IconName } from './Icon';
 import { FocusPressable, pressFeedback } from './press';
 import { Skeleton } from './Status';
+import { useColumns } from './grid';
 
 // Staff design-system components (NG-DS-18): props and copy mirror design-system/components/<Name> (README,
 // bundle.js, bundle.css). Customer screens never use them.
@@ -43,6 +44,11 @@ export function EditConflict({ who, when, onReview, onCopy }: { who?: string; wh
   );
 }
 
+/** A FormSection child that spans both columns (rich editors, chip groups, the price-type control; R4-DS-3). */
+export function FullRow({ children }: { children: ReactNode }) {
+  return <>{children}</>;
+}
+
 /**
  * FormSection (`.nb-fsec`): a titled, collapsible part of a long staff form. The header is a button with
  * `expanded`; `summary` shows while collapsed; `error` (red border + text) or `complete` sit in the header.
@@ -67,6 +73,8 @@ export function FormSection({
 }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(initiallyOpen);
+  // TAB boards: repeat(2, minmax(0, 1fr)), gap 12 — exact cell widths, an odd last field stays one column (R4-DS-3).
+  const grid = useColumns(2, space['3'], '48%');
   const status = error ? (
     <View style={styles.inline}>
       <Icon name="warning-circle" size={16} tone="danger" />
@@ -82,7 +90,7 @@ export function FormSection({
       </Text>
     </View>
   ) : null;
-  const items = Array.isArray(children) ? children.filter(Boolean) : children ? [children] : [];
+  const items = Children.toArray(children);
   return (
     <View style={[styles.fsec, { backgroundColor: colors.surface, borderColor: error ? colors.danger : colors.line }]}>
       <FocusPressable
@@ -104,14 +112,18 @@ export function FormSection({
         <Icon name={open ? 'caret-up' : 'caret-down'} size={18} tone="inkMuted" />
       </FocusPressable>
       {open ? (
-        <View style={[styles.fsecBody, columns === 2 && styles.fsecTwo]}>
-          {columns === 2
-            ? items.map((child, i) => (
-                <View key={i} style={styles.fsecCell}>
+        <View style={styles.fsecBody}>
+          {columns === 2 ? (
+            <View testID="fsec-body" style={styles.fsecTwo} onLayout={grid.onLayout}>
+              {items.map((child, i) => (
+                <View key={i} style={isValidElement(child) && child.type === FullRow ? styles.fsecFull : grid.cell}>
                   {child}
                 </View>
-              ))
-            : children}
+              ))}
+            </View>
+          ) : (
+            children
+          )}
         </View>
       ) : null}
     </View>
@@ -171,7 +183,7 @@ export function ImagePicker({
             </Text>
           </View>
         ) : (
-          <Image source={source} accessible={false} resizeMode="cover" style={[StyleSheet.absoluteFill, state === 'uploading' && { opacity: 0.5 }]} />
+          <Image source={source} accessible={false} resizeMode="cover" style={[styles.fillImage, state === 'uploading' && { opacity: 0.5 }]} />
         )}
         {state === 'uploading' ? (
           <View
@@ -234,7 +246,7 @@ export function MediaTile({
       ]}
     >
       <View style={[styles.mediaImg, { backgroundColor: colors.surfaceMuted }]}>
-        {source ? <Image source={source} accessible={false} resizeMode="cover" style={StyleSheet.absoluteFill} /> : <Icon name="image" size={24} tone="inkMuted" />}
+        {source ? <Image source={source} accessible={false} resizeMode="cover" style={styles.fillImage} /> : <Icon name="image" size={24} tone="inkMuted" />}
       </View>
       <Text variant="caption" strong numberOfLines={1}>
         {name}
@@ -275,6 +287,7 @@ export function SettingRow({
   onToggle,
   onStep,
   onPress,
+  disabled,
 }: {
   label: string;
   detail?: string;
@@ -289,6 +302,8 @@ export function SettingRow({
   onToggle?: (next: boolean) => void;
   onStep?: (next: number) => void;
   onPress?: () => void;
+  /** Read-only (offline, a stale copy): shown but can't be changed. */
+  disabled?: boolean;
 }) {
   const { colors } = useTheme();
   const n = typeof value === 'number' ? value : Number(value ?? 0);
@@ -326,7 +341,7 @@ export function SettingRow({
     // The design-system Switch row carries label/detail itself; the changed dot sits on the row tint.
     return (
       <View style={[row, styles.setToggle]}>
-        <Switch label={label} detail={detail} value={checked} onValueChange={onToggle} />
+        <Switch label={label} detail={detail} value={checked} onValueChange={onToggle} disabled={disabled} />
         {changed ? <View accessible accessibilityRole="image" accessibilityLabel={t('kit.set.changed')} style={[styles.dot, styles.dotCorner, { backgroundColor: colors.warning }]} /> : null}
       </View>
     );
@@ -336,11 +351,11 @@ export function SettingRow({
       <View style={row}>
         {text}
         <View style={styles.inline}>
-          <IconButton icon="minus" variant="outline" label={t('kit.set.decrease', { label })} disabled={min != null && n <= min} onPress={() => onStep?.(n - 1)} />
+          <IconButton icon="minus" variant="outline" label={t('kit.set.decrease', { label })} disabled={disabled || (min != null && n <= min)} onPress={() => onStep?.(n - 1)} />
           <Text variant="body" strong style={styles.tabular} accessibilityLiveRegion="polite">
             {unit ? `${value} ${unit}` : String(value ?? '')}
           </Text>
-          <IconButton icon="plus" variant="outline" label={t('kit.set.increase', { label })} disabled={max != null && n >= max} onPress={() => onStep?.(n + 1)} />
+          <IconButton icon="plus" variant="outline" label={t('kit.set.increase', { label })} disabled={disabled || (max != null && n >= max)} onPress={() => onStep?.(n + 1)} />
         </View>
       </View>
     );
@@ -356,7 +371,7 @@ export function SettingRow({
       </View>
     </>
   );
-  return onPress ? (
+  return onPress && !disabled ? (
     <FocusPressable
       accessibilityRole="button"
       accessibilityLabel={[label, unit ? `${value} ${unit}` : value, changed ? t('kit.set.changed') : null].filter((x) => x != null && x !== '').join(', ')}
@@ -751,8 +766,8 @@ const styles = StyleSheet.create({
   fsecHead: { flexDirection: 'row', alignItems: 'center', gap: space['3'], minHeight: 56, paddingVertical: space['3'], paddingHorizontal: space['4'] },
   fsecTitles: { flex: 1, gap: 2 },
   fsecBody: { gap: space['4'], paddingHorizontal: space['4'], paddingBottom: space['4'] },
-  fsecTwo: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space['5'] },
-  fsecCell: { flexBasis: '45%', flexGrow: 1, minWidth: 0 },
+  fsecTwo: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space['3'], rowGap: space['4'], alignItems: 'flex-start' },
+  fsecFull: { width: '100%' },
   // ImagePicker / MediaTile
   pick: { width: '100%', borderRadius: radius.md, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   pickEmpty: { alignItems: 'center', gap: space['1'], padding: space['4'] },
@@ -783,6 +798,8 @@ const styles = StyleSheet.create({
   rowIcon: { width: 36, height: 36, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   queueMeta: { alignItems: 'flex-end', gap: 2, flexShrink: 0 },
   // DateTimeRange
+  // ISSUE-1 / R4-DS-6: absoluteFill lets Android size a bundled image to its own pixels; explicit 100% covers the frame.
+  fillImage: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   dtr: { gap: space['2'], minWidth: 0 },
   dtrLegend: { marginBottom: space['2'] },
   dtrGrid: { gap: space['3'] },

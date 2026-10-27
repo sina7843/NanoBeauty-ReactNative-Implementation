@@ -1,5 +1,5 @@
 import { radius, space } from '@nano/design-tokens';
-import type { ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text } from '../theme/Text';
@@ -124,7 +124,9 @@ export function ListRow({ icon, title, subtitle, value, chevron = true, destruct
 
 export function ListGroup({ header, footer, children }: { header?: string; footer?: string; children: ReactNode }) {
   const { colors } = useTheme();
-  const rows = Array.isArray(children) ? children.filter(Boolean) : [children];
+  // Nulls and empty arrays drop out; with no rows there is no bordered box at all (R4-DS-7, R4-STF-8).
+  const rows = Children.toArray(children);
+  if (!rows.length && !header && !footer) return null;
   return (
     <View style={styles.group}>
       {header ? (
@@ -132,13 +134,15 @@ export function ListGroup({ header, footer, children }: { header?: string; foote
           {header}
         </Text>
       ) : null}
-      <View style={[styles.groupBox, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-        {rows.map((row, i) => (
-          <View key={i} style={i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line } : undefined}>
-            {row}
-          </View>
-        ))}
-      </View>
+      {rows.length ? (
+        <View testID="list-group-box" style={[styles.groupBox, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+          {rows.map((row, i) => (
+            <View key={i} style={i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line } : undefined}>
+              {row}
+            </View>
+          ))}
+        </View>
+      ) : null}
       {footer ? (
         <Text variant="caption" tone="inkMuted" style={styles.groupPad}>
           {footer}

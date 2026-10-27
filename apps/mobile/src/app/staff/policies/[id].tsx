@@ -2,7 +2,7 @@ import type { PolicyDraft } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
 import { useLocalSearchParams, type Href } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { Banner, Button, Card, TextField } from '../../../components';
+import { Banner, Button, Card, SimpleTextEditor, TextField } from '../../../components';
 import { t } from '../../../i18n';
 import { clinicDateLong } from '../../../i18n/format';
 import { useSettings } from '../../../settings/useSettings';
@@ -29,6 +29,8 @@ export default function PolicyEdit() {
       back={{ to: '/staff/policies', label: t('stf.policies') }}
       name={f?.title ?? ''}
       publishPermission="policies.publish"
+      // STF-33: Save / Publish wait while any section is over the editor's 1200 (NG-DS-18).
+      blocked={!!f?.sections.some((x) => x.body.length > 1200)}
       customerPreview={id ? (`/legal/${id}` as Href) : undefined}
       preview={
         f ? (
@@ -56,7 +58,14 @@ export default function PolicyEdit() {
           {f.sections.map((s, i) => (
             <Card key={i}>
               <TextField label={t('pol.heading')} value={s.heading} onChangeText={(v) => setSection(i, { heading: v })} maxLength={120} disabled={ro} />
-              <TextField label={t('pol.body')} value={s.body} onChangeText={(v) => setSection(i, { body: v })} multiline maxLength={5000} disabled={ro} />
+              <SimpleTextEditor
+                label={f.sections.length === 1 ? t('pol.editorLabel', { title: f.title, version: (editor.service?.version ?? 0) + 1 }) : s.heading || t('pol.body')}
+                value={s.body}
+                onChangeText={(v) => setSection(i, { body: v })}
+                max={1200}
+                rows={7}
+                disabled={ro}
+              />
               {f.sections.length > 1 ? (
                 <View style={styles.right}>
                   <Button variant="tertiary" size="sm" disabled={ro} onPress={() => editor.setForm({ sections: f.sections.filter((_, j) => j !== i) })}>

@@ -1,8 +1,8 @@
 import { todaySchema } from '@nano/contracts';
-import { useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { Banner, Button, EmptyState, ListGroup, ListRow, QueueItem, Skeleton, Text, type QueueStatus } from '../../components';
 import { t, type StringKey } from '../../i18n';
-import { clinicDate, clinicTime, sinceLabel } from '../../i18n/format';
+import { clinicDate, clinicDay, clinicTime, sinceLabel } from '../../i18n/format';
 import { useSettings } from '../../settings/useSettings';
 import { useStaffQuery } from '../../staff/api';
 import { StaffScreen } from '../../staff/StaffScreen';
@@ -22,10 +22,18 @@ export default function Today() {
   const router = useRouter();
   const settings = useSettings();
   const tz = settings.data?.data.clinic.timezone ?? 'America/Vancouver';
-  const today = useStaffQuery(['today'], '/v1/staff/today', todaySchema);
+  // "See the 3 visits" from a closure opens the visits of that clinic day (NG-ST-24 c).
+  const raw = useLocalSearchParams<{ date?: string }>().date;
+  const date = typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
+  const today = useStaffQuery(['today', date ?? ''], date ? `/v1/staff/today?date=${date}` : '/v1/staff/today', todaySchema);
   const d = today.data;
   return (
     <StaffScreen title={t('stf.today')}>
+      {date ? (
+        <Text variant="caption" tone="inkMuted">
+          {clinicDay(`${date}T19:00:00.000Z`, tz)}
+        </Text>
+      ) : null}
       {d ? (
         <>
           {d.bookingMode === 'handoff' ? <Banner tone="info" title={t('today.handoffTitle')}>

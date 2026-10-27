@@ -148,6 +148,9 @@ export const entityPublishResultSchema = z.object({ outcome: z.enum(['published'
 
 // ---------- Settings (STF-17, 31, 32, 34) ----------
 
+/** STF-31 overlap check before saving (NG-ST-24 c): booked visits on the closure days, and the sentence about them. */
+export const closureCheckSchema = z.object({ count: z.number().int(), days: z.array(z.string()), label: z.string().nullable() });
+export type ClosureCheck = z.infer<typeof closureCheckSchema>;
 export const clinicUpdateSchema = z.object({
   version,
   address: z.string().trim().min(3).max(200),

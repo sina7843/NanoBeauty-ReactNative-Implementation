@@ -1,7 +1,8 @@
 import type { CategoryRow, ImportReview, StaffService, StaffServiceRow } from '@nano/contracts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
+import { Dimensions } from 'react-native';
 import { join } from 'node:path';
 
 jest.mock('expo-application', () => ({ nativeApplicationVersion: '1.0.0', applicationId: 'com.nanobeauty.app.dev' }));
@@ -165,6 +166,19 @@ describe('service editing (STF-03, STF-09, D35)', () => {
     expect(screen.getByRole('button', { name: 'Copy my edits' })).toBeTruthy();
   });
 
+  it('N-DS-5 / R4-DS-2: on a 1024 tablet the header sits in the aside card with the ServiceCard preview', async () => {
+    const dims = jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 1024, height: 1366, scale: 2, fontScale: 1 });
+    me = { roles: ['Owner'], permissions: OWNER_PERMS };
+    scriptApi();
+    renderRouter(APP_DIR, { initialUrl: '/staff/services/svc_hifu' });
+    expect(await screen.findByText('Preview of how the card looks in Treatments.')).toBeTruthy();
+    // The eye is the 48 outline IconButton, labelled; no "Preview as a customer" overline text.
+    expect(screen.getByLabelText('Preview as a customer')).toBeTruthy();
+    expect(screen.queryByText('Preview as a customer')).toBeNull();
+    expect(screen.getAllByText('12D HIFU').length).toBeGreaterThan(0);
+    dims.mockRestore();
+  });
+
   it('a failed save keeps the edits on the phone and says nothing was published', async () => {
     scriptApi({ 'PUT /v1/staff/services/svc_hifu/draft': () => ({ status: 500, body: envelope('internal_error') }) });
     renderRouter(APP_DIR, { initialUrl: '/staff/services/svc_hifu' });
@@ -255,6 +269,28 @@ describe('import (STF-41/42)', () => {
     await waitFor(() => expect(screen.queryByText('Resolve duplicates first')).toBeNull());
     fireEvent.press(screen.getByRole('button', { name: 'Publish 2' }));
     expect(await screen.findByText('Catalogue published')).toBeTruthy();
+  });
+
+  it('N-DS-11 / R4-DS-7: TAB-07 tiles and banner share one aside card; no empty box under the table', async () => {
+    const dims = jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 1024, height: 1366, scale: 2, fontScale: 1 });
+    const review: ImportReview = {
+      import: { id: '9b5c3e1a-4d2f-4a6b-9c8d-7e6f5a4b3c2e', filename: 'a.csv', header: ['Service name'], rowCount: 2, mapping: { name: 'Service name', category: null, price: null, duration: null, description: null }, missingRequired: [], status: 'draft' },
+      rows: [
+        { index: 0, name: 'Filler', category: 'Injectables', kind: 'new', detail: null, matchId: null, decision: null },
+        { index: 1, name: 'HydraFacial', category: 'Facials', kind: 'duplicate', detail: 'Listed twice', matchId: null, decision: null },
+      ],
+      counts: { new: 1, changed: 0, duplicate: 1, unresolved: 1, invalid: 0, conflict: 0 },
+      result: null,
+    };
+    scriptApi({ [`GET /v1/staff/imports/${review.import.id}/review`]: () => ({ status: 200, body: review }) });
+    renderRouter(APP_DIR, { initialUrl: `/staff/import/review?id=${review.import.id}` });
+    const card = await screen.findByTestId('imp-aside-card');
+    expect(within(card).getByText('Resolve duplicates first')).toBeTruthy();
+    expect(within(card).getByText('Duplicates')).toBeTruthy();
+    expect(screen.getAllByTestId('list-group-box')).toHaveLength(1); // the duplicate to resolve
+    fireEvent.press(screen.getByRole('togglebutton', { name: /^New/ }));
+    await waitFor(() => expect(screen.queryAllByTestId('list-group-box')).toHaveLength(0));
+    dims.mockRestore();
   });
 });
 

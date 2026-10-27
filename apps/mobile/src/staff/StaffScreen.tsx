@@ -16,6 +16,20 @@ export function useTablet() {
 }
 
 /**
+ * R4-DS-1: the TAB boards' main column + aside (designed at 1194). The aside shrinks to 280–360 with the width and
+ * the screen only splits when the form column keeps at least 420 (side padding 32 each side, gap 24); narrower
+ * tablets stack like a phone but keep the tablet StaffBar.
+ */
+export function asideLayout(width: number) {
+  const aside = Math.min(360, Math.max(280, Math.round(width * 0.36)));
+  const main = width - aside - 24 - 64;
+  return { twoColumns: width >= TABLET_MIN && main >= 420, aside, main };
+}
+export function useTwoColumns() {
+  return asideLayout(useWindowDimensions().width).twoColumns;
+}
+
+/**
  * Every staff screen: the StaffBar band (role from the server session), a back link, and content. Distinct from
  * customer screens by design (ADMIN 01/07); never inside the customer tabs.
  *
@@ -45,7 +59,10 @@ export function StaffScreen({
 }) {
   const { colors } = useTheme();
   const { me } = useAuth();
-  const tablet = useTablet();
+  const { width } = useWindowDimensions();
+  const tablet = width >= TABLET_MIN;
+  const layout = asideLayout(width);
+  const split = layout.twoColumns && !!aside;
   const role = me?.roles.length ? me.roles.join(' + ') : '—';
   useEffect(() => {
     if (back !== null) setStaffSection(title);
@@ -63,18 +80,18 @@ export function StaffScreen({
         {headerRight ? <View style={styles.headerRight}>{headerRight}</View> : null}
       </View>
     ) : null;
-  const bar = footer && (!tablet || tabletFooter || !aside);
+  const bar = footer && (!split || tabletFooter);
   return (
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
       <StaffBar title={title} role={role} layout={tablet ? 'tablet' : 'phone'} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        {tablet && aside ? (
+        {split ? (
           <View style={[styles.flex, styles.columns]}>
             <ScrollView style={styles.flex} contentContainerStyle={[styles.scroll, styles.scrollTablet, styles.mainPad]} keyboardShouldPersistTaps="handled">
               {head}
               <View style={styles.column}>{children}</View>
             </ScrollView>
-            <ScrollView style={styles.aside} contentContainerStyle={[styles.asideScroll, styles.column]} keyboardShouldPersistTaps="handled">
+            <ScrollView style={[styles.aside, { width: layout.aside }]} contentContainerStyle={[styles.asideScroll, styles.column]} keyboardShouldPersistTaps="handled">
               {aside}
               {footer && !bar ? (
                 <View testID="staff-footer" style={[styles.asideActions, { backgroundColor: colors.surface, borderColor: colors.line }]}>
@@ -147,9 +164,9 @@ const styles = StyleSheet.create({
   back: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space['2'], marginTop: space['2'] },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: space['2'], flexShrink: 1, justifyContent: 'flex-end' },
   column: { gap: space['4'] },
-  // TAB-01: main flexible, aside fixed 360, gap 24, padding 16/32.
+  // TAB-01: main flexible, aside 280–360 (asideLayout), gap 24, padding 16/32.
   columns: { flexDirection: 'row', gap: space['6'] },
-  aside: { width: 360, flexGrow: 0, flexShrink: 0 },
+  aside: { flexGrow: 0, flexShrink: 0 },
   asideScroll: { paddingTop: space['4'], paddingRight: space['8'], paddingBottom: space['8'] },
   asideActions: { borderWidth: 1, borderRadius: radius.lg, padding: space['4'], gap: space['2'], flexDirection: 'row', flexWrap: 'wrap' },
   footer: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'], paddingHorizontal: space['5'], paddingTop: space['3'], paddingBottom: space['3'], borderTopWidth: StyleSheet.hairlineWidth },

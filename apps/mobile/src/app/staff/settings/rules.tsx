@@ -1,14 +1,15 @@
 import type { Features, Settings } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Banner, Button, Card, FormSection, SampleBadge, SegmentedControl, Skeleton, Switch, Text, TextField } from '../../../components';
+import { Modal, StyleSheet, View } from 'react-native';
+import { Badge, Banner, Button, Card, FormSection, SegmentedControl, SettingRow, Sheet, Skeleton, Switch, Text, TextField } from '../../../components';
+import { money as moneyText } from '../../../i18n/format';
+import { ActionSheet } from '../../../staff/ActionSheet';
 import { t } from '../../../i18n';
 import { EditorHeader } from '../../../staff/EntityEditScreen';
-import { IntField } from '../../../staff/IntField';
 import { centsOf, typeMoney } from '../../../staff/money';
 import { SettingsBanners } from '../../../staff/SettingsChrome';
-import { StaffScreen, useTablet } from '../../../staff/StaffScreen';
+import { StaffScreen, useTwoColumns } from '../../../staff/StaffScreen';
 import { useSettingsSave } from '../../../staff/useSettingsSave';
 
 const OUTCOMES = ['keepDeposit', 'credit', 'none'] as const;
@@ -43,12 +44,12 @@ export function changedKeys(live: { settings: Settings; features: Features }, fo
  */
 export default function Rules() {
   const s = useSettingsSave('/v1/staff/settings/rules');
-  const tablet = useTablet();
+  const twoCol = useTwoColumns();
   const [form, setForm] = useState<{ settings: Settings; features: Features } | null>(null);
   const live = s.settings ? { settings: s.settings.settings, features: s.settings.features } : null;
   const f = form ?? live;
   const ro = s.readOnly;
-  const [bad, setBad] = useState<Record<string, boolean>>({});
+  const [picking, setPicking] = useState<'late' | 'lateChange' | 'deposit' | null>(null);
   // Text while typing (ST-1, ST-13): money keeps "25." and "49.9"; the reminder list keeps commas and spaces. Parsed on save.
   const [raw, setRaw] = useState<Record<string, string>>({});
   const changed = form && live ? changedKeys(live, form) : [];
@@ -57,19 +58,6 @@ export default function Rules() {
     s.pin();
     if (f) setForm({ ...f, settings: { ...f.settings, ...patch } });
   };
-  const int = (key: keyof Settings, label: string, value: number, min: number, max: number) => (
-    <IntField
-      key={`${key}-${s.settings?.version}`}
-      label={label}
-      value={value}
-      min={min}
-      max={max}
-      required
-      helper={mark(key)}
-      disabled={ro}
-      onValue={(n, ok) => (setBad((b) => ({ ...b, [key]: !ok })), ok && n !== null && set({ [key]: n } as Partial<Settings>))}
-    />
-  );
   const money = (key: string, label: string, value: number, apply: (n: number) => void, changedKey: string) => (
     <TextField
       label={label}
@@ -84,23 +72,11 @@ export default function Rules() {
       disabled={ro}
     />
   );
-  const outcome = (label: string, key: 'lateCancelOutcome' | 'lateChangeOutcome' | 'noShowOutcome') =>
-    f ? (
-      <>
-        <SegmentedControl label={label} options={OUTCOMES.map((o) => t(`rules.outcome.${o}`))} value={t(`rules.outcome.${f.settings[key]}`)} onChange={(v) => !ro && set({ [key]: OUTCOMES.find((o) => t(`rules.outcome.${o}`) === v)! })} />
-        {mark(key) ? (
-          <Text variant="caption" tone="warning">
-            {mark(key)}
-          </Text>
-        ) : null}
-      </>
-    ) : null;
-
   const saveButton = f ? (
     <Button
       fullWidth
       loading={s.busy}
-      disabled={ro || !changed.length || Object.values(bad).some(Boolean)}
+      disabled={ro || !changed.length}
       onPress={async () => {
         const settings = Object.fromEntries(SAVED.map((k) => [k, f.settings[k]])) as Partial<Settings>;
         const ok = await s.save({ settings: { ...settings, paymentMethods: { ...f.settings.paymentMethods, card: true } }, features: f.features });
@@ -125,42 +101,84 @@ export default function Rules() {
     </Card>
   ) : null;
 
-  const sections: ReactNode[] = f
+  const isChanged = (k: string) => changed.includes(k);
+  const outcomeLabel = f ? (f.settings.lateCancelOutcome === f.settings.noShowOutcome ? t(`rules.outcome.${f.settings.lateCancelOutcome}`) : `${t(`rules.outcome.${f.settings.lateCancelOutcome}`)} / ${t(`rules.outcome.${f.settings.noShowOutcome}`)}`) : '';
+  const financing = f ? (
+    <SettingRow
+      label={t(twoCol ? 'rules.financingTab' : 'rules.financing')}
+      detail={t(twoCol ? 'rules.financingDetailTab' : 'rules.financingDetail', { min: moneyText(f.settings.financingLine.minCAD) })}
+      checked={f.settings.financingLine.on}
+      changed={isChanged('financingLine')}
+      disabled={ro}
+      onToggle={(v) => set({ financingLine: { ...f.settings.financingLine, on: v } })}
+    />
+  ) : null;
+
+  // STF-32 / TAB-05 sections as on the boards, each rule a SettingRow (N-DS-9).
+  const booking = f ? (
+    <FormSection key="booking" title={t('rules.booking')}>
+      {/* In-app booking is gated (D-QA-15): the mode is shown, not changed here. */}
+      <SettingRow kind="value" label={t('rules.mode')} detail={t(twoCol ? 'rules.modeDetailTab' : 'rules.modeDetail')} value={t('rules.handoffShort')} />
+      <SettingRow kind="stepper" label={t('rules.freeHours')} detail={t('rules.freeHoursDetail')} value={f.settings.freeChangeHours} unit="h" min={0} max={168} changed={isChanged('freeChangeHours')} disabled={ro} onStep={(n) => set({ freeChangeHours: n })} />
+      <SettingRow kind="stepper" label={t('rules.holdMinutes')} detail={t('rules.holdDetail')} value={f.settings.slotHoldMinutes} unit="min" min={1} max={120} changed={isChanged('slotHoldMinutes')} disabled={ro} onStep={(n) => set({ slotHoldMinutes: n })} />
+      <SettingRow kind="value" label={t('rules.lateCancelNoShow')} value={outcomeLabel} changed={isChanged('lateCancelOutcome') || isChanged('noShowOutcome')} disabled={ro} onPress={() => setPicking('late')} />
+    </FormSection>
+  ) : null;
+  const deposit = f ? (
+    <FormSection key="deposit" title={t('rules.deposit')}>
+      <SettingRow
+        kind="value"
+        label={t('rules.deposit')}
+        detail={f.settings.deposit ? t('rules.depositDetail', { amount: moneyText(f.settings.deposit.amountCAD), over: moneyText(f.settings.deposit.overCAD) }) : undefined}
+        value={f.settings.deposit ? t('rules.on') : t('rules.off')}
+        changed={isChanged('deposit')}
+        disabled={ro}
+        onPress={() => setPicking('deposit')}
+      />
+      {twoCol ? financing : null}
+    </FormSection>
+  ) : null;
+  const payments = f ? (
+    <FormSection key="payments" title={t('rules.payments')}>
+      {METHODS.map(([key, label]) =>
+        key === 'card' ? (
+          // D-QA-04: card payments are always on; the row is locked.
+          <SettingRow key={key} label={t('rules.card')} checked locked={t('rules.alwaysOn')} />
+        ) : (
+          <SettingRow
+            key={key}
+            label={label}
+            checked={f.settings.paymentMethods[key]}
+            changed={!!live && live.settings.paymentMethods[key] !== f.settings.paymentMethods[key]}
+            disabled={ro}
+            onToggle={(v) => set({ paymentMethods: { ...f.settings.paymentMethods, [key]: v } })}
+          />
+        ),
+      )}
+      {twoCol ? null : financing}
+      {!twoCol && f.settings.financingLine.on ? money('financingMin', t('rules.financingMin'), f.settings.financingLine.minCAD, (n) => set({ financingLine: { ...f.settings.financingLine, minCAD: n } }), 'financingLine') : null}
+    </FormSection>
+  ) : null;
+  const approvals = f ? (
+    <FormSection key="approvals" title={t('rules.approvals')}>
+      <SettingRow
+        label={t('rules.secondApprover')}
+        detail={t(twoCol ? 'rules.secondApproverTab' : 'rules.secondApproverSub')}
+        checked={f.settings.secondApprover.on}
+        changed={isChanged('secondApprover')}
+        disabled={ro}
+        onToggle={(v) => set({ secondApprover: { ...f.settings.secondApprover, on: v } })}
+      />
+    </FormSection>
+  ) : null;
+  // Real server settings the boards don't draw: kept, collapsed, after Approvals (deviations "STF-32/TAB-05 extra sections").
+  const extras: ReactNode[] = f
     ? [
-        <FormSection key="booking" title={t('rules.booking')}>
-          <TextField label={t('rules.mode')} value={t('rules.handoff')} disabled helper={t('rules.inappLocked')} />
-          {int('freeChangeHours', t('rules.freeHours'), f.settings.freeChangeHours, 0, 168)}
-          {outcome(t('rules.lateCancel'), 'lateCancelOutcome')}
-          {outcome(t('rules.lateChange'), 'lateChangeOutcome')}
-          {outcome(t('rules.noShow'), 'noShowOutcome')}
-          {int('slotHoldMinutes', t('rules.holdMinutes'), f.settings.slotHoldMinutes, 1, 120)}
-          {int('slotHoldWarningMinutes', t('rules.holdWarning'), f.settings.slotHoldWarningMinutes, 0, 119)}
+        <FormSection key="more" title={t('rules.moreBooking')} open={false}>
+          <SettingRow kind="value" label={t('rules.lateChange')} value={t(`rules.outcome.${f.settings.lateChangeOutcome}`)} changed={isChanged('lateChangeOutcome')} disabled={ro} onPress={() => setPicking('lateChange')} />
+          <SettingRow kind="stepper" label={t('rules.holdWarning')} value={f.settings.slotHoldWarningMinutes} unit="min" min={0} max={119} changed={isChanged('slotHoldWarningMinutes')} disabled={ro} onStep={(n) => set({ slotHoldWarningMinutes: n })} />
           {money('consultation', t('rules.consultation'), f.settings.consultation.priceCAD, (n) => set({ consultation: { ...f.settings.consultation, priceCAD: n } }), 'consultation')}
-          <Switch label={t('rules.consultationCredited')} value={f.settings.consultation.credited} disabled={ro} onValueChange={(v) => set({ consultation: { ...f.settings.consultation, credited: v } })} />
-        </FormSection>,
-        <FormSection key="payments" title={t('rules.payments')}>
-          {METHODS.map(([key, label]) =>
-            key === 'card' ? (
-              // D-QA-04: card payments are always on; the row is locked.
-              <Switch key={key} label={label} value locked onValueChange={() => undefined} />
-            ) : (
-              <Switch key={key} label={label} detail={mark('paymentMethods')} value={f.settings.paymentMethods[key]} disabled={ro} onValueChange={(v) => set({ paymentMethods: { ...f.settings.paymentMethods, [key]: v } })} />
-            ),
-          )}
-          <Switch label={t('rules.financing')} detail={mark('financingLine')} value={f.settings.financingLine.on} disabled={ro} onValueChange={(v) => set({ financingLine: { ...f.settings.financingLine, on: v } })} />
-          {f.settings.financingLine.on ? money('financingMin', t('rules.financingMin'), f.settings.financingLine.minCAD, (n) => set({ financingLine: { ...f.settings.financingLine, minCAD: n } }), 'financingLine') : null}
-        </FormSection>,
-        <FormSection key="deposit" title={t('rules.deposit')}>
-          <Switch label={t('rules.depositOn')} detail={mark('deposit')} value={!!f.settings.deposit} disabled={ro} onValueChange={(on) => set({ deposit: on ? { amountCAD: 50, overCAD: 150 } : null })} />
-          {f.settings.deposit ? (
-            <View style={styles.row}>
-              <View style={styles.flex}>{money('depositAmount', t('rules.depositAmount'), f.settings.deposit.amountCAD, (n) => set({ deposit: { ...f.settings.deposit!, amountCAD: n } }), 'deposit')}</View>
-              <View style={styles.flex}>{money('depositOver', t('rules.depositOver'), f.settings.deposit.overCAD, (n) => set({ deposit: { ...f.settings.deposit!, overCAD: n } }), 'deposit')}</View>
-            </View>
-          ) : null}
-        </FormSection>,
-        <FormSection key="approvals" title={t('rules.approvals')}>
-          <Switch label={t('rules.secondApprover')} detail={mark('secondApprover') ?? t('rules.secondApproverSub')} value={f.settings.secondApprover.on} disabled={ro} onValueChange={(v) => set({ secondApprover: { ...f.settings.secondApprover, on: v } })} />
+          <SettingRow label={t('rules.consultationCredited')} checked={f.settings.consultation.credited} changed={isChanged('consultation')} disabled={ro} onToggle={(v) => set({ consultation: { ...f.settings.consultation, credited: v } })} />
         </FormSection>,
         <FormSection key="reminders" title={t('rules.reminders')} open={false}>
           <SegmentedControl
@@ -197,12 +215,14 @@ export default function Rules() {
           </View>
         </FormSection>,
         <FormSection key="features" title={t('rules.features')} open={false}>
-          <Switch label={t('rules.membership')} detail={mark('features') ?? t('rules.membershipSub')} value={f.features.legacyMembership} disabled={ro} onValueChange={(v) => (s.pin(), setForm({ ...f, features: { ...f.features, legacyMembership: v } }))} />
-          <Switch label={t('rules.rating')} detail={mark('ratingLine')} value={f.settings.ratingLine.on} disabled={ro} onValueChange={(v) => set({ ratingLine: { ...f.settings.ratingLine, on: v } })} />
-          {int('deletionGraceDays', t('rules.graceDays'), f.settings.deletionGraceDays, 1, 90)}
+          <SettingRow label={t('rules.membership')} detail={t('rules.membershipSub')} checked={f.features.legacyMembership} changed={isChanged('features')} disabled={ro} onToggle={(v) => (s.pin(), setForm({ ...f, features: { ...f.features, legacyMembership: v } }))} />
+          <SettingRow label={t('rules.rating')} checked={f.settings.ratingLine.on} changed={isChanged('ratingLine')} disabled={ro} onToggle={(v) => set({ ratingLine: { ...f.settings.ratingLine, on: v } })} />
+          <SettingRow kind="stepper" label={t('rules.graceDays')} value={f.settings.deletionGraceDays} unit="days" min={1} max={90} changed={isChanged('deletionGraceDays')} disabled={ro} onStep={(n) => set({ deletionGraceDays: n })} />
         </FormSection>,
       ]
     : [];
+  const pickOutcome = (keys: ('lateCancelOutcome' | 'noShowOutcome' | 'lateChangeOutcome')[]) =>
+    OUTCOMES.map((o) => ({ label: t(`rules.outcome.${o}`), onPress: () => (set(Object.fromEntries(keys.map((k) => [k, o])) as Partial<Settings>), setPicking(null)) }));
 
   return (
     <StaffScreen title={t('stf.rules')} aside={aside} footer={saveButton} headerRight={<EditorHeader state="live" detail={t('stf.ownerOnly')} />}>
@@ -214,24 +234,58 @@ export default function Rules() {
       ) : null}
       {f?.settings.sample ? (
         <View style={styles.start}>
-          <SampleBadge />
+          <Badge tone="sample">{t('rules.sampleBadge')}</Badge>
         </View>
       ) : null}
       {f ? (
-        tablet ? (
-          <View style={styles.grid}>
-            {sections.map((section, i) => (
-              <View key={i} style={styles.half}>
-                {section}
+        <>
+          {/* TAB-05: Booking + Payment methods on the left, Deposit + Approvals on the right. */}
+          {twoCol ? (
+            <View style={styles.cols}>
+              <View style={styles.colsCell}>
+                {booking}
+                {payments}
               </View>
-            ))}
-          </View>
-        ) : (
-          sections
-        )
+              <View style={styles.colsCell}>
+                {deposit}
+                {approvals}
+              </View>
+            </View>
+          ) : (
+            <>
+              {booking}
+              {deposit}
+              {payments}
+              {approvals}
+            </>
+          )}
+          {extras}
+        </>
       ) : (
         <Skeleton lines={8} media={false} />
       )}
+      <ActionSheet
+        title={picking === 'late' ? t('rules.lateCancelNoShow') : picking === 'lateChange' ? t('rules.lateChange') : null}
+        actions={pickOutcome(picking === 'lateChange' ? ['lateChangeOutcome'] : ['lateCancelOutcome', 'noShowOutcome'])}
+        onClose={() => setPicking(null)}
+      />
+      <Modal visible={picking === 'deposit'} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setPicking(null)}>
+        {f ? (
+          <Sheet
+            title={t('rules.deposit')}
+            onClose={() => setPicking(null)}
+            actions={
+              <Button fullWidth onPress={() => setPicking(null)}>
+                {t('rules.done')}
+              </Button>
+            }
+          >
+            <Switch label={t('rules.depositOn')} value={!!f.settings.deposit} disabled={ro} onValueChange={(on) => set({ deposit: on ? { amountCAD: 50, overCAD: 150 } : null })} />
+            {f.settings.deposit ? money('depositAmount', t('rules.depositAmount'), f.settings.deposit.amountCAD, (n) => set({ deposit: { ...f.settings.deposit!, amountCAD: n } }), 'deposit') : null}
+            {f.settings.deposit ? money('depositOver', t('rules.depositOver'), f.settings.deposit.overCAD, (n) => set({ deposit: { ...f.settings.deposit!, overCAD: n } }), 'deposit') : null}
+          </Sheet>
+        ) : null}
+      </Modal>
     </StaffScreen>
   );
 }
@@ -240,6 +294,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   row: { flexDirection: 'row', gap: space['3'] },
   start: { alignItems: 'flex-start' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space['4'] },
-  half: { flexBasis: '47%', flexGrow: 1 },
+  cols: { flexDirection: 'row', gap: space['4'], alignItems: 'flex-start' },
+  colsCell: { flex: 1, gap: space['4'] },
 });

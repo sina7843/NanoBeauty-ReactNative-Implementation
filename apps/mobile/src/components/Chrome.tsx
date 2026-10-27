@@ -1,13 +1,14 @@
 import { radius, size as sizes, space } from '@nano/design-tokens';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { createContext, useContext, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t, type StringKey } from '../i18n';
 import { Text } from '../theme/Text';
 import { useTheme } from '../theme/ThemeProvider';
 import { SampleBadge } from './Badge';
 import { Icon, type IconName } from './Icon';
+import { FocusPressable } from './press';
 
 export interface TabItem {
   key: string;
@@ -42,7 +43,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
         const selected = state.index === index;
         const label = t(item.labelKey);
         return (
-          <Pressable
+          <FocusPressable
             key={route.key}
             accessibilityRole="tab"
             accessibilityState={{ selected }}
@@ -63,7 +64,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
               {label}
             </Text>
             {item.badge ? <View style={[styles.dot, { backgroundColor: colors.primary }]} /> : null}
-          </Pressable>
+          </FocusPressable>
         );
       })}
     </View>

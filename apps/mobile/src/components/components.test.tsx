@@ -3,10 +3,11 @@ import { act, fireEvent, render, renderHook, screen } from '@testing-library/rea
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ReactElement, ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
+import { Image, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { ConsentRow } from './Auth';
+import { ListGroup } from './Card';
 import { Badge, SampleBadge } from './Badge';
 import { Banner } from './Banner';
 import { ContentGate } from '../content/ContentGate';
@@ -23,7 +24,7 @@ import { ConfirmDialog, Dialog } from './Overlay';
 import { useFocusRing } from './press';
 import { revealTiming } from './Reveal';
 import { PermissionNotice, StaffBar } from './Staff';
-import { DateTimeRange, EditConflict, FormSection, ImagePicker, MediaTile, moveItem, QueueItem, ReorderList, SettingRow, SimpleTextEditor, StatTile } from './StaffKit';
+import { DateTimeRange, EditConflict, FormSection, FullRow, ImagePicker, MediaTile, moveItem, QueueItem, ReorderList, SettingRow, SimpleTextEditor, StatTile } from './StaffKit';
 import { AsyncStatus, PriceTag } from './Status';
 import { GiftCard, MemberStatus, PackageBalance } from './Wallet';
 
@@ -34,6 +35,17 @@ const renderThemed = (ui: ReactElement, scheme: 'light' | 'dark' = 'light') =>
       <ThemeProvider scheme={scheme}>{ui}</ThemeProvider>
     </SafeAreaProvider>,
   );
+
+describe('R4-DS-7 ListGroup', () => {
+  it('draws no box without rows', () => {
+    const empty = renderThemed(<ListGroup>{[].map(() => null)}</ListGroup>);
+    expect(empty.queryByTestId('list-group-box')).toBeNull();
+    empty.unmount();
+    renderThemed(<ListGroup header="Visits">{null}</ListGroup>);
+    expect(screen.getByText('Visits')).toBeTruthy();
+    expect(screen.queryByTestId('list-group-box')).toBeNull();
+  });
+});
 
 describe('GiftCard (NG-WP-2)', () => {
   it('a voided gift without a refund reads "Cancelled", not "Refunded"', () => {
@@ -304,6 +316,22 @@ describe('icons (NG-DS-17)', () => {
 });
 
 describe('focus ring and literals (NG-DS-9)', () => {
+  it('no plain Pressable controls: every tappable control has the focus ring', () => {
+    const walk = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith('.tsx') && !e.name.endsWith('.test.tsx') ? [join(dir, e.name)] : []));
+    const plain = walk(join(__dirname, '..'))
+      .filter((f) => !f.endsWith(join('components', 'press.tsx')))
+      .flatMap((f) =>
+        readFileSync(f, 'utf8')
+          .split('\n')
+          .map((line, i) => ({ f, i: i + 1, line }))
+          // The OTP cells (Auth.tsx) are not focusable themselves (accessible={false}); the hidden input is.
+          .filter(({ line }) => /<Pressable/.test(line) && !line.includes('accessible={false}')),
+      )
+      .map(({ f, i }) => `${f}:${i}`);
+    expect(plain).toEqual([]);
+  });
+
   const wrap = (scheme: 'light' | 'dark') =>
     function Wrapper({ children }: { children: ReactNode }) {
       return <ThemeProvider scheme={scheme}>{children}</ThemeProvider>;
@@ -367,6 +395,26 @@ describe('staff design-system components (NG-DS-18)', () => {
     expect(screen.getByRole('button', { name: 'Copy my edits' })).toBeTruthy();
   });
 
+  it('R4-DS-3: FormSection columns=2 gives equal cells and never grows an odd last cell', () => {
+    renderThemed(
+      <FormSection title="Details" columns={2}>
+        <Text>A</Text>
+        <Text>B</Text>
+        <Text>C</Text>
+        <FullRow>
+          <Text>Wide</Text>
+        </FullRow>
+      </FormSection>,
+    );
+    const body = screen.getByTestId('fsec-body');
+    fireEvent(body, 'layout', { nativeEvent: { layout: { width: 500, height: 200, x: 0, y: 0 } } });
+    const cells = screen.getByTestId('fsec-body').props.children as { props: { style: object } }[];
+    const widths = cells.map((c) => StyleSheet.flatten(c.props.style));
+    expect(widths.slice(0, 3)).toEqual([{ width: 244 }, { width: 244 }, { width: 244 }]);
+    expect(widths[3]).toEqual({ width: '100%' });
+    for (const w of widths) expect(w).not.toHaveProperty('flexGrow');
+  });
+
   it('FormSection collapses to its summary and shows its error in words', () => {
     renderThemed(
       <FormSection title="Eligible items" summary="Facials: OxyGeneo" error="Check range">
@@ -395,6 +443,19 @@ describe('staff design-system components (NG-DS-18)', () => {
     expect(screen.getByText('Confirm you have the right to use this photo')).toBeTruthy();
     expect(screen.getByText('Alt text: “Laser room”')).toBeTruthy();
     expect(screen.getByText('Alt text')).toBeTruthy();
+  });
+
+  it('R4-DS-6: ImagePicker and MediaTile images fill the frame', () => {
+    const photo = require('../../assets/imagery/treatment-hifu.webp');
+    renderThemed(
+      <>
+        <ImagePicker source={photo} state="uploaded" />
+        <MediaTile source={photo} name="hifu.webp" />
+      </>,
+    );
+    const images = screen.UNSAFE_getAllByType(Image);
+    expect(images).toHaveLength(2);
+    for (const img of images) expect(StyleSheet.flatten(img.props.style)).toMatchObject({ position: 'absolute', width: '100%', height: '100%' });
   });
 
   it('SettingRow: locked says Owner only or the reason, changed has the amber dot, stepper steps', () => {

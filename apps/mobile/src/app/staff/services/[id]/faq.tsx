@@ -8,7 +8,7 @@ import { t } from '../../../../i18n';
 import { useStaffQuery } from '../../../../staff/api';
 import { EditorActions, EditorBanners } from '../../../../staff/EditorChrome';
 import { EditorHeader } from '../../../../staff/EntityEditScreen';
-import { StaffScreen, useTablet } from '../../../../staff/StaffScreen';
+import { StaffScreen, useTwoColumns } from '../../../../staff/StaffScreen';
 import { useServiceEditor } from '../../../../staff/useServiceEditor';
 
 /**
@@ -18,7 +18,7 @@ import { useServiceEditor } from '../../../../staff/useServiceEditor';
 export default function FaqEditor() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const editor = useServiceEditor(id);
-  const tablet = useTablet();
+  const twoCol = useTwoColumns();
   const summary = useStaffQuery(['summary'], '/v1/staff/summary', staffSummarySchema);
   const [editing, setEditing] = useState(0);
   const f = editor.form;
@@ -62,7 +62,7 @@ export default function FaqEditor() {
         </Banner>
       ) : null}
       <EditorBanners editor={editor} />
-      {tablet ? null : <EditorActions {...actions} part="notices" />}
+      {twoCol ? null : <EditorActions {...actions} part="notices" />}
       {/* STF-40 order (NG-DS-18 ReorderList): drag or Move up / Move down; customers see this order. */}
       {f.faq.length > 1 ? (
         <ReorderList

@@ -1,7 +1,7 @@
 import type { Offer, Price } from '@nano/contracts';
 import { radius, size as sizes, space } from '@nano/design-tokens';
 import { useState } from 'react';
-import { Image, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Image, Linking, StyleSheet, TextInput, View, type ImageSourcePropType } from 'react-native';
 import { imageFor } from '../content/images';
 import { t } from '../i18n';
 import { clinicDateTime } from '../i18n/format';
@@ -13,7 +13,7 @@ import { Banner } from './Banner';
 import { Button, IconButton, TextLink } from './Button';
 import { Card } from './Card';
 import { Icon } from './Icon';
-import { pressFeedback } from './press';
+import { FocusPressable, pressFeedback } from './press';
 import { PhotoFrame, PriceTag } from './Status';
 
 export interface ServiceCardProps {
@@ -23,6 +23,8 @@ export interface ServiceCardProps {
   price?: Price;
   consultation?: boolean;
   photo?: string | null;
+  /** A photo the caller already resolved (staff preview of a library photo, R4-DS-2); wins over `photo`. */
+  photoSource?: ImageSourcePropType | null;
   /** `stacked` (photo on top) for featured spots; `row` (thumbnail) for dense lists. */
   layout?: 'stacked' | 'row';
   photoRatio?: '16 / 10' | '16 / 9' | '4 / 3' | '5 / 2';
@@ -30,7 +32,7 @@ export interface ServiceCardProps {
 }
 
 /** A treatment from the approved catalogue; the whole card opens its detail (DISC 02, 07). */
-export function ServiceCard({ name, category, duration, price, consultation, photo, layout = 'stacked', photoRatio = '16 / 10', onPress }: ServiceCardProps) {
+export function ServiceCard({ name, category, duration, price, consultation, photo, photoSource, layout = 'stacked', photoRatio = '16 / 10', onPress }: ServiceCardProps) {
   const { colors } = useTheme();
   const meta = (
     <>
@@ -61,7 +63,7 @@ export function ServiceCard({ name, category, duration, price, consultation, pho
   );
   const label = [category, name, duration].filter(Boolean).join(', ');
   if (layout === 'row') {
-    const source = imageFor(photo);
+    const source = photoSource ?? imageFor(photo);
     return (
       <Card padded={false} photo onPress={onPress} accessibilityLabel={label}>
         <View style={styles.row}>
@@ -75,7 +77,7 @@ export function ServiceCard({ name, category, duration, price, consultation, pho
   }
   return (
     <Card padded={false} photo onPress={onPress} accessibilityLabel={label}>
-      <PhotoFrame source={imageFor(photo)} ratio={photoRatio} rounded={false} />
+      <PhotoFrame source={photoSource ?? imageFor(photo)} ratio={photoRatio} rounded={false} />
       <View style={[styles.body, styles.stackedBody]}>{meta}</View>
     </Card>
   );
@@ -125,9 +127,9 @@ export function OfferCard({
   // DS-7: an article, not one big button. The photo and title open the offer; the CTA and Terms stay separate controls.
   return (
     <Card padded={false}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${offer.eyebrow}, ${offer.title}, ${when}`} onPress={onOpen}>
+      <FocusPressable accessibilityRole="button" accessibilityLabel={`${offer.eyebrow}, ${offer.title}, ${when}`} onPress={onOpen}>
         <PhotoFrame source={imageFor(offer.photo)} ratio="16 / 9" label={t('photo.pending')} rounded={false} dimmed={inactive} />
-      </Pressable>
+      </FocusPressable>
       <View style={[styles.body, styles.stackedBody]}>
         <View style={styles.offerTop}>
           <Text variant="overline" tone="primary" numberOfLines={1} style={styles.offerEyebrow}>
@@ -225,7 +227,7 @@ export function FAQBlock({ items, title = t('faq.title'), defaultOpen = -1 }: { 
       <View style={[styles.box, { backgroundColor: colors.surface, borderColor: colors.line }]}>
         {items.map((item, i) => (
           <View key={item.q} style={i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line } : undefined}>
-            <Pressable
+            <FocusPressable
               accessibilityRole="button"
               accessibilityState={{ expanded: open === i }}
               onPress={() => setOpen(open === i ? -1 : i)}
@@ -235,7 +237,7 @@ export function FAQBlock({ items, title = t('faq.title'), defaultOpen = -1 }: { 
                 {item.q}
               </Text>
               <Icon name={open === i ? 'caret-up' : 'caret-down'} size={18} tone="inkMuted" />
-            </Pressable>
+            </FocusPressable>
             {open === i ? (
               <Text variant="body" tone="inkMuted" style={styles.faqA}>
                 {item.a}

@@ -22,6 +22,7 @@ export {
   ImagePicker,
   MediaTile,
   moveItem,
+  FullRow,
   QueueItem,
   ReorderList,
   SettingRow,

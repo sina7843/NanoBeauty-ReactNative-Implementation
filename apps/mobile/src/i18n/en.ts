@@ -473,6 +473,8 @@ export const enCustomer = {
   'svc.publishTitle': 'Publish {name}?',
   'svc.publishSeen': 'Customers see it right away',
   'svc.pickForFaq': 'Pick a treatment to edit its FAQ.',
+  'svc.minutes': '{n} min',
+  'svc.previewCaption': 'Preview of how the card looks in Treatments.',
   'svc.publishAudit': 'Recorded in the audit log',
   'svc.preview': 'Preview as a customer',
   'svc.savedAgo': 'Saved {time}',

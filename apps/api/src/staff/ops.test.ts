@@ -351,6 +351,24 @@ describe('settings change app behaviour without a rebuild (STF-17/31/32/34)', ()
     expect((await t.req('POST', '/v1/staff/home-layout/publish', owner, { version: live.version })).statusCode).toBe(409); // nothing to publish
   });
 
+  it('NG-ST-24 c: closure check counts visits before saving; Today shows that day', async () => {
+    const t = await opsSetup();
+    const owner = await t.signIn(...OWNER, 'Owner');
+    const [c] = await t.db.query<{ id: string }>('SELECT id FROM customers WHERE phone_e164 = $1', [OWNER[1]]);
+    for (const [ref, at] of [['FR-C1', '2026-10-24T17:00:00Z'], ['FR-C2', '2026-10-24T20:00:00Z']]) {
+      await t.db.query(
+        `INSERT INTO visits (customer_id, external_ref, source, service_name, starts_at, status, synced_at, first_seen_at) VALUES ($1, $2, 'fresha_sync', 'HIFU', $3, 'confirmed', $4, $4)`,
+        [c!.id, ref, at, new Date(t.clock.t).toISOString()],
+      );
+    }
+    const before = (await t.req('GET', '/v1/settings')).json().settings.clinicHours;
+    const check = (await t.req('GET', '/v1/staff/settings/clinic/closure-check?dates=2026-10-24', owner)).json();
+    expect(check).toEqual({ count: 2, days: ['2026-10-24'], label: '2 visits are booked on 24 Oct. Closing doesn’t cancel them; contact each client first.' });
+    expect((await t.req('GET', '/v1/settings')).json().settings.clinicHours).toEqual(before); // nothing saved
+    const day = (await t.req('GET', '/v1/staff/today?date=2026-10-24', owner)).json();
+    expect(day.visits).toHaveLength(2);
+  });
+
   it('R4-STF-11: STF-27 counts every past visit, not just the 20 listed', async () => {
     const t = await opsSetup();
     const owner = await t.signIn(...OWNER, 'Owner');

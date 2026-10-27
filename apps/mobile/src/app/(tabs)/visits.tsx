@@ -1,7 +1,6 @@
 import type { Visit, VisitsResponse } from '@nano/contracts';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Pressable } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { setReturnTo } from '../../auth/flow';
 import { AppointmentPass, Banner, Button, EmptyState, IconButton, ListGroup, ListRow, Screen, SegmentedControl, Skeleton, Text, useToast } from '../../components';
@@ -11,6 +10,7 @@ import { t } from '../../i18n';
 import { clinicDate, clinicDateLong, clinicDay, clinicTime } from '../../i18n/format';
 
 import { useSettings } from '../../settings/useSettings';
+import { FocusPressable } from '../../components/press';
 
 type Tab = 'upcoming' | 'past';
 
@@ -153,7 +153,7 @@ function Lists({ data: raw, zone, note, tab, now }: { data: VisitsResponse; zone
             />
             {/* Later visits: compact passes, eyebrow "Upcoming" (VIS-01). */}
             {later.map((v) => (
-              <Pressable key={v.id} accessibilityRole="button" accessibilityLabel={`${v.serviceName}, ${clinicDay(v.startsAt, zone)} ${clinicTime(v.startsAt, zone)}`} onPress={() => open(v)}>
+              <FocusPressable key={v.id} accessibilityRole="button" accessibilityLabel={`${v.serviceName}, ${clinicDay(v.startsAt, zone)} ${clinicTime(v.startsAt, zone)}`} onPress={() => open(v)}>
                 <AppointmentPass
                   compact
                   service={v.serviceName}
@@ -163,7 +163,7 @@ function Lists({ data: raw, zone, note, tab, now }: { data: VisitsResponse; zone
                   status={passStatus(v)}
                   eyebrow={t('pass.upcoming')}
                 />
-              </Pressable>
+              </FocusPressable>
             ))}
           </>
         ) : (

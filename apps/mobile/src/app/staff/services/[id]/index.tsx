@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
-import { Banner, Button, Card, Chip, FormSection, ListGroup, ListRow, SegmentedControl, Skeleton, Switch, Text, TextField } from '../../../../components';
+import { Banner, Button, Card, Chip, FormSection, FullRow, ListGroup, ListRow, SegmentedControl, ServiceCard, SimpleTextEditor, Skeleton, Switch, Text, TextField } from '../../../../components';
 import { priceLabel } from '../../../../booking/summary';
 import { useCatalog } from '../../../../content/queries';
 import { t } from '../../../../i18n';
@@ -12,12 +12,12 @@ import { money } from '../../../../i18n/format';
 import { useSettings } from '../../../../settings/useSettings';
 import { useStaffQuery } from '../../../../staff/api';
 import { EditorActions, EditorBanners, fieldGap } from '../../../../staff/EditorChrome';
-import { EditorHeader } from '../../../../staff/EntityEditScreen';
+import { asideHeadStyle, EditorHeader } from '../../../../staff/EntityEditScreen';
 import { IntField } from '../../../../staff/IntField';
 import { ListTextField, splitCommas } from '../../../../staff/ListTextField';
 import { MoneyField } from '../../../../staff/MoneyField';
-import { PhotoField } from '../../../../staff/PhotoField';
-import { StaffScreen, useTablet } from '../../../../staff/StaffScreen';
+import { PhotoField, usePhotoSource } from '../../../../staff/PhotoField';
+import { StaffScreen, useTwoColumns } from '../../../../staff/StaffScreen';
 import { useServiceEditor } from '../../../../staff/useServiceEditor';
 
 /** STF-03 price types. Promo prices come from live offers (NG-FE-9) and are never typed in; "Per unit" stays only for a service already priced that way. */
@@ -33,7 +33,7 @@ export default function ServiceEdit() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const editor = useServiceEditor(id);
-  const tablet = useTablet();
+  const twoCol = useTwoColumns();
   const categories = useStaffQuery(['categories'], '/v1/staff/categories', z.array(categoryRowSchema));
   const pros = useStaffQuery(['professionals', 'list', 'all', ''], '/v1/staff/professionals?filter=all', z.array(entityRowSchema));
   const summary = useStaffQuery(['summary'], '/v1/staff/summary', staffSummarySchema);
@@ -41,6 +41,7 @@ export default function ServiceEdit() {
   const settings = useSettings().data?.data.settings;
   const [durationOk, setDurationOk] = useState(true);
   const f = editor.form;
+  const photoSource = usePhotoSource(f?.photo);
   const s = editor.service;
   const ro = editor.readOnly || s?.state === 'archived';
   const back = { to: '/staff/services' as Href, label: t('stf.services') };
@@ -61,42 +62,52 @@ export default function ServiceEdit() {
   const price = f.price;
   const setPrice = (patch: Partial<Price>) => editor.setForm({ price: { ...price, ...patch } });
   const kinds = price.kind === 'perUnit' ? [...KINDS.slice(0, 3), 'perUnit' as const, 'consultation' as const] : KINDS;
-  const actions = { editor, name: f.name, secondApprover: !!summary.data?.secondApprover, blocked: !durationOk };
+  // R4-DS-4: Save / Publish wait while the description is over the editor's 600.
+  const actions = { editor, name: f.name, secondApprover: !!summary.data?.secondApprover, blocked: !durationOk || (f.description?.length ?? 0) > 600 };
+  // R4-DS-3: TAB-01 pairs fields side by side inside sections.
+  const cols = twoCol ? 2 : 1;
   const toggle = <K extends 'concerns' | 'professionals'>(key: K, v: string) => editor.setForm({ [key]: f[key].includes(v) ? f[key].filter((x) => x !== v) : [...f[key], v] } as Pick<typeof f, K>);
   const deposit = settings?.deposit;
 
-  const preview = (
-    <Card>
-      <Text variant="overline" tone="inkMuted">
-        {t('svc.preview')}
-      </Text>
-      <Text variant="titleLg">{f.name || t('stf.newService')}</Text>
-      <Text variant="body">{[priceLabel(f.price, null), f.durationLabel].filter(Boolean).join(' · ')}</Text>
-      {f.description ? (
-        <Text variant="caption" tone="inkMuted" numberOfLines={4}>
-          {f.description}
-        </Text>
-      ) : null}
-    </Card>
-  );
+  const header = <EditorHeader state={s.state} updatedAt={s.updatedAt} preview={s.id === 'new' ? undefined : (`/treatments/${s.id}` as Href)} />;
 
   return (
     <StaffScreen
       title={t('svc.edit')}
       back={back}
-      headerRight={<EditorHeader state={s.state} updatedAt={s.updatedAt} preview={s.id === 'new' ? undefined : (`/treatments/${s.id}` as Href)} />}
+      // TAB-01: on two columns the state, saved time and eye open the aside's first card (N-DS-5); phones keep them in the header row.
+      headerRight={twoCol ? undefined : header}
       footer={<EditorActions {...actions} part="buttons" buttons="row" />}
       aside={
-        <>
-          {preview}
-          {tablet ? <EditorActions {...actions} part="notices" /> : null}
-        </>
+        twoCol ? (
+          <>
+            {/* TAB-01 card 1: header, then the customer ServiceCard preview (R4-DS-2). STF-03 phones have no preview card. */}
+            <Card>
+              <View style={asideHeadStyle}>{header}</View>
+              <ServiceCard
+                layout="stacked"
+                photoRatio="16 / 9"
+                category={categories.data?.find((c) => c.id === f.categoryId)?.name}
+                name={f.name || t('stf.newService')}
+                duration={f.durationLabel ?? (f.durationMin ? t('svc.minutes', { n: f.durationMin }) : null)}
+                price={f.price}
+                consultation={f.price.kind === 'consultation'}
+                photoSource={photoSource}
+                onPress={() => undefined}
+              />
+              <Text variant="caption" tone="inkMuted">
+                {t('svc.previewCaption')}
+              </Text>
+            </Card>
+            <EditorActions {...actions} part="notices" />
+          </>
+        ) : undefined
       }
     >
       <EditorBanners editor={editor} />
-      {tablet ? null : <EditorActions {...actions} part="notices" />}
+      {twoCol ? null : <EditorActions {...actions} part="notices" />}
 
-      <FormSection title={t('svc.details')} summary={f.name}>
+      <FormSection title={t('svc.details')} summary={f.name} columns={cols}>
         <TextField label={t('svc.name')} value={f.name} onChangeText={(v) => editor.setForm({ name: v })} maxLength={80} disabled={ro} />
         <ListTextField
           key={`a${s.version}`}
@@ -110,79 +121,64 @@ export default function ServiceEdit() {
           autoCapitalize="none"
         />
       </FormSection>
-      <FormSection title={t('svc.categoryConcerns')} summary={categories.data?.find((c) => c.id === f.categoryId)?.name} error={fieldGap(editor, 'categoryId', t('svc.pickCategory'))} open={!f.categoryId}>
-        <Text variant="label">{t('svc.category')}</Text>
-        <View style={styles.chips}>
-          {(categories.data ?? [])
-            .filter((c) => !c.archived)
-            .map((c) => (
-              <Chip key={c.id} selected={f.categoryId === c.id} disabled={ro} onPress={() => editor.setForm({ categoryId: c.id })}>
+      <FormSection title={t('svc.categoryConcerns')} summary={categories.data?.find((c) => c.id === f.categoryId)?.name} error={fieldGap(editor, 'categoryId', t('svc.pickCategory'))} open={!f.categoryId} columns={cols}>
+        <View style={styles.cell}>
+          <Text variant="label">{t('svc.category')}</Text>
+          <View style={styles.chips}>
+            {(categories.data ?? [])
+              .filter((c) => !c.archived)
+              .map((c) => (
+                <Chip key={c.id} selected={f.categoryId === c.id} disabled={ro} onPress={() => editor.setForm({ categoryId: c.id })}>
+                  {c.name}
+                </Chip>
+              ))}
+          </View>
+        </View>
+        <View style={styles.cell}>
+          <Text variant="label">{t('svc.concerns')}</Text>
+          <View style={styles.chips}>
+            {(catalog.data?.data.concerns ?? []).map((c) => (
+              <Chip key={c.id} selected={f.concerns.includes(c.id)} disabled={ro} onPress={() => toggle('concerns', c.id)}>
                 {c.name}
               </Chip>
             ))}
-        </View>
-        <Text variant="label">{t('svc.concerns')}</Text>
-        <View style={styles.chips}>
-          {(catalog.data?.data.concerns ?? []).map((c) => (
-            <Chip key={c.id} selected={f.concerns.includes(c.id)} disabled={ro} onPress={() => toggle('concerns', c.id)}>
-              {c.name}
-            </Chip>
-          ))}
+          </View>
         </View>
       </FormSection>
       <FormSection title={t('svc.description')} summary={f.description ?? undefined} open={false}>
-        <TextField label={t('svc.description')} value={f.description ?? ''} onChangeText={(v) => editor.setForm({ description: v || null })} multiline maxLength={2000} disabled={ro} />
+        <SimpleTextEditor label={t('svc.description')} value={f.description ?? ''} onChangeText={(v) => editor.setForm({ description: v || null })} max={600} rows={3} disabled={ro} />
       </FormSection>
       <FormSection title={t('svc.care')} summary={t('svc.careSteps', { count: f.care.length })} open={false}>
         <Text variant="caption" tone="inkMuted">
           {t('svc.careNote')}
         </Text>
       </FormSection>
-      <FormSection title={t('svc.priceDuration')} summary={[priceLabel(f.price, null), f.durationMin ? `${f.durationMin} min` : null].filter(Boolean).join(' · ')} error={fieldGap(editor, 'durationMin')}>
-        <SegmentedControl
-          label={t('svc.priceType')}
-          options={kinds.map((k) => t(`svc.kind.${k}`))}
-          value={t(`svc.kind.${price.kind === 'promo' ? 'fixed' : price.kind}`)}
-          onChange={(v) => !ro && setPrice({ kind: kinds.find((k) => t(`svc.kind.${k}`) === v)! })}
-        />
-        {price.kind === 'range' ? (
-          <View style={styles.row}>
-            <View style={styles.flex}>
-              <MoneyField label={t('svc.min')} dollars={price.min} onDollars={(v) => setPrice({ min: num(v) })} disabled={ro} />
-            </View>
-            <View style={styles.flex}>
-              <MoneyField label={t('svc.max')} dollars={price.max} onDollars={(v) => setPrice({ max: num(v) })} disabled={ro} />
-            </View>
-          </View>
-        ) : price.kind !== 'consultation' ? (
-          <View style={styles.row}>
-            <View style={styles.flex}>
-              <MoneyField label={t('svc.price')} dollars={price.amount} onDollars={(v) => setPrice({ amount: num(v) })} disabled={ro} />
-            </View>
-            {price.kind === 'perUnit' ? (
-              <View style={styles.flex}>
-                <TextField label={t('svc.unit')} value={price.unit ?? ''} onChangeText={(v) => setPrice({ unit: v })} disabled={ro} />
-              </View>
-            ) : null}
-          </View>
+      <FormSection title={t('svc.priceDuration')} summary={[priceLabel(f.price, null), f.durationMin ? `${f.durationMin} min` : null].filter(Boolean).join(' · ')} error={fieldGap(editor, 'durationMin')} columns={cols}>
+        <FullRow>
+          <SegmentedControl
+            label={t('svc.priceType')}
+            options={kinds.map((k) => t(`svc.kind.${k}`))}
+            value={t(`svc.kind.${price.kind === 'promo' ? 'fixed' : price.kind}`)}
+            onChange={(v) => !ro && setPrice({ kind: kinds.find((k) => t(`svc.kind.${k}`) === v)! })}
+          />
+        </FullRow>
+        {price.kind === 'range' ? <MoneyField label={t('svc.min')} dollars={price.min} onDollars={(v) => setPrice({ min: num(v) })} disabled={ro} /> : null}
+        {price.kind === 'range' ? <MoneyField label={t('svc.max')} dollars={price.max} onDollars={(v) => setPrice({ max: num(v) })} disabled={ro} /> : null}
+        {price.kind !== 'range' && price.kind !== 'consultation' ? (
+          <MoneyField label={t('svc.price')} dollars={price.amount} onDollars={(v) => setPrice({ amount: num(v) })} disabled={ro} />
         ) : null}
-        <View style={styles.row}>
-          <View style={styles.flex}>
-            <IntField
-              key={`d${s.version}`}
-              label={t('svc.duration')}
-              value={f.durationMin}
-              min={1}
-              max={600}
-              error={fieldGap(editor, 'durationMin')}
-              disabled={ro}
-              onValue={(n, ok) => (setDurationOk(ok), ok && editor.setForm({ durationMin: n }))}
-            />
-          </View>
-          <View style={styles.flex}>
-            <TextField label={t('svc.durationLabel')} value={f.durationLabel ?? ''} onChangeText={(v) => editor.setForm({ durationLabel: v || null })} disabled={ro} />
-          </View>
-        </View>
+        {price.kind === 'perUnit' ? <TextField label={t('svc.unit')} value={price.unit ?? ''} onChangeText={(v) => setPrice({ unit: v })} disabled={ro} /> : null}
+        <IntField
+          key={`d${s.version}`}
+          label={t('svc.duration')}
+          value={f.durationMin}
+          min={1}
+          max={600}
+          error={fieldGap(editor, 'durationMin')}
+          disabled={ro}
+          onValue={(n, ok) => (setDurationOk(ok), ok && editor.setForm({ durationMin: n }))}
+        />
+        <TextField label={t('svc.durationLabel')} value={f.durationLabel ?? ''} onChangeText={(v) => editor.setForm({ durationLabel: v || null })} disabled={ro} />
       </FormSection>
       <FormSection title={t('svc.professionals')} summary={(pros.data ?? []).filter((p) => f.professionals.includes(p.id)).map((p) => p.name).join(', ') || t('pro.noServices')} open={false}>
         <View style={styles.chips}>
@@ -214,7 +210,6 @@ export default function ServiceEdit() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
-  row: { flexDirection: 'row', gap: space['3'] },
+  cell: { gap: space['2'] },
 });

@@ -2,10 +2,10 @@ import { inboxPageSchema, staffSummarySchema, todaySchema, type Permission } fro
 import { radius, space } from '@nano/design-tokens';
 import { useRouter, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { Banner, Icon, Text, type IconName } from '../../components';
-import { pressFeedback } from '../../components/press';
+import { FocusPressable, pressFeedback } from '../../components/press';
 import { t, type StringKey } from '../../i18n';
 import { useStaffQuery } from '../../staff/api';
 import { StaffScreen } from '../../staff/StaffScreen';
@@ -72,7 +72,7 @@ const SECTIONS: { title: StringKey; items: Item[] }[] = [
 function Tile({ label, icon, count, onPress }: { label: string; icon: IconName; count?: number; onPress: () => void }) {
   const { colors } = useTheme();
   return (
-    <Pressable
+    <FocusPressable
       accessibilityRole="button"
       accessibilityLabel={count === undefined ? label : `${label}, ${count}`}
       onPress={onPress}
@@ -89,7 +89,7 @@ function Tile({ label, icon, count, onPress }: { label: string; icon: IconName; 
       <Text variant="caption" strong>
         {label}
       </Text>
-    </Pressable>
+    </FocusPressable>
   );
 }
 

@@ -147,7 +147,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **An API test depends on the Vancouver winter offset** · Medium · Round 3 item · team status 'fixed' · round 4 verdict: regressed
 
-- [x] **Status:** fixed — notifications.test.ts:246 uses the summer instant 2027-06-24T16:00Z ('Thu 24 Jun, 9:00 am PT'); new scripts/check-tz-tests.mjs (in release:audit) fails on any winter Vancouver wall time in tests. tz 2026c run: see phase 1 commit.
+- [x] **Status:** fixed — notifications.test.ts:246 uses the summer instant 2027-06-24T16:00Z ('Thu 24 Jun, 9:00 am PT'); new scripts/check-tz-tests.mjs (in release:audit) fails on any winter Vancouver wall time in tests. Ran: npm test -w @nano/api green on this machine (Node 24, tz 2025c) and in the node:22 api-build image (Node 22.23.4, tz 2026e — BC permanent UTC-7): 209/209.
 - **Screens:** Gate
 - **Design:** n/a (test gate); DECISIONS.md D-N12-C9, D-QA-13
 - **Expected:** D-QA-13 + D-N13-01: no test asserts an America/Vancouver wall time between November and March; `npm run check` passes on Node 22 with tz 2026c (node:22 Docker image, BC permanent UTC-7) and on Node with tz 2025b (this machine: v22.22.0, tz 2025b).
@@ -278,7 +278,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Tablet aside does not follow the TAB layout (state header, eye preview button, action card grid, column sizes)** · Medium · Round 3 item · team status 'fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — EditorHeader eye is the default-size (48) outline IconButton after a spacer; services/[id] builds the header once: headerRight on phones, aside Card 1 (asideHeadStyle) on two columns (useTwoColumns); aside card 2 stays the Save draft | Publish row (EditorActions buttons='row' in asideActions). Test: staff.test 'N-DS-5 / R4-DS-2'. Device: OWNER-DEVICE-CHECKS #1.
 - **Screens:** TAB-01, TAB-02, TAB-03, TAB-04, TAB-07
 - **Design:** canvas/TAB-01.dc.html … TAB-04/07, renders/light/TAB-01.webp, TAB-01__role=Editor.webp
 - **Expected:** TAB-01..04/07 (1194 wide boards): main minmax(0,1fr) + 360 aside, gap 24, padding 16/32; the aside scrolls on its own. Aside card 1: PublishState state=draft detail 'Saved 2 min ago' + outline IconButton icon eye label 'Preview as a customer' (default size, 48), then the preview; card 2: 2-column grid [Save draft secondary full width] [Publish | Submit primary full width]. On phones (STF-03 board) the same PublishState + outline eye (default size) sit right of '‹ Services' in the header row.
@@ -294,7 +294,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Design-system components not built** · Medium · Round 3 item · team status 'fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** open
+- [ ] **Status:** partly fixed: STF-31 Hours FormSection with grouped ListRows (groupWeekly; 'Weekly hours (clinic to confirm)' while sample) and a per-group Sheet editor; Holiday closures as DateTimeRange blocks with DayField (new staff/DayField.tsx), add/remove, saved back as the day list; STF-33 body SimpleTextEditor max 1200 rows 7 with '{title} (v{n} draft)' label and Save blocked over 1200; STF-32/TAB-05 SettingRow (N-DS-9). Tests: readable.test groupWeekly/closureRanges, staffOps.test STF-31. Left: STF-36 MediaTile grid (child item N-SEL-15, phase 4).
 - **Screens:** STF-03/06/16/22/23/29/31/32/36/37
 - **Design:** design-system/components/{EditConflict,FormSection,ImagePicker,SettingRow,ReorderList,SimpleTextEditor,StatTile,QueueItem,DateTimeRange}; canvas/STF-03.dc.html (state=conflict), STF-06, STF-16, STF-22, STF-23, STF-29, STF-31, STF-32, STF-36, STF-37
 - **Expected:** Staff boards use the DS components (design-system/components/*): STF-32/TAB-05 SettingRow; STF-36 MediaTile grid + ImagePicker uploading tile; STF-31 FormSection 'Hours' containing ListGroup header 'Weekly hours (clinic to confirm)' with ListRows ('Mon–Fri' value '[10:00–19:00]', 'Saturday', 'Sunday' 'Closed') and FormSection 'Holiday closures' with DateTimeRange label 'Closed' start '24 Dec, 00:00' end '26 Dec, 23:59' (warning '3 bookings in this range'); STF-33 editor SimpleTextEditor label 'Refund policy (v3 draft)' max 1200 rows 7. EditConflict, FormSection, ReorderList, StatTile, QueueItem already adopted.
@@ -309,7 +309,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Other state and copy gaps** · Medium · Round 3 item · team status 'partly fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — (c) API closureOverlap() shared by the PUT and new GET /v1/staff/settings/clinic/closure-check (+ closureCheckSchema); GET /v1/staff/today?date=; STF-31 checks the NEW closure days 400 ms after editing: DateTimeRange warning '{count} bookings in this range' + Banner 'Closure overlaps bookings' with 'See the {count} visits' → /staff/today?date=…; Today shows that day. (h) staff/affects.ts affectsFor(plural, kind) is EntityList's default (packages, campaigns, promo codes, professionals, articles; restore = draft); ConfirmDialog always shows 'This is recorded in the audit log.'. Copy review row. Tests: ops.test 'NG-ST-24 c', staffOps.test STF-31 + 'NG-ST-24 h'. (d) per D-QA-23.
 - **Screens:** STF-10/18/24/26/27/31/33/37/39, TAB-04
 - **Design:** canvas/STF-18.dc.html, STF-24.dc.html (mode=handoff/inapp, done), STF-31.dc.html, STF-26.dc.html, STF-27.dc.html, STF-10.dc.html, STF-33.dc.html, STF-37.dc.html, STF-39.dc.html, STF-22.dc.html, TAB-04.dc.html
 - **Expected:** Left at 27f66de: (c) STF-31 state=overlap: inside FormSection 'Holiday closures', DateTimeRange warning '3 bookings in this range', then Banner warning 'Closure overlaps bookings' / '3 visits are booked on 24 Dec. Closing doesn’t cancel them; contact each client first.' and Button secondary sm 'See the 3 visits' → STF-23 — shown while editing, before Save. (h) STF-39 ConfirmDialog lists what it affects for every kind of item (board archive: '2 booked visits keep it', 'Old links show “no longer offered”', 'Packages that include it stay usable'; restore 'Comes back as a draft, not live'; always 'This is recorded in the audit log.'). (a, b, e, f, g, i) verified fixed in round 4; (d) old-app rows follow D-QA-23 (only 'Check match').
@@ -323,7 +323,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Fixed 360 aside leaves a 180–420 wide form column on the portrait tablets the app actually runs on** · Medium · Round 4 (new) · type: layout
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — StaffScreen asideLayout(width) (aside 280–360, split only when the form column keeps ≥ 420) + useTwoColumns(); aside width from it; EntityEditScreen, services/[id], services/[id]/faq, import/review and settings/rules use useTwoColumns for aside content; TAB-07 table switches to flexible columns under 700. Test: StaffScreen.test.ts. Device: OWNER-DEVICE-CHECKS #2.
 - **Screens:** TAB-01, TAB-02, TAB-03, TAB-04, TAB-05, TAB-06, TAB-07
 - **Design:** canvas/TAB-01..07.dc.html (grid minmax(0,1fr) 360px), docs/decisions-and-flags.md D39
 - **Expected:** TAB boards: grid main minmax(0,1fr) + aside 360, gap 24, padding 16/32 (designed at 1194). D39 breakpoint 768 pt / 600 dp; the app is portrait-only (app.config.ts:45). The form column must stay usable (≥ 420 wide); below that the screen stacks like a phone while keeping the tablet StaffBar.
@@ -339,7 +339,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **TAB-01 preview is still a text card, and the deviation that allowed it is gone** · Medium · Round 4 (new) · type: wrong-component
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — ServiceCard photoSource prop; PhotoField usePhotoSource(); TAB-01 aside card: header + ServiceCard stacked 16/9 (category, name, duration, price, photo) + caption 'Preview of how the card looks in Treatments.'; phones show no preview card; en.ts svc.minutes, svc.previewCaption. Test: staff.test 'N-DS-5 / R4-DS-2'. Device: OWNER-DEVICE-CHECKS #3.
 - **Screens:** TAB-01, STF-03
 - **Design:** canvas/TAB-01.dc.html, renders/light/TAB-01.webp
 - **Expected:** TAB-01 aside card 1: PublishState state=draft detail 'Saved 2 min ago' + outline eye 'Preview as a customer', then ServiceCard layout='stacked' photo-ratio '16 / 9' (category 'Skin tightening', name '12D HIFU', duration '60 min', price {kind:'from', amount:250}, photo) and caption 'Preview of how the card looks in Treatments.'. Phones (STF-03 board) show no preview card.
@@ -355,7 +355,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Tablet FormSections never use two-column bodies** · Medium · Round 4 (new) · type: layout
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — StaffKit FormSection columns=2: inner grid (testID fsec-body) measured with useColumns(2, 12, '48%'), exact cell widths, FullRow children span; no flexGrow. Applied with useTwoColumns: services (Details; Category | Concerns; price type FullRow, price/min/max/unit, duration, label), packages (Treatment | Name; Sessions | Price, Regular | Saving; Validity), professionals (Name | Title, bio FullRow), campaigns (Title | Eyebrow, Summary/Body/Audience FullRow, CTA pair), push (Text | Opens; Send | Send at). Test: components.test 'R4-DS-3'. Device: OWNER-DEVICE-CHECKS #4.
 - **Screens:** TAB-01, TAB-02, TAB-03, TAB-04, TAB-06
 - **Design:** canvas/TAB-01..04,06.dc.html, design-system/components/FormSection/README.md, bundle.css .nb-fsec__body.is-two
 - **Expected:** TAB boards draw paired fields side by side inside sections (board inner grid repeat(2, minmax(0,1fr)), gap 12, align-items start): TAB-01 Name | Search words, Category | Concerns, Price type (full row) then Price | Duration; TAB-02 Title | Eyebrow; TAB-03 Treatment | Package name, Sessions | Price, Regular value | Saving shown, Valid for | Transfer; TAB-04 Name | Title; TAB-06 Text | Opens, Send | Send at. Rich editors, chip groups and switches that the board draws full width stay full width.
@@ -371,7 +371,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Import review tablet: count tiles in the main column and no table** · Low · Round 3 item · team status 'fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — TAB-07 aside: one Card with the three StatTiles in a 3-column useColumns grid + the banners; header labels overline inkMuted, header padding 10/16, rows 12/16, gap 12, table radius md, price/time tabular-nums. Test: staff.test 'N-DS-11 / R4-DS-7'. Device: OWNER-DEVICE-CHECKS #5.
 - **Screens:** TAB-07
 - **Design:** canvas/TAB-07.dc.html, renders/light/TAB-07.webp
 - **Expected:** TAB-07: main = Chips ('All 47', 'New 31', 'Changed 9', 'Duplicates 7') then a table card (radius 14 = radius.md, 1 px line border, surface): header row on surface-muted, padding 10/16, gap 12, labels in `overline` (Service, Category, Price, Time, Status); body rows padding 12/16, name body weight 600, other cells caption (tabular numbers), Status = Badge (New primary, Changed warning, Duplicate danger), 1 px line between rows. Aside card 1 (radius 18 surface card, padding 16, gap 12): 3-column grid (gap 8) of StatTile New / Changed / Duplicates, then Banner warning 'Resolve duplicates first' / '7 duplicates need a choice: keep the live one, replace it, or import both.'; card 2: 2-col grid Save draft (secondary) | 'Publish 40' / 'Submit'.
@@ -387,7 +387,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Rules aside copy differs from TAB-05** · Low · Round 3 item · team status 'fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — rules.tsx rebuilt with SettingRow: Booking (mode value row 'Hand-off' with the board detail, steppers Free change window h / Slot hold min, 'Late cancel or no-show' value row → ActionSheet setting both outcomes), Deposit (value row On/Off + detail → sheet with the switch and amounts; TAB-05 also holds the Financing line), Payment methods (Card locked 'Always on', per-method changed), Approvals (second approver toggle, TAB-05 short detail); Badge sample 'Sample values until the clinic confirms (A1–A8)'; TAB-05 2-column layout (Booking + Payments | Deposit + Approvals); extra real settings in collapsed sections (deviations row). SettingRow gained disabled. Test: staffOps.test STF-32 (rows, stepper marks changed, one outcome row sets both). Device: OWNER-DEVICE-CHECKS #6.
 - **Screens:** TAB-05
 - **Design:** canvas/TAB-05.dc.html, renders/light/TAB-05.webp
 - **Expected:** STF-32 (phone) and TAB-05 (tablet) Rules: Badge tone sample 'Sample values until the clinic confirms (A1–A8)' (while settings.sample); FormSection 'Booking': SettingRow kind=value 'Booking mode' detail 'Hand-off sends clients to Fresha to book. In-app needs a booking connection.' (TAB-05 detail 'Hand-off to Fresha, or in-app') value 'Hand-off'; SettingRow kind=stepper 'Free change window' detail 'Moves and cancels are free before this' value 48 unit 'h'; stepper 'Slot hold' detail 'How long a time is held during checkout' value 10 unit 'min'; SettingRow kind=value 'Late cancel or no-show' value 'Keep as credit'. FormSection 'Deposit': SettingRow kind=value 'Deposit' detail '$50 on bookings over $150' value 'On'. FormSection 'Payment methods': SettingRow 'Card' checked locked 'Always on'; toggles 'Apple Pay', 'Google Pay', 'Klarna', 'Affirm'; toggle 'Financing line on treatments' detail '“Pay over time” on treatments over $500' (TAB-05 puts 'Financing line' / 'On treatments over $500' in Deposit). FormSection 'Approvals': toggle 'Second approver' detail 'Price, policy and offer terms need a second person before they go live' (TAB-05 'Price, policy and offer terms'). changed rows: amber dot + tint (SettingRow changed). TAB-05: 2x2 grid — left column Booking, Payment methods; right column Deposit, Approvals; aside card overline 'What changes' + body 'New bookings use these rules. Visits already booked keep the rules they were booked under.' + Banner info 'Used by BKG, VIS, PAY' / 'Customers read these values on booking, visits and payment screens. Nothing is hard-coded.'; second aside card full-width 'Save rules'. Header: PublishState live detail 'Owner only'.
@@ -403,7 +403,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **focusRing token unused; literals remain** · Low · Round 3 item · team status 'fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — every plain Pressable control is now FocusPressable (Payment.tsx ×3, Chrome tab bar, Auth ConsentRow, Discovery OfferCard + FAQBlock, TAB-07 rows, book/service, wallet/gift/value, staff/approvals, staff/index, support/index, (tabs)/visits, (tabs)/wallet ×2, InstrumentView ×2); the OTP cells (accessible={false}) stay. Test: components.test 'no plain Pressable controls' scans the source. Device: OWNER-DEVICE-CHECKS #7.
 - **Screens:** —
 - **Design:** design-system/tokens.json (shadow focus-ring, opacity-pressed-overlay); canvas/TRT-01.dc.html; design-system/components/GiftCard
 - **Expected:** tokens.json shadow focus-ring (2 px ground gap, then 2 px focus colour: light violet-600, dark violet-300) on every focusable control; opacity-pressed-overlay (0.08 ink) for photo cards and onBrand for the GiftCard ring (both verified done at 27f66de).
@@ -419,7 +419,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Description, Terms and Short bio are plain multiline fields, not SimpleTextEditor** · Low · Round 4 (new) · type: wrong-component
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — service Description SimpleTextEditor max 600 rows 3 (blocks Save/Publish over 600); package Terms SimpleTextEditor max 400 rows 3, one '• ' line per term (blocks over 400); professional Short bio SimpleTextEditor max 300 on two columns, TextField maxLength 300 on phones. Test: staffOps.test 'R4-DS-4' (package terms round trip).
 - **Screens:** TAB-01, TAB-03, TAB-04
 - **Design:** canvas/TAB-01.dc.html, TAB-03.dc.html, TAB-04.dc.html, design-system/components/SimpleTextEditor
 - **Expected:** TAB-01 'Description' SimpleTextEditor (max 600, rows 3); TAB-03 'Terms' SimpleTextEditor (max 400, rows 3); TAB-04 'Short bio' SimpleTextEditor (max 300, rows 3) — toolbar 'Bulleted list' + 'n / max' counter (D-N13-13: only the bullet button). Phone boards: STF-03 Description section collapsed (same editor when opened), STF-16 Terms section collapsed, STF-22 'Short bio' is a TextField.
@@ -433,7 +433,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Photo picker says "Add a photo" while a built-in photo is in use** · Low · Round 4 (new) · type: behaviour
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — PhotoField uses usePhotoSource (built-in key → bundled image) and state 'uploaded' when a photo resolves without a library item, so the caption reads 'No alt text yet'. Test: staffOps.test 'R4-DS-5'.
 - **Screens:** TAB-02, TAB-03, TAB-04, STF-06, STF-16, STF-22
 - **Design:** design-system/components/ImagePicker/README.md
 - **Expected:** ImagePicker (design-system/components/ImagePicker): with a photo chosen, state 'uploaded' shows the photo covering the frame and the alt line 'Alt text: “…”' (or 'No alt text yet'); 'Add a photo' only when nothing is chosen.
@@ -447,7 +447,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **ImagePicker and MediaTile use absoluteFill for the Image (ISSUE-1 pattern)** · Low · Round 4 (new) · confidence: Likely (confirm on a device first) · type: regression
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — ImagePicker and MediaTile Image use styles.fillImage (absolute, top/left 0, width/height 100%) instead of absoluteFill. Test: components.test 'R4-DS-6'. Device: listed in OWNER-DEVICE-CHECKS.
 - **Screens:** STF-36, TAB-04
 - **Design:** qa/2026-10-10 ISSUE-1, design-system/components/ImagePicker
 - **Expected:** Bundled (require) and remote photos cover their frame on iOS and Android: the ISSUE-1 fix style (position absolute, top 0, left 0, width '100%', height '100%').
@@ -463,7 +463,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Tablet import review shows an empty bordered box under the table** · Low · Round 4 (new) · type: layout
 
-- [ ] **Status:** open
+- [x] **Status:** fixed — ListGroup (Card.tsx) uses Children.toArray, draws no box without rows (returns null with no header/footer); review.tsx listRows (tablets: duplicates only). Tests: components.test 'R4-DS-7 ListGroup', staff.test 'N-DS-11 / R4-DS-7'.
 - **Screens:** TAB-07
 - **Design:** canvas/TAB-07.dc.html
 - **Expected:** TAB-07: below the table only the duplicate-resolution rows when there are duplicates in the current filter; nothing otherwise. ListGroup never draws an empty bordered box.

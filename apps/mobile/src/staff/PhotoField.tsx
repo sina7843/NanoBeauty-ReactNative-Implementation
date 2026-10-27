@@ -1,11 +1,20 @@
 import { mediaSchema, type Media } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type ImageSourcePropType } from 'react-native';
 import { z } from 'zod';
 import { Chip, FormSection, ImagePicker, type ImagePickerState } from '../components';
 import { getEnv } from '../config/env';
+import { imageFor } from '../content/images';
 import { t } from '../i18n';
 import { useStaffQuery } from './api';
+
+/** What a photo value shows: a library item from the API, or a built-in photo bundled with the app (R4-DS-2/5). */
+export function usePhotoSource(value: string | null | undefined): ImageSourcePropType | null {
+  const api = getEnv().apiUrl;
+  if (!value) return null;
+  if (value.startsWith('media:')) return api ? { uri: `${api}/v1/media/${value.slice(6)}` } : null;
+  return imageFor(value) ?? null;
+}
 
 /** The ImagePicker state for a chosen Media item: rights and alt text gate publishing (STF-36). */
 export function pickState(m: Media | undefined): ImagePickerState {
@@ -40,13 +49,13 @@ export function PhotoField({
   const media = useStaffQuery(['media', 'active'], '/v1/staff/media', z.array(mediaSchema));
   const id = value?.startsWith('media:') ? value.slice(6) : null;
   const chosen = media.data?.find((m) => m.id === id);
-  const api = getEnv().apiUrl;
+  const source = usePhotoSource(value);
   const summary = chosen ? [chosen.filename, chosen.altText ? t('photo.altAdded') : t('photo.altMissing')].join(' · ') : value && !id ? value : t('svc.photoNone');
   return (
     <FormSection title={label} summary={summary} open={open} error={error}>
       <ImagePicker
-        source={chosen && api ? { uri: `${api}/v1/media/${chosen.id}` } : null}
-        state={pickState(chosen)}
+        source={source}
+        state={chosen ? pickState(chosen) : source ? 'uploaded' : 'empty'}
         label={label}
         alt={chosen?.altText ?? undefined}
         ratio={ratio}

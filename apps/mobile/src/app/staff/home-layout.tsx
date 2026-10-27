@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { useAuth } from '../../auth/AuthProvider';
 import { Banner, Button, Dialog, EmptyState, IconButton, ListGroup, ListRow, moveItem, ReorderList, Switch, Text, useToast } from '../../components';
 import { t } from '../../i18n';
-import { settingsQueryKey } from '../../settings/useSettings';
+import { clinicDate } from '../../i18n/format';
+import { settingsQueryKey, useSettings } from '../../settings/useSettings';
 import { problemOf, useStaffQuery, type SaveProblem } from '../../staff/api';
 import { PublishConfirmBody } from '../../staff/Governance';
 import { SettingsBanners } from '../../staff/SettingsChrome';
@@ -34,6 +35,12 @@ export default function HomeLayout() {
   const ro = !canDraft || waiting;
   const f = edit ?? (v ? (v.draft ?? { offers: v.offers, ratingLine: v.ratingLine }) : null);
   const title = (id: string) => v?.candidates.find((c) => c.id === id)?.title ?? id;
+  const tz = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
+  // STF-34 row subtitle "Live until 1 Nov" (scheduled/paused offers keep their phase word).
+  const until = (id: string) => {
+    const c = v?.candidates.find((x) => x.id === id);
+    return c ? (c.phase === 'live' ? t('home.liveUntil', { date: clinicDate(c.endsAt, tz) }) : t(`stf.phase.${c.phase}` as 'stf.phase.live')) : null;
+  };
 
   async function send(path: string, body: object, done: string) {
     if (!v) return false;
@@ -104,7 +111,7 @@ export default function HomeLayout() {
           {f.offers.length ? (
             // STF-34 ReorderList (NG-DS-18): drag the handle or use Move up / Move down; the bin removes an offer.
             <ReorderList
-              items={f.offers.map((id) => ({ key: id, title: title(id) }))}
+              items={f.offers.map((id) => ({ key: id, title: title(id), subtitle: until(id) }))}
               disabled={ro}
               onMove={(from, to) => setEdit({ ...f, offers: moveItem(f.offers, from, to) })}
               trailing={(item) =>

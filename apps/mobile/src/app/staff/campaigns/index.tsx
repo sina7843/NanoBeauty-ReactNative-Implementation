@@ -1,34 +1,82 @@
 import { campaignDraftSchema, entitySchema, type EntityRow } from '@nano/contracts';
-import { space } from '@nano/design-tokens';
+import { radius, space } from '@nano/design-tokens';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
-import { Button, Chip, Dialog, ListGroup, SegmentedControl, Text, useToast } from '../../../components';
+import { Badge, Button, Card, Chip, Dialog, IconButton, SegmentedControl, Text, useToast } from '../../../components';
 import { t } from '../../../i18n';
 import type { SheetAction } from '../../../staff/ActionSheet';
 import { problemText } from '../../../staff/api';
-import { EntityList, EntityRowView } from '../../../staff/EntityList';
-import { groupByMonth } from '../../../staff/readable';
+import { EntityList } from '../../../staff/EntityList';
+import { useSettings } from '../../../settings/useSettings';
+import { useTheme } from '../../../theme/ThemeProvider';
 import { StaffScreen } from '../../../staff/StaffScreen';
 import { startNewDraft } from '../../../staff/useEntityEditor';
 
 const TEMPLATES = ['halloween', 'canada_day', 'black_friday', 'holidays', 'own'] as const;
 
-/** Calendar view: campaigns grouped by the month they start, in date order (STF-05). */
-function Calendar({ rows, more }: { rows: EntityRow[]; more: (r: EntityRow) => void }) {
-  const router = useRouter();
+const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+/** "2026-10-20" for an instant, in the clinic's zone. */
+const dayKey = (iso: string, tz: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: tz });
+const short = (key: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${key}T12:00:00Z`));
+
+/**
+ * STF-05 calendar: one month (‹ › to move), Monday first, days with a campaign tinted, and a badge per campaign in
+ * that month ("Halloween glow · 20 Oct – 1 Nov"; one that started earlier reads "until 31 Oct"). Dates are clinic dates.
+ */
+function Calendar({ rows }: { rows: EntityRow[] }) {
+  const { colors } = useTheme();
+  const tz = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
+  const [ym, setYm] = useState(() => dayKey(new Date().toISOString(), tz).slice(0, 7));
+  const [y, m] = ym.split('-').map(Number) as [number, number];
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
+  const first = `${ym}-01`;
+  const last = `${ym}-${String(days).padStart(2, '0')}`;
+  const spans = rows
+    .filter((r) => r.range && r.state !== 'archived')
+    .map((r) => ({ r, start: dayKey(r.range!.start, tz), end: dayKey(r.range!.end, tz) }))
+    .filter((s) => s.start <= last && s.end >= first)
+    .sort((a, b) => a.start.localeCompare(b.start));
+  const shift = (n: number) => setYm(new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7));
+  const title = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${first}T12:00:00Z`));
+  const cells = [...Array<null>(lead).fill(null), ...Array.from({ length: days }, (_, i) => `${ym}-${String(i + 1).padStart(2, '0')}`)];
   return (
-    <>
-      {groupByMonth(rows).map(({ month, rows: items }, n) => (
-        <ListGroup key={`${month}-${n}`} header={month}>
-          {items.map((r) => (
-            <EntityRowView key={r.id} row={r} onOpen={() => router.push(`/staff/campaigns/${r.id}` as Href)} onMore={() => more(r)} />
-          ))}
-        </ListGroup>
+    <Card>
+      <View style={styles.monthHead}>
+        <Text variant="headline" accessibilityRole="header">
+          {title}
+        </Text>
+        <View style={styles.nav}>
+          <IconButton icon="caret-left" label={t('cmp.prevMonth')} onPress={() => shift(-1)} />
+          <IconButton icon="caret-right" label={t('cmp.nextMonth')} onPress={() => shift(1)} />
+        </View>
+      </View>
+      <View style={styles.grid}>
+        {WEEKDAYS.map((d, i) => (
+          <Text key={`w${i}`} variant="caption" tone="inkMuted" style={styles.cell} importantForAccessibility="no">
+            {d}
+          </Text>
+        ))}
+        {cells.map((d, i) => {
+          const on = !!d && spans.some((s) => s.start <= d && s.end >= d);
+          return (
+            <Text key={d ?? `e${i}`} variant="caption" style={[styles.cell, styles.day, on ? { backgroundColor: colors.surfaceTint } : null]}>
+              {d ? String(Number(d.slice(8))) : ''}
+            </Text>
+          );
+        })}
+      </View>
+      {spans.map((s) => (
+        <View key={s.r.id} style={styles.start}>
+          <Badge tone={s.start >= first ? 'primary' : 'info'}>
+            {s.start >= first ? `${s.r.name} · ${short(s.start)} – ${short(s.end)}` : `${s.r.name} · ${t('cmp.until', { date: short(s.end) })}`}
+          </Badge>
+        </View>
       ))}
-    </>
+    </Card>
   );
 }
 
@@ -110,7 +158,7 @@ export default function Campaigns() {
         header={
           <SegmentedControl label={t('cmp.view')} options={[t('cmp.list'), t('cmp.calendar')]} value={view === 'list' ? t('cmp.list') : t('cmp.calendar')} onChange={(v) => setView(v === t('cmp.list') ? 'list' : 'calendar')} />
         }
-        render={view === 'calendar' ? (rows, more) => <Calendar rows={rows} more={more} /> : undefined}
+        render={view === 'calendar' ? (rows) => <Calendar rows={rows} /> : undefined}
       />
       <Dialog visible={picking} title={t('cmp.pickTemplate')} confirmLabel={t('cmp.new')} cancelLabel={t('common.cancel')} loading={loading} onConfirm={start} onCancel={() => setPicking(false)}>
         <View style={styles.chips}>
@@ -144,4 +192,11 @@ export default function Campaigns() {
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'], marginBottom: space['2'] },
+  monthHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  nav: { flexDirection: 'row' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 2, marginVertical: space['2'] },
+  // 7 columns: 100% / 7.
+  cell: { width: `${100 / 7}%`, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  day: { paddingVertical: 6, borderRadius: radius.sm, overflow: 'hidden' },
+  start: { alignItems: 'flex-start', marginTop: space['1'] },
 });

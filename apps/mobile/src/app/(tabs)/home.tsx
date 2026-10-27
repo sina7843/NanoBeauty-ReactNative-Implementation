@@ -46,6 +46,8 @@ import { packageParts } from '../../payments/InstrumentView';
  * server-ordered offers. Nothing personal is shown that the server hasn't provided: visits arrive with the
  * Fresha read-back (NANO-04) and balances with the wallet (NANO-06), so until then the hand-off card says so.
  */
+const greetingKey = (hour: number) => (hour < 12 ? 'home.goodMorning' : hour < 18 ? 'home.goodAfternoon' : 'home.goodEvening');
+
 export default function Home() {
   const router = useRouter();
   const online = useIsOnline();
@@ -133,7 +135,8 @@ export default function Home() {
         <>
           {me?.customer.firstName ? (
             <Text variant="displayMd" accessibilityRole="header">
-              {t('home.welcomeBack', { name: me.customer.firstName })}
+              {/* HOM-02 "Good morning, Maria"; afternoon/evening are the same line for later hours (device clock). */}
+              {t(greetingKey(new Date(now).getHours()), { name: me.customer.firstName })}
             </Text>
           ) : null}
           {offlineBanner}

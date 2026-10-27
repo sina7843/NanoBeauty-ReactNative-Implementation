@@ -77,7 +77,7 @@ export default function PackageEdit() {
             <TextField label={t('pkg.name')} value={f.name} onChangeText={(v) => editor.setForm({ name: v })} maxLength={80} disabled={ro} />
           </FormSection>
           {/* TAB-03: Sessions | Price, Regular value | Saving shown (R4-DS-3). */}
-          <FormSection title={t('pkg.sessionsPrice')} error={savingError ? t('stf.checkRange') : undefined} columns={cols}>
+          <FormSection title={t('pkg.sessionsPrice')} error={savingError ? t('stf.oneIssue') : undefined} columns={cols}>
             <IntField label={t('pkg.sessions')} value={f.sessions} min={1} max={50} required disabled={ro} onValue={(n, ok) => (mark('sessions')(n, ok), ok && n !== null && editor.setForm({ sessions: n }))} />
             <MoneyField label={t('pkg.price')} dollars={dollars(f.priceCents)} onDollars={(v) => editor.setForm({ priceCents: cents(v) ?? 0 })} disabled={ro} />
             <MoneyField

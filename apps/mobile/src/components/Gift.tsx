@@ -1,4 +1,4 @@
-import { giftFaceDefault, giftFaces, radius, space } from '@nano/design-tokens';
+import { giftFaceDefault, giftFaces, primitive, radius, space } from '@nano/design-tokens';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { Text } from '../theme/Text';
@@ -66,7 +66,7 @@ export function GiftDesignPicker({
                   <ActivityIndicator size="small" color={colors.inkMuted} />
                 ) : (
                   <>
-                    <Icon name={icon} size={22} color="#FFFFFF" />
+                    <Icon name={icon} size={22} color={primitive['porcelain-0']} />
                     <Text variant="caption" strong numberOfLines={1} style={styles.label}>
                       {design.name}
                     </Text>
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
   item: { padding: 3, borderRadius: radius.md, borderWidth: 2 },
   face: { aspectRatio: 1.58, borderRadius: 10, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: space['1'] },
-  label: { color: '#FFFFFF' },
+  label: { color: primitive['porcelain-0'] },
   off: { opacity: 0.4 },
   hiddenLabel: { textAlign: 'center', marginTop: 2 },
   check: { position: 'absolute', top: -6, right: -6, borderRadius: radius.full },

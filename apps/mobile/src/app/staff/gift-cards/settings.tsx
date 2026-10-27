@@ -71,6 +71,7 @@ export default function GiftSettings() {
       {f ? (
         <>
           <FormSection title={t('gift.presets')} summary={f.presets.map((p) => money(p)).join(' · ')} error={presetError}>
+            <Text variant="label">{t('giftops.presetsHelp')}</Text>
             <View style={styles.chips}>
               {[...f.presets]
                 .sort((a, b) => a - b)
@@ -102,7 +103,7 @@ export default function GiftSettings() {
           </FormSection>
           <FormSection title={t('giftops.terms')}>
             <SettingRow label={t('giftops.expiry')} detail={t('giftops.noExpiry')} kind="value" value={t('giftops.alwaysOff')} locked={t('giftops.alwaysOff')} />
-            <SettingRow label={t('giftops.refundWindow')} kind="stepper" value={f.refundDays} unit={t('giftops.days')} min={0} max={365} onStep={(n) => !ro && set({ refundDays: n })} />
+            <SettingRow label={t('giftops.refundWindow')} detail={t('giftops.refundHelp')} kind="stepper" value={f.refundDays} unit={t('giftops.days')} min={0} max={365} onStep={(n) => !ro && set({ refundDays: n })} />
           </FormSection>
         </>
       ) : (

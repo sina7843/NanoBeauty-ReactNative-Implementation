@@ -74,7 +74,9 @@ export default function StaffServices() {
   const subtitle = (r: StaffServiceRow) =>
     r.state === 'archived' && r.archivedAt
       ? t('svc.archivedRow', { date: clinicDate(r.archivedAt, tz), kept: t('svc.visitsKept', { count: r.keptVisits ?? 0 }) })
-      : [r.categoryName, priceLabel(r.price, null), r.hasDraft ? t('stf.edited') : null].filter(Boolean).join(' · ');
+      : r.state === 'draft' && r.deletable
+        ? t('svc.neverLive')
+        : [r.categoryName, priceLabel(r.price, null), r.hasDraft ? t('stf.edited') : null].filter(Boolean).join(' · ');
 
   return (
     <StaffScreen

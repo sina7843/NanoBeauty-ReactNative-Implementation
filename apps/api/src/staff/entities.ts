@@ -54,6 +54,8 @@ interface Def {
   /** Live, non-archived state for customers: live or unavailable/paused. */
   liveState(row: Row): PublishState;
   phase?(row: Row, now: number): string | null;
+  /** STF-05 calendar: the campaign's start and end. */
+  range?(d: Record<string, unknown>): { start: string; end: string };
   newId(d: Record<string, unknown>): string;
   insert(c: Ctx, id: string, d: Record<string, unknown>): Promise<void>;
   apply(c: Ctx, row: Row, d: Record<string, unknown>): Promise<void>;
@@ -190,11 +192,15 @@ export const DEFS: Def[] = [
       placement: { home: !!r.home_rank, push: false },
     }),
     name: (d) => String(d.title),
-    subtitle: (r, d, _now, tz) => {
-      // House style "20 Oct – 1 Nov" in the clinic's time zone (WP-28).
+    // STF-05: "20% off facials · 20 Oct – 1 Nov", "Until 31 Oct · Home slot 2", "Ended 2 Jul" (clinic dates, WP-28).
+    subtitle: (r, d, now, tz) => {
       const fmt = (s: unknown) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: tz }).format(new Date(String(s)));
-      return `${fmt(d.startsAt)} – ${fmt(d.endsAt)}${r.home_rank ? ` · Home slot ${r.home_rank}` : ''}`;
+      const start = new Date(String(d.startsAt)).getTime();
+      const end = new Date(String(d.endsAt)).getTime();
+      const when = end <= now ? `Ended ${fmt(d.endsAt)}` : d.summary ? `${d.summary} · ${fmt(d.startsAt)} – ${fmt(d.endsAt)}` : start <= now ? `Until ${fmt(d.endsAt)}` : `${fmt(d.startsAt)} – ${fmt(d.endsAt)}`;
+      return `${when}${r.home_rank && end > now ? ` · Home slot ${r.home_rank}` : ''}`;
     },
+    range: (d) => ({ start: new Date(String(d.startsAt)).toISOString(), end: new Date(String(d.endsAt)).toISOString() }),
     liveState: (r) => (r.paused ? 'unavailable' : 'live'),
     phase: (r, now) => {
       if (!r.published_at || r.archived_at) return null;
@@ -396,7 +402,15 @@ export const DEFS: Def[] = [
     highRisk: [{ field: 'sections', key: 'policy' }],
     liveOf: (r) => ({ title: r.title, sections: r.sections, changeNote: '' }),
     name: (d) => String(d.title),
-    subtitle: (r) => `${r.version_label} · live`,
+    // STF-33: "v3 · live since 12 Sep", "v1 · live" (sample text has no publish date), "v3 draft · waiting for review".
+    subtitle: (r) => {
+      const next = `v${Number(String(r.version_label).replace(/\D/g, '')) + 1}`;
+      if (r.draft) return r.in_review ? `${next} draft · waiting for review` : `${next} draft`;
+      // A `date` column: a string, or a Date at local midnight, depending on the driver.
+      const on = r.updated_on instanceof Date ? r.updated_on : new Date(`${String(r.updated_on)}T12:00:00`);
+      const since = r.sample || isNaN(on.getTime()) ? '' : ` since ${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(on)}`;
+      return `${r.version_label} · live${since}`;
+    },
     liveState: () => 'live',
     newId: () => '',
     insert: async () => {
@@ -604,6 +618,7 @@ export function registerEntityRoutes(app: FastifyInstance, { now }: { now: () =>
           subtitle: await def.subtitle(r, draftOf(r), now(), tz, db),
           state: stateOf(r),
           phase: def.phase?.(r, now()) ?? null,
+          range: def.range?.(draftOf(r)) ?? null,
           hasDraft: !!r.draft && !!r.published_at,
           deletable: !r.first_published_at,
           archivedAt: r.archived_at?.toISOString() ?? null,

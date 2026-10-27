@@ -95,8 +95,9 @@ export default function GiftCardActions() {
           </ListGroup>
           {!g.voided ? (
             <ListGroup header={t('gift.actions')}>
-              {!g.claimed ? <ListRow icon="paper-plane-tilt" title={t('gift.resend')} subtitle={t('gift.resendCaption')} onPress={() => setOpen('resend')} /> : null}
+              {/* STF-18 order; "Resend to recipient, same code" can't exist (codes are stored only as hashes), so Reissue sends the new code. */}
               {!g.claimed ? <ListRow icon="pencil-simple" title={t('gift.changeRecipient')} subtitle={t('gift.beforeClaimed')} onPress={() => setOpen('recipient')} /> : null}
+              {!g.claimed ? <ListRow icon="arrow-clockwise" title={t('gift.resend')} subtitle={t('gift.resendCaption')} onPress={() => setOpen('resend')} /> : null}
               {canVoid ? <ListRow icon="prohibit" title={t('gift.voidCard')} subtitle={t('gift.voidCaption')} destructive onPress={() => setOpen('void')} /> : null}
             </ListGroup>
           ) : null}

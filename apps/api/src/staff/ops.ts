@@ -120,6 +120,12 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
     });
   });
 
+  // STF-32: "The 14 visits already booked keep the rules they were booked under."
+  app.get('/v1/staff/settings/rules/booked-count', pre('rules.manage'), async () => {
+    const [{ n }] = (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM visits WHERE status IN ('confirmed', 'pending', 'changed') AND starts_at > $1`, [iso(now())])) as [{ n: number }];
+    return { count: n };
+  });
+
   app.put('/v1/staff/settings/rules', pre('rules.manage'), async (request) => {
     const body = rulesUpdateSchema.parse(request.body);
     // D33: there's no Fresha booking API, so in-app booking can't be switched on (NANO-09 owns the gate).
@@ -386,9 +392,11 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
       customer: { id: r.customer_id, name: name(r.first_name, r.last_name) ?? 'Client', phone: maskPhone(r.phone_e164), pastVisits: Number(n) },
       visit: { ref: r.external_ref, service: r.service_name, at: r.starts_at.toISOString(), source: r.source, professional: r.professional_name },
       late,
-      lateRule: late
-        ? `Asked less than ${settings.freeChangeHours} hours before the visit: ${outcomeText[outcome]}.`
-        : `Asked more than ${settings.freeChangeHours} hours before the visit: free to ${r.type === 'cancel' ? 'cancel' : 'change'}.`,
+      // STF-24: "Inside the free-change window (48 h)" / "Late-change rule from Rules: deposit becomes clinic credit".
+      lateRule: `${late ? 'Inside' : 'Outside'} the free-change window (${settings.freeChangeHours} h)`,
+      lateRuleDetail: late
+        ? `Late-${r.type === 'cancel' ? 'cancel' : 'change'} rule from Rules: ${outcomeText[outcome].replace(/^the /, '')}`
+        : `Free to ${r.type === 'cancel' ? 'cancel' : 'change'}`,
       freshaUrl: integrations.fresha.handoffUrl(),
       history: steps.map((s) => ({ actor: s.by ?? 'Staff', action: verb(s.new_value), at: s.at.toISOString() })),
     };

@@ -92,7 +92,7 @@ function Review({ id }: { id: string }) {
             </Button>
           }
         >
-          {published ? t('imp.doneBody', counts) : t('imp.submittedBody', counts)}
+          {published ? doneBody(counts) : t('imp.submittedBody', counts)}
         </AsyncStatus>
         {/* NG-ST-1: incomplete new services stay drafts; the rest of the import went through. */}
         {keptAsDraft.length ? (
@@ -173,7 +173,8 @@ function Review({ id }: { id: string }) {
       <View style={styles.chips}>
         {(['all', 'new', 'changed', 'duplicate'] as Filter[]).map((f) => (
           <Chip key={f} selected={filter === f} onPress={() => setFilter(f)}>
-            {f === 'all' ? `${t('stf.all')} ${r.rows.length}` : `${t(`imp.kind.${f}`)} ${r.counts[f]}`}
+            {/* STF-42 "All 47 · New · Changed · Duplicates"; TAB-07 adds the counts ("New 31"). */}
+            {f === 'all' ? `${t('stf.all')} ${r.rows.length}` : `${f === 'duplicate' ? t('imp.duplicates') : t(`imp.kind.${f}`)}${twoCol ? ` ${r.counts[f]}` : ''}`}
           </Chip>
         ))}
       </View>
@@ -233,6 +234,14 @@ function Review({ id }: { id: string }) {
       </Text>
     </StaffScreen>
   );
+}
+
+/** STF-42 "31 new services are live. 9 changes went live. 7 … were skipped …": only the parts that happened. */
+function doneBody(c: { created: number; updated: number; waiting: number; skipped: number }) {
+  return (['created', 'updated', 'waiting', 'skipped'] as const)
+    .filter((k) => c[k] > 0)
+    .map((k) => t(`imp.done.${k}`, { count: c[k] }))
+    .join(' ');
 }
 
 const styles = StyleSheet.create({

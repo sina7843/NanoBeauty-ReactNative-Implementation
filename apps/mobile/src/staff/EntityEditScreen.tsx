@@ -62,6 +62,7 @@ export function EntityEditScreen({
   missingBody,
   liveNote,
   blocked,
+  draftDetail,
   children,
 }: {
   editor: Editor;
@@ -78,6 +79,8 @@ export function EntityEditScreen({
   liveNote?: { title: string; body: string };
   /** A field shows its own error: Save draft / Publish / Submit wait until it's fixed (NG-ST-3, NG-ST-17). */
   blocked?: boolean;
+  /** STF-20: a never-published draft's header reads "Not live" instead of the saved time. */
+  draftDetail?: string;
   children: ReactNode;
 }) {
   const summary = useStaffQuery(['summary'], '/v1/staff/summary', staffSummarySchema);
@@ -105,7 +108,7 @@ export function EntityEditScreen({
     );
   }
   const actions = { editor, name, secondApprover: !!summary.data?.secondApprover, publishPermission, blocked };
-  const header = <EditorHeader state={s.state} phase={s.phase} updatedAt={s.updatedAt} preview={s.id === 'new' ? undefined : customerPreview} />;
+  const header = <EditorHeader state={s.state} phase={s.phase} updatedAt={s.updatedAt} detail={s.state === 'draft' && !s.live ? draftDetail : undefined} preview={s.id === 'new' ? undefined : customerPreview} />;
   return (
     <StaffScreen
       title={title}

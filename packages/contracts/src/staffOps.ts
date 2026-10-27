@@ -111,6 +111,8 @@ export const entityRowSchema = z.object({
   state: publishStateSchema,
   /** Campaign/promo lifecycle shown to staff: scheduled, live, paused, ended, used up. */
   phase: z.string().nullable(),
+  /** Campaigns: start and end, for the STF-05 month grid. */
+  range: z.object({ start: isoTime, end: isoTime }).nullable().optional(),
   hasDraft: z.boolean(),
   deletable: z.boolean(),
   archivedAt: isoTime.nullable(),
@@ -153,6 +155,8 @@ export const entityPublishResultSchema = z.object({ outcome: z.enum(['published'
 /** STF-31 overlap check before saving (NG-ST-24 c): booked visits on the closure days, and the sentence about them. */
 export const closureCheckSchema = z.object({ count: z.number().int(), days: z.array(z.string()), label: z.string().nullable() });
 export type ClosureCheck = z.infer<typeof closureCheckSchema>;
+/** STF-32: upcoming booked visits, for "The {count} visits already booked keep the rules…". */
+export const bookedCountSchema = z.object({ count: z.number().int() });
 export const clinicUpdateSchema = z.object({
   version,
   address: z.string().trim().min(3).max(200),
@@ -232,6 +236,7 @@ export const requestDetailSchema = z.object({
   visit: z.object({ ref: z.string(), service: z.string(), at: isoTime, source: z.string(), professional: z.string().nullable() }),
   late: z.boolean(),
   lateRule: z.string(),
+  lateRuleDetail: z.string(),
   freshaUrl: z.string().nullable(),
   /** Status changes as audit lines, newest first (STF-24 done, NG-ST-24 b). */
   history: z.array(z.object({ actor: z.string(), action: z.string(), at: isoTime })).optional(),

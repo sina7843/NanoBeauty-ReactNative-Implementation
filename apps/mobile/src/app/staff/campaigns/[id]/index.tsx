@@ -162,7 +162,9 @@ function CampaignEdit() {
               {t('cmp.templateHint')}
             </Text>
           </FormSection>
-          {/* TAB-02: Title | Eyebrow side by side; summary, body and audience full width (R4-DS-3). */}
+          {/* STF-06 order: Template, Image, Text, Discount (D-N12-C6: none), Eligible items, Audience, Dates. */}
+          <PhotoField label={t('cmp.imageSection')} value={f.photo} onChange={(photo) => editor.setForm({ photo })} disabled={ro} error={fieldGap(editor, 'photo', t('photo.altText'))} open={false} />
+          {/* TAB-02: Title | Eyebrow side by side; summary and body full width (R4-DS-3). */}
           <FormSection title={t('cmp.offerSection')} summary={f.title} columns={twoCol ? 2 : 1}>
             <TextField label={t('cmp.title')} value={f.title} onChangeText={(v) => editor.setForm({ title: v })} maxLength={80} disabled={ro} />
             <TextField label={t('cmp.eyebrow')} value={f.eyebrow} onChangeText={(v) => editor.setForm({ eyebrow: v })} maxLength={40} disabled={ro} />
@@ -173,18 +175,10 @@ function CampaignEdit() {
             <FullRow>
               <SimpleTextEditor label={t('cmp.body')} value={f.body ?? ''} onChangeText={(v) => editor.setForm({ body: v || null })} max={280} disabled={ro} />
             </FullRow>
-            <FullRow>
-              <SegmentedControl
-                label={t('cmp.audience')}
-                options={[t('cmp.audience.all'), t('cmp.audience.returning')]}
-                value={t(`cmp.audience.${f.audience}`)}
-                onChange={(v) => !ro && editor.setForm({ audience: v === t('cmp.audience.all') ? 'all' : 'returning' })}
-              />
-            </FullRow>
             <TextField label={t('cmp.cta')} value={f.cta.label} onChangeText={(v) => editor.setForm({ cta: { ...f.cta, label: v } })} maxLength={60} disabled={ro} />
             <TextField label={t('cmp.ctaHref')} value={f.cta.href} onChangeText={(v) => editor.setForm({ cta: { ...f.cta, href: v } })} autoCapitalize="none" disabled={ro} />
           </FormSection>
-          <FormSection title={t('cmp.eligibleSection')} summary={f.eligible.map((e) => e.title).join(', ')} error={fieldGap(editor, 'eligible', t('cmp.pickEligible'))}>
+          <FormSection title={t('cmp.eligibleSection')} summary={f.eligible.map((e) => e.title).join(', ') || t('cmp.nonePicked')} error={fieldGap(editor, 'eligible', t('cmp.pickEligible'))}>
             <ListTextField
               key={`g${s?.version}`}
               label={t('cmp.eligible')}
@@ -217,6 +211,22 @@ function CampaignEdit() {
               </View>
             ))}
           </FormSection>
+          {/* STF-06 "Audience" / TAB-02 "Audience and placement": who sees it, then where it shows. */}
+          <FormSection title={twoCol ? t('cmp.audiencePlacement') : t('cmp.audienceSection')} error={fieldGap(editor, 'placement', t('cmp.homeFull'))}>
+            <SegmentedControl
+              label={t('cmp.audience')}
+              options={[t('cmp.audience.all'), t('cmp.audience.returning')]}
+              value={t(`cmp.audience.${f.audience}`)}
+              onChange={(v) => !ro && editor.setForm({ audience: v === t('cmp.audience.all') ? 'all' : 'returning' })}
+            />
+            <Switch label={t('cmp.showOnHome')} detail={home.data ? homeSlot(home.data.offers, id ?? '') : undefined} value={f.placement.home} disabled={ro} onValueChange={(v) => editor.setForm({ placement: { ...f.placement, home: v } })} />
+            <Switch label={t('cmp.sendPush')} detail={t('cmp.sendPushSub')} value={f.placement.push} disabled={ro} onValueChange={(v) => editor.setForm({ placement: { ...f.placement, push: v } })} />
+            {f.placement.push && s?.state === 'live' && id !== 'new' ? (
+              <Button variant="secondary" size="sm" icon="megaphone" onPress={() => router.push({ pathname: '/staff/push', params: { opens: `/offers/${id}`, title: f.title } })}>
+                {t('cmp.writePush')}
+              </Button>
+            ) : null}
+          </FormSection>
           <FormSection title={t('cmp.dates')}>
             <DateTimeRange tz={timeZoneLabel(tz)}>
               <WallTimeField key={`s${s?.version}`} label={t('ent.startsAt')} iso={f.startsAt} tz={tz} disabled={ro} onValidity={setStartOk} onChange={(v) => v && editor.setForm({ startsAt: v })} />
@@ -234,16 +244,6 @@ function CampaignEdit() {
           </FormSection>
           <FormSection title={t('ent.termsSection')} summary={f.terms[0]} error={fieldGap(editor, 'terms', t('pkg.addTerms'))}>
             <ListTextField key={`t${s?.version}`} label={t('ent.terms')} items={f.terms} onItems={(terms) => editor.setForm({ terms })} split={splitLines} join={(i) => i.join('\n')} multiline disabled={ro} />
-          </FormSection>
-          <PhotoField value={f.photo} onChange={(photo) => editor.setForm({ photo })} disabled={ro} error={fieldGap(editor, 'photo', t('photo.altText'))} open={false} />
-          <FormSection title={t('cmp.placement')} error={fieldGap(editor, 'placement', t('cmp.homeFull'))}>
-            <Switch label={t('cmp.showOnHome')} detail={home.data ? homeSlot(home.data.offers, id ?? '') : undefined} value={f.placement.home} disabled={ro} onValueChange={(v) => editor.setForm({ placement: { ...f.placement, home: v } })} />
-            <Switch label={t('cmp.sendPush')} detail={t('cmp.sendPushSub')} value={f.placement.push} disabled={ro} onValueChange={(v) => editor.setForm({ placement: { ...f.placement, push: v } })} />
-            {f.placement.push && s?.state === 'live' && id !== 'new' ? (
-              <Button variant="secondary" size="sm" icon="megaphone" onPress={() => router.push({ pathname: '/staff/push', params: { opens: `/offers/${id}`, title: f.title } })}>
-                {t('cmp.writePush')}
-              </Button>
-            ) : null}
           </FormSection>
           <Dialog
             visible={!!replacing}

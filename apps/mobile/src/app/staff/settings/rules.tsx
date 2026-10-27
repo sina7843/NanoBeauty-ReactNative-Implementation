@@ -1,4 +1,4 @@
-import type { Features, Settings } from '@nano/contracts';
+import { bookedCountSchema, type Features, type Settings } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
 import { useState, type ReactNode } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
@@ -8,6 +8,7 @@ import { ActionSheet } from '../../../staff/ActionSheet';
 import { t } from '../../../i18n';
 import { EditorHeader } from '../../../staff/EntityEditScreen';
 import { centsOf, typeMoney } from '../../../staff/money';
+import { useStaffQuery } from '../../../staff/api';
 import { SettingsBanners } from '../../../staff/SettingsChrome';
 import { StaffScreen, useTwoColumns } from '../../../staff/StaffScreen';
 import { useSettingsSave } from '../../../staff/useSettingsSave';
@@ -55,6 +56,7 @@ export default function Rules() {
   // Text while typing (ST-1, ST-13): money keeps "25." and "49.9"; the reminder list keeps commas and spaces. Parsed on save.
   const [raw, setRaw] = useState<Record<string, string>>({});
   const changed = form && live ? changedKeys(live, form) : [];
+  const booked = useStaffQuery(['booked-count'], '/v1/staff/settings/rules/booked-count', bookedCountSchema, changed.length > 0);
   const mark = (key: string) => (changed.includes(key) ? t('rules.changed') : undefined);
   const set = (patch: Partial<Settings>) => {
     s.pin();
@@ -231,7 +233,7 @@ export default function Rules() {
       <SettingsBanners problem={s.problem} message={s.message} conflict={s.conflict} notice={s.notice} reload={() => (setForm(null), setRaw({}), s.reload())} />
       {changed.length ? (
         <Banner tone="info" title={t('rules.unsaved', { count: changed.length })}>
-          {t('rules.unsavedBody')}
+          {(booked.data?.count ?? 0) > 1 ? t('rules.unsavedBodyCount', { count: booked.data!.count }) : t('rules.unsavedBody')}
         </Banner>
       ) : null}
       {f?.settings.sample ? (

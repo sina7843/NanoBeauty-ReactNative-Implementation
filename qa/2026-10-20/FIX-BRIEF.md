@@ -1446,7 +1446,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Missing handover records** · Medium · Round 3 item · team status 'partly fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** partly fixed: prompts 12, 13, 14 tracked (git add -f) and listed in prompt-manifest.json qa_prompts (3); the Android run is the owner's (OWNER-DEVICE-CHECKS #33, D-QA-35). Left: STATUS / IMPLEMENTATION_STATUS / PROJECT_STATUS name NANO-14 — written with the QA report.
+- [x] **Status:** fixed — prompts 12, 13, 14 tracked (git add -f) and listed in prompt-manifest.json qa_prompts; PROJECT_STATUS, IMPLEMENTATION_STATUS and qa/2026-10-10/STATUS.md name NANO-14 (done) and NANO-13 (done, gate replaced by round 4). The Android run is the owner's: OWNER-DEVICE-CHECKS #33 (D-QA-35).
 - **Screens:** Handover
 - **Design:** qa/2026-10-10/FIX-BRIEF.md (How to finish), DECISIONS.md
 - **Expected:** Handover records complete: the NANO-12, NANO-13 and NANO-14 prompts are in the repo and listed in prompts/prompt-manifest.json; Android run evidence exists (QA gate).
@@ -1476,7 +1476,7 @@ The work order for one Claude Code session, written for Claude Code. Read all of
 
 **Statuses not fully honest** · Low · Round 3 item · team status 'fixed' · round 4 verdict: partially-fixed
 
-- [ ] **Status:** partly fixed: qa/2026-10-19 NG-X-1, N-DS-5, N-DS-11, N-DS-9, NG-DS-18 now read 'partly fixed in NANO-13; finished in NANO-14'; every round-4 status names its test/evidence or what is left. Left: the round-4 SCREEN-CHECKLIST (which replaces the round-3 one) is filled by the QA gate.
+- [x] **Status:** fixed — qa/2026-10-19 statuses updated (NG-X-1, N-DS-5, N-DS-11, N-DS-9, NG-DS-18); every round-4 status names its test or evidence; the round-4 SCREEN-CHECKLIST is filled (616 rows, FAIL 0, UNCHECKED 0) and qa/2026-10-20/QA-REPORT.md written.
 - **Screens:** FIX-BRIEF
 - **Design:** qa/2026-10-10/FIX-BRIEF.md
 - **Expected:** Status lines are honest: allowed values only (fixed / partly fixed + what is left / not a bug + decision); 'fixed' only with a test or code evidence; the QA gate (SCREEN-CHECKLIST) filled.

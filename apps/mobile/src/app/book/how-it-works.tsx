@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Badge, Button, Icon, Screen, Switch, Text, type IconName } from '../../components';
+import { Badge, Button, ConsentRow, Icon, Screen, Text, type IconName } from '../../components';
 import { basket, useBasket } from '../../booking/basket';
 import { bookableService, summarize } from '../../booking/summary';
 import { useCatalog } from '../../content/queries';
@@ -98,7 +98,8 @@ export default function HowItWorks() {
         <Badge tone="sample">
           {t('how.assumption')}
         </Badge>
-        <Switch label={t('how.dontShow')} value={dontShow} onValueChange={setDontShow} />
+        {/* BKG-12: the ConsentRow checkbox, with no Optional tag. */}
+        <ConsentRow label={t('how.dontShow')} checked={dontShow} onChange={setDontShow} tag={false} />
       </Screen>
     </>
   );

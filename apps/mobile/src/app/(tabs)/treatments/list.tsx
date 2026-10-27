@@ -88,7 +88,7 @@ export default function TreatmentList() {
                   </Button>
                 }
               >
-                {t('trt.empty.body')}
+                {emptyBody(c, filters)}
               </EmptyState>
             ) : (
               // MOT-01: the filtered list fades in with an 8 pt rise over duration-state (Reduce Motion: 80 ms fade).
@@ -126,6 +126,19 @@ export default function TreatmentList() {
       ) : null}
     </>
   );
+}
+
+/** TRT-02 empty body: "Try removing a filter. Loose skin and fixed price together match nothing yet." (names the filters in use). */
+function emptyBody(c: Catalog, f: Filters) {
+  const names = [
+    ...f.concerns.map((id) => c.concerns.find((x) => x.id === id)?.name),
+    ...f.prices.map((g) => t(PRICE_OPTIONS.find(([p]) => p === g)![1]).toLowerCase()),
+    f.duration === 'any' ? undefined : t(DURATIONS.find(([d]) => d === f.duration)![1]).toLowerCase(),
+    ...f.professionals.map((id) => knownName(c.professionals.find((p) => p.id === id)?.name ?? '')),
+  ].filter((n): n is string => !!n);
+  if (names.length < 2) return t('trt.empty.body');
+  const list = `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  return `${t('trt.empty.body')} ${t('trt.empty.together', { list: list.charAt(0).toUpperCase() + list.slice(1) })}`;
 }
 
 /** TRT-03 — a native page sheet on iOS, a full modal with system Back on Android. */

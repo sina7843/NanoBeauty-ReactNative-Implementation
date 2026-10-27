@@ -90,7 +90,7 @@ export default function MatchReview() {
           )}
           {open && m.partial ? (
             <Banner tone="warning" title={t('match.partialTitle')}>
-              {t('match.partialBody')}
+              {t(m.fields?.some((f) => f.field === 'phone' && f.verdict === 'different') ? 'match.partialPhone' : 'match.partialBody')}
             </Banner>
           ) : null}
           {m.status === 'rejected' ? (

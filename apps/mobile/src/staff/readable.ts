@@ -95,30 +95,6 @@ export function splitDiff(summary: string): { label: string; before: string; aft
   return m ? { label: m[1]!.trim(), before: m[2]!.trim(), after: m[3]!.trim() } : null;
 }
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-/** Full month name of the first month word in "Oct 20 – Nov 1" or "20 Oct – 1 Nov" ("Sept" too); null if none. */
-export function startMonth(subtitle: string | null): string | null {
-  const word = (subtitle?.split('–')[0] ?? '').match(/[A-Za-z]{3,}/)?.[0]?.slice(0, 3).toLowerCase();
-  return MONTHS.find((m) => m.slice(0, 3).toLowerCase() === word) ?? null;
-}
-
-/**
- * STF-05 calendar (ST-5): rows (already in start-date order from the server) grouped by the month they start. Only
- * consecutive rows share a group, so October 2026 and October 2027 stay apart.
- * ponytail: the row has no start year, so headers are month names only; add `startsAt` to EntityRow if years are needed.
- */
-export function groupByMonth<R extends { subtitle: string | null }>(rows: R[]): { month: string; rows: R[] }[] {
-  const out: { month: string; rows: R[] }[] = [];
-  for (const r of rows) {
-    const month = startMonth(r.subtitle) ?? '—';
-    const last = out[out.length - 1];
-    if (last && last.month === month) last.rows.push(r);
-    else out.push({ month, rows: [r] });
-  }
-  return out;
-}
-
 const FIELD_LABEL: Record<string, string> = {
   priceCents: 'Price',
   regularCents: 'Regular value',

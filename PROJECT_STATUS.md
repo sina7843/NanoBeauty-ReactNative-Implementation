@@ -18,9 +18,10 @@ Mark a prompt complete only after implementation is reviewed, relevant checks pa
 
 ## QA fix passes
 - [x] NANO-12 — QA round 1 fix pass (`qa/2026-10-10/FIX-BRIEF.md`, commit `abdfedb`; per-ID record in `qa/2026-10-10/STATUS.md`)
-- [ ] NANO-13 — QA rounds 2 and 3 fix pass (`qa/2026-10-19/FIX-BRIEF.md`): all 188 items worked (phases 1–5); the full test run and the 100 % QA gate (`qa/2026-10-19/QA-GATE.md`) are still to do
+- [x] NANO-13 — QA rounds 2 and 3 fix pass (`qa/2026-10-19/FIX-BRIEF.md`): all 188 items worked (phases 1–5); its QA gate is replaced by the round-4 gate below (NG-DOC-9)
+- [x] NANO-14 — QA round 4 fix pass (`qa/2026-10-20/FIX-BRIEF.md`, 92 items) and the conformance gate (`qa/2026-10-20/QA-GATE.md`): 616 checklist rows, FAIL 0, UNCHECKED 0; report `qa/2026-10-20/QA-REPORT.md`; device checks for the owner in `qa/2026-10-20/OWNER-DEVICE-CHECKS.md` (D-QA-35)
 
 ## Current work
-- Active item: `NANO-13` (fixes committed per phase; final test run and QA gate pending)
-- Last completed item: `NANO-12` (2026-10-11, QA round 1 fix pass); before it `NANO-11` (2026-10-07; release-configured, no cloud build run: credential blocker)
+- Active item: none. Next: the owner's device run (`qa/2026-10-20/OWNER-DEVICE-CHECKS.md`, 37 rows); what it finds becomes the next QA round.
+- Last completed item: `NANO-14` (2026-10-27, QA round 4 + conformance gate); before it `NANO-13` (2026-10-20) and `NANO-12` (2026-10-11)
 - Release blockers (external): Expo/EAS account and project ID, Apple Developer and Google Play accounts, official app IDs, hosted API and link domain, privacy/terms/support URLs, App Review demo sign-in values, device QA. Open: reminder sender decision (E6; Fresha by default), push/email/analytics/crash vendors (E5) and the EAS project ID for push tokens, deep-link domain and universal/app links, payment provider and merchant accounts (R03, A5; dev provider until then), Expo SDK patch updates flagged by expo-doctor, legal review of deletion/retention wording and export fulfilment process, deletion web page host (NANO-11), Fresha prefill/read-back and booking URL (E2; app shows "not synced" states), real clinic content and photo rights (C5, R07), clinic hours/phone/parking (C7), terms/privacy text (R1), SMS vendor (E3), old-app export (C3), on-device smoke test, app IDs, API hosting, EAS account.

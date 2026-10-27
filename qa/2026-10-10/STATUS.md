@@ -1,9 +1,11 @@
-# QA fix status by ID (NANO-12 and NANO-13)
+# QA fix status by ID (NANO-12, NANO-13 and NANO-14)
 
 One row per item, read from the status lines in `qa/2026-10-10/FIX-BRIEF.md` (round 1, NANO-12) and
 `qa/2026-10-19/FIX-BRIEF.md` (rounds 2 and 3, NANO-13). The FIX-BRIEF line is the full record; this table is the index.
 "Evidence" names how the fix is checked: the automated tests written with it run in the final gate of NANO-13
 (`qa/2026-10-19/QA-REPORT.md`), and visual items are checked in `qa/2026-10-19/SCREEN-CHECKLIST.md`.
+Round 4 (NANO-14): `qa/2026-10-20/FIX-BRIEF.md` holds its 92 items with their status lines; the round-4 conformance gate
+(`qa/2026-10-20/SCREEN-CHECKLIST.md`, `qa/2026-10-20/QA-REPORT.md`) replaces the round-3 checklist and gate.
 
 ## Round 1 (NANO-12, commit abdfedb)
 

@@ -177,7 +177,8 @@ describe('NANO-13 phase 1 staff fixes', () => {
     fireEvent.changeText(search, 'NB7K2Q94ABCD');
     fireEvent(search, 'submitEditing');
     expect(await screen.findByText('Bought by')).toBeTruthy();
-    expect(screen.getByText('$100 of $100 · for Sara M.')).toBeTruthy();
+    // STF-25 gift row: "Balance $100" (the board's redeem wording; STF-11 lookup keeps "$100 of $100 · for …").
+    expect(screen.getByText('Balance $100')).toBeTruthy();
     expect(calls.some((c) => c.key === 'GET /v1/staff/lookup?code=NB7K2Q94ABCD')).toBe(true);
     fireEvent.press(screen.getByText('Gift card'));
     fireEvent.changeText(await screen.findByLabelText('Amount due (CAD)'), '25');
@@ -354,7 +355,8 @@ describe('requests (STF-23/24)', () => {
     customer: { id: 'c2', name: 'Maria L.', phone: '(604) •••-••23', pastVisits: 3 },
     visit: { ref: 'FR-1', service: 'HIFU', at: '2026-10-07T01:00:00.000Z', source: 'fresha_sync', professional: null },
     late: true,
-    lateRule: 'Asked less than 48 hours before the visit: the deposit becomes clinic credit.',
+    lateRule: 'Inside the free-change window (48 h)',
+    lateRuleDetail: 'Late-change rule from Rules: deposit becomes clinic credit',
     freshaUrl: null,
   };
   it('hand-off: tells staff to move it in Fresha, then mark done', async () => {
@@ -432,6 +434,23 @@ describe('selling editors (STF-15/16, D35)', () => {
     promo.unmount();
     const cmp = renderRouter(APP_DIR, { initialUrl: '/staff/campaigns/new' });
     await waitFor(() => expect(cmp.getPathname()).toBe('/staff/campaigns'));
+  });
+
+  it('STF-05: the calendar is a month grid with a badge per campaign in that month', async () => {
+    me = { roles: ['Owner'], permissions: OWNER };
+    // Mid-month of "now" in the clinic zone, so the default month shows it.
+    const now = new Date();
+    const mid = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 14, 18)).toISOString();
+    const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 16, 18)).toISOString();
+    const row = { id: 'cmp_glow', name: 'Halloween glow', subtitle: null, state: 'live', phase: 'live', range: { start: mid, end }, hasDraft: false, deletable: false, archivedAt: null, version: 1 };
+    scriptApi({ 'GET /v1/staff/campaigns?filter=all': () => ({ status: 200, body: [row] }) });
+    renderRouter(APP_DIR, { initialUrl: '/staff/campaigns' });
+    fireEvent.press(await screen.findByRole('tab', { name: 'Calendar' }));
+    const month = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(mid));
+    expect(await screen.findByText(month)).toBeTruthy();
+    expect(screen.getByText(/^Halloween glow · 14 \w{3} – 16 \w{3}$/)).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Next month' }));
+    expect(screen.queryByText(/^Halloween glow ·/)).toBeNull();
   });
 
   it('NG-ST-24 h: archiving a package lists what it affects', async () => {

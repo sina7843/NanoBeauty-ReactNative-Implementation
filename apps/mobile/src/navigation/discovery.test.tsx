@@ -255,6 +255,14 @@ describe('guest discovery on the real screens (NANO-03)', () => {
     expect(await screen.findByText('3 treatments')).toBeTruthy();
   });
 
+  it('TRT-02 empty: the body names the filters that together match nothing', async () => {
+    renderRouter(APP_DIR, { initialUrl: '/treatments/list?concern=loose-skin' });
+    fireEvent.press(await screen.findByRole('button', { name: /^Filters/ }));
+    fireEvent.press(await screen.findByRole('togglebutton', { name: 'Fixed price' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Show 0 treatments' }));
+    expect(await screen.findByText('Try removing a filter. Loose skin and fixed price together match nothing yet.')).toBeTruthy();
+  });
+
   it('FE-14: typing suggests a matching category as a link to its list', async () => {
     renderRouter(APP_DIR, { initialUrl: '/treatments/search' });
     fireEvent.changeText(await screen.findByLabelText('Search treatments or concerns'), 'inject');

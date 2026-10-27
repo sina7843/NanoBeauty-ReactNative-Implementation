@@ -1,4 +1,4 @@
-import { radius, size as sizes, space } from '@nano/design-tokens';
+import { fontFamily, radius, size as sizes, space } from '@nano/design-tokens';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { createContext, useContext, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -60,7 +60,8 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
             <View collapsable={false} style={[styles.pill, { backgroundColor: selected ? colors.surfaceTint : 'transparent' }]}>
               <Icon name={item.icon} size={24} fill={selected} color={selected ? colors.onTint : colors.inkMuted} />
             </View>
-            <Text variant="overline" strong={selected} numberOfLines={1} style={[styles.tabLabel, { color: selected ? colors.primary : colors.inkMuted }]}>
+            {/* TabBar spec: 12/16, semibold when selected, Sora-Medium (500) otherwise. */}
+            <Text variant="overline" strong={selected} numberOfLines={1} style={[styles.tabLabel, selected ? null : styles.tabLabelOff, { color: selected ? colors.primary : colors.inkMuted }]}>
               {label}
             </Text>
             {item.badge ? <View style={[styles.dot, { backgroundColor: colors.primary }]} /> : null}
@@ -202,5 +203,6 @@ const styles = StyleSheet.create({
   pill: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   // Tab labels are 12/16 like `overline` but not uppercase (web reference `.nb-tab__label`).
   tabLabel: { textTransform: 'none', letterSpacing: 0 },
+  tabLabelOff: { fontFamily: fontFamily.sans.medium },
   dot: { position: 'absolute', top: 8, left: '50%', marginLeft: 10, width: 8, height: 8, borderRadius: radius.full },
 });

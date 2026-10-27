@@ -63,6 +63,7 @@ function PromoEdit() {
   return (
     <EntityEditScreen
       editor={editor}
+      draftDetail={t('stf.notLive')}
       title={t('promo.edit')}
       back={{ to: '/staff/promo-codes', label: t('stf.promoCodes') }}
       name={f.code}
@@ -95,7 +96,7 @@ function PromoEdit() {
           ))}
         </View>
       </FormSection>
-      <FormSection title={t('promo.discountSection')} error={percentError ? t('stf.checkRange') : undefined}>
+      <FormSection title={t('promo.discountSection')} error={percentError ? t('stf.oneIssue') : undefined}>
         <SegmentedControl
           label={t('promo.discountType')}
           options={[t('promo.percent'), t('promo.amount')]}

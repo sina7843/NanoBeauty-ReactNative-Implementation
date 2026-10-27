@@ -123,7 +123,7 @@ export default function RequestDetail() {
           <ListGroup header={t('req.group')}>
             <ListRow icon="user-circle" title={r.customer.name} subtitle={`${r.customer.phone} · ${t('req.pastVisits', { count: r.customer.pastVisits })}`} chevron={false} />
             <ListRow icon="chat-circle-text" title={`“${r.message}”`} subtitle={t('req.sentAgo', { since: sinceLabel(r.createdAt) })} chevron={false} />
-            <ListRow icon="clock" title={r.lateRule} chevron={false} />
+            <ListRow icon="clock" title={r.lateRule} subtitle={r.lateRuleDetail} chevron={false} />
           </ListGroup>
           {r.history?.length && !open ? (
             <Card>

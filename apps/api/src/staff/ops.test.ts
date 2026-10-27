@@ -146,6 +146,10 @@ describe('selling items share the draft model (STF-05/07/15/16, D35/D36)', () =>
     const c = entitySchema.parse((await t.req('POST', '/v1/staff/campaigns', owner, { draft: cmp() })).json());
     const pub = (await t.req('POST', `/v1/staff/campaigns/${c.id}/publish`, owner, { version: c.version })).json().entity;
     expect(pub.state).toBe('live');
+    // STF-05 row: "summary · 1 Nov – 30 Nov" and the range for the month grid.
+    const row = (await t.req('GET', '/v1/staff/campaigns', owner)).json().find((x: { id: string }) => x.id === c.id);
+    expect(row.subtitle).toMatch(/^Save on facials · \d+ \w{3} – \d+ \w{3}$/);
+    expect(row.range).toEqual({ start: '2026-11-01T17:00:00.000Z', end: expect.any(String) });
     expect((await t.req('POST', `/v1/staff/campaigns/${c.id}/delete`, owner, { version: pub.version })).statusCode).toBe(409);
     const archived = (await t.req('POST', `/v1/staff/campaigns/${c.id}/archive`, owner, { version: pub.version })).json();
     expect(archived.state).toBe('archived');
@@ -429,7 +433,7 @@ describe('front desk operations (STF-23–30)', () => {
     expect(today.requests[0]).toMatchObject({ id: requestId, late: true, type: 'cancel' });
     const detail = (await t.req('GET', `/v1/staff/requests/${requestId}`, desk)).json();
     expect(detail.late).toBe(true);
-    expect(detail.lateRule).toMatch(/less than 48 hours/);
+    expect(detail).toMatchObject({ lateRule: 'Inside the free-change window (48 h)', lateRuleDetail: expect.stringMatching(/^Late-cancel rule from Rules: /) });
     expect(detail.customer.phone).not.toContain('6045550123');
     expect((await t.req('POST', `/v1/staff/requests/${requestId}/transition`, desk, { to: 'approved' })).statusCode).toBe(200);
     expect((await t.req('POST', `/v1/staff/requests/${requestId}/transition`, desk, { to: 'done' })).statusCode).toBe(200);

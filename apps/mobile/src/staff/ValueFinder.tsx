@@ -30,9 +30,12 @@ export const searchModeOf = (term: string): SearchBy => (term.replace(/\D/g, '')
 const monthYear = (iso: string, tz: string) => new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: tz }).format(new Date(iso));
 
 /** STF-11 value row subtitle and value column (N-STF-12): gift "$100 of $100 · for Sara M.", package "2 left · expires Mar 2027", credit "$25". */
-export function valueRow(i: Instrument, tz: string): { subtitle?: string; value?: string } {
+export function valueRow(i: Instrument, tz: string, redeem = false, neededCents?: number): { subtitle?: string; value?: string } {
   const state = i.status !== 'active' ? humanize(i.status) : null;
-  if (i.sessions) return { subtitle: [t('redeem.leftN', { n: i.sessions.remaining }), i.expiresAt ? t('redeem.expires', { when: monthYear(i.expiresAt, tz) }) : null, state].filter(Boolean).join(' · ') };
+  // STF-25: "2 of 4 left · expires Mar 2027", "Balance $100", "Balance $40 · needed $210".
+  if (redeem && !i.sessions)
+    return { subtitle: [t('redeem.balance', { amount: money((i.balanceCents ?? 0) / 100) }), neededCents ? t('redeem.needed', { amount: money(neededCents / 100) }) : null, state].filter(Boolean).join(' · ') };
+  if (i.sessions) return { subtitle: [redeem ? t('redeem.leftOf', { n: i.sessions.remaining, total: i.sessions.total }) : t('redeem.leftN', { n: i.sessions.remaining }), i.expiresAt ? t('redeem.expires', { when: monthYear(i.expiresAt, tz) }) : null, state].filter(Boolean).join(' · ') };
   if (i.kind === 'gift_card' && i.gift?.amountCents != null)
     return { subtitle: [t('lookup.giftOf', { balance: money((i.balanceCents ?? 0) / 100), amount: money(i.gift.amountCents / 100) }), i.gift.recipientName ? t('lookup.giftFor', { name: i.gift.recipientName }) : null, state].filter(Boolean).join(' · ') };
   return { subtitle: state ?? undefined, value: money((i.balanceCents ?? 0) / 100) };
@@ -213,14 +216,14 @@ export function ValueFinder({
           {result.instruments.map((i) => {
             const giftLink = !redeem && i.kind === 'gift_card' && can('giftcard.actions');
             const pick = redeem && i.status === 'active' && !done;
-            const row = valueRow(i, tz);
+            const row = valueRow(i, tz, redeem, short && picked?.id === i.id ? dueCents : undefined);
             return (
               <ListRow
                 key={i.id}
                 icon={i.kind === 'gift_card' ? 'gift' : i.sessions ? 'package' : 'wallet'}
                 title={i.label}
                 subtitle={row.subtitle}
-                value={pick ? (i.sessions ? t('redeem.useOne') : t('redeem.useAmount')) : giftLink ? t('lookup.actions') : row.value}
+                value={pick ? (i.sessions ? t('redeem.useOne') : short && picked?.id === i.id ? t('redeem.useN', { amount: money(balance) }) : t('redeem.useAmount')) : giftLink ? t('lookup.actions') : row.value}
                 chevron={pick || giftLink}
                 onPress={
                   pick

@@ -1,4 +1,4 @@
-import { auditItemName, closureRanges, expandRange, fieldLabel, fieldValue, groupByMonth, groupWeekly, humanize, splitDiff, startMonth } from './readable';
+import { auditItemName, closureRanges, expandRange, fieldLabel, fieldValue, groupWeekly, humanize, splitDiff } from './readable';
 
 describe('STF-31 hours and closures (NG-DS-18)', () => {
   it('groups consecutive days with the same times, Monday first', () => {
@@ -29,17 +29,6 @@ describe('readable staff values', () => {
   it('splits a before/after summary', () => {
     expect(splitDiff('Price: $320 → $250 (lower face)')).toEqual({ label: 'Price', before: '$320', after: '$250 (lower face)' });
     expect(splitDiff('New treatment')).toBeNull();
-  });
-  it('groups campaigns by the month they start, not the day (ST-5)', () => {
-    expect(startMonth('Oct 20 – Nov 1')).toBe('October');
-    expect(startMonth('20 Oct – 1 Nov · Home slot 2')).toBe('October');
-    expect(startMonth('Sept 3 – Sept 9')).toBe('September');
-    const rows = [{ subtitle: 'Oct 1 – Oct 31' }, { subtitle: 'Oct 20 – Nov 1' }, { subtitle: 'Nov 27 – Dec 1' }, { subtitle: 'Oct 1 – Oct 31' }];
-    expect(groupByMonth(rows).map((g) => [g.month, g.rows.length])).toEqual([
-      ['October', 2],
-      ['November', 1],
-      ['October', 1],
-    ]);
   });
   it('shows audit values in human form, never raw keys or cents (NG-ST-14)', () => {
     expect(fieldLabel('priceCents')).toBe('Price');

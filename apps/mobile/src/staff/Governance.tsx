@@ -7,6 +7,23 @@ import { t, type StringKey } from '../i18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { auditItemName, splitDiff } from './readable';
 
+/**
+ * STF-09 publish confirm body (R4-STF-12): one line per change ("Price: $320 → $250"), "Customers see it right away",
+ * then the caption "Recorded in the audit log" — the board's nb-list.
+ */
+export function PublishConfirmBody({ lines }: { lines: string[] }) {
+  return (
+    <View style={styles.confirmList}>
+      {[...lines, t('svc.publishSeen')].map((l) => (
+        <Text key={l} variant="body">{`• ${l}`}</Text>
+      ))}
+      <Text variant="caption" tone="inkMuted">
+        {t('svc.publishAudit')}
+      </Text>
+    </View>
+  );
+}
+
 /** Design-system PUB map (bundle.js PublishState): tone, icon and word per lifecycle state. */
 const PUB: Record<string, [Tone, IconName]> = {
   draft: ['neutral', 'pencil-simple'],
@@ -208,6 +225,7 @@ export function AuditEntry({
 }
 
 const styles = StyleSheet.create({
+  confirmList: { gap: 6 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space['2'] },
   actions: { gap: space['2'], marginTop: space['2'] },
   // `.nb-diff`: surface-muted panel, radius-sm, padding 12; each row dt/dd 2 apart, dd items 4 apart.

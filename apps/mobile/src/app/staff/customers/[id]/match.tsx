@@ -10,7 +10,7 @@ import { problemText, useStaffQuery } from '../../../../staff/api';
 import { StaffScreen } from '../../../../staff/StaffScreen';
 import { useTheme } from '../../../../theme/ThemeProvider';
 
-const VERDICT = { same: ['success', 'match.same'], different: ['warning', 'match.different'], missing: ['neutral', 'match.missing'] } as const;
+const VERDICT = { same: ['success', 'match.same'], different: ['warning', 'match.different'], missing: ['warning', 'match.missing'] } as const;
 
 /**
  * `/staff/customers/[id]/match` — STF-28 (match / partial / reject): "Same person?", the Old app / New app table with

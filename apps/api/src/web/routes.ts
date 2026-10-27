@@ -14,7 +14,7 @@ const CSP =
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 // D-QA-02 brand fonts: the owner-supplied TTFs the app ships (apps/mobile/assets/fonts), served from our own origin.
-const FONT_FILES = ['Fraunces-Regular.ttf', 'Fraunces-Italic.ttf', 'Sora-Regular.ttf', 'Sora-SemiBold.ttf'] as const;
+const FONT_FILES = ['Fraunces-Light.ttf', 'Fraunces-Regular.ttf', 'Fraunces-Italic.ttf', 'Sora-Regular.ttf', 'Sora-Medium.ttf', 'Sora-SemiBold.ttf'] as const;
 const FONT_DIR = ['../../../mobile/assets/fonts/', '../../mobile/assets/fonts/'] // src/web (tsx, vitest) · dist (bundle)
   .map((rel) => fileURLToPath(new URL(rel, import.meta.url)))
   .find((dir) => existsSync(`${dir}${FONT_FILES[0]}`));
@@ -26,33 +26,58 @@ const font = (file: string): Buffer | null => {
 };
 
 const tokens = (t: typeof light) =>
-  `--bg:${t.bg};--surface:${t.surface};--surface-muted:${t.surfaceMuted};--ink:${t.ink};--ink-display:${t.inkDisplay};--muted:${t.inkMuted};--primary:${t.primary};--on-primary:${t.onPrimary};--line:${t.line};--line-strong:${t.lineStrong};--danger:${t.danger};--on-danger:${t.onDanger};--success:${t.success};--success-soft:${t.successSoft}`;
-const ty = (k: keyof typeof typography, family: string, weight: number, italic = false) =>
-  `font:${italic ? 'italic ' : ''}${weight} ${typography[k].fontSize}px/${typography[k].lineHeight}px ${family}`;
+  `--bg:${t.bg};--surface:${t.surface};--surface-muted:${t.surfaceMuted};--ink:${t.ink};--ink-display:${t.inkDisplay};--muted:${t.inkMuted};--primary:${t.primary};--on-primary:${t.onPrimary};--line:${t.line};--line-strong:${t.lineStrong};--danger:${t.danger};--on-danger:${t.onDanger};--success:${t.success};--success-soft:${t.successSoft};--focus:${t.focus};--on-brand:${t.onBrand}`;
+// R4-ACC-3: every text style comes from the typography token (family, weight, size, line height, letter-spacing),
+// with a generic family keyword after the brand font.
+const FACE = {
+  'Fraunces-Light': ['Fraunces', 300, 'normal'],
+  'Fraunces-Regular': ['Fraunces', 400, 'normal'],
+  'Fraunces-Italic': ['Fraunces', 400, 'italic'],
+  'Sora-Regular': ['Sora', 400, 'normal'],
+  'Sora-Medium': ['Sora', 500, 'normal'],
+  'Sora-SemiBold': ['Sora', 600, 'normal'],
+} as const;
+const ty = (k: keyof typeof typography) => {
+  const s = typography[k];
+  const [fam, w, st] = FACE[s.fontFamily];
+  // Generic keyword only, no named system font (D-QA-02; asked as Q-R4-1).
+  const stack = fam === 'Fraunces' ? `'Fraunces', serif` : `'Sora', sans-serif`;
+  return `font:${st === 'italic' ? 'italic ' : ''}${w} ${s.fontSize}px/${s.lineHeight}px ${stack};letter-spacing:${s.letterSpacing}px${'textTransform' in s ? ';text-transform:uppercase' : ''}${'fontVariant' in s ? ';font-variant-numeric:tabular-nums' : ''}`;
+};
 const face = (family: string, file: string, weight: number, style = 'normal') =>
   `@font-face{font-family:'${family}';src:url(/web/fonts/${file}) format('truetype');font-weight:${weight};font-style:${style};font-display:swap}`;
-const CSS = `${face('Fraunces', 'Fraunces-Regular.ttf', 400)}${face('Fraunces', 'Fraunces-Italic.ttf', 400, 'italic')}${face('Sora', 'Sora-Regular.ttf', 400)}${face('Sora', 'Sora-SemiBold.ttf', 600)}
+const CSS = `${face('Fraunces', 'Fraunces-Light.ttf', 300)}${face('Fraunces', 'Fraunces-Regular.ttf', 400)}${face('Fraunces', 'Fraunces-Italic.ttf', 400, 'italic')}${face('Sora', 'Sora-Regular.ttf', 400)}${face('Sora', 'Sora-Medium.ttf', 500)}${face('Sora', 'Sora-SemiBold.ttf', 600)}
 :root{${tokens(light)}}@media (prefers-color-scheme:dark){:root{${tokens(dark as unknown as typeof light)}}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);${ty('body', 'Sora', 400)}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);${ty('body')}}
 main{max-width:440px;margin:0 auto;padding:24px 20px 32px;display:flex;flex-direction:column;gap:12px}section{display:flex;flex-direction:column;gap:12px}
-h1{${ty('titleLg', 'Fraunces', 400)};color:var(--ink-display);margin:0}.center{text-align:center}p{margin:0}
-.headline{${ty('headline', 'Sora', 600)}}.caption{${ty('caption', 'Sora', 400)}}.muted{color:var(--muted)}.accent{${ty('accentItalic', 'Fraunces', 400, true)}}
+h1{${ty('titleLg')};color:var(--ink-display);margin:0}.center{text-align:center}p{margin:0}
+.headline{${ty('headline')}}.caption{${ty('caption')}}.overline{${ty('overline')}}.muted{color:var(--muted)}.accent{${ty('accentItalic')}}
 .logo{display:flex;justify-content:center;padding:8px 0 4px;color:var(--ink-display)}.logo svg{height:34px;width:auto}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .rows{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}.row{display:flex;gap:12px;align-items:center;padding:12px 16px}.row+.row{border-top:1px solid var(--line)}
 .row .ic{width:36px;height:36px;border-radius:50%;background:var(--surface-muted);display:grid;place-items:center;flex:none}.row b{display:block;font-weight:600}
 svg.i{width:20px;height:20px;fill:currentColor;flex:none}
-label{display:block;${ty('label', 'Sora', 600)};margin:4px 0 6px}.helper{${ty('caption', 'Sora', 400)};color:var(--muted);margin-top:6px}
+label,.label{display:block;${ty('label')};margin:4px 0 6px}.helper{${ty('caption')};color:var(--muted);margin-top:6px}
 input{width:100%;font-family:inherit;font-size:16px;padding:12px 14px;border:1.5px solid var(--line-strong);border-radius:12px;background:var(--surface);color:var(--ink);min-height:48px}
-button,a.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;margin-top:8px;border:0;border-radius:999px;font-family:inherit;font-weight:600;font-size:16px;line-height:1;background:var(--primary);color:var(--on-primary);cursor:pointer;text-decoration:none}
+button,a.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;margin-top:8px;border:0;border-radius:999px;${ty('labelLg')};background:var(--primary);color:var(--on-primary);cursor:pointer;text-decoration:none}
 button.secondary,a.btn.secondary{background:var(--surface);color:var(--primary);border:1.5px solid var(--line-strong);min-height:48px}button.tertiary{background:transparent;color:var(--primary);min-height:44px}
-button.danger{background:var(--danger);color:var(--on-danger)}button:disabled{opacity:.6}
-.gc{border-radius:20px;padding:20px;background:#463E55;color:#fff;aspect-ratio:1.58;display:flex;flex-direction:column;justify-content:space-between}.gc b{${ty('displayMd', 'Fraunces', 400)}}.gc small{opacity:.9;${ty('caption', 'Sora', 400)}}
+button.destructive{background:var(--danger);color:var(--on-danger)}button:disabled{opacity:.6}
+.gift{display:flex;flex-direction:column;gap:10px}
+.gc{position:relative;border-radius:20px;padding:20px;aspect-ratio:1.6;display:grid;align-content:space-between;overflow:hidden;color:var(--on-brand);background:#463E55}
+.gc::after{content:'';position:absolute;right:-40px;bottom:-60px;width:180px;height:180px;border-radius:999px;border:1px solid currentColor;opacity:.25}
+.gc-logo svg{height:30px;width:auto}.gc-code{position:absolute;top:20px;right:20px;letter-spacing:.08em}.gc-lbl{opacity:.85}.amount{${ty('amount')}}
+.gift-foot{display:flex;justify-content:space-between;align-items:center;padding:0 4px}.badges{display:flex;gap:6px}
+.badge-success{background:var(--success-soft);color:var(--success);border-radius:999px;padding:2px 10px;${ty('caption')};font-weight:600}
+.otp-wrap{position:relative}.otp-input{position:absolute;inset:0;opacity:0;font-size:16px}
+.otp-cells{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:4px 0}
+.otp-cell{height:56px;border:1.5px solid var(--line-strong);border-radius:12px;display:grid;place-items:center;${ty('amount')}}
+.otp-cell.is-active{border-color:var(--focus);box-shadow:0 0 0 1px var(--focus)}.otp.is-error .otp-cell{border-color:var(--danger);border-width:2px}
+button.textlink{display:inline;width:auto;min-height:44px;margin:0;padding:0;background:transparent;color:var(--primary)}
 .status{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:8px 0}.status .badge{width:56px;height:56px;border-radius:50%;background:var(--success-soft);color:var(--success);display:grid;place-items:center}.status .badge svg{width:28px;height:28px;fill:currentColor}
 .ref{display:inline-block;background:var(--surface-muted);border-radius:8px;padding:2px 8px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.04em}
-.steps{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:14px}.steps li{padding-left:28px;position:relative}.steps li::before{content:'';position:absolute;left:2px;top:4px;width:12px;height:12px;border-radius:50%;border:2px solid var(--line-strong)}.steps li.done::before{background:var(--success);border-color:var(--success)}.steps .when{${ty('overline', 'Sora', 600)};text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
-.sample{display:flex;gap:8px;align-items:flex-start}.badge-sample{flex:none;background:var(--surface-muted);color:var(--ink);border-radius:999px;padding:2px 10px;${ty('caption', 'Sora', 600)}}
-.error{color:var(--danger);${ty('caption', 'Sora', 400)};margin-top:6px}[hidden]{display:none!important}a{color:var(--primary)}footer{margin-top:16px}
+.steps{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:14px}.steps li{padding-left:28px;position:relative}.steps li::before{content:'';position:absolute;left:2px;top:4px;width:12px;height:12px;border-radius:50%;border:2px solid var(--line-strong)}.steps li.done::before{background:var(--success);border-color:var(--success)}.steps .when{${ty('overline')};color:var(--muted)}
+.sample{display:flex;gap:8px;align-items:flex-start}.badge-sample{flex:none;background:var(--surface-muted);color:var(--ink);border-radius:999px;padding:2px 10px;${ty('caption')};font-weight:600}
+.error{color:var(--danger);${ty('caption')};margin-top:6px}[hidden]{display:none!important}a{color:var(--primary)}footer{margin-top:16px}
 :focus-visible{outline:3px solid var(--primary);outline-offset:2px}`;
 
 // Phosphor "regular" glyphs (the app's icon set), inline so no icon font or image is fetched.
@@ -68,7 +93,8 @@ const ICONS = {
 const icon = (name: keyof typeof ICONS) => `<svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 
 /** The complete "nano BEAUTY" lockup (master artwork paths, height 34), never a text wordmark (NG-API-7). */
-const LOGO = `<div class="logo"><svg viewBox="100 880 2390 830" role="img" aria-label="Nano Beauty"><g fill="currentColor">${LOGO_PATHS.map((d) => `<path d="${d}"/>`).join('')}</g></svg></div>`;
+const LOGO_SVG = `<svg viewBox="100 880 2390 830" role="img" aria-label="Nano Beauty"><g fill="currentColor">${LOGO_PATHS.map((d) => `<path d="${d}"/>`).join('')}</g></svg>`;
+const LOGO = `<div class="logo">${LOGO_SVG}</div>`;
 
 /** AsyncStatus success (WEB-02, WEB-04): check badge, title, reference chip, body. */
 const statusBlock = (title: string, textId: string, refId: string) =>
@@ -109,10 +135,10 @@ export function registerWebRoutes(app: FastifyInstance) {
 <section id="gone" hidden><h1>We couldn’t find this gift card</h1><p class="muted">Check the link in your text, or contact the clinic.</p></section>
 <section id="taken" hidden><h1>This gift card is already in a Wallet</h1><p class="muted">If that wasn’t you, contact the clinic.</p></section>
 <section id="trouble" hidden><h1>We couldn’t open your gift just now</h1><p class="muted" id="trouble-text"></p><button type="button" id="retry">Try again</button></section>
-<section id="gift" hidden><h1 class="center" id="gift-title"></h1><div class="gc" id="gift-face" aria-label="Gift card"><small>Nano Beauty gift card</small><b id="gift-amount"></b><small id="gift-ref"></small></div>
+<section id="gift" hidden><h1 class="center" id="gift-title"></h1><article class="gift" aria-label="Gift card"><div class="gc" id="gift-face"><div class="gc-logo">${LOGO_SVG}</div><span class="gc-code caption" id="gift-code"></span><div><p class="overline gc-lbl">Balance</p><p class="amount" id="gift-amount"></p></div></div><div class="gift-foot"><span class="caption muted" id="gift-for"></span><span class="badges"><span class="badge-sample" id="gift-sample" hidden>Sample</span><span class="badge-success">Sent</span></span></div></article>
 <div class="card" id="gift-note" hidden><p class="accent" id="gift-message"></p><p class="caption muted" id="gift-from"></p></div>
 <form id="claim-start"><label for="phone">Your mobile number</label><input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required aria-describedby="phone-help"><p class="helper" id="phone-help">We’ll text a code to add it to your account</p><button type="submit">Send me a code</button></form>
-<form id="claim-confirm" hidden><label for="otp">Code from the text</label><input id="otp" name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required aria-describedby="otp-sent"><p class="helper" id="otp-sent"></p><button type="submit">Claim gift card</button><button class="tertiary" id="newcode" type="button">Send a new code</button></form>
+<form id="claim-confirm" hidden><div class="otp" role="group" aria-labelledby="otp-label"><p class="label" id="otp-label">Verification code</p><p class="caption muted" id="otp-sent"></p><div class="otp-wrap"><input id="otp" name="otp" class="otp-input" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required aria-labelledby="otp-label"><div class="otp-cells" aria-hidden="true"><span class="otp-cell"></span><span class="otp-cell"></span><span class="otp-cell"></span><span class="otp-cell"></span><span class="otp-cell"></span><span class="otp-cell"></span></div></div><p class="error" id="otp-error" role="alert"></p><p class="caption muted" id="otp-resend"></p></div><button type="submit">Claim gift card</button></form>
 <button class="tertiary" id="keep" type="button">Just keep the code</button><p class="error" id="gift-error" role="alert"></p></section>
 <section id="claimed" hidden>${statusBlock('Gift card claimed', 'claimed-text', 'claimed-ref')}
 <div class="card" id="stores" hidden><p class="headline">Book and track it in the app</p><a class="btn secondary" id="ios" href="#" hidden>${icon('apple')}Get the app for iPhone</a><a class="btn secondary" id="android" href="#" hidden>${icon('google')}Get the app for Android</a></div>
@@ -130,7 +156,7 @@ export function registerWebRoutes(app: FastifyInstance) {
       `<section id="ask"><h1>Delete your account</h1><p class="muted">Use this page if you can’t open the app. We’ll confirm it’s you with a code by text.</p>
 <div class="rows"><div class="row"><span class="ic">${icon('trash')}</span><span><b>What we delete</b><span class="caption muted">Your profile, sign-in, saved details and messages</span></span></div><div class="row"><span class="ic">${icon('receipt')}</span><span><b>What we must keep</b><span class="caption muted">Receipts and treatment records, as the law requires</span></span></div></div>
 <form id="del-start"><label for="phone">Mobile number on your account</label><input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required><button type="submit">Send me a code</button></form>
-<form id="del-confirm" hidden><label for="otp">Code from the text</label><input id="otp" name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required aria-describedby="del-sent"><p class="helper" id="del-sent"></p><button class="danger" type="submit">Request deletion</button><button class="tertiary" id="del-newcode" type="button">Use a different number</button></form>
+<form id="del-confirm" hidden><div class="otp" role="group" aria-labelledby="otp-label"><p class="label" id="otp-label">Verification code</p><p class="caption muted" id="otp-sent"></p><div class="otp-wrap"><input id="otp" name="otp" class="otp-input" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required aria-labelledby="otp-label"><div class="otp-cells" aria-hidden="true"><span class="otp-cell"></span><span class="otp-cell"></span><span class="otp-cell"></span><span class="otp-cell"></span><span class="otp-cell"></span><span class="otp-cell"></span></div></div><p class="error" id="otp-error" role="alert"></p><p class="caption muted" id="otp-resend"></p></div><button class="destructive" type="submit">Request deletion</button></form>
 <p class="error" id="del-error" role="alert"></p></section>
 <section id="done" hidden>${statusBlock('Deletion requested', 'done-text', 'reference')}
 <ol class="steps" aria-label="What happens next"><li class="done"><span class="when">Today</span><br><b>Request received</b></li><li><span class="when" id="within">Within 30 days</span><br><b>Account and personal details deleted</b><br><span class="caption muted">You’ll get a text when it’s done</span></li><li><span class="when">Kept by law</span><br><b>Receipts and treatment records</b><br><span class="caption muted">Stored securely, not used for marketing</span></li></ol>

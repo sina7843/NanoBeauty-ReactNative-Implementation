@@ -68,7 +68,8 @@ export default function Approvals() {
                 </Pressable>
               ))}
             </View>
-          ) : (
+          ) : q.data.recent.length ? null : (
+            // R4-STF-13: only when nothing is waiting and nothing was published recently (STF-08 off shows the timeline).
             <EmptyState icon="check-circle" title={t('appr.empty')} />
           )}
           {q.data.recent.length ? (

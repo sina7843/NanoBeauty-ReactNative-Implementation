@@ -313,8 +313,9 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
       starts_at: Date;
       source: string;
       professional_name: string | null;
+      closed_silently: boolean;
     }>(
-      `SELECT r.id, r.reference, r.type, r.status, r.message, r.created_at, r.customer_id, c.first_name, c.last_name, c.phone_e164,
+      `SELECT r.id, r.reference, r.type, r.status, r.message, r.created_at, r.customer_id, r.closed_silently, c.first_name, c.last_name, c.phone_e164,
               v.external_ref, v.service_name, v.starts_at, v.source, v.professional_name
          FROM visit_requests r JOIN visits v ON v.id = r.visit_id JOIN customers c ON c.id = r.customer_id WHERE r.id = $1`,
       [id],
@@ -334,8 +335,12 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
     );
     const verb = (to: string) =>
       to === 'done'
-        ? handoff
-          ? `moved it in Fresha to ${when} and marked the request done`
+        ? r.closed_silently
+          ? 'closed the request without a message'
+          : handoff
+          ? r.type === 'cancel'
+            ? 'cancelled it in Fresha and marked the request done'
+            : `moved it in Fresha to ${when} and marked the request done`
           : r.type === 'cancel'
             ? 'cancelled the visit and marked the request done'
             : `marked the request done`
@@ -402,6 +407,7 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
       'SELECT external_ref, service_name, starts_at, status, professional_name FROM visits WHERE customer_id = $1 ORDER BY starts_at DESC LIMIT 20',
       [id],
     );
+    const [pc] = await db.query<{ n: string }>("SELECT COUNT(*)::text AS n FROM visits WHERE customer_id = $1 AND starts_at < $2 AND status IN ('completed', 'noshow')", [id, iso(now())]);
     const value = (await walletFor(db, id, now())).filter((i) => i.role === 'owner' && i.status === 'active');
     const [match] = await db.query<{ id: string; reference: string; state: string; decision: string }>(
       `SELECT id, reference, state, decision FROM legacy_match_cases WHERE customer_id = $1 AND status = 'awaiting_clinic' LIMIT 1`,
@@ -421,6 +427,7 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
         label: i.label,
         value: i.sessions ? `${i.sessions.remaining} of ${i.sessions.total} sessions` : money(i.balanceCents ?? 0),
       })),
+      pastVisitCount: Number(pc!.n),
       openMatchCase: match ?? null,
       // Support messages are inbox data: shown only to roles that handle the inbox.
       lastMessage: seesInbox ? (q?.message ?? null) : null,

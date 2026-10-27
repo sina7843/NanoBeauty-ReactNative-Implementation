@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { giftReceivedCopy, knownAs, relativeDay, render, renderChannels, STAFF_COPY, visitWhen } from './templates';
+import { atSendTime, changePhrase, giftReceivedCopy, knownAs, relativeDay, render, renderChannels, STAFF_COPY, visitWhen } from './templates';
 
 // Board sample data (NTF-01 … NTF-12). Instants are in October, where every tz data version agrees on BC time (D-QA-13).
 const TZ = 'America/Vancouver';
@@ -47,10 +47,27 @@ describe('board copy per template and channel (N-ACC-1, N-ACC-6, NG-WP-6)', () =
     expect(renderChannels('NTF-04.visit_cancelled', { visitId: 'v1', service: '12D HIFU', depositAmount: '' })!.push.body).toBe('Your 12D HIFU visit is cancelled.');
   });
 
-  it('NTF-05 receipt: whole dollars, no doubled "for"; email subject with the reference', () => {
-    const c = renderChannels('payment_receipt', { orderId: 'o1', reference: 'PAY-88213', amount: '$50', item: 'deposit for 12D HIFU', kind: 'deposit' })!;
-    expect(c.push).toEqual({ title: 'Payment received', body: 'Receipt: $50 deposit for 12D HIFU. Reference PAY-88213.' });
-    expect(c.email).toMatchObject({ subject: 'Receipt PAY-88213: $50 deposit', cta: 'View receipt' });
+  it('NTF-05 receipt: board copy with cents', () => {
+    const c = renderChannels('payment_receipt', { orderId: 'o1', reference: 'PAY-88213', amount: '$50.00', item: '12D HIFU', kind: 'deposit' })!;
+    expect(c.push).toEqual({ title: 'Payment received', body: 'Receipt: $50.00 deposit for 12D HIFU. Reference PAY-88213.' });
+    expect(c.email).toMatchObject({ subject: 'Receipt PAY-88213: $50.00 deposit', cta: 'View receipt' });
+    expect(renderChannels('payment_receipt', { orderId: 'o2', reference: 'NB-1', amount: '$100.00', item: 'Sara', kind: 'gift card' })!.push.body).toBe('Receipt: $100.00 gift card for Sara. Reference NB-1.');
+  });
+
+  it('R4-ACC-1: atSendTime works out today / tomorrow / a day, and drops a passed free-change time', () => {
+    const tz = 'America/Vancouver';
+    const data = { startsAt: '2026-10-23T05:30:00.000Z', freeEndsAt: '2026-10-22T05:30:00.000Z', tz };
+    expect(atSendTime('NTF-02.reminder', data, Date.parse('2026-10-21T15:00:00Z'))).toMatchObject({ rel: 'tomorrow', freeRel: 'today', freeTime: '10:30 pm' });
+    expect(atSendTime('NTF-02.reminder', data, Date.parse('2026-10-22T15:00:00Z'))).toMatchObject({ rel: 'today', freeRel: '', freeTime: '' });
+    expect(atSendTime('NTF-02.reminder', data, Date.parse('2026-10-20T15:00:00Z')).rel).toBe('on Thu 22 Oct');
+    expect(atSendTime('payment_receipt', { a: '1' }, 0)).toEqual({ a: '1' });
+  });
+
+  it('NG-WP-6: change phrases are plain words with the right article', () => {
+    expect(changePhrase(['price'])).toBe('a price change');
+    expect(changePhrase(['offerTerms'])).toBe('an offer terms change');
+    expect(changePhrase(['price', 'offerTerms'])).toBe('a price and offer terms change');
+    expect(changePhrase(['price', 'offerTerms'], { article: false })).toBe('Price and offer terms change');
   });
 
   it('NTF-06 refund on its way', () => {

@@ -60,12 +60,12 @@ describe('web surfaces (WEB-01–04)', () => {
     expect(css).toContain('font-family:inherit');
     const gift = (await app.inject('/gift/ABCD-EFGH-JK23')).body;
     expect(gift).toContain('id="trouble"'); // rate limits and outages aren't "not found" (WEB-2)
-    expect(gift).toContain('id="newcode"'); // a way to get a new code (WEB-3)
+    expect(gift).toContain('id="otp-resend"'); // a way to get a new code (WEB-3; "Resend code", NG-API-7)
     expect(gift).toContain('Gift card claimed'); // WEB-02 title (WEB-4)
     const del = (await app.inject('/delete')).body;
     expect(del).toContain('What we delete');
-    expect(del).toContain('class="danger"');
-    expect(del).toContain('id="del-newcode"');
+    expect(del).toContain('class="destructive"');
+    expect(del).not.toContain('Use a different number');
     const js = (await app.inject('/web/app.js')).body;
     expect(js).toContain('.catch(function () { return { ok: false, status: 0'); // a network failure never leaves the page stuck (WEB-3)
   });
@@ -99,5 +99,34 @@ describe('web surfaces (WEB-01–04)', () => {
     expect(del).toContain('Kept by law');
     expect(del).toContain('The clinic confirms this period in its privacy policy.');
     expect(del).toContain('class="badge-sample">Sample');
+  });
+
+  it('NG-API-7 / R4-ACC-3: OTPInput cells with a resend countdown, the GiftCard face, and token typography', async () => {
+    const app = await setup();
+    const gift = (await app.inject('/gift/NB7K2Q94')).body;
+    expect(gift).toContain('Verification code');
+    expect(gift.match(/class="otp-cell"/g)).toHaveLength(6);
+    expect(gift).toContain('id="otp-resend"');
+    expect(gift).toContain('>Balance<');
+    expect(gift).toContain('id="gift-code"');
+    expect(gift).toContain('id="gift-for"');
+    expect(gift).toContain('>Sent<');
+    for (const gone of ['Send a new code', 'Code from the text', 'Nano Beauty gift card']) expect(gift).not.toContain(gone);
+    const del = (await app.inject('/delete')).body;
+    expect(del).toContain('Verification code');
+    expect(del).not.toContain('Use a different number');
+    const js = (await app.inject('/web/app.js')).body;
+    expect(() => new Function(js)).not.toThrow(); // the page script still parses
+    expect(js).toContain("'Resend code in '");
+    expect(js).toContain("'•••• '");
+    const css = (await app.inject('/web/app.css')).body;
+    expect(css).toContain('url(/web/fonts/Sora-Medium.ttf)');
+    expect(css).toContain('url(/web/fonts/Fraunces-Light.ttf)');
+    expect(css).toContain("font:500 14px/18px 'Sora', sans-serif"); // label = Sora-Medium
+    expect(css).toContain('letter-spacing:-0.26px'); // titleLg
+    expect(css).toContain('font-variant-numeric:tabular-nums'); // amount
+    const medium = await app.inject('/web/fonts/Sora-Medium.ttf');
+    expect(medium.statusCode).toBe(200);
+    expect(medium.headers['content-type']).toBe('font/ttf');
   });
 });

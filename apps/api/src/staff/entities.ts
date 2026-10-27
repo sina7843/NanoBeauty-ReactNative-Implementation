@@ -16,6 +16,7 @@ import {
   type PublishState,
 } from '@nano/contracts';
 import { money } from '../money';
+import { changePhrase } from '../notifications/templates';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Queryable } from '../db';
@@ -45,6 +46,8 @@ interface Def {
   perm: { draft: Permission; publish: Permission };
   highRisk: HighRisk[];
   liveOf(row: Row): Record<string, unknown>;
+  /** The live → draft change in words for the publish confirm and the approval (R4-STF-12). */
+  changeLines?(live: Record<string, unknown>, d: Record<string, unknown>): string[];
   name(d: Record<string, unknown>): string;
   /** `tz` is the clinic's time zone (dates in the subtitle are clinic dates). */
   subtitle(row: Row, d: Record<string, unknown>, now: number, tz: string, tx: Queryable): string | null | Promise<string | null>;
@@ -93,6 +96,11 @@ export const DEFS: Def[] = [
       { field: 'priceCents', key: 'price' },
       { field: 'sessions', key: 'price' },
     ],
+    changeLines: (l, d) =>
+      [
+        l.priceCents !== d.priceCents ? `Price: ${money(Number(l.priceCents))} → ${money(Number(d.priceCents))}` : null,
+        l.sessions !== d.sessions ? `Sessions: ${l.sessions} → ${d.sessions}` : null,
+      ].filter((x): x is string => !!x),
     liveOf: (r) => ({
       name: r.name,
       serviceId: r.service_id,
@@ -471,6 +479,7 @@ export function registerEntityRoutes(app: FastifyInstance, { now }: { now: () =>
       return row;
     }
     const draftOf = (r: Row) => r.draft ?? def.liveOf(r);
+    const lines = (r: Row) => (r.first_published_at && def.changeLines ? def.changeLines(def.liveOf(r), draftOf(r)) : []);
     const risky = (r: Row) => {
       if (!r.first_published_at) return [];
       const live = def.liveOf(r);
@@ -491,6 +500,7 @@ export function registerEntityRoutes(app: FastifyInstance, { now }: { now: () =>
         draft: d,
         live: r.published_at ? def.liveOf(r) : null,
         highRiskChanges: risky(r),
+        changeLines: lines(r),
         ...(await (def.missing ? def.missing(ctx(tx), d, r) : Promise.resolve([] as Gap[])).then((g) => ({ missing: g.map((x) => x.text), missingFields: g.map((x) => x.field) }))),
         phase: def.phase?.(r, now()) ?? null,
         waitingApproval: waiting ? { id: waiting.id, submittedByMe: waiting.submitted_by === viewer } : null,
@@ -540,14 +550,14 @@ export function registerEntityRoutes(app: FastifyInstance, { now }: { now: () =>
       await tx.query(
         `INSERT INTO approvals (item_type, item_id, item_name, submitted_by, fields, summary, status, created_at) VALUES ($1, $2, $3, $4, $5, $6, 'waiting', $7)
          ON CONFLICT (item_type, item_id) WHERE status = 'waiting' DO NOTHING`,
-        [def.type, id, def.name(d), auth(request).customerId, fields, fields.length ? `${fields.join(', ')} change` : r.published_at ? 'Content changes' : `New ${def.type}`, iso(now())],
+        [def.type, id, def.name(d), auth(request).customerId, fields, lines(r).length ? lines(r).join('\n') : fields.length ? changePhrase(fields, { article: false }) : r.published_at ? 'Content changes' : `New ${def.type}`, iso(now())],
       );
       await bump(tx, id, 'in_review = true');
       await audit(tx, request, `${def.type}:${id}`, 'state', stateOf(r), 'review', why);
       const [who] = await tx.query<{ first_name: string | null }>('SELECT first_name FROM customers WHERE id = $1', [auth(request).customerId]);
       // NTF-12 "Maria submitted a price change for 12D HIFU" → that approval (STF-09).
       const [a] = await tx.query<{ id: string }>(`SELECT id FROM approvals WHERE item_type = $1 AND item_id = $2 AND status = 'waiting'`, [def.type, id]);
-      const change = fields.length ? `a ${fields.join(', ')} change` : r.published_at ? 'changes' : `a new ${def.type.replace(/_/g, ' ')}`;
+      const change = fields.length ? changePhrase(fields) : r.published_at ? 'changes' : `a new ${def.type.replace(/_/g, ' ')}`;
       await notify(tx, { audience: 'staff', permission: def.perm.publish, template: 'NTF-12.approval_needed', data: { item: def.name(d), who: who?.first_name ?? '', change, approvalId: a?.id ?? '' }, now: now() });
     }
 

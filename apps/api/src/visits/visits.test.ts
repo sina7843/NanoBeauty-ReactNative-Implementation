@@ -1,5 +1,5 @@
 import { handoffStatusSchema, otpVerifyResponseSchema, visitRequestSchema, visitsResponseSchema } from '@nano/contracts';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../app';
 import { openDb } from '../db';
 import { createDevIntegrations, type FreshaVisit } from '../integrations';
@@ -218,7 +218,10 @@ describe('visit requests (BOOK 18)', () => {
     expect((await t.visits(maria)).upcoming[0]!.openRequest).toBeNull();
     // Approved stays in the staff queue until marked done (moved in Fresha).
     expect((await t.req('GET', '/v1/staff/requests', desk)).json().map((r: { status: string }) => r.status)).toEqual(['approved']);
-    expect((await t.req('POST', `/v1/staff/requests/${created.id}/transition`, desk, { to: 'done' })).statusCode).toBe(200);
+    const done = await t.req('POST', `/v1/staff/requests/${created.id}/transition`, desk, { to: 'done' });
+    expect(done.statusCode).toBe(200);
+    // D-QA-34: Fresha reads back fine but doesn't show a new time yet, so the customer is told once it does.
+    expect(done.json().customerNotice).toBe('after_fresha');
     expect((await t.req('GET', '/v1/staff/requests', desk)).json()).toHaveLength(0);
 
     const audit = await t.db.query<{ item: string; old_value: string; new_value: string }>('SELECT item, old_value, new_value FROM audit_entries');
@@ -227,10 +230,10 @@ describe('visit requests (BOOK 18)', () => {
       { item: `visit_request:${created.id}`, old_value: 'approved', new_value: 'done' },
     ]);
     const told = await t.db.query<{ template: string }>("SELECT template FROM notifications WHERE audience = 'customer' AND template NOT LIKE 'NTF-01%' ORDER BY id");
-    expect(told.map((n) => n.template)).toEqual(['visit_request_submitted', 'NTF-03.visit_request_approved']);
+    expect(told.map((n) => n.template)).toEqual(['visit_request_submitted']);
   });
 
-  it('NG-API-2 / N-ACC-7: the customer hears about a change only when it was made, and only once', async () => {
+  it('R4-STF-1 / D-QA-34: hand-off Mark as done tells the customer once, after Fresha shows it', async () => {
     const t = await setup();
     const maria = await t.signIn(...MARIA);
     const [first, second] = (await t.visits(maria)).upcoming;
@@ -238,41 +241,72 @@ describe('visit requests (BOOK 18)', () => {
     const desk = await t.signIn(...OTHER);
     await t.db.query(`INSERT INTO staff_roles (customer_id, role) SELECT id, 'Front desk' FROM customers WHERE phone_e164 = $1`, [OTHER[1]]);
     const ask = async (visitId: string, type: string, key: string) => (await t.req('POST', `/v1/visits/${visitId}/requests`, maria, { type, message: 'Please help with this visit', idempotencyKey: key })).json();
-    const go = (id: string, to: string) => t.req('POST', `/v1/staff/requests/${id}/transition`, desk, { to });
+    const go = (id: string, to: string, extra: Record<string, unknown> = {}) => t.req('POST', `/v1/staff/requests/${id}/transition`, desk, { to, ...extra });
     const told = async () =>
       (await t.db.query<{ template: string }>("SELECT template FROM notifications WHERE audience = 'customer' AND template NOT IN ('NTF-01.booking_confirmed', 'visit_request_submitted') ORDER BY id")).map((n) => n.template);
-
-    // A cancel settled by phone and closed as done: no "approved"/"moved" notice at all.
-    const byPhone = await ask(first!.id, 'cancel', 'req-key-phone');
-    expect((await go(byPhone.id, 'done')).statusCode).toBe(200);
-    expect(await told()).toEqual([]);
-
-    // Approved, moved in Fresha, then done: the read-back already shows the new time, so one NTF-03 with it.
-    const move = await ask(first!.id, 'change', 'req-key-move');
-    await go(move.id, 'approved');
     const list = t.dev.freshaBookings.get(MARIA[1])!;
-    list[0] = { ...list[0]!, startsAt: '2026-10-20T10:00:00-07:00' };
-    expect((await go(move.id, 'done')).statusCode).toBe(200);
+    const refOf = async (visitId: string) => (await t.db.query<{ external_ref: string }>('SELECT external_ref FROM visits WHERE id = $1', [visitId]))[0]!.external_ref;
+    const ref1 = await refOf(first!.id);
+    const ref2 = await refOf(second!.id);
+    const i1 = list.findIndex((b) => b.ref === ref1);
+    const i2 = list.findIndex((b) => b.ref === ref2);
+
+    // (1) Moved in Fresha, then Mark as done straight from New: the forced read-back shows it, so one NTF-03 with the time.
+    const move = await ask(first!.id, 'change', 'req-key-move');
+    list[i1] = { ...list[i1]!, startsAt: '2026-10-20T10:00:00-07:00' };
+    const done = await go(move.id, 'done');
+    expect(done.statusCode).toBe(200);
+    expect(done.json().customerNotice).toBe('sent');
     expect(await told()).toEqual(['NTF-03.visit_changed']);
     const [moved] = await t.db.query<{ data: Record<string, string> }>(`SELECT data FROM notifications WHERE template = 'NTF-03.visit_changed'`);
-    expect(moved!.data).toMatchObject({ whenAt: 'Tue 20 Oct at 10:00 am', deposit: '1' });
+    expect(moved!.data).toMatchObject({ whenAt: 'Tue 20 Oct at 10:00 am' });
 
-    // Done before Fresha shows it: "Your change was made"; the next sync doesn't send a second NTF-03.
+    // (2) Marked done while Fresha still shows the old time: nothing now; the sync that sees the move sends one NTF-03.
     t.clock.t += 60_000;
-    const again = await ask(first!.id, 'change', 'req-key-again');
-    await go(again.id, 'approved');
-    await go(again.id, 'done');
-    expect(await told()).toEqual(['NTF-03.visit_changed', 'NTF-03.visit_request_approved']);
-    list[0] = { ...list[0]!, startsAt: '2026-10-21T10:00:00-07:00' };
+    const early = await ask(first!.id, 'change', 'req-key-early');
+    expect((await go(early.id, 'done')).json().customerNotice).toBe('after_fresha');
+    expect(await told()).toEqual(['NTF-03.visit_changed']);
+    list[i1] = { ...list[i1]!, startsAt: '2026-10-21T10:00:00-07:00' };
     t.clock.t += 60_000;
     await t.visits(maria);
-    expect(await told()).toEqual(['NTF-03.visit_changed', 'NTF-03.visit_request_approved']);
+    expect(await told()).toEqual(['NTF-03.visit_changed', 'NTF-03.visit_changed']);
 
-    // A cancel request approved and done: "Your visit was cancelled", not "approved".
+    // (3) Cancelled in Fresha: NTF-04 once, not repeated by a later sync.
     const cancel = await ask(second!.id, 'cancel', 'req-key-cancel');
-    await go(cancel.id, 'approved');
+    list[i2] = { ...list[i2]!, status: 'cancelled' };
     await go(cancel.id, 'done');
-    expect((await told()).at(-1)).toBe('visit_request_cancel_done');
+    expect((await told()).at(-1)).toBe('NTF-04.visit_cancelled');
+    t.clock.t += 60_000;
+    await t.visits(maria);
+    expect((await told()).filter((n) => n === 'NTF-04.visit_cancelled')).toHaveLength(1);
+
+    // (4) No read-back (Fresha down): "Your change was made" without a time; a later sync showing the move adds nothing.
+    t.clock.t += 60_000;
+    const blind = await ask(first!.id, 'change', 'req-key-blind');
+    const down = vi.spyOn(t.dev.integrations.fresha, 'readVisits').mockRejectedValue(new Error('down'));
+    await go(blind.id, 'done');
+    down.mockRestore();
+    expect((await told()).at(-1)).toBe('NTF-03.visit_request_approved');
+    const [made] = await t.db.query<{ data: Record<string, string> }>(`SELECT data FROM notifications WHERE template = 'NTF-03.visit_request_approved'`);
+    expect(made!.data.when).toBeUndefined();
+    const before = (await told()).length;
+    list[i1] = { ...list[i1]!, startsAt: '2026-10-22T10:00:00-07:00' };
+    t.clock.t += 60_000;
+    await t.visits(maria);
+    expect(await told()).toHaveLength(before);
+
+    // (5) Close without a message: no notice, recorded and named in the audit line.
+    t.clock.t += 60_000;
+    const phone = await ask(first!.id, 'change', 'req-key-phone');
+    const closed = await go(phone.id, 'done', { silent: true });
+    expect(closed.json().customerNotice).toBe('none');
+    expect(await told()).toHaveLength(before);
+    expect((await t.db.query<{ closed_silently: boolean }>('SELECT closed_silently FROM visit_requests WHERE id = $1', [phone.id]))[0]!.closed_silently).toBe(true);
+    expect((await t.req('GET', `/v1/staff/requests/${phone.id}`, desk)).json().history[0].action).toBe('closed the request without a message');
+
+    // (6) Only Mark as done can skip the message.
+    const other = await ask(first!.id, 'change', 'req-key-other');
+    expect((await go(other.id, 'approved', { silent: true })).statusCode).toBe(400);
   });
 
   it('past or cancelled visits cannot take requests; staff never handle their own', async () => {

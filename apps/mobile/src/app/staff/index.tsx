@@ -29,8 +29,8 @@ const SECTIONS: { title: StringKey; items: Item[] }[] = [
     items: [
       { label: 'stf.services', href: '/staff/services', icon: 'list-checks', needs: ['content.draft'] },
       { label: 'stf.categories', href: '/staff/taxonomy', icon: 'sliders-horizontal', needs: ['content.draft'] },
-      // STF-40 FAQ lives on each service; the tile opens the service list to pick one.
-      { label: 'stf.faq', href: '/staff/services', icon: 'question', needs: ['content.draft'] },
+      // STF-40 FAQ belongs to one treatment: the tile opens the services list in pick mode (R4-STF-14).
+      { label: 'stf.faq', href: '/staff/services?pick=faq' as Href, icon: 'question', needs: ['content.draft'] },
       { label: 'stf.media', href: '/staff/media', icon: 'image', needs: ['content.draft'] },
       { label: 'stf.import', href: '/staff/import', icon: 'file-arrow-up', needs: ['content.draft'] },
       { label: 'stf.supportContent', href: '/staff/support-content', icon: 'note-pencil', needs: ['content.draft'] },

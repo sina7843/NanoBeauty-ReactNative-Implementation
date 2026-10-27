@@ -116,6 +116,17 @@ describe('staff access (D34, STF-01, STF-14)', () => {
     expect(screen.getByText('Staff')).toBeTruthy();
   });
 
+  it('R4-STF-14: the FAQ tile opens Services in pick mode; a treatment opens its FAQ', async () => {
+    me = { roles: ['Editor'], permissions: EDITOR_PERMS };
+    scriptApi({ 'GET /v1/staff/services/svc_hifu/faq': () => ({ status: 200, body: { version: 1, items: [] } }) });
+    const r = renderRouter(APP_DIR, { initialUrl: '/staff' });
+    fireEvent.press(await screen.findByText('FAQ'));
+    expect(await screen.findByText('Pick a treatment to edit its FAQ.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Import list' })).toBeNull();
+    fireEvent.press(await screen.findByText('12D HIFU'));
+    await waitFor(() => expect(r.getPathname()).toBe('/staff/services/svc_hifu/faq'));
+  });
+
   it('an Editor sees Content only; the Owner also sees approvals, team and audit', async () => {
     me = { roles: ['Editor'], permissions: EDITOR_PERMS };
     scriptApi();

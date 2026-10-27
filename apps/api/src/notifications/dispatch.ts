@@ -1,7 +1,7 @@
 import type { Channel, Settings } from '@nano/contracts';
 import type { Db, Queryable } from '../db';
 import type { Integrations } from '../integrations';
-import { APP_LINK_BASE, DELIVERY, relativeDay, renderChannels, visitWhen, type ChannelCopy, type DeliverySpec } from './templates';
+import { APP_LINK_BASE, atSendTime, DELIVERY, renderChannels, type ChannelCopy, type DeliverySpec } from './templates';
 
 const iso = (ms: number) => new Date(ms).toISOString();
 const HOUR = 3600_000;
@@ -102,8 +102,11 @@ async function send(integrations: Integrations, db: Queryable, channel: Channel,
 async function deliverOne(db: Db, integrations: Integrations, n: Note, ctx: Ctx, now: number) {
   const spec = DELIVERY[n.template];
   // The notification id is the inbox message id, so a push opens that message (ACC-05), not the list (NG-WP-4).
-  const msg = renderChannels(n.template, { ...str(n.data), id: n.id });
-  if (!spec || !msg) {
+  const data = { ...str(n.data), id: n.id };
+  const msg = renderChannels(n.template, atSendTime(n.template, data, now));
+  // A reminder for a visit that has already started is dropped, never sent late (R4-ACC-1).
+  const stale = n.template === 'NTF-02.reminder' && typeof n.data.startsAt === 'string' && Date.parse(n.data.startsAt) <= now;
+  if (!spec || !msg || stale) {
     await db.query('UPDATE notifications SET delivered_at = $2 WHERE id = $1', [n.id, iso(now)]);
     return;
   }
@@ -168,12 +171,9 @@ export async function queueReminders(db: Db, now: number): Promise<number> {
   let queued = 0;
   for (const v of visits) {
     const h = hours.find((x) => v.starts_at.getTime() - now <= x * HOUR)!;
-    // NTF-02: "tomorrow at 2:30 pm", and when free changes end, if that is still ahead.
-    const at = v.starts_at.getTime();
-    const w = visitWhen(v.starts_at, ctx.tz);
-    const freeEnd = at - ctx.settings.freeChangeHours * HOUR;
-    const free = freeEnd > now ? { freeRel: relativeDay(freeEnd, now, ctx.tz), freeTime: visitWhen(new Date(freeEnd), ctx.tz).time } : {};
-    const data = { visitId: v.id, service: v.service_name, when: w.when, day: w.day, time: w.time, rel: relativeDay(at, now, ctx.tz), ...free };
+    // NTF-02: absolute times only; "tomorrow at 2:30 pm" and "free changes end today" are worked out when it's sent.
+    const freeEnd = v.starts_at.getTime() - ctx.settings.freeChangeHours * HOUR;
+    const data = { visitId: v.id, service: v.service_name, startsAt: v.starts_at.toISOString(), freeEndsAt: freeEnd > now ? new Date(freeEnd).toISOString() : '', tz: ctx.tz };
     const rows = await db.query(
       `INSERT INTO notifications (audience, customer_id, template, data, created_at, dedupe_key) VALUES ('customer', $1, 'NTF-02.reminder', $2, $3, $4)
        ON CONFLICT (dedupe_key) DO NOTHING RETURNING id`,

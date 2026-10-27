@@ -213,6 +213,30 @@ describe('one reminder sender (NOTIF 02, 07)', () => {
     await visit(t, 40);
     expect(await queueReminders(t.db, t.clock.t)).toBe(0);
   });
+
+  it('R4-ACC-1: reminder words are worked out when it is sent', async () => {
+    const t = await setup();
+    const token = await t.signIn(...CUSTOMER);
+    await t.req('POST', '/v1/me/devices', token, { token: 'ExponentPushToken[abc123]', platform: 'ios' });
+    await t.db.exec(`UPDATE app_settings SET settings = settings || '{"reminderSender": "app", "reminderHours": [48], "freeChangeHours": 24}'::jsonb WHERE id = 1;`);
+    // Tue 20 Oct 10:30 pm PT (quiet hours); the visit is Thu 22 Oct 10:30 pm PT. All instants in October (D-QA-13).
+    t.clock.t = Date.parse('2026-10-21T05:30:00Z');
+    await t.db.query(
+      `INSERT INTO visits (customer_id, external_ref, source, service_name, starts_at, status, synced_at, first_seen_at) VALUES ($1, 'FR-9', 'fresha_sync', 'HIFU', '2026-10-23T05:30:00Z', 'confirmed', $2, $2)`,
+      [await t.idOf(CUSTOMER[1]), new Date(t.clock.t).toISOString()],
+    );
+    expect(await queueReminders(t.db, t.clock.t)).toBe(1);
+    const [row] = await t.db.query<{ data: Record<string, string> }>(`SELECT data FROM notifications WHERE template = 'NTF-02.reminder'`);
+    expect(row!.data).toMatchObject({ startsAt: '2026-10-23T05:30:00.000Z', freeEndsAt: '2026-10-22T05:30:00.000Z' });
+    expect(row!.data.rel).toBeUndefined();
+    await dispatchDue(t.db, t.dev.integrations, t.clock.t);
+    expect(t.sent('push')).toHaveLength(0); // held by quiet hours
+    // Wed 21 Oct 8:00 am PT: the visit is now tomorrow and free changes end today.
+    t.clock.t = Date.parse('2026-10-21T15:00:00Z');
+    await dispatchDue(t.db, t.dev.integrations, t.clock.t);
+    const [push] = t.sent('push');
+    expect(push!.data).toMatchObject({ title: 'Tomorrow at 10:30 pm', body: 'Reminder: HIFU tomorrow at 10:30 pm. Free changes end today at 10:30 pm.' });
+  });
 });
 
 describe('Fresha read-back triggers (NTF-01, 03, 04)', () => {
@@ -243,7 +267,7 @@ describe('house date format (WP-28)', () => {
     expect(formatWhen(new Date('2025-10-16T21:30:00Z'), 'America/Vancouver')).toBe('Thu 16 Oct, 2:30 pm');
     expect(formatWhen(new Date('2026-10-16T07:05:00Z'), 'America/Vancouver')).toBe('Fri 16 Oct, 12:05 am');
     expect(formatWhen(new Date('2025-10-16T21:30:00Z'), 'America/Toronto')).toBe('Thu 16 Oct, 5:30 pm');
-    expect(formatWhenZoned(new Date('2026-12-24T17:00:00Z'), 'America/Vancouver')).toBe('Thu 24 Dec, 9:00 am PT');
+    expect(formatWhenZoned(new Date('2027-06-24T16:00:00Z'), 'America/Vancouver')).toBe('Thu 24 Jun, 9:00 am PT');
   });
 });
 

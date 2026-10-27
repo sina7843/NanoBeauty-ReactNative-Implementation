@@ -40,6 +40,7 @@ import { z } from 'zod';
 import { authenticate, type AuthContext } from '../auth/session';
 import type { Db, Queryable } from '../db';
 import { HttpError } from '../errors';
+import { changePhrase } from '../notifications/templates';
 import { staffKit, type Gap } from './kit';
 import { notify } from '../visits/routes';
 import { ENTITY_PERMS } from './entities';
@@ -221,6 +222,9 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
   }
   const missingFor = async (tx: Queryable, d: ServiceDraft) => (await gapsFor(tx, d)).map((g) => g.text);
 
+  /** "Price: $320 → $250": the STF-09 diff, used by the publish confirm and the approval summary (R4-STF-12). */
+  const serviceChangeLines = (live: ServiceDraft | null, d: ServiceDraft) => (live && !same(live.price, d.price) ? [`Price: ${priceText(live.price)} → ${priceText(d.price)}`] : []);
+
   async function viewService(tx: Queryable, row: ServiceRow, viewerId: string): Promise<StaffService> {
     const live = row.published_at ? liveOf(row) : null;
     const draft = row.draft ?? liveOf(row);
@@ -232,6 +236,7 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
       draft,
       live,
       highRiskChanges: live ? HIGH_RISK.filter((f) => !same(live[f], draft[f])) : [],
+      changeLines: serviceChangeLines(live, draft),
       ...(await gapsFor(tx, draft).then((g) => ({ missing: g.map((x) => x.text), missingFields: g.map((x) => x.field) }))),
       waitingApproval: waiting ? { id: waiting.id, submittedByMe: waiting.submitted_by === viewerId } : null,
       updatedAt: row.updated_at?.toISOString() ?? null,
@@ -360,7 +365,7 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
     const missing = await missingFor(tx, d);
     if (missing.length) throw new HttpError(409, 'conflict', `${missing.length} thing${missing.length > 1 ? 's' : ''} missing: ${missing.join(', ')}.`);
     const live = row.published_at ? liveOf(row) : null;
-    const summary = fields.includes('price') && live ? `Price: ${priceText(live.price)} → ${priceText(d.price)}` : live ? 'Content changes' : 'New service';
+    const summary = fields.includes('price') && live ? serviceChangeLines(live, d).join('\n') : live ? 'Content changes' : 'New service';
     await tx.query(
       `INSERT INTO approvals (item_type, item_id, submitted_by, fields, summary, status, created_at) VALUES ('service', $1, $2, $3, $4, 'waiting', $5)
        ON CONFLICT (item_type, item_id) WHERE status = 'waiting' DO NOTHING`,
@@ -371,7 +376,7 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
     const [who] = await tx.query<{ first_name: string | null }>('SELECT first_name FROM customers WHERE id = $1', [submittedBy]);
     // NTF-12 "Maria submitted a price change for 12D HIFU" → that approval (STF-09).
     const [a] = await tx.query<{ id: string }>(`SELECT id FROM approvals WHERE item_type = 'service' AND item_id = $1 AND status = 'waiting'`, [row.id]);
-    const change = fields.includes('price') && live ? 'a price change' : live ? 'changes' : 'a new service';
+    const change = fields.length && live ? changePhrase(fields) : live ? 'changes' : 'a new service';
     await notify(tx, { audience: 'staff', permission: 'content.publish', template: 'NTF-12.approval_needed', data: { item: d.name, who: who?.first_name ?? '', change, approvalId: a?.id ?? '' }, now: now() });
   }
 

@@ -1,4 +1,4 @@
-import { requestDetailSchema } from '@nano/contracts';
+import { requestDetailSchema, visitRequestTransitionResultSchema } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
@@ -34,18 +34,28 @@ export default function RequestDetail() {
   const [busy, setBusy] = useState<To | null>(null);
   const [declining, setDeclining] = useState(false);
   const [calling, setCalling] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [reason, setReason] = useState('');
   const r = detail.data;
   const open = r && !['declined', 'done'].includes(r.status);
 
-  async function move(to: To) {
+  async function move(to: To, opts?: { silent?: boolean }) {
     setBusy(to);
     try {
-      await session.authed(`/v1/staff/requests/${id}/transition`, { method: 'POST', body: to === 'declined' ? { to, reason } : { to } });
+      const res = await session.authed(`/v1/staff/requests/${id}/transition`, {
+        method: 'POST',
+        body: to === 'declined' ? { to, reason } : { to, ...(opts?.silent ? { silent: true } : {}) },
+      });
+      // D-QA-34: say whether the client has been told, or will be once Fresha shows the change.
+      const result = visitRequestTransitionResultSchema.safeParse(res.body);
+      if (handoff && to === 'done' && !opts?.silent && result.success && result.data.customerNotice !== 'none') {
+        toast({ tone: 'success', message: t(result.data.customerNotice === 'after_fresha' ? 'req.doneAfterFresha' : 'req.doneTold') });
+      }
       await detail.refetch();
       queryClient.invalidateQueries({ queryKey: ['staff', 'today'] });
       setDeclining(false);
       setCalling(false);
+      setClosing(false);
     } catch (e) {
       toast({ tone: 'danger', message: problemText(e) });
     } finally {
@@ -78,6 +88,11 @@ export default function RequestDetail() {
             {t('req.callNeeded')}
           </Button>
         </FooterRow>
+      ) : null}
+      {handoff ? (
+        <Button variant="tertiary" fullWidth onPress={() => setClosing(true)}>
+          {t('req.closeSilently')}
+        </Button>
       ) : null}
     </>
   ) : undefined;
@@ -136,6 +151,19 @@ export default function RequestDetail() {
       >
         <Text variant="body" tone="inkMuted">
           {t('req.callBody', { name: r?.customer.name ?? '', phone: r?.customer.phone ?? '' })}
+        </Text>
+      </Dialog>
+      <Dialog
+        visible={closing}
+        title={t('req.closeSilentlyTitle')}
+        confirmLabel={t('req.closeSilentlyConfirm')}
+        cancelLabel={t('common.cancel')}
+        loading={busy === 'done'}
+        onConfirm={() => move('done', { silent: true })}
+        onCancel={() => setClosing(false)}
+      >
+        <Text variant="body" tone="inkMuted">
+          {t('req.closeSilentlyBody', { name: r?.customer.name ?? '' })}
         </Text>
       </Dialog>
       <Dialog

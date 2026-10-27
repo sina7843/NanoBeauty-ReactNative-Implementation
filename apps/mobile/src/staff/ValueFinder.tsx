@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { useAuth } from '../auth/AuthProvider';
 import { newIdempotencyKey } from '../booking/visits';
 import { AsyncStatus, Banner, Button, Card, Dialog, EmptyState, ListGroup, ListRow, SearchField, SegmentedControl, Text, TextField, useToast } from '../components';
+import { StaffScreen } from './StaffScreen';
 import { t } from '../i18n';
 import { money } from '../i18n/format';
 import { ApiError } from '../api/client';
@@ -21,6 +22,9 @@ const needsCode = (i: Instrument) => i.kind === 'gift_card' && !!i.gift && !i.gi
 /** Nobody's Wallet shows an unclaimed gift, so nobody is notified (NG-ST-10). */
 const inAWallet = (i: Instrument) => !needsCode(i);
 export type SearchBy = 'phone' | 'reference';
+
+/** STF-25 has one search field: a 10-digit number is a phone, anything else a gift code (R4-STF-10). */
+export const searchModeOf = (term: string): SearchBy => (term.replace(/\D/g, '').length >= 10 && /^[\d\s()+.-]+$/.test(term) ? 'phone' : 'reference');
 
 /** "Mar 2027" in the clinic's zone. */
 const monthYear = (iso: string, tz: string) => new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: tz }).format(new Date(iso));
@@ -42,10 +46,12 @@ type Done = { title: string; body: string; reference: string };
  * state shows the balance the server returned (no optimistic decrement).
  */
 export function ValueFinder({
+  title,
   redeem,
   initialQuery,
   initialBy,
 }: {
+  title: string;
   redeem: boolean;
   /** Lookup → "Redeem at the desk" carries the search over. */
   initialQuery?: string;
@@ -57,7 +63,7 @@ export function ValueFinder({
   const toast = useToast();
   const [q, setQ] = useState(initialQuery ?? '');
   // STF-11 "Search by" Phone / Reference (NG-ST-15).
-  const [by, setBy] = useState<SearchBy>(initialBy ?? 'phone');
+  const [byState, setBy] = useState<SearchBy>(initialBy ?? 'phone');
   const [searched, setSearched] = useState<{ by: SearchBy; term: string } | null>(null);
   const [code, setCode] = useState('');
   const [result, setResult] = useState<ReturnType<typeof lookupResponseSchema.parse> | null>(null);
@@ -79,6 +85,7 @@ export function ValueFinder({
   async function find() {
     const term = q.trim();
     if (!term) return;
+    const by = redeem ? searchModeOf(term) : byState;
     setSearching(true);
     setDone(null);
     setPicked(null);
@@ -151,37 +158,36 @@ export function ValueFinder({
     }
   }
 
-  if (done) {
-    return (
-      <AsyncStatus
-        state="success"
-        title={done.title}
-        reference={done.reference}
-        actions={
-          <Button variant="secondary" fullWidth onPress={nextClient}>
-            {t('redeem.next')}
-          </Button>
-        }
-      >
-        {done.body}
-      </AsyncStatus>
-    );
-  }
+  // STF-25: the CTA and, once done, "Next client" sit in the bottom bar (R4-STF-10).
+  const footer = redeem ? (
+    done ? (
+      <Button variant="secondary" fullWidth onPress={nextClient}>
+        {t('redeem.next')}
+      </Button>
+    ) : picked ? (
+      <Button fullWidth disabled={!valid} onPress={() => setConfirming(true)}>
+        {short ? t('redeem.useAndRest', { have: money(balance) }) : t('redeem.useWhat', { what })}
+      </Button>
+    ) : undefined
+  ) : undefined;
 
   return (
-    <>
-      <SegmentedControl
-        label={t('lookup.by')}
-        options={[t('lookup.phone'), t('lookup.reference')]}
-        value={by === 'phone' ? t('lookup.phone') : t('lookup.reference')}
-        onChange={(v) => setBy(v === t('lookup.phone') ? 'phone' : 'reference')}
-      />
+    <StaffScreen title={title} footer={footer}>
+      {/* STF-11 only: STF-25 has one field and works out phone vs gift code from what is typed. */}
+      {!redeem ? (
+        <SegmentedControl
+          label={t('lookup.by')}
+          options={[t('lookup.phone'), t('lookup.reference')]}
+          value={byState === 'phone' ? t('lookup.phone') : t('lookup.reference')}
+          onChange={(v) => setBy(v === t('lookup.phone') ? 'phone' : 'reference')}
+        />
+      ) : null}
       <SearchField
         value={q}
         onChangeText={setQ}
-        placeholder={by === 'phone' ? t('lookup.phoneField') : t('lookup.referenceField')}
-        keyboardType={by === 'phone' ? 'phone-pad' : 'default'}
-        capitalize={by === 'phone' ? 'none' : 'characters'}
+        placeholder={redeem ? t('redeem.find') : byState === 'phone' ? t('lookup.phoneField') : t('lookup.referenceField')}
+        keyboardType={!redeem && byState === 'phone' ? 'phone-pad' : 'default'}
+        capitalize={!redeem && byState === 'phone' ? 'none' : 'characters'}
         onSubmit={find}
       />
       {searching ? <Text variant="caption" tone="inkMuted">{t('common.loading')}</Text> : null}
@@ -206,7 +212,7 @@ export function ValueFinder({
         <ListGroup header={redeem ? t('redeem.choose') : t('lookup.value')} footer={result.instruments.length ? undefined : t('lookup.noValue')}>
           {result.instruments.map((i) => {
             const giftLink = !redeem && i.kind === 'gift_card' && can('giftcard.actions');
-            const pick = redeem && i.status === 'active';
+            const pick = redeem && i.status === 'active' && !done;
             const row = valueRow(i, tz);
             return (
               <ListRow
@@ -232,8 +238,13 @@ export function ValueFinder({
           })}
         </ListGroup>
       ) : null}
+      {done ? (
+        <AsyncStatus state="success" title={done.title} reference={done.reference}>
+          {done.body}
+        </AsyncStatus>
+      ) : null}
       {!redeem && result?.instruments.some((i) => i.status === 'active') && can('value.redeem') ? (
-        <Button variant="secondary" icon="hand-coins" fullWidth onPress={() => router.push({ pathname: '/staff/redeem', params: { q: searched?.term ?? q.trim(), by: searched?.by ?? by } })}>
+        <Button variant="secondary" icon="hand-coins" fullWidth onPress={() => router.push({ pathname: '/staff/redeem', params: { q: searched?.term ?? q.trim(), by: searched?.by ?? byState } })}>
           {t('lookup.redeem')}
         </Button>
       ) : null}
@@ -264,9 +275,6 @@ export function ValueFinder({
                 />
               </ListGroup>
             ) : null}
-            <Button fullWidth disabled={!valid} onPress={() => setConfirming(true)}>
-              {short ? t('redeem.useAndRest', { have: money(balance) }) : t('redeem.useWhat', { what })}
-            </Button>
           </View>
         </Card>
       ) : null}
@@ -283,7 +291,7 @@ export function ValueFinder({
           {picked && inAWallet(picked) ? t('redeem.confirmBody') : t('redeem.confirmBodyUnclaimed')}
         </Text>
       </Dialog>
-    </>
+    </StaffScreen>
   );
 }
 

@@ -17,6 +17,17 @@ export function formatWhen(date: Date, timeZone: string): string {
   return `${p.weekday} ${p.day} ${p.month}, ${p.hour}:${p.minute} ${String(p.dayPeriod).toLowerCase()}`;
 }
 
+/**
+ * NTF-12 / STF-08 change phrase from the high-risk keys, in plain words with the right article:
+ * ['price'] → "a price change", ['offerTerms'] → "an offer terms change", ['price','offerTerms'] → "a price and offer terms change".
+ */
+export function changePhrase(keys: string[], { article = true } = {}): string {
+  const WORDS: Record<string, string> = { price: 'price', offerTerms: 'offer terms', policy: 'policy' };
+  const w = [...new Set(keys.map((k) => WORDS[k] ?? 'content'))];
+  const p = `${w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w.at(-1)}` : w[0]!} change`;
+  return article ? `${/^[aeiou]/i.test(p) ? 'an' : 'a'} ${p}` : p.charAt(0).toUpperCase() + p.slice(1);
+}
+
 /** "Wed 24 Dec, 9:00 am PT": gift send times, the same style the app shows (NG-WP-11, owner answer Q-3b-4). */
 export function formatWhenZoned(date: Date, timeZone: string): string {
   const zone = timeZone === 'America/Vancouver' ? 'PT' : new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' }).formatToParts(date).find((x) => x.type === 'timeZoneName')?.value ?? timeZone;
@@ -36,6 +47,25 @@ const ymd = (ms: number, timeZone: string) => new Intl.DateTimeFormat('en-CA', {
 export function relativeDay(at: number, now: number, timeZone: string): string {
   const days = Math.round((Date.parse(ymd(at, timeZone)) - Date.parse(ymd(now, timeZone))) / 86_400_000);
   return days === 0 ? 'today' : days === 1 ? 'tomorrow' : `on ${visitWhen(new Date(at), timeZone).day}`;
+}
+
+/**
+ * R4-ACC-1: a reminder stores absolute times; "today" / "tomorrow" are worked out when it is sent (push/text) or was
+ * sent (inbox), so a reminder held by quiet hours never says "tomorrow" about today. Old rows keep their stored words.
+ */
+export function atSendTime(template: string, data: Record<string, string>, now: number): Record<string, string> {
+  if (template !== 'NTF-02.reminder' || !data.startsAt || !data.tz) return data;
+  const at = Date.parse(data.startsAt);
+  const w = visitWhen(new Date(at), data.tz);
+  const fe = data.freeEndsAt ? Date.parse(data.freeEndsAt) : 0;
+  return {
+    ...data,
+    when: w.when,
+    day: w.day,
+    time: w.time,
+    rel: relativeDay(at, now, data.tz),
+    ...(fe > now ? { freeRel: relativeDay(fe, now, data.tz), freeTime: visitWhen(new Date(fe), data.tz).time } : { freeRel: '', freeTime: '' }),
+  };
 }
 
 /** "Nazanin (Naz)" → "Naz": the boards use the name clients know (NTF-01 "with Naz"). */
@@ -84,7 +114,8 @@ export const INBOX: Record<string, (d: Record<string, string>) => Omit<InboxItem
   }),
   payment_receipt: (d) => ({
     title: 'Payment received',
-    body: `Receipt: ${[d.amount, d.item].filter(Boolean).join(' ')}${d.amount || d.item ? '. ' : ''}Reference ${d.reference}.`,
+    // NTF-05: "Receipt: $50.00 deposit for 12D HIFU. Reference PAY-88213." (the item is a product or person name).
+    body: `Receipt: ${[d.amount, d.kind, d.item ? `for ${d.item}` : ''].filter(Boolean).join(' ')}${d.amount || d.item ? '. ' : ''}Reference ${d.reference}.`,
     href: d.orderId ? `/pay/receipt/${d.orderId}` : null,
     hrefLabel: d.orderId ? 'View receipt' : null,
   }),

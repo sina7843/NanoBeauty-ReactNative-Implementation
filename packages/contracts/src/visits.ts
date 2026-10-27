@@ -99,5 +99,11 @@ export const visitRequestTransitionSchema = z
     to: z.enum(['in_progress', 'approved', 'declined', 'call_needed', 'done']),
     reason: z.string().trim().min(3).max(500).optional(),
     note: z.string().trim().max(1000).optional(),
+    /** "Close without a message" (D-QA-34): a request settled by phone is closed with no customer notice. */
+    silent: z.boolean().optional(),
   })
-  .refine((v) => v.to !== 'declined' || !!v.reason, { message: 'A reason is required to decline', path: ['reason'] });
+  .refine((v) => v.to !== 'declined' || !!v.reason, { message: 'A reason is required to decline', path: ['reason'] })
+  .refine((v) => !v.silent || v.to === 'done', { message: 'Only Mark as done can skip the message', path: ['silent'] });
+/** The transition result says whether the customer was told now, will be told once Fresha shows it, or not at all. */
+export const visitRequestTransitionResultSchema = visitRequestSchema.extend({ customerNotice: z.enum(['sent', 'after_fresha', 'none']) });
+export type VisitRequestTransitionResult = z.infer<typeof visitRequestTransitionResultSchema>;

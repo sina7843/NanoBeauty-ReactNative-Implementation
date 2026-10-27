@@ -116,6 +116,8 @@ describe('selling items share the draft model (STF-05/07/15/16, D35/D36)', () =>
     const live = await t.entity(owner, 'packages', created.id);
     const saved = entitySchema.parse((await t.req('PUT', `/v1/staff/packages/${created.id}/draft`, owner, { version: live.version, draft: pkg({ priceCents: 80000 }) })).json());
     expect(saved.highRiskChanges).toEqual(['price']);
+    // R4-STF-12: the change in words for the publish confirm.
+    expect(saved.changeLines).toEqual(['Price: $900 → $800']);
     // Stale version: 409, no force-save.
     expect((await t.req('PUT', `/v1/staff/packages/${created.id}/draft`, editor, { version: live.version, draft: pkg() })).statusCode).toBe(409);
     const waiting = (await t.req('POST', `/v1/staff/packages/${created.id}/publish`, owner, { version: saved.version })).json();
@@ -125,6 +127,10 @@ describe('selling items share the draft model (STF-05/07/15/16, D35/D36)', () =>
     const queue = (await t.req('GET', '/v1/staff/approvals', owner2)).json();
     const a = queue.waiting.find((x: { itemId: string }) => x.itemId === created.id);
     expect(a).toMatchObject({ itemType: 'package', itemName: 'Winter glow x3', fields: ['price'] });
+    // NG-WP-6 / R4-STF-12: the approval shows the diff (STF-09 ApprovalItem); NTF-12 says "a price change", never the keys.
+    expect(a.summary).toBe('Price: $900 → $800');
+    const [note] = await t.db.query<{ data: Record<string, string> }>(`SELECT data FROM notifications WHERE template = 'NTF-12.approval_needed' ORDER BY id DESC LIMIT 1`);
+    expect(note!.data.change).toBe('a price change');
     // Not by the submitter.
     expect((await t.req('POST', `/v1/staff/approvals/${a.id}/decide`, owner, { decision: 'approve' })).statusCode).toBe(403);
     expect((await t.req('POST', `/v1/staff/approvals/${a.id}/decide`, owner2, { decision: 'approve' })).statusCode).toBe(200);
@@ -343,6 +349,22 @@ describe('settings change app behaviour without a rebuild (STF-17/31/32/34)', ()
     expect(await homeIds()).toEqual([ids[1], ids[0]]);
     expect((await t.req('GET', '/v1/settings')).json().settings.ratingLine.on).toBe(true);
     expect((await t.req('POST', '/v1/staff/home-layout/publish', owner, { version: live.version })).statusCode).toBe(409); // nothing to publish
+  });
+
+  it('R4-STF-11: STF-27 counts every past visit, not just the 20 listed', async () => {
+    const t = await opsSetup();
+    const owner = await t.signIn(...OWNER, 'Owner');
+    await t.signIn(...EDITOR, 'Editor');
+    const [c] = await t.db.query<{ id: string }>('SELECT id FROM customers WHERE phone_e164 = $1', [EDITOR[1]]);
+    for (let i = 0; i < 25; i++) {
+      await t.db.query(
+        `INSERT INTO visits (customer_id, external_ref, source, service_name, starts_at, status, synced_at, first_seen_at) VALUES ($1, $2, 'fresha_sync', 'HIFU', $3, 'completed', $3, $3)`,
+        [c!.id, `FR-P${i}`, new Date(t.clock.t - (i + 1) * 86_400_000).toISOString()],
+      );
+    }
+    const p = (await t.req('GET', `/v1/staff/customers/${c!.id}`, owner)).json();
+    expect(p.visits).toHaveLength(20);
+    expect(p.pastVisitCount).toBe(25);
   });
 
   it('NG-ST-16: an Editor’s Home layout goes through approval', async () => {

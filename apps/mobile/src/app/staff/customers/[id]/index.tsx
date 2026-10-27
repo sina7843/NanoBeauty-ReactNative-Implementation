@@ -55,12 +55,12 @@ export default function CustomerProfile() {
           ) : null}
           <ListGroup header={t('cust.visits')} footer={p.visits.length ? undefined : t('cust.noVisits')}>
             {next ? <ListRow icon="calendar-check" title={t('cust.next', { service: next.service })} subtitle={[clinicDayTimeShort(next.at, tz), next.professional].filter(Boolean).join(' · ')} chevron={false} /> : null}
-            {past.length ? (
+            {p.pastVisitCount > 0 ? (
               <ListRow
                 icon="clock-counter-clockwise"
                 title={t('cust.pastVisits')}
-                value={String(past.length)}
-                subtitle={[past[0]!.service, clinicDate(past[0]!.at, tz), statusWord(past[0]!.status)].join(' · ')}
+                value={String(p.pastVisitCount)}
+                subtitle={past[0] ? [past[0].service, clinicDate(past[0].at, tz), statusWord(past[0].status)].join(' · ') : undefined}
                 chevron={false}
               />
             ) : null}

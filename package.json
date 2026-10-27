@@ -16,7 +16,7 @@
     "test": "npm run test --workspaces --if-present",
     "check": "npm run typecheck && npm run lint && npm run test && npm run config:check -w @nano/mobile && npm run release:audit",
     "mock:load": "node scripts/load-mock-data.mjs",
-    "release:audit": "node scripts/audit-coverage.mjs --check && node scripts/scan-secrets.mjs && node scripts/check-md-tables.mjs",
+    "release:audit": "node scripts/audit-coverage.mjs --check && node scripts/scan-secrets.mjs && node scripts/check-md-tables.mjs && node scripts/check-tz-tests.mjs",
     "release:gate": "node scripts/release-gate.mjs",
     "release:android:qa": "node scripts/release-gate.mjs qa && cd apps/mobile && eas build --platform android --profile qa --non-interactive",
     "release:android:store": "node scripts/release-gate.mjs production && cd apps/mobile && eas build --platform android --profile production --non-interactive",

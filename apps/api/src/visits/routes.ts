@@ -31,7 +31,7 @@ const OPEN_STATUSES = ['submitted', 'in_progress', 'call_needed'];
 /** A move/cancel notice already sent for a visit within this window is not repeated by the next sync (N-ACC-7). */
 const ONE_NOTICE_MS = 24 * 3600_000;
 
-/** Staff transitions (STF-24). Declined and done are final. Done from an open status closes it without a notice. */
+/** Staff transitions (STF-24). Declined and done are final. In hand-off mode done straight from an open status is how a change is made (D-QA-34). */
 const TRANSITIONS: Record<string, readonly string[]> = {
   submitted: ['in_progress', 'approved', 'declined', 'call_needed', 'done'],
   in_progress: ['approved', 'declined', 'call_needed', 'done'],
@@ -54,14 +54,15 @@ const CUSTOMER_TEMPLATE: Record<string, string> = {
 const SAME_AS_SYNC: Record<string, string> = { approved: 'NTF-03.visit_changed', cancelled: 'NTF-04.visit_cancelled' };
 
 /**
- * What the customer is told for a staff transition (NG-API-2). Hand-off mode (ST-6): approval tells nothing (nothing
- * has moved in Fresha yet); only done after approved means it was actually changed there. Done straight from an open
- * request (settled by phone) is a close, not an approval.
+ * What the customer is told for a staff transition (D-QA-34). Hand-off mode: staff move or cancel the visit in Fresha,
+ * then mark the request done, from any open status or after approving. "Close without a message" (silent) tells
+ * nothing. In-app mode approval is the change.
  */
-function outcomeOf(handoff: boolean, from: string, to: string, type: VisitRequest['type']): string | null {
-  const made = type === 'cancel' ? 'cancelled' : 'approved';
+function outcomeOf(handoff: boolean, to: string, type: VisitRequest['type'], silent: boolean): string | null {
   if (to === 'declined') return 'declined';
-  if (handoff) return to === 'done' && from === 'approved' ? made : null;
+  if (to !== 'done' && to !== 'approved') return null;
+  const made = type === 'cancel' ? 'cancelled' : 'approved';
+  if (handoff) return to === 'done' && !silent ? made : null;
   return to === 'approved' ? made : null;
 }
 
@@ -394,10 +395,10 @@ export function registerVisitRoutes(app: FastifyInstance, { now }: { now: () => 
     const ctx = await staff(request.headers.authorization);
     const { id } = z.object({ id: z.uuid() }).parse(request.params);
     const body = visitRequestTransitionSchema.parse(request.body);
-    // Marking an approved request done means it was changed in Fresha: read Fresha first, so a sync that already
-    // shows the new time (and tells the customer) isn't followed by a second notice (N-ACC-7).
+    // Mark as done means it was changed in Fresha: read Fresha first. If it already shows the change, that read-back
+    // tells the customer (NTF-03/NTF-04) and the request adds nothing (one notice, N-ACC-7 / D-QA-34).
     const [pending] = await db.query<RequestRow>('SELECT * FROM visit_requests WHERE id = $1', [id]);
-    if (pending?.status === 'approved' && body.to === 'done' && pending.customer_id !== ctx.customerId) await sync(pending.customer_id, { force: true });
+    const readBack = pending && body.to === 'done' && !body.silent && pending.customer_id !== ctx.customerId ? await sync(pending.customer_id, { force: true }) : false;
     const t = now();
     return db.transaction(async (tx) => {
       const [r] = await tx.query<RequestRow>('SELECT * FROM visit_requests WHERE id = $1 FOR UPDATE', [id]);
@@ -406,25 +407,29 @@ export function registerVisitRoutes(app: FastifyInstance, { now }: { now: () => 
       if (!TRANSITIONS[r.status]!.includes(body.to)) throw new HttpError(409, 'conflict', `A ${r.status} request can't become ${body.to}.`);
       const [updated] = await tx.query<RequestRow>(
         `UPDATE visit_requests SET status = $2, decline_reason = COALESCE($3, decline_reason), staff_note = COALESCE($4, staff_note),
-           updated_at = $5, resolved_by = $6 WHERE id = $1 RETURNING *`,
-        [id, body.to, body.to === 'declined' ? body.reason : null, body.note ?? null, iso(t), ctx.customerId],
+           updated_at = $5, resolved_by = $6, closed_silently = $7 WHERE id = $1 RETURNING *`,
+        [id, body.to, body.to === 'declined' ? body.reason : null, body.note ?? null, iso(t), ctx.customerId, body.to === 'done' && !!body.silent],
       );
       await tx.query(
         `INSERT INTO audit_entries (actor_id, actor_roles, item, field, old_value, new_value, reason, device, at)
          VALUES ($1, $2, $3, 'status', $4, $5, $6, $7, $8)`,
-        [ctx.customerId, ctx.roles.join(','), `visit_request:${id}`, r.status, body.to, body.reason ?? body.note ?? null, String(request.headers['user-agent'] ?? ''), iso(t)],
+        [ctx.customerId, ctx.roles.join(','), `visit_request:${id}`, r.status, body.to, body.silent ? 'closed without a message' : (body.reason ?? body.note ?? null), String(request.headers['user-agent'] ?? ''), iso(t)],
       );
       // ST-6: in hand-off mode "approved" only means the clinic agreed; nothing has moved in Fresha yet. Staff move it
       // there and then mark the request done: that is when the customer hears it, never before.
       const [s] = await tx.query<{ settings: { bookingMode: BookingMode } }>('SELECT settings FROM app_settings WHERE id = 1');
       const handoff = !s || effectiveBookingMode(s.settings.bookingMode, integrations) === 'handoff';
-      const outcome = outcomeOf(handoff, r.status, body.to, r.type);
+      const outcome = outcomeOf(handoff, body.to, r.type, !!body.silent);
       const template = outcome && CUSTOMER_TEMPLATE[outcome];
       const same = outcome && SAME_AS_SYNC[outcome];
       const synced = same
         ? (await tx.query(`SELECT 1 FROM notifications WHERE customer_id = $1 AND template = $2 AND data->>'visitId' = $3 AND created_at >= $4 LIMIT 1`, [r.customer_id, same, r.visit_id, r.created_at.toISOString()])).length > 0
         : false;
-      if (template && !synced) {
+      // Hand-off: Fresha read back fine but doesn't show the change yet. The next sync that sees it tells the customer
+      // (upsert queues NTF-03.visit_changed / NTF-04.visit_cancelled), so nothing is queued now.
+      const waitForFresha = handoff && body.to === 'done' && !!same && !synced && readBack === true;
+      const customerNotice = !outcome ? 'none' : synced ? 'sent' : waitForFresha ? 'after_fresha' : 'sent';
+      if (template && !synced && !waitForFresha) {
         const [v] = await tx.query<{ deposit_cad: string | null }>('SELECT deposit_cad FROM visits WHERE id = $1', [r.visit_id]);
         await notify(tx, {
           audience: 'customer',
@@ -435,7 +440,7 @@ export function registerVisitRoutes(app: FastifyInstance, { now }: { now: () => 
           now: t,
         });
       }
-      return toRequest(updated!);
+      return { ...toRequest(updated!), customerNotice };
     });
   });
 }

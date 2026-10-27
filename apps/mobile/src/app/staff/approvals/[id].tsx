@@ -5,12 +5,13 @@ import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-route
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
-import { Banner, Button, Card, Dialog, Skeleton, Text, TextField } from '../../../components';
+import { Banner, Button, Card, Dialog, Skeleton, TextField } from '../../../components';
 import { t } from '../../../i18n';
 import { savedAtLabel } from '../../../i18n/format';
 import { useSettings } from '../../../settings/useSettings';
 import { problemText, useStaffQuery } from '../../../staff/api';
-import { ApprovalItem, approvalKind, AuditEntry } from '../../../staff/Governance';
+import { ApprovalItem, approvalKind, AuditEntry, PublishConfirmBody } from '../../../staff/Governance';
+import { splitDiff } from '../../../staff/readable';
 import { StaffScreen } from '../../../staff/StaffScreen';
 
 const ITEM_PATH = { service: 'services', package: 'packages', campaign: 'campaigns', promo: 'promo-codes', professional: 'professionals', policy: 'policies', article: 'support-content', home_layout: null } as const;
@@ -153,9 +154,7 @@ export default function ApprovalDetail() {
         onCancel={() => setConfirming(false)}
         onConfirm={() => decide('approve')}
       >
-        <Text variant="body" tone="inkMuted">
-          {t('appr.confirmBody')}
-        </Text>
+        <PublishConfirmBody lines={a.summary.split('\n').filter((l) => !!splitDiff(l))} />
       </Dialog>
     </StaffScreen>
   );

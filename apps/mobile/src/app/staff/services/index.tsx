@@ -1,7 +1,7 @@
 import { staffServiceRowSchema, type StaffServiceRow } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
@@ -35,6 +35,8 @@ export function serviceAffects(kind: ConfirmKind, r: Pick<StaffServiceRow, 'book
  */
 export default function StaffServices() {
   const router = useRouter();
+  // STF-01 FAQ tile: pick a treatment, then edit its FAQ (STF-40).
+  const pickFaq = useLocalSearchParams<{ pick?: string }>().pick === 'faq';
   const toast = useToast();
   const queryClient = useQueryClient();
   const { session, me } = useAuth();
@@ -79,21 +81,23 @@ export default function StaffServices() {
       title={t('stf.services')}
       tabletFooter
       footer={
-        <FooterRow>
-          <Button variant="secondary" icon="file-arrow-up" fullWidth onPress={() => router.push('/staff/import')}>
-            {t('stf.importList')}
-          </Button>
-          <Button
-            icon="plus"
-            fullWidth
-            onPress={() => {
-              startNewService();
-              router.push('/staff/services/new' as Href);
-            }}
-          >
-            {t('stf.new')}
-          </Button>
-        </FooterRow>
+        pickFaq ? undefined : (
+          <FooterRow>
+            <Button variant="secondary" icon="file-arrow-up" fullWidth onPress={() => router.push('/staff/import')}>
+              {t('stf.importList')}
+            </Button>
+            <Button
+              icon="plus"
+              fullWidth
+              onPress={() => {
+                startNewService();
+                router.push('/staff/services/new' as Href);
+              }}
+            >
+              {t('stf.new')}
+            </Button>
+          </FooterRow>
+        )
       }
     >
       <SearchField value={q} onChangeText={setQ} placeholder={t('stf.search')} />
@@ -104,12 +108,17 @@ export default function StaffServices() {
           </Chip>
         ))}
       </View>
+      {pickFaq ? (
+        <Text variant="caption" tone="inkMuted">
+          {t('svc.pickForFaq')}
+        </Text>
+      ) : null}
       {list.data ? (
         list.data.length ? (
           <ListGroup>
             {list.data.map((r) => (
               <View key={r.id}>
-                <ListRow title={r.name} subtitle={subtitle(r)} onPress={() => router.push(`/staff/services/${r.id}` as Href)} />
+                <ListRow title={r.name} subtitle={subtitle(r)} onPress={() => router.push((pickFaq ? `/staff/services/${r.id}/faq` : `/staff/services/${r.id}`) as Href)} />
                 <View style={styles.rowActions}>
                   <PublishState state={r.state} />
                   {actionsFor(r).length ? <MoreButton name={r.name} onPress={() => setMenu(r)} /> : null}

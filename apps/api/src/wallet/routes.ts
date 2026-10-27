@@ -27,7 +27,7 @@ import {
   type Receipt,
   type StaffGift,
 } from '@nano/contracts';
-import { money } from '../money';
+import { money, moneyExact } from '../money';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AuthKit } from '../auth/routes';
@@ -255,7 +255,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
   /** NTF-05 "Receipt: $50 deposit for 12D HIFU": what was bought, read after the amount (no doubled "for"). */
   async function itemName(tx: Queryable, o: OrderRow): Promise<string> {
     const [p] = o.package_id ? await tx.query<{ name: string }>('SELECT name FROM packages WHERE id = $1', [o.package_id]) : [];
-    return o.kind === 'package' ? (p?.name ?? 'package') : `gift card for ${o.gift!.recipientName}`;
+    return o.kind === 'package' ? (p?.name ?? 'package') : o.gift!.recipientName;
   }
   async function ownOrder(customerId: string, id: string): Promise<OrderRow> {
     const [o] = await db.query<OrderRow>('SELECT * FROM orders WHERE id = $1 AND customer_id = $2', [id, customerId]);
@@ -328,7 +328,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
       }
       await tx.query(`UPDATE orders SET status = 'paid', paid_attempt_id = $2, paid_at = $3 WHERE id = $1`, [o!.id, attemptId, iso(t)]);
       out.deliverGift = (await fulfil(tx, o!, t)).deliverGift;
-      await notify(tx, { audience: 'customer', customerId: o!.customer_id, template: 'payment_receipt', data: { orderId: o!.id, reference: updated!.reference, amount: money(o!.amount_cents), item: await itemName(tx, o!), kind: o!.kind === 'package' ? 'package' : 'gift card' }, now: t });
+      await notify(tx, { audience: 'customer', customerId: o!.customer_id, template: 'payment_receipt', data: { orderId: o!.id, reference: updated!.reference, amount: moneyExact(o!.amount_cents), item: await itemName(tx, o!), kind: o!.kind === 'package' ? 'package' : 'gift card' }, now: t });
       return out;
     });
     // After the commit: the payment is recorded whatever happens next, so these never turn a paid order into an error.

@@ -138,6 +138,8 @@ describe('services: drafts, versions, publish (STF-02/03/09, D35)', () => {
       (await t.req('PUT', '/v1/staff/services/svc_hifu/draft', owner, { version: hifu.version, draft: { ...hifu.draft, price: { kind: 'from', amount: 320 } } })).json(),
     );
     expect(edited.highRiskChanges).toEqual(['price']);
+    // R4-STF-12: the publish confirm lists the change in words.
+    expect(edited.changeLines).toEqual([expect.stringMatching(/^Price: .*250.* → .*320/)]);
     expect((await t.catalog()).services.find((s) => s.id === 'svc_hifu')!.price).toEqual({ kind: 'from', amount: 250 });
     const res = (await t.req('POST', '/v1/staff/services/svc_hifu/publish', owner, { version: edited.version })).json();
     expect(res.outcome).toBe('published');

@@ -64,6 +64,8 @@ export const staffServiceSchema = z.object({
   live: serviceDraftSchema.nullable(),
   /** High-risk fields that differ from live (price, price type) — they trigger the price-change notice. */
   highRiskChanges: z.array(z.string()),
+  /** The live → draft change in words ("Price: $320 → $250"), listed in the publish confirm (STF-09, R4-STF-12). */
+  changeLines: z.array(z.string()).optional(),
   /** Publish blockers, e.g. "Add a duration", "Add alt text for the photo". */
   missing: z.array(z.string()),
   /** The draft field each `missing` line is about (same order), so the form can mark it (N-STF-6). */

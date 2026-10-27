@@ -10,10 +10,11 @@ import { t } from '../../../i18n';
 import { sinceLabel } from '../../../i18n/format';
 import { goDenied } from '../../../staff/api';
 import { StaffScreen } from '../../../staff/StaffScreen';
+import { useSettings } from '../../../settings/useSettings';
 
 /** STF-29 filter set (ST-21): one chip per status. */
 const FILTERS = ['new', 'in_progress', 'waiting', 'done'] as const;
-const LABEL = { new: 'inbox.status.new', in_progress: 'inbox.status.in_progress', waiting: 'inbox.waiting', done: 'inbox.status.done' } as const;
+const LABEL = { new: 'inbox.status.new', in_progress: 'inbox.status.in_progress', waiting: 'inbox.chip.waiting', done: 'inbox.status.done' } as const;
 const QUEUE: Record<(typeof FILTERS)[number], QueueStatus> = { new: 'new', in_progress: 'progress', waiting: 'waiting', done: 'done' };
 
 /**
@@ -21,6 +22,8 @@ const QUEUE: Record<(typeof FILTERS)[number], QueueStatus> = { new: 'new', in_pr
  * first and paged, so older open questions are never cut off (NG-ST-11).
  */
 export default function Inbox() {
+  // STF-29 empty: the reply time from the clinic's settings; dropped when unset (D-QA-31).
+  const reply = useSettings().data?.data.clinic.supportReplyTime;
   const router = useRouter();
   const { status, session } = useAuth();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('new');
@@ -76,7 +79,7 @@ export default function Inbox() {
             <EmptyState icon="magnifying-glass" title={t('stf.nothingHere')} />
           ) : (
             <EmptyState icon="tray" title={t('inbox.clearTitle')}>
-              {t('inbox.clearBody')}
+              {reply ? t('inbox.clearBody', { time: reply }) : t('inbox.clearBodyNoTime')}
             </EmptyState>
           )
         )

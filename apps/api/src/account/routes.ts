@@ -24,7 +24,7 @@ import type { Db, Queryable } from '../db';
 import { HttpError } from '../errors';
 import type { Integrations } from '../integrations';
 import { notify } from '../visits/routes';
-import { INBOX } from '../notifications/templates';
+import { atSendTime, INBOX } from '../notifications/templates';
 import { walletFor } from '../wallet/routes';
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -244,14 +244,16 @@ export function registerAccountRoutes(app: FastifyInstance, { now, kit }: { now:
   });
 
   // ACC-04/05 (NOTIF 05).
-  type NoteRow = { id: string; template: string; data: Record<string, string>; created_at: Date; read_at: Date | null };
+  type NoteRow = { id: string; template: string; data: Record<string, string>; created_at: Date; read_at: Date | null; delivered_at: Date | null };
+  // The in-app copy keeps the words that were true when it was sent (R4-ACC-1).
   const toItem = (n: NoteRow): InboxItem | null => {
     const render = INBOX[n.template];
-    return render ? { id: String(n.id), ...render({ ...n.data, id: String(n.id) }), createdAt: n.created_at.toISOString(), read: n.read_at !== null } : null;
+    const data = atSendTime(n.template, { ...n.data, id: String(n.id) }, (n.delivered_at ?? n.created_at).getTime());
+    return render ? { id: String(n.id), ...render(data), createdAt: n.created_at.toISOString(), read: n.read_at !== null } : null;
   };
   app.get('/v1/me/inbox', signedIn, async (request) => {
     const rows = await db.query<NoteRow>(
-      `SELECT id, template, data, created_at, read_at FROM notifications WHERE audience = 'customer' AND customer_id = $1 ORDER BY created_at DESC, id DESC LIMIT 100`,
+      `SELECT id, template, data, created_at, read_at, delivered_at FROM notifications WHERE audience = 'customer' AND customer_id = $1 ORDER BY created_at DESC, id DESC LIMIT 100`,
       [auth(request).customerId],
     );
     const items = rows.map(toItem).filter((i): i is InboxItem => i !== null);
@@ -262,7 +264,7 @@ export function registerAccountRoutes(app: FastifyInstance, { now, kit }: { now:
     // Opening a message marks it read; the owner check is in the same statement.
     const [row] = await db.query<NoteRow>(
       `UPDATE notifications SET read_at = COALESCE(read_at, $3) WHERE id = $1 AND audience = 'customer' AND customer_id = $2
-       RETURNING id, template, data, created_at, read_at`,
+       RETURNING id, template, data, created_at, read_at, delivered_at`,
       [id, auth(request).customerId, iso(now())],
     );
     const item = row ? toItem(row) : null;

@@ -9,7 +9,7 @@ import { Banner, Button, Dialog, EmptyState, IconButton, ListGroup, ListRow, mov
 import { t } from '../../i18n';
 import { settingsQueryKey } from '../../settings/useSettings';
 import { problemOf, useStaffQuery, type SaveProblem } from '../../staff/api';
-import { PublishState } from '../../staff/Governance';
+import { PublishConfirmBody, PublishState } from '../../staff/Governance';
 import { SettingsBanners } from '../../staff/SettingsChrome';
 import { EditorHeader } from '../../staff/EntityEditScreen';
 import { StaffLoad, StaffScreen } from '../../staff/StaffScreen';
@@ -161,9 +161,7 @@ export default function HomeLayout() {
               setConfirming(false);
             }}
           >
-            <Text variant="body" tone="inkMuted">
-              {t('svc.publishBody')}
-            </Text>
+            <PublishConfirmBody lines={[]} />
           </Dialog>
         </>
       ) : (

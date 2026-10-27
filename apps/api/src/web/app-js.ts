@@ -29,6 +29,35 @@ export const APP_JS = String.raw`(function () {
     return m || 'Something went wrong. Try again.';
   }
   function busy(form, on) { var b = form.querySelector('button'); if (b) b.disabled = on; }
+  // DS OTPInput (NG-API-7): six cells over one real input; the form submits itself on the sixth digit.
+  function bindOtp(form) {
+    var input = $('otp'), cells = document.querySelectorAll('.otp-cell'), group = document.querySelector('.otp');
+    var paint = function () {
+      var v = input.value.replace(/\D/g, '').slice(0, 6);
+      if (v !== input.value) input.value = v;
+      for (var i = 0; i < cells.length; i++) {
+        cells[i].textContent = v[i] || '';
+        cells[i].classList.toggle('is-filled', i < v.length);
+        cells[i].classList.toggle('is-active', document.activeElement === input && i === Math.min(v.length, 5));
+      }
+    };
+    input.addEventListener('input', function () { group.classList.remove('is-error'); paint(); if (input.value.length === 6) form.requestSubmit(); });
+    input.addEventListener('focus', paint); input.addEventListener('blur', paint);
+    return { error: function () { group.classList.add('is-error'); }, clear: function () { input.value = ''; group.classList.remove('is-error'); paint(); } };
+  }
+  // "Resend code in 0:SS", then a "Resend code" text button that asks for a new code to the same number.
+  var timer = null;
+  function countdown(atIso, resend) {
+    var el = $('otp-resend'); clearInterval(timer);
+    var tick = function () {
+      var left = Math.max(0, Math.ceil((Date.parse(atIso) - Date.now()) / 1000));
+      if (left > 0) { el.textContent = 'Resend code in ' + Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2); return; }
+      clearInterval(timer); el.textContent = '';
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'textlink'; b.textContent = 'Resend code';
+      b.addEventListener('click', resend); el.appendChild(b);
+    };
+    tick(); timer = setInterval(tick, 1000);
+  }
 
   if (body.dataset.page === 'gift') {
     var code = body.dataset.code, challenge = null, phoneShown = '';
@@ -47,29 +76,34 @@ export const APP_JS = String.raw`(function () {
         show('gift-note');
       }
       $('gift-amount').textContent = g.amountCents != null ? money(g.amountCents) : '';
-      $('gift-ref').textContent = g.reference || '';
+      // Masked code on the face, never the whole code: "•••• 4821".
+      $('gift-code').textContent = '•••• ' + code.replace(/[^A-Za-z0-9]/g, '').slice(-4).toUpperCase();
+      $('gift-for').textContent = g.recipientName ? 'For ' + g.recipientName : '';
+      api('/v1/settings').then(function (s) { show('gift-sample', !!(s.ok && s.json.settings && s.json.settings.sample === true)); });
       body.dataset.ref = g.reference || '';
       body.dataset.amount = g.amountCents != null ? String(g.amountCents) : '';
       show('gift');
     });
     $('retry').addEventListener('click', function () { location.reload(); });
-    $('newcode').addEventListener('click', function () { challenge = null; $('otp').value = ''; $('gift-error').textContent = ''; hide('claim-confirm'); show('claim-start'); $('phone').focus(); });
-    $('claim-start').addEventListener('submit', function (e) {
-      e.preventDefault(); var f = e.target; busy(f, true); $('gift-error').textContent = '';
+    var otp = bindOtp($('claim-confirm'));
+    var startClaim = function () {
+      var f = $('claim-start'); busy(f, true); $('gift-error').textContent = ''; $('otp-error').textContent = '';
       api('/v1/gifts/claim/start', { code: code, phone: $('phone').value }).then(function (r) {
         busy(f, false);
-        if (!r.ok) return ($('gift-error').textContent = errorText(r));
+        if (!r.ok) return ($(challenge ? 'otp-error' : 'gift-error').textContent = errorText(r));
         if (r.json.state !== 'valid') { hide('gift'); return show(r.json.state === 'claimed' ? 'taken' : 'gone'); }
         challenge = r.json.challenge.challengeId; phoneShown = r.json.challenge.sentTo;
         $('otp-sent').textContent = phoneShown ? 'Sent to ' + phoneShown : '';
-        hide('claim-start'); show('claim-confirm'); $('otp').focus();
+        otp.clear(); hide('claim-start'); show('claim-confirm'); $('otp').focus();
+        countdown(r.json.challenge.resendAvailableAt, startClaim);
       });
-    });
+    };
+    $('claim-start').addEventListener('submit', function (e) { e.preventDefault(); startClaim(); });
     $('claim-confirm').addEventListener('submit', function (e) {
-      e.preventDefault(); var f = e.target; busy(f, true); $('gift-error').textContent = '';
+      e.preventDefault(); var f = e.target; busy(f, true); $('otp-error').textContent = '';
       api('/v1/gifts/claim/confirm', { code: code, challengeId: challenge, otp: $('otp').value }).then(function (r) {
         busy(f, false);
-        if (!r.ok) return ($('gift-error').textContent = errorText(r));
+        if (!r.ok) { otp.error(); return ($('otp-error').textContent = errorText(r)); }
         var amount = body.dataset.amount ? money(Number(body.dataset.amount)) : 'Your gift card';
         $('claimed-ref').textContent = body.dataset.ref || '';
         if (!body.dataset.ref) hide('claimed-ref');
@@ -91,23 +125,26 @@ export const APP_JS = String.raw`(function () {
 
   if (body.dataset.page === 'delete') {
     var challengeId = null;
-    $('del-start').addEventListener('submit', function (e) {
-      e.preventDefault(); var f = e.target; busy(f, true); $('del-error').textContent = '';
+    var dotp = bindOtp($('del-confirm'));
+    var startDelete = function () {
+      var f = $('del-start'); busy(f, true); $('del-error').textContent = ''; $('otp-error').textContent = '';
       api('/v1/privacy/deletion/start', { phone: $('phone').value }).then(function (r) {
         busy(f, false);
-        if (!r.ok) return ($('del-error').textContent = errorText(r));
+        if (!r.ok) return ($(challengeId ? 'otp-error' : 'del-error').textContent = errorText(r));
         challengeId = r.json.challengeId;
-        $('del-sent').textContent = r.json.sentTo ? 'Sent to ' + r.json.sentTo : '';
-        hide('del-start'); show('del-confirm'); $('otp').focus();
+        $('otp-sent').textContent = r.json.sentTo ? 'Sent to ' + r.json.sentTo : '';
+        dotp.clear(); hide('del-start'); show('del-confirm'); $('otp').focus();
+        countdown(r.json.resendAvailableAt, startDelete);
       });
-    });
-    $('del-newcode').addEventListener('click', function () { $('del-error').textContent = ''; $('otp').value = ''; hide('del-confirm'); show('del-start'); $('phone').focus(); });
+    };
+    $('del-start').addEventListener('submit', function (e) { e.preventDefault(); startDelete(); });
     $('del-confirm').addEventListener('submit', function (e) {
-      e.preventDefault(); var f = e.target; busy(f, true); $('del-error').textContent = '';
+      e.preventDefault(); var f = e.target; busy(f, true); $('otp-error').textContent = '';
       api('/v1/privacy/deletion/confirm', { challengeId: challengeId, code: $('otp').value }).then(function (r) {
         busy(f, false);
         if (!r.ok) {
-          $('del-error').textContent = errorText(r);
+          dotp.error();
+          $(r.status === 404 ? 'del-error' : 'otp-error').textContent = errorText(r);
           // No account for this number, or a dead code: back to the first step instead of a stuck form.
           if (r.status === 404 || (r.json.error && (r.json.error.code === 'code_expired' || r.json.error.code === 'rate_limited'))) { hide('del-confirm'); show('del-start'); }
           return;

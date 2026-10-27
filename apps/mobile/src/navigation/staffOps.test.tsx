@@ -1,7 +1,7 @@
 import type { Entity, Instrument, RequestDetail, Reports, StaffGift } from '@nano/contracts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { join } from 'node:path';
 
 jest.mock('expo-application', () => ({ nativeApplicationVersion: '1.0.0', applicationId: 'com.nanobeauty.app.dev' }));
@@ -119,7 +119,9 @@ describe('counter redemption (STF-25): confirm → ledger → receipt', () => {
       'POST /v1/staff/redemptions': () => ({ status: 200, body: { ...pkg(1), reference: 'RED-0041' } }),
     });
     renderRouter(APP_DIR, { initialUrl: '/staff/redeem' });
-    const search = await screen.findByLabelText('Mobile number');
+    // R4-STF-10: one search field on STF-25, no "Search by" control.
+    const search = await screen.findByLabelText('Mobile number or gift code');
+    expect(screen.queryByText('Search by')).toBeNull();
     fireEvent.changeText(search, '6045550123');
     fireEvent(search, 'submitEditing');
     expect(await screen.findByText('Choose what to use')).toBeTruthy();
@@ -127,6 +129,8 @@ describe('counter redemption (STF-25): confirm → ledger → receipt', () => {
     fireEvent.changeText(await screen.findByLabelText('Sessions to use'), '1');
     expect(screen.getByText('Left after')).toBeTruthy();
     expect(screen.getByText('The client sees this in Wallet right away.')).toBeTruthy();
+    // The CTA sits in the bottom bar.
+    expect(within(screen.getByTestId('staff-footer')).getByRole('button', { name: 'Use 1 session' })).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Use 1 session' }));
     expect(await screen.findByText('Use 1 session from SQT · 4 sessions?')).toBeTruthy();
     expect(calls.some((c) => c.key === 'POST /v1/staff/redemptions')).toBe(false);
@@ -138,8 +142,11 @@ describe('counter redemption (STF-25): confirm → ledger → receipt', () => {
     expect(await screen.findByText('Session used')).toBeTruthy();
     expect(screen.getByText('RED-0041')).toBeTruthy();
     expect(screen.getByText('Maria has 1 session left. They’ll see it in Wallet.')).toBeTruthy();
+    // Done keeps the search and the list on screen; "Next client" is in the bottom bar.
+    expect(screen.getByText('Choose what to use')).toBeTruthy();
+    expect(within(screen.getByTestId('staff-footer')).getByRole('button', { name: 'Next client' })).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Next client' }));
-    expect(await screen.findByLabelText('Mobile number')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('Session used')).toBeNull());
   });
 });
 
@@ -165,8 +172,8 @@ describe('NANO-13 phase 1 staff fixes', () => {
       'POST /v1/staff/redemptions': () => ({ status: 200, body: { ...gift, balanceCents: 7500, reference: 'RED-0042' } }),
     });
     renderRouter(APP_DIR, { initialUrl: '/staff/redeem' });
-    fireEvent.press(await screen.findByRole('tab', { name: 'Reference' }));
-    const search = await screen.findByLabelText('Gift card reference');
+    // R4-STF-10: a code typed into the one field searches with code=.
+    const search = await screen.findByLabelText('Mobile number or gift code');
     fireEvent.changeText(search, 'NB7K2Q94ABCD');
     fireEvent(search, 'submitEditing');
     expect(await screen.findByText('Bought by')).toBeTruthy();
@@ -202,9 +209,28 @@ describe('NANO-13 phase 1 staff fixes', () => {
     });
     renderRouter(APP_DIR, { initialUrl: '/staff/inbox' });
     expect(await screen.findByText(/A new question/)).toBeTruthy();
-    fireEvent.press(screen.getByRole('togglebutton', { name: 'Waiting on client' }));
+    // R4-STF-11: the chips read New / In progress / Waiting / Done.
+    fireEvent.press(screen.getByRole('togglebutton', { name: 'Waiting' }));
     expect(await screen.findByText(/A waiting question/)).toBeTruthy();
     expect(calls.some((c) => c.key === 'GET /v1/staff/inbox?status=waiting')).toBe(true);
+  });
+
+  it('R4-STF-11: STF-30 reads "Reply by" and "Mark as done"', async () => {
+    me = { roles: ['Front desk'], permissions: DESK };
+    const thread = { id: 'q1', reference: 'SUP-1', customer: 'Maria L.', topic: 'Laser', status: 'new', preview: 'Hi', createdAt: '2026-10-06T17:00:00.000Z', customerId: 'c2', channel: 'text', message: 'Hi there', replies: [] };
+    scriptApi({ 'GET /v1/staff/inbox/q1': () => ({ status: 200, body: thread }) });
+    renderRouter(APP_DIR, { initialUrl: '/staff/inbox/q1' });
+    expect(await screen.findByLabelText('Reply by')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Mark as done' })).toBeTruthy();
+  });
+
+  it('R4-STF-11: STF-29 empty drops the time without a reply time', async () => {
+    me = { roles: ['Front desk'], permissions: DESK };
+    scriptApi({ 'GET /v1/staff/inbox?status=new': () => ({ status: 200, body: { items: [], next: null, total: 0 } }) });
+    renderRouter(APP_DIR, { initialUrl: '/staff/inbox' });
+    expect(await screen.findByText('Inbox is clear')).toBeTruthy();
+    expect(screen.queryByText(/within/)).toBeNull();
+    expect(screen.getByText('New messages show here.')).toBeTruthy();
   });
 
   it('NG-ST-9: Today shows readable statuses, never raw tokens', async () => {
@@ -259,6 +285,31 @@ describe('NANO-13 phase 1 staff fixes', () => {
   });
 });
 
+describe('approvals (STF-08/09)', () => {
+  const approval = { id: 'a1', itemType: 'service', itemId: 'svc_hifu', itemName: '12D HIFU', summary: 'Price: $320 → $250', fields: ['price'], submittedBy: 'Maria L.', submittedByMe: false, createdAt: '2026-10-06T16:12:00.000Z' };
+  it('R4-STF-12: the publish confirm lists the change', async () => {
+    me = { roles: ['Owner'], permissions: OWNER };
+    scriptApi({ 'GET /v1/staff/approvals': () => ({ status: 200, body: { secondApprover: true, waiting: [approval], recent: [] } }) });
+    renderRouter(APP_DIR, { initialUrl: '/staff/approvals/a1' });
+    fireEvent.press(await screen.findByRole('button', { name: 'Approve' }));
+    expect(await screen.findByText('• Price: $320 → $250')).toBeTruthy();
+    expect(screen.getByText('• Customers see it right away')).toBeTruthy();
+    expect(screen.getByText('Recorded in the audit log')).toBeTruthy();
+  });
+  it('R4-STF-13: STF-08 off shows the banner and the recent list, no empty state', async () => {
+    me = { roles: ['Owner'], permissions: OWNER };
+    scriptApi({ 'GET /v1/staff/approvals': () => ({ status: 200, body: { secondApprover: false, waiting: [], recent: [{ item: '12D HIFU', by: 'Naz', at: '2026-10-06T16:00:00.000Z' }] } }) });
+    const first = renderRouter(APP_DIR, { initialUrl: '/staff/approvals' });
+    expect(await screen.findByText('Second approver is off')).toBeTruthy();
+    expect(screen.getByText('Recently published')).toBeTruthy();
+    expect(screen.queryByText('Nothing is waiting.')).toBeNull();
+    first.unmount();
+    scriptApi({ 'GET /v1/staff/approvals': () => ({ status: 200, body: { secondApprover: false, waiting: [], recent: [] } }) });
+    renderRouter(APP_DIR, { initialUrl: '/staff/approvals' });
+    expect(await screen.findByText('Nothing is waiting.')).toBeTruthy();
+  });
+});
+
 describe('requests (STF-23/24)', () => {
   const detail: RequestDetail = {
     id: '22222222-2222-4222-8222-222222222222',
@@ -283,6 +334,40 @@ describe('requests (STF-23/24)', () => {
     expect(screen.getByText(detail.lateRule)).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Mark as done' }));
     await waitFor(() => expect(calls.find((c) => c.key.endsWith('/transition'))?.body).toEqual({ to: 'done' }));
+  });
+  it('R4-STF-1: Close without a message posts a silent done', async () => {
+    scriptApi({
+      [`GET /v1/staff/requests/${detail.id}`]: () => ({ status: 200, body: detail }),
+      [`POST /v1/staff/requests/${detail.id}/transition`]: () => ({ status: 200, body: {} }),
+    });
+    renderRouter(APP_DIR, { initialUrl: `/staff/requests/${detail.id}` });
+    fireEvent.press(await screen.findByRole('button', { name: 'Close without a message' }));
+    expect(screen.getByText('Use this when the request was settled by phone. Maria L. isn’t sent anything.')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Close request' }));
+    await waitFor(() => expect(calls.find((c) => c.key.endsWith('/transition'))?.body).toEqual({ to: 'done', silent: true }));
+  });
+  it('R4-STF-1: Mark as done says the client is told once Fresha shows the change', async () => {
+    scriptApi({
+      [`GET /v1/staff/requests/${detail.id}`]: () => ({ status: 200, body: detail }),
+      [`POST /v1/staff/requests/${detail.id}/transition`]: () => ({
+        status: 200,
+        body: {
+          id: detail.id,
+          reference: detail.reference,
+          customerId: '44444444-4444-4444-8444-444444444444',
+          visitId: '33333333-3333-4333-8333-333333333333',
+          type: 'cancel',
+          status: 'done',
+          message: detail.message,
+          declineReason: null,
+          createdAt: detail.createdAt,
+          customerNotice: 'after_fresha',
+        },
+      }),
+    });
+    renderRouter(APP_DIR, { initialUrl: `/staff/requests/${detail.id}` });
+    fireEvent.press(await screen.findByRole('button', { name: 'Mark as done' }));
+    expect(await screen.findByText('Done. The client is told as soon as Fresha shows the change.')).toBeTruthy();
   });
 });
 

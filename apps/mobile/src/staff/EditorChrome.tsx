@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
-import { Banner, Button, Dialog, EditConflict, Text, useToast } from '../components';
+import { Banner, Button, Dialog, EditConflict, useToast } from '../components';
 import { t, type StringKey } from '../i18n';
 import { savedWhen } from '../i18n/format';
 import { useSettings } from '../settings/useSettings';
 import type { ConflictInfo } from './api';
 import { humanize, readableValue } from './readable';
+import { PublishConfirmBody } from './Governance';
 import type { Permission } from '@nano/contracts';
 
 /** What the shared chrome needs from an editor: services (useServiceEditor) and NANO-08 items (useEntityEditor). */
 type Editor = {
-  service: { missing: string[]; missingFields?: string[]; highRiskChanges: string[]; state: string } | null;
+  service: { missing: string[]; missingFields?: string[]; highRiskChanges: string[]; changeLines?: string[]; state: string } | null;
   problem: 'conflict' | 'offline' | 'failed' | 'invalid' | 'refused' | null;
   /** The server's own sentence for a refusal (completeness, self-action, business rule). */
   message?: string | null;
@@ -225,9 +226,7 @@ export function EditorActions({
           if (outcome) toast({ tone: outcome === 'published' ? 'success' : 'info', message: outcome === 'published' ? t('svc.published') : t('svc.waiting') });
         }}
       >
-        <Text variant="body" tone="inkMuted">
-          {t('svc.publishBody')}
-        </Text>
+        <PublishConfirmBody lines={editor.service?.changeLines ?? []} />
       </Dialog>
     </>
   );

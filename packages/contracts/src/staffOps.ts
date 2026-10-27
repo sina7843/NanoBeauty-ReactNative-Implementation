@@ -124,6 +124,8 @@ export const entitySchema = z.object({
   draft: z.record(z.string(), z.unknown()),
   live: z.record(z.string(), z.unknown()).nullable(),
   highRiskChanges: z.array(z.string()),
+  /** The live → draft change in words ("Price: $900 → $800"), listed in the publish confirm (STF-09, R4-STF-12). */
+  changeLines: z.array(z.string()).optional(),
   missing: z.array(z.string()),
   /** The draft field each `missing` line is about (same order), so the form can mark it (N-STF-6). */
   missingFields: z.array(z.string()).optional(),
@@ -241,6 +243,8 @@ export const customerProfileSchema = z.object({
   offers: z.boolean(),
   visits: z.array(z.object({ ref: z.string(), service: z.string(), at: isoTime, status: z.string(), professional: z.string().nullable() })),
   value: z.array(z.object({ id: z.string(), label: z.string(), value: z.string() })),
+  /** All past visits (completed or missed), not just the 20 listed (STF-27 'Past visits', R4-STF-11). */
+  pastVisitCount: z.number().int(),
   openMatchCase: z.object({ id: z.string(), reference: z.string(), state: z.string(), decision: z.string() }).nullable(),
   lastMessage: z.string().nullable(),
 });

@@ -1,0 +1,260 @@
+NANO BEAUTY QA ROUND 5: design-system check after NANO-14
+Code: sina7843/NanoBeauty-ReactNative-Implementation @ 2e0c4fb (27 Oct 2026)
+
+Fix checks: 60 verified, 8 partial, 0 not fixed. Earlier highs NG-DS-1, NG-DS-2, NG-DS-3 and NG-API-1 are fixed.
+Gaps: 70 (1 High, 14 Medium, 55 Low), 2 regressions.
+
+=== DESIGN SYSTEM AND LAYOUT ===
+R5-DS-1 [Medium] Sign-in, search and entry screens are not held to the 560 content column on tablets (AUT-01, AUT-02, AUT-03, AUT-04, AUT-05, AUT-06, AUT-07, TRT-04, ENT-02, ENT-03, ENT-04)
+  Guideline 03-layout: on large phones and tablets, centre a content-max (560) column. Screen does this (Chrome.tsx column maxWidth contentMax). The sign-in steps, the match step, TRT-04 search and the ENT-02/03/04 EntryLayout draw their own ScrollView/View with only the 20 side padding and no maxWidth. On tablets (supportsTablet: true) the fields, OTP cells, consent card, empty states and full-width buttons run the full screen width.
+  Code: apps/mobile/src/app/auth/phone.tsx:104 (also auth/code.tsx:163, auth/consents.tsx:91, auth/profile.tsx:107, auth/match.tsx:131, treatments/search.tsx:134, entry/GateScreens.tsx:82)
+R5-DARK-1 [Medium] Off switches have no line-strong outline, and in dark the track almost disappears (ACC-03, ACC-06)
+  DS Switch: .nb-switch__track has background surface-muted with a 2px line-strong border, and an off thumb in line-strong; line-strong is the 3:1 control colour (guideline 01). The code uses the native RN Switch with trackColor false = surfaceMuted and no border. In dark, surfaceMuted (night-850 #28222F) on the surface card (night-900 #1F1A25) leaves the off track about 1.1:1 against its ground, so 'Offers and events' (off by default) is hard to see.
+  Code: apps/mobile/src/components/Field.tsx:126
+R5-DS-2 [Low] Pinned footers are drawn as a surface bar with a top border where the boards draw a plain footer (SUP-05, WAL-12, PAY-05, PAY-06, PAY-07, PAY-08, PAY-09, ACC-02, ACC-07, ACC-08)
+  On these boards the footer is 'flex-shrink:0; padding:12px 20px 0' on the page background, with no surface fill and no border-top (WAL-12 in its sent state). R4-BKG-2 added Screen footerVariant 'plain', but only BKG-09 and VIS-05 use it. These screens get the default bar (surface plus a 1 px line). In this version WAL-12 sent and WAL-11 done were also moved into that bar (R4-PAY-11).
+  Code: apps/mobile/src/components/Chrome.tsx:163 (support/ask/sent.tsx:24, wallet/help.tsx:73, pay/status.tsx:50, pay/receipt/[id].tsx:85, account/profile.tsx:131, account/data-request.tsx:81, account/delete.tsx:151)
+R5-DS-3 [Low] Stacked footer buttons sit 16 apart instead of 4 (PAY-01, PAY-09, SUP-05)
+  These board footers stack a primary/secondary button over a tertiary one in a column with a 4px gap: PAY-01 none 'Call the clinic' / 'Try again', PAY-09 'Share or save PDF' / 'Something's wrong? Get help', SUP-05 'Done' / 'Open Messages'. These screens pass the buttons as a fragment, so they pick up the Screen footer column gap (space-4, 16). Other screens wrap them in a gap-4 View.
+  Code: apps/mobile/src/components/Chrome.tsx:164 (pay/method.tsx:134, pay/receipt/[id].tsx:86, support/ask/sent.tsx:25)
+R5-DS-4 [Low] Tab pill, chip and segment fills switch instantly instead of using the duration-state transition (TabBar (HOM-01..03, TRT-01/02, VIS-01, WAL-01), TRT-03, VIS-01)
+  bundle.css .nb-tab__pill has 'transition: background-color var(--duration-state) var(--ease-state)'. The code switches the selected fill instantly (deviations 'Motion' row, D-N13-14). That is a team decision with a technical reason and no owner answer (D-QA-32).
+  Code: apps/mobile/src/components/Chrome.tsx:60
+R5-DS-5 [Low] The tab bar top border and list dividers are hairlines instead of 1px (TabBar, ListGroup (all list boards), FAQBlock (TRT-05), ACC-03)
+  DS: .nb-tabbar has 'border-top: 1px solid var(--line)' and '.nb-row + .nb-row' has 'inset 0 1px 0 var(--line)'. The code uses StyleSheet.hairlineWidth (about 0.33 dp on 3x iPhones), so these lines look lighter than on the boards.
+  Code: apps/mobile/src/components/Chrome.tsx:201 (Card.tsx:164, Discovery.tsx:230, account/notifications.tsx:109)
+R5-DS-6 [Low] Continue is disabled with no explanation where the board shows it enabled (AUT-03, WAL-13)
+  The Button README says a disabled button must explain why nearby. The AUT-03 board's Continue is enabled, and the required ConsentRows have an error state. The code disables Continue until both required boxes are ticked and shows no message. The WAL-13 board disables Continue only while loading. The code also disables it until a design is picked, again with no explanation.
+  Code: apps/mobile/src/app/auth/consents.tsx:70 (wallet/gift/design.tsx:21)
+R5-DS-7 [Low] Content gaps differ from the boards (ACC-01, ACC-11, WAL-01, OFR-01, TRT-05, BKG-10)
+  ACC-01 board gap is 20; the code uses the default 16. WAL-01: gap 14 (code 16), and the two action buttons are 8 apart on the board (code 12). OFR-01: gap 14 (code 12), and the footer buttons are 4 apart (code 8). TRT-05: the price/duration row gap is 16 (code 12). ACC-11: headings and paragraphs are all 16 apart on the board; the code groups each heading with its body at 8. BKG-10: column gap 12 (code 16).
+  Code: apps/mobile/src/app/(tabs)/wallet.tsx:140 (account/index.tsx:20, offers/[id]/index.tsx:61 and :183, treatments/[id].tsx:273, legal/[doc].tsx:56, book/areas.tsx:50)
+R5-DS-8 [Low] Status screens don't sit where the boards place them, and SUP-05 keeps an empty header (SUP-05, VIS-05, WAL-12)
+  SUP-05 board has no TopBar, and its content starts 56 below the status bar. The code keeps the native header (title '', back hidden), so an empty bar sits above content that starts at the top. VIS-05 board: no TopBar, content 72 down with a 24 gap. The code renders the AsyncStatus at the top of the safe area. WAL-12 sent board: TopBar, then content 8 below it. The code pushes the AsyncStatus 96 down.
+  Code: apps/mobile/src/app/support/ask/sent.tsx:21 (booking/VisitGate.tsx:56, app/wallet/help.tsx:160)
+R5-DS-9 [Low] Element order and gaps differ on WAL-04, WAL-07 and AUT-05 (WAL-04, WAL-07, AUT-05)
+  WAL-04 role=sent footer: 'Change send time' and 'Resend' in a 2-column grid with an 8 gap; the code row gap is 12. WAL-07: the Sample badge and 'Packages and prices wait for the clinic's list.' come after the info ListGroup on the board; the code places them before it. AUT-05 board content starts flush under the status area (top 0) with a 12 gap; the match screen uses top padding 32 and a 16 gap.
+  Code: apps/mobile/src/app/wallet/gift-cards/[id].tsx:183 (app/wallet/buy-package.tsx:97, app/auth/match.tsx:131)
+R5-ICN-1 [Low] The 'Booking confirmed' inbox row shows calendar-check instead of check-circle (ACC-04)
+  ACC-04 board: 'Your visit is tomorrow' uses calendar-check and 'Booking confirmed' uses check-circle. inboxIcon() picks the icon from the link prefix only, so every /visits message, the booking confirmation included, gets calendar-check. The template is known on the server; the deviations row 'ACC-04 icons' (D-N12-G2) has no owner answer (D-QA-32).
+  Code: apps/mobile/src/account/inbox.ts:5
+R5-X-1 [Low] Per-unit prices read 'From $50 / per area' (STF-02, STF-03, TRT-04, TRT-05, BKG-01)
+  Boards: STF-02 'Laser · from $50 per area', TRT-05 'From $50 per area'. priceLabel joins the amount and the unit with ' / ', and the stored unit already starts with 'per' ('per area', parsePrice in apps/api/src/staff/routes.ts:157), so staff rows and summaries and the customer search/related rows and booking list (treatments/search.tsx:94, treatments/[id].tsx:260, book/service.tsx:147) show 'From $50 / per area'.
+  Code: apps/mobile/src/booking/summary.ts:19
+
+=== ENTRY, HOME, TREATMENTS AND OFFERS ===
+R5-ENT-1 [Medium] With no clinic phone the update and maintenance screens have no working way out (ENT-02, ENT-03)
+  ENT-02 board: 'Update now' plus tertiary 'Call the clinic' (links to SUP-03); ENT-03 board: secondary 'Call the clinic'. Code hides 'Call the clinic' whenever clinic.phone is null (the current state, open-items C7) and on iOS disables 'Update now' until app.storeUrl.ios exists. So on iOS ENT-02 shows only a disabled button, and ENT-03 shows no action at all, on screens that replace the whole navigator. The deviations row ('ENT-02, ENT-03 Call the clinic') still gives 'SUP-03 is built in NANO-03' as the reason, but SUP-03 now exists (/support/contact). Separately, where a clinic phone exists, "Call the clinic" dials the phone directly; the boards open SUP-03.
+  Code: apps/mobile/src/entry/GateScreens.tsx:48 (also :22, :51, :71)
+R5-HOM-1 [Medium] Regression: HOM-03 heading reads 'Good morning/afternoon/evening, {name}' instead of 'Welcome back, {name}' (HOM-03)
+  HOM-03 board h1 (display-md) is 'Welcome back, Maria'. At 27f66de the signed-in Home used home.welcomeBack. Now greetingKey(hour) drives every signed-in Home, so HOM-03 shows the HOM-02 time-of-day greeting and 'Welcome back' is gone from en.ts. The deviations row (HOM-02 / HOM-03) gives a truth reason for time-of-day words, but 'Welcome back' is always true, so nothing backs dropping it (D-QA-32).
+  Code: apps/mobile/src/app/(tabs)/home.tsx:139 (greetingKey :49)
+R5-TRT-1 [Low] The photo of an unavailable treatment is dimmed to 0.4 instead of 0.55 (TRT-07)
+  The TRT-07 board wraps the hero photo in opacity 0.55. PhotoFrame 'dimmed' uses OPACITY_DISABLED (0.4). The deviations row keeps this with 'one token for inactive imagery' (D-QA-32: kept). No data is missing and the owner never answered.
+  Code: apps/mobile/src/components/Status.tsx:260
+R5-TRT-2 [Low] Filters open as a full-height page or a full-screen modal, not the bottom sheet (TRT-03)
+  TRT-03 board: a Sheet anchored to the bottom over the scrim and sized to its content (the DS Sheet README asks for an iOS page sheet with detents or an Android modal bottom sheet). The code uses an RN Modal with presentationStyle 'pageSheet': full height on iOS, full screen with no scrim on Android. The deviations row (TRT-03 price filter) keeps this without an owner answer.
+  Code: apps/mobile/src/app/(tabs)/treatments/list.tsx:167
+R5-OFR-1 [Low] A paused offer drops 'Packages are still available at the regular price.' even when it is a package offer (OFR-01)
+  The OFR-01 paused banner body includes that sentence. When an offer's CTA and eligible items point to packages (WAL-07), the fact is in the data. The code always shows only 'The clinic has paused this offer for now.' The deviations row ('OFR-01 paused') says the data doesn't exist.
+  Code: apps/mobile/src/app/offers/[id]/index.tsx:104
+R5-HOM-2 [Low] The second Home concern chip reads 'Loose skin' instead of 'Skin tightening' (HOM-01)
+  Main board chips: 'Pigmentation', 'Skin tightening', 'Unwanted hair'. The team-made sample seed ranks pigmentation (1), loose-skin (2) and unwanted-hair (3), so Home shows 'Loose skin'. The deviations row (HOM-01 concern chips) keeps this with no owner answer (D-QA-32).
+  Code: apps/api/migrations/0004_content.sql:152
+
+=== SIGN-IN ===
+R5-AUT-1 [Medium] The consent and profile steps have no Back, although the boards show one (AUT-03, AUT-04)
+  The AUT-03 and AUT-04 TopBars have back-label 'Back'. The code hides the header back and turns off the swipe (headerBackVisible false, gestureEnabled false), and Android Back opens a 'Leave sign-up?' dialog. This rests only on team decision D-N12-D1 and the deviations row 'AUT-03, AUT-04 Back', which has no owner answer (D-QA-32: the board wins).
+  Code: apps/mobile/src/app/auth/_layout.tsx:27 (and :28)
+
+=== BOOKING AND VISITS ===
+R5-BKG-1 [Medium] Regression: BKG-08 hand-off shows the in-app-only 'Backup path' banner (BKG-08)
+  BKG-08 board draws the info Banner 'Backup path' / 'Shown only when booking inside the app isn't possible right now.' only for mode=inapp (sc-if mode_inapp), above the title. In mode=handoff it has the title, the body 'Nano Beauty takes bookings through Fresha…' and the two lists, with no banner. Commit 2e0c4fb added the banner on every hand-off, below the body. The new deviations row 'BKG-08 Backup path' is a team row with no owner answer.
+  Code: apps/mobile/src/app/book/fresha.tsx:166
+R5-VIS-1 [Low] 'Change in Fresha' goes through BKG-12 and the booking basket instead of straight to BKG-08 (VIS-02)
+  On the VIS-02 board, 'Change in Fresha' opens BKG-08. The code pushes /book/how-it-works with the visit's service. The first time, that shows BKG-12, and it adds the treatment to the new-booking basket before reaching BKG-08.
+  Code: apps/mobile/src/app/visits/[id]/index.tsx:65
+R5-BKG-2 [Low] Gated: BKG-02 'Choose a professional' is a 'not built yet' placeholder (BKG-02)
+  BKG-02 board: ProviderCard list ('Any professional' plus each professional with 'Earliest: Thu 16 Oct, 11:00 am', and 'Doesn't perform HIFU' for one who can't). The /book/professional route renders a dashed NotBuiltYet card ('BKG-02 Professional', 'NANO-09') with a Sample badge. TRT-05, BKG-01 and TRT-06 push to it in in-app mode.
+  Code: apps/mobile/src/app/book/professional.tsx:7 (pushed from app/treatments/[id].tsx:86, app/book/service.tsx:46, app/professionals/[id].tsx:37)
+R5-BKG-3 [Low] Gated: the in-app time, details, review, result, basket, reschedule and cancel screens don't exist (BKG-03, BKG-04, BKG-05, BKG-06, BKG-07, BKG-11, VIS-03, VIS-04)
+  routes.json lists /book/time (BKG-03), /book/details (BKG-04), /book/review (BKG-05), /book/result (BKG-06/07), /book/basket (BKG-11) and /visits/[id]/reschedule (VIS-03), but none of these files exist under app/. VIS-04 'Cancel this visit?' has no route at all. The DS components these boards use (TimeSlotGrid, BookingSummary, ProviderCard, ScreenBookingReview) aren't implemented. BKG-10 in in-app mode pushes /book/basket, which doesn't exist.
+  Code: apps/mobile/src/navigation/routes.json:122 (also :129, :136, :143, :214, :570; app/book/areas.tsx:46)
+R5-VIS-2 [Low] Gated: VIS-02 in in-app mode shows the hand-off actions (VIS-02, HOM-03)
+  VIS-02 board, mode=inapp: info caption 'Free changes until Tue 14 Oct, 2:30 pm (48 hours before)…', a 'Deposit receipt' row ($50.00, opens PAY-09), and a footer with two secondary buttons, 'Reschedule' and 'Cancel visit'. The VIS-02 code never reads the booking mode. It always shows the hand-off banner rule and the 'Change in Fresha' / 'Within 48 hours? Ask the clinic' footer, with no receipt row. HOM-03 in in-app mode: the board's 'Book again' opens BKG-03; the code opens BKG-01.
+  Code: apps/mobile/src/app/visits/[id]/index.tsx:59 (also :124; app/(tabs)/home.tsx:326)
+
+=== WALLET AND PAYMENTS ===
+R5-PAY-1 [Medium] 'Share or save PDF' shares plain text, not a PDF (PAY-09)
+  The PAY-09 board button is 'Share or save PDF'. The code keeps that label but calls Share.share({ message: text }), so no PDF is made or saved. The deviations row PAY-09 keeps this as 'no PDF library yet' (D-QA-32: kept). That is an engineering reason, not missing data, and the label promises something the button doesn't do.
+  Code: apps/mobile/src/app/pay/receipt/[id].tsx:87
+R5-WAL-1 [Low] The balance-help and 'Package terms' links use label 14 Medium instead of caption 13 semibold (WAL-01, WAL-02, WAL-03, WAL-04)
+  The boards draw these links as <p class='caption'> in primary with font-weight 600: 'Something's wrong with a balance?', 'Something's wrong with my balance', 'Something's wrong with this gift card', 'Package terms'. The code uses Text variant 'label' (Sora-Medium 14/18).
+  Code: apps/mobile/src/payments/InstrumentView.tsx:114 (also :191, app/(tabs)/wallet.tsx:129)
+R5-WAL-2 [Low] Preset value tiles stretch to fill the row instead of forming a 4-column grid, and stay visible with a custom amount (WAL-08)
+  WAL-08 board: grid repeat(4, minmax(0,1fr)) with an 8 gap, and the tiles appear only in state=preset (the custom and error states show none). In the code each tile is flex:1 in a row, so with more or fewer than 4 presets from settings they shrink or widen (the NG-DS-1 pattern). The row also stays on screen while a custom amount is typed.
+  Code: apps/mobile/src/app/wallet/gift/value.tsx:110 (row :109)
+R5-PAY-2 [Low] The secure-payment caption still shows when no method is available (PAY-01)
+  PAY-01 board, ctx=none (hasMethods false): no lock caption 'Payments are processed securely by [payment provider]…', just the warning Banner and the Call / Try again footer. The code always renders the caption.
+  Code: apps/mobile/src/app/pay/method.tsx:205
+R5-PAY-3 [Low] Payment result copy drops facts the data has, and adds a reference (PAY-05, PAY-06, PAY-07)
+  PAY-07 board body: 'You left Klarna before finishing. Nothing was charged…'. The code says 'You left before finishing. Nothing was charged.', though the attempt's method (klarna/affirm) is known. PAY-05 board body: '$50.00 deposit paid with Visa •••• 4242…', naming the kind. The code says '{amount} paid with {method}', with no item kind though order.kind is loaded. PAY-06 board AsyncStatus has no reference. The code adds 'Reference PAY-…' under the declined message.
+  Code: apps/mobile/src/i18n/en.ts:214 (also :208; app/pay/status.tsx:153)
+R5-WAL-3 [Low] 'Send on' is a native picker or a pill button, not the board's field (WAL-09, WAL-04)
+  WAL-09 board (state later): TextField 'Send on' with a calendar-blank icon and the value 'Wed 24 Dec, 9:00 am PT' in clinic time. iOS draws the native compact DateTimePicker (system font, device time zone, no 'PT'). Android draws a secondary pill Button with the date. The same control appears on WAL-04 'Change send time'.
+  Code: apps/mobile/src/payments/SendTimePicker.tsx:23 (Android :50)
+R5-WAL-4 [Low] The gift message is set in Fraunces italic instead of body text (WAL-11)
+  WAL-11 valid state: the message “Happy birthday! Treat yourself.” is a <p class='body'> (Sora 15/22). The code renders it with Text variant 'accentItalic' (Fraunces-Italic 18/26).
+  Code: apps/mobile/src/app/wallet/claim.tsx:133
+
+=== ACCOUNT AND SUPPORT ===
+R5-ACC-3 [Medium] The reminder timing copy is fixed, while reminders follow settings.reminderHours (48 h and 3 h) (ACC-03, ENT-04, NTF-02)
+  The ACC-03 subtitle '24 hours before, by push and text' (and ENT-04's 'the day before') is a constant string. The API sends reminders at settings.reminderHours, seeded as [48, 3], which matches NTF-02 ('48 hours and 3 hours before the visit'). So the screen states a timing the server doesn't use (guideline 09, truth first). ACC-03 'Appointment reminders' detail is fixed text ('ntf.remindersSub'), while the settings the app already loads say otherwise: reminderSender defaults to 'fresha' (the app sends no reminders at all) and reminderHours defaults to [48, 3] (apps/api/migrations/0010_notifications.sql:6, packages/contracts/src/settings.ts:66-68). The quiet-hours line on the same screen is built from those settings (:116), so the screen states a timing the server doesn't use.
+  Code: apps/mobile/src/app/account/notifications.tsx:105 (apps/api/migrations/0010_notifications.sql:6)
+R5-ACC-1 [Low] Inbox rows always open the message screen instead of the row's destination (ACC-04, ACC-05)
+  On the ACC-04 board only 'Your visit is tomorrow' opens ACC-05. '15% off laser packages' opens OFR-01, 'Receipt NB-20418' opens PAY-09, 'Booking confirmed' opens VIS-02 and 'Gift card added' opens WAL-04. The code opens /account/inbox/{id} (ACC-05) for every row, so reaching the destination takes a second tap.
+  Code: apps/mobile/src/app/account/inbox/index.tsx:55
+R5-ACC-2 [Low] Account adds a 'Booking policy' row and points 'Terms and policies' at the terms instead of ACC-11 (ACC-01, ACC-11)
+  ACC-01 board, second group: Help and contact, Privacy and data, 'Terms and policies' (opens ACC-11). The code sends 'Terms and policies' to /legal/terms and adds a fourth row, 'Booking policy', for ACC-11. This rests on team decision D-N12-G1 with no owner answer (D-QA-32). ACC-01 has one row 'Terms and policies' (icon receipt) linking to ACC-11 (Booking policy). The code sends that row to /legal/terms and adds a second row 'Booking policy' (icon calendar-check) for ACC-11. docs/deviations.md:50 is a team row (D-N12-G1) with no owner answer.
+  Code: apps/mobile/src/app/account/index.tsx:102 (and :104)
+R5-ACC-4 [Low] The message's visit pass reads 'Upcoming' instead of 'Next appointment' (ACC-05)
+  ACC-05 board: a compact AppointmentPass with no eyebrow, so the component default 'Next appointment' applies. The code passes eyebrow t('pass.upcoming') ('Upcoming').
+  Code: apps/mobile/src/app/account/inbox/[id].tsx:76
+R5-ACC-5 [Low] The privacy intro paragraph is muted instead of ink (ACC-06)
+  ACC-06 board: 'Nano Beauty keeps your name, contact details…' is a <p class='body'> in default ink. The code renders it with tone inkMuted.
+  Code: apps/mobile/src/app/account/privacy.tsx:42
+R5-ACC-6 [Low] Delete account lists what happens to data as icon-row ListGroups instead of headline and paragraph (ACC-08)
+  ACC-08 board: 'What we delete' (headline) + one body paragraph, and 'What the law says we keep' (headline) + one body paragraph. The code renders three ListGroups (overline headers 'What we delete' / de-identified / retained) of chevron-less ListRows with trash, eye and archive icons. The deviations row covers the three-group content from the server plan, not this change of component.
+  Code: apps/mobile/src/app/account/delete.tsx:195
+R5-ACC-7 [Low] 'Deletion requested' is shown as a warning hourglass instead of the board's success state (ACC-10)
+  ACC-10 state=requested board: AsyncStatus state 'success' (check-circle on success-soft). The code uses state 'timeout' (hourglass-medium on warning-soft, warning colour). The deviations row (ACC-10 'Requested uses the hourglass state') is team-made, with no owner answer (D-QA-32).
+  Code: apps/mobile/src/app/account/delete.tsx:261
+
+=== NOTIFICATIONS ===
+R5-NTF-1 [Medium] A cancel done through a clinic request sends wording that isn't on the board, on push, text and email (NTF-04, STF-24)
+  D-QA-34: a cancel request marked done sends the customer 'the NTF-04 cancel notice'. NTF-04 board: push title 'Visit cancelled', body 'Your 12D HIFU visit is cancelled. …', text 'Nano Beauty: your 12D HIFU visit is cancelled. … [short link]', email subject 'Your visit is cancelled', CTA 'See your credit'. The visit_request_cancel_done template (delivered as NTF-04) uses the title 'Your visit was cancelled' and the body 'Reference {ref}. The clinic cancelled it as you asked.', with no treatment name, so the text reads 'Nano Beauty: reference … The clinic cancelled it as you asked.'. The read-back's NTF-04.visit_cancelled notice is then suppressed (toldByRequest), so the board wording never reaches the customer. Both NTF-04 templates also use the email CTA 'See what happens next' instead of 'See your credit'.
+  Code: apps/api/src/notifications/templates.ts:97 (also :220-224; apps/api/src/visits/routes.ts:218)
+R5-NTF-2 [Low] Reminder text reads 'Free changes until on Thu 16 Oct 2:30 am:' when the free window ends two or more days out (NTF-02)
+  NTF-02 text: 'Free changes until today 2:30 pm: [short link]'. relativeDay returns 'on Thu 16 Oct' beyond tomorrow and the SMS template prefixes 'until ', giving 'until on …'. Reachable with the Rules settings (reminderHours up to 168, freeChangeHours editable).
+  Code: apps/api/src/notifications/templates.ts:246
+R5-NTF-3 [Low] Staff pushes are indistinguishable from customer pushes and go to every device of that person (NTF-11, NTF-12)
+  NTF-11/NTF-12 boards: lock-screen source 'Nano Beauty · Staff · now', consent 'Staff (work) · staff device only'. The push payload carries only title/body/href (no staff marker), and staff notices go to every push_devices row of each staff member, the same devices used as a customer (dispatch.ts:40-53, :78).
+  Code: apps/api/src/notifications/dispatch.ts:72
+
+=== STAFF WORKSPACE ===
+R5-STF-1 [High] Staff never see a client's full mobile number, so the STF-24 'Call' cannot call the client (STF-24, STF-26, STF-27, STF-25, STF-11)
+  Boards show the full number to front-desk staff: STF-24 '(604) 555-0142 · 4 past visits', STF-27 '(604) 555-0199 · leila@example.com · since 2023', STF-26 '(778) 555-0123', STF-25 'Leila K. · (604) 555-0199', and STF-24 has a secondary 'Call' button with the phone icon. Every staff API response masks the number with maskPhone ('(604) •••-••42'): request detail, customer search, customer profile, value lookup, match check; no staff screen has a tel: action. The STF-24 'Call' only opens a dialog that sets the request to 'Call needed', and its body 'the team phones {name} on {phone}' interpolates the masked number (apps/mobile/src/app/staff/requests/[id].tsx:87, :153). No deviations row or owner decision covers hiding the number; the 'STF-24 hand-off mode' row cites D-QA-34 for the Call behaviour, but D-QA-34 says nothing about Call.
+  Code: apps/api/src/staff/ops.ts:392
+R5-STF-2 [Medium] Staff home tile grid differs from the board for the Owner and Editor roles (STF-01)
+  STF-01 role=Owner shows Today, Content, Selling, People (Customers, Professionals, Team) and Settings and reports, with no 'Front desk' section. The code shows every section a permission allows, so the Owner also gets a 'Front desk' section (Redeem, Value lookup, Customers) and 'Customers' is missing from People. STF-01 role=Editor shows only the 'Submitted' banner, Content and Selling (Campaigns, Packages, Promo codes); the code also shows Selling › Home layout (:47), People › Professionals (:54) and Settings and reports › Policies (:63). docs/deviations.md:75 ('Customers sits under Front desk only') has no owner answer (D-QA-32).
+  Code: apps/mobile/src/app/staff/index.tsx:20
+R5-STF-7 [Medium] In hand-off mode Today shows an appointments group the board doesn't have, also in the empty state (STF-23)
+  STF-23 mode=handoff draws the 'Hand-off mode' banner and then only 'Open requests · 2' (the 'Today · 6 appointments' block is inside mode_inapp). state=empty draws the banner and the 'Nothing waiting' EmptyState, nothing else (R4-STF-8: 'no other box'). The code always renders a ListGroup with header 'Today · {n} appointments' and, with no visits, the footer 'No visits from the app today. Fresha has the full diary.', so the empty state reads 'Today · 0 appointments' + footer + 'Nothing waiting'. docs/deviations.md:93 is a team row tagged 'D-QA-32: kept'.
+  Code: apps/mobile/src/app/staff/today.tsx:42
+R5-STF-3 [Low] 'Recently published' rows don't say what changed and leave out archives (STF-08)
+  STF-08 AuditEntry rows: 'Naz published · 12D HIFU price $320 → $250', 'published the Halloween glow campaign', 'archived PRP Hair Treatment'. The API returns only item/by/at for 'published'/'approved' state entries, one per item (apps/api/src/staff/routes.ts:647-651), and the screen renders every row as '{name} published {item}' with no field/from/to and no archive entries, although audit_entries holds both.
+  Code: apps/mobile/src/app/staff/approvals/index.tsx:83
+R5-STF-4 [Low] Request title and header row don't follow the board (STF-24)
+  STF-24: '‹ Today' and the status Badge share one row; the request title 'Move my visit' is title-md. The code puts the Badge (plus an extra 'Late' badge) on its own row under the back link and renders the title in titleLg (:108).
+  Code: apps/mobile/src/app/staff/requests/[id].tsx:104
+R5-STF-5 [Low] Category rename is a modal dialog instead of the board's inline field (STF-04)
+  STF-04 state=rename shows a TextField 'Rename “Skin tightening”' (helper 'Customers see the new name right away after publishing') inline above the category list. The code opens a Dialog with that field and a Save/Submit button.
+  Code: apps/mobile/src/app/staff/taxonomy.tsx:145
+R5-STF-6 [Low] Voided gift card still shows the card face, and an extra Recipient row is added (STF-18)
+  STF-18 state=voided hides the GiftCard and shows only the danger Banner 'Card voided' with the caption lines; found/sent show the face, captions and the action rows. The code always renders the GiftCard (also when voided) and adds a 'Recipient' ListGroup row (:93-95) that the board doesn't have.
+  Code: apps/mobile/src/app/staff/gift-cards/[id].tsx:62
+R5-STF-8 [Low] Request rows use other icons, titles and the 'Late' word instead of the board's window text (STF-23)
+  STF-23 QueueItems: 'Move my visit: Jenna T.' with icon calendar-x and subtitle 'Thu 11:30 → next week · inside 48 h'; a call-back request is 'Call back: Omar H.' with icon phone. The code uses calendar-x only for cancel requests and calendar-blank for moves, titles every request 'Move my visit'/'Cancel my visit' (also when its status is 'Call needed'), and writes 'Late' where the board says 'inside 48 h' (freeChangeHours is in the settings).
+  Code: apps/mobile/src/app/staff/today.tsx:59
+R5-STF-9 [Low] Campaigns, Support content and Policies lists add a search field (and filter chips) the boards don't have (STF-05, STF-10, STF-33)
+  STF-05 shows only the View SegmentedControl (List | Calendar) above the rows; STF-10 and STF-33 have no search and no chips. EntityList always renders a SearchField and, for archivable kinds, the All / Live / Draft / Archived chips, so STF-05 and STF-10 get both and STF-33 gets 'Search policies' (campaigns/index.tsx:156, support-content/index.tsx:58, policies/index.tsx:13).
+  Code: apps/mobile/src/staff/EntityList.tsx:106
+R5-STF-10 [Low] Promo code and archived package row subtitles leave out the board's status words (STF-19, STF-15)
+  STF-19 rows: '15% off laser packages · until 31 Oct', '$20 off first visit · no limit', '25% off packages · starts 27 Nov', '$50 off HIFU · used up (50 of 50)', 'Halloween 2025 · 61 used'. The API builds every promo row as '{description} · {used} of {limit} used' or '{description} · {used} used', so dates, 'no limit', 'starts …' and 'used up' never appear although start/end and limits are stored. STF-15 archived row 'Archived 12 Aug · 3 owners' reads 'Archived 12 Aug · 3 owners still using it' (entities.ts:123).
+  Code: apps/api/src/staff/entities.ts:273
+R5-STF-11 [Low] Service form section summaries don't match the board (STF-03)
+  STF-03 summaries: Category and concerns 'Skin tightening · jawline, fine lines, sagging' (code: category name only, :133); Preparation and aftercare 'Before: no retinol 3 days · After: SPF, no sauna 24 h' (code: '{n} steps', :160); Deposit rule 'Uses the clinic rule: $50 over $150' (code: '$50 deposit for treatments over $150 (from Rules)', :203); Visibility 'Shown in the app · bookable' (code: 'Bookable' / 'Not bookable right now', :209). Concerns and care steps are in the form data.
+  Code: apps/mobile/src/app/staff/services/[id]/index.tsx:133
+R5-STF-12 [Low] Support content screen order and FAQ group differ from the board (STF-10)
+  STF-10: ListGroup 'Contact details', then ListGroup 'FAQ (12)' with question rows whose value is 'Live' / 'Draft', then the warning Banner 'Clinic hours are missing', then 'New question'. The code puts the hours Banner first, has no 'FAQ (n)' group (the questions are an EntityList with PublishState badges, search and chips).
+  Code: apps/mobile/src/app/staff/support-content/index.tsx:37
+R5-STF-13 [Low] Inbox rows always use the chat icon (STF-29)
+  STF-29 QueueItems use an icon per topic: chat-circle-text for 'Ask us · treatment question', receipt for 'Payment · REF-1180', gift for 'Gift card · NB-7K2Q'. Every row in the code is chat-circle-text, although each item carries its topic.
+  Code: apps/mobile/src/app/staff/inbox/index.tsx:62
+R5-STF-14 [Low] Policy editor adds fields and folds the history into the editor (STF-33)
+  STF-33 view=editor: PublishState + eye, 'Sample text' banner, one SimpleTextEditor 'Refund policy (v3 draft)', 'What changed (for the history)', Save draft / Publish (Submit). view=history is its own view titled 'Refund policy history'. The code adds an editable 'Name' field (:57), per-section 'Section heading' fields with 'Add section' / 'Remove section' (:60-79), and shows the history inside the editor under 'Version history' (:42, en.ops.ts:126).
+  Code: apps/mobile/src/app/staff/policies/[id].tsx:57
+R5-STF-15 [Low] Reports add a sales group and use other empty and loading states (STF-37)
+  STF-37 shows Period, the four StatTiles and 'Campaign results'; state=empty shows the tiles in their empty state plus the plain sentence 'No bookings yet this month. Numbers show here…'; state=loading shows the StatTiles in state=loading. The code adds a ListGroup Gift cards / Packages / Refunds (:71-73), shows an EmptyState with icon chart-bar and the extra title 'No bookings yet' (:65), and while loading draws a generic 6-line Skeleton instead of the tiles (:96).
+  Code: apps/mobile/src/app/staff/reports.tsx:65
+
+=== API AND WEB PAGES ===
+R5-API-1 [Medium] An Editor's catalogue import silently skips every row whose category doesn't exist yet, contrary to D-QA-33 (STF-42, STF-41, STF-04)
+  D-QA-33: Editors can create categories as drafts that go live after Owner approval. The import publish/submit loop counts a row as skipped when the action is 'submit' and the category is unknown ('Only someone who can publish creates categories'), so an Editor's new services in a new category are dropped and only show up in 'n were skipped and stay as they were'. docs/deviations.md:89 still says 'only Owners create categories', which D-QA-33 overrode.
+  Code: apps/api/src/staff/routes.ts:1217
+R5-API-2 [Low] Approval and import price text breaks D-QA-11 ('$1250', 'from $250') (STF-09, STF-42)
+  D-QA-11 / D-N13-12: money text reads '$1,250'. priceText builds '$' plus the raw number, so a 1250 price shows '$1250' in the STF-09 change line ('Price: $1250 → $1100') and in STF-42 rows, and a from-price reads 'from $250' in lower case.
+  Code: apps/api/src/staff/routes.ts:161
+R5-WEB-1 [Low] Gift message card stays on screen in the code and error states (WEB-01)
+  WEB-01 shows the quote card ('“Happy birthday!…”' / 'From Leila') only in state=ready; code and error show the GiftCard, the OTPInput and the buttons. The page script shows #gift-note once and never hides it when the code step opens.
+  Code: apps/api/src/web/app-js.ts:73
+R5-WEB-2 [Low] 'Just keep the code' opens a new 'Keep this text' state that has no board and no Copy review row (WEB-01)
+  D-QA-32: copy for states with no board must be listed under 'Copy review'. The page adds 'Keep this text' / 'Show the code at the desk when you visit, or claim it in the app later.'; docs/deviations.md:67 only says the button needs no API.
+  Code: apps/api/src/web/routes.ts:146
+
+=== DEVIATION ROWS THAT CONFLICT WITH D-QA-32 ===
+R5-DEV-1 [Medium] 62 deviation rows are tagged 'D-QA-32: kept (reason)' by the team itself, with no owner answer ((all boards))
+  D-QA-32: a deviations row the owner never approved doesn't stand; the board wins unless the data truly doesn't exist. The tag was added to 62 pre-existing rows in NANO-14 (none at 27f66de), and SCREEN-CHECKLIST counts them as accepted DEVIATION rows. Several keep buildable differences (R5-DEV-2…12).
+  Code: docs/deviations.md:9
+R5-DEV-2 [Medium] Campaign editor has no Discount section, and eligible items are free text instead of picked treatments (STF-06, TAB-02)
+  STF-06 board: FormSection 'Discount' (summary '20% off · link code HALLO26'), 'Eligible items' picked from treatments (error 'Pick eligible treatments…'), then Audience, Dates, and a separate 'Placement' section (Show on Home, Send a push message). The code has no Discount section, eligible items are typed one per line as 'name, was $, now $' (:181-188), and on phones the Placement switches sit inside Audience (:215-223). docs/deviations.md:76 and :147 justify this with the team's own campaign contract (no discount field), not missing data or an owner answer.
+  Code: apps/mobile/src/app/staff/campaigns/[id]/index.tsx:165
+R5-DEV-3 [Low] Messages row opens the Inbox list, not the client's message (STF-27, STF-30)
+  STF-27 'Messages' opens STF-30 for that client. docs/deviations.md:79 says the profile has no thread id, but the profile query already reads the client's latest support_questions row and returns only its text (apps/api/src/staff/ops.ts:445); the id is in the same row.
+  Code: apps/mobile/src/app/staff/customers/[id]/index.tsx:76
+R5-DEV-4 [Low] Rating-line row doesn't quote the rating (STF-34)
+  STF-34 board: '“4.9 from 357 reviews on Fresha” under the hero. Off until the clinic agrees.' The row reads 'The Fresha rating under the hero. Off until the clinic agrees.' docs/deviations.md:95 says the values aren't shown on this screen, but the home content carries rating value/count/source (apps/api/src/content/routes.ts:160).
+  Code: apps/mobile/src/app/staff/home-layout.tsx:153
+R5-DEV-5 [Low] SimpleTextEditor offers only a bullet list, not bold and links (STF-03, STF-06, STF-10, STF-30, STF-33, STF-40)
+  DS SimpleTextEditor README: 'Plain text with bold, lists and links'. The toolbar has one 'list-bullets' button. docs/deviations.md:106 is a team row tagged 'D-QA-32: kept'.
+  Code: apps/mobile/src/components/StaffKit.tsx:571
+R5-DEV-7 [Low] Inbox row icons follow the link target, not the message type (ACC-04)
+  ACC-04 draws calendar-check for booking messages, ticket for offers, receipt for payments, check-circle, gift. docs/deviations.md:51 says the contract has no type, but the server builds every item from its notification template (apps/api/src/account/routes.ts:249-251) and drops it from the inbox contract.
+  Code: packages/contracts/src/account.ts:24
+R5-DEV-11 [Low] 'Ask an admin' only shows a toast (STF-14)
+  DS PermissionNotice offers 'Ask an admin'. The button only toasts who can change access and nothing reaches an Owner (docs/deviations.md:77: 'no access-request API', the team's own API).
+  Code: apps/mobile/src/app/staff/denied.tsx:20
+R5-DEV-12 [Low] Date fields must be typed as '2026-10-31 23:59' instead of showing the board's DateTimeRange values (STF-06, STF-20, STF-31, STF-35)
+  Boards show DateTimeRange start '20 Oct, 9:00', end '1 Nov, 23:59' in clinic time. WallTimeField is a plain text field with placeholder '2026-10-31 23:59' and shows values in that format (docs/deviations.md:92, team row tagged 'D-QA-32: kept').
+  Code: apps/mobile/src/staff/WallTimeField.tsx:33
+R5-DEV-14 [Low] 'Notifications are off' banner has an 'Open settings' button the board leaves out (ACC-03)
+  ACC-03 draws the warning Banner with action set to none; the code adds a secondary 'Open settings' button (docs/deviations.md:49, team row tagged 'D-QA-32: kept').
+  Code: apps/mobile/src/app/account/notifications.tsx:88
+R5-DEV-15 [Low] Audit log filters are four time chips and two text fields instead of the board's three chips (STF-12)
+  STF-12 filters: Chips 'Last 7 days' | 'Person' | 'Item' and a 'Sample entries' badge. The code shows four chips (Last 24 hours, 7, 30, 90 days) and two TextFields 'Person' and 'Item' (:40). docs/deviations.md:85 is a team row tagged 'D-QA-32: kept'.
+  Code: apps/mobile/src/app/staff/audit.tsx:33
+
+=== OWNER DECISIONS (28 Oct 2026) ===
+- R5-D1 All gaps in this report are to be fixed: Every item below, High to Low, is in scope for the next pass. Items marked "Gated" belong to in-app booking (D-QA-15) and are fixed when that mode is built.
+- R5-D2 Staff see the client's full mobile number: As on STF-24, STF-26 and STF-27: the full number is shown to staff and Call phones the client (R5-STF-1).
+- R5-D3 The 62 "D-QA-32: kept" rows: Group B (17 rows, listed below) must be built as the board shows. Group A (13) waits for clinic or vendor data and stays as it is until the data arrives. Group C (6, truthful copy) and group D (25, additions where the board is silent) are accepted. Group E (biometrics) waits for a design.
+- R5-D4 Expo SDK: The project stays on SDK 57 for now.
+
+=== GROUP B: DEVIATION ROWS TO BUILD AS THE BOARD (docs/deviations.md line) ===
+- L12 TopBar `large`: Top-level tabs render a static serif large title in content; it doesn't collapse into the bar on scroll yet.
+- L14 Motion: React Native `Animated` + token durations/easings instead of Reanimated. The toast and the shared `Reveal` (AsyncStatus results, Banners, the TRT-02 list after a filter change, OFR-04 ended, PublishState) animate as on MOT-01…07; Reduce Motion is an 80 ms fade. Tab, chip and segment fills change instantly (no colour transition): selection is still carried by the check/fill icon, bold label and border.
+- L22 TRT-07 photo: Dimmed with `opacity-disabled` (0.4) via PhotoFrame `dimmed`; the board uses 0.55.
+- L23 AUT-03 → AUT-07 order: Consents and profile come before the match; "Create a new account" on AUT-07 finishes sign-up instead of returning to AUT-03.
+- L27 HOM-01 concern chips: Labels are the catalogue concern names (e.g. "Loose skin" where the board shows "Skin tightening").
+- L29 TRT-03 price filter: "Price range" covers from-, range- and per-unit prices; filters open as a native page sheet (iOS) / full modal with Back (Android).
+- L33 SUP-03 "sent" toast: Not built: "Text" opens the phone's messages app; Call/Text are hidden until the clinic phone exists.
+- L45 VIS-01 cancelled visits: Cancelled upcoming visits are listed under Past.
+- L51 ACC-04 icons: Row icons follow the message's destination, not a message type (D-N12-G2).
+- L62 PAY-09: GST is shown as "included" at 5% with a Sample badge; "Share or save PDF" shares the receipt as text.
+- L80 StaffBar back link: Each staff screen shows a "‹ Back" text link under the StaffBar instead of a native header back button.
+- L92 STF-06 / STF-20 / STF-35 dates: Start/end and send times are typed as clinic time ("2026-10-31 23:59") with validation, not a picker.
+- L106 SimpleTextEditor toolbar: The toolbar offers Bulleted list ("• " lines) only; Bold and Add link are not shown.
+- L107 EditConflict "Copy my edits": Opens the system share sheet (Copy, Notes, Messages…) with the unsaved edits as readable lines, instead of copying straight to the clipboard.
+- L113 PAY-03 sheet: PAY-03 is a native form sheet sized to its content (iOS page sheet, Android bottom sheet) over PAY-01.
+- L114 STF-25 done: "Session used" says the client sees it in Wallet ("They’ll see it in Wallet."); the board's "Receipt sent by text." is not used.
+- L115 STF-35 sent: "Delivered to {sent} of {count}." only; "{n} phones were offline and will get it later" is left out.

@@ -550,7 +550,7 @@ describe('NANO-12 QA fixes', () => {
     // NG-API-5: staff never get the buyer's order id or the gift message.
     expect(found.gift).toMatchObject({ orderId: null, message: null });
     // NG-ST-15: an unclaimed gift found by its code shows who bought it.
-    expect(looked.customer).toMatchObject({ relation: 'buyer', phoneMasked: expect.stringContaining('23') });
+    expect(looked.customer).toMatchObject({ relation: 'buyer', phone: expect.stringMatching(/^\(\d{3}\) \d{3}-\d{2}23$/), phoneE164: expect.stringMatching(/23$/) });
     // NG-API-1 (D-N12-A1): the id alone (listable in the staff gift list) is not enough; the code must match.
     const use = (body: object, key: string) => t.req('POST', '/v1/staff/redemptions', desk, { instrumentId: found.id, amountCents: 2500, idempotencyKey: key, ...body });
     const noCode = await use({}, 'redeem-unclaimed-0');
@@ -570,7 +570,7 @@ describe('NANO-12 QA fixes', () => {
     expect((await t.req('POST', '/v1/gifts/claim', sara, { code })).json().state).toBe('claimed');
     expect((await t.wallet(sara)).instruments[0]).toMatchObject({ balanceCents: 7500 });
     // NG-ST-15: once claimed, the code finds the holder.
-    expect((await t.req('GET', `/v1/staff/lookup?code=${code}`, desk)).json().customer).toMatchObject({ relation: 'holder', phoneMasked: expect.stringContaining('57') });
+    expect((await t.req('GET', `/v1/staff/lookup?code=${code}`, desk)).json().customer).toMatchObject({ relation: 'holder', phone: expect.stringMatching(/^\(\d{3}\) \d{3}-\d{2}57$/), phoneE164: expect.stringMatching(/57$/) });
     // A buyer who is also staff can't use their own unclaimed gift.
     await t.db.query(`INSERT INTO staff_roles (customer_id, role) SELECT id, 'Front desk' FROM customers WHERE phone_e164 = $1`, [MARIA[1]]);
     const o2 = await t.order(maria, gift(), 'order-key-own');

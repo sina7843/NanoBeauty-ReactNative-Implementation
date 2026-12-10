@@ -72,8 +72,16 @@ export interface AppDeps {
   auth?: { now?: () => number; devOtpSink?: Map<string, string> };
 }
 
-/** Request-log URL without secrets: the deletion status token is a bearer value for its request's status. */
-export const redactUrl = (url: string) => url.replace(/(\/v1\/privacy\/deletion\/)[0-9a-f-]{36}/i, '$1:token').replace(/^(\/gift\/)[^/?#]+/, '$1:code');
+/**
+ * Request-log URL without secrets: the deletion status token is a bearer value for its request's status, and phone
+ * numbers typed into the staff customer search or value lookup never reach the logs (R5-STF-1, D-QA-39).
+ */
+export const redactUrl = (url: string) =>
+  url
+    .replace(/(\/v1\/privacy\/deletion\/)[0-9a-f-]{36}/i, '$1:token')
+    .replace(/^(\/gift\/)[^/?#]+/, '$1:code')
+    .replace(/^(\/v1\/staff\/customers\?(?:[^#]*&)?q=)[^&#]*/, '$1:redacted')
+    .replace(/^(\/v1\/staff\/lookup\?(?:[^#]*&)?phone=)[^&#]*/, '$1:redacted');
 
 export function buildApp({ config, db, integrations, auth = {} }: AppDeps) {
   const app = Fastify({

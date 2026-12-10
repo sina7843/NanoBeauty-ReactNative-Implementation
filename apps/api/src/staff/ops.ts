@@ -5,7 +5,7 @@ import {
   homeLayoutUpdateSchema,
   inboxQuerySchema,
   inboxStatusSchema,
-  maskPhone,
+  formatPhone,
   normalizePhone,
   GIFT_DESIGN_KEYS,
   pushCreateSchema,
@@ -389,7 +389,7 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
       status: r.status,
       message: r.message,
       createdAt: r.created_at.toISOString(),
-      customer: { id: r.customer_id, name: name(r.first_name, r.last_name) ?? 'Client', phone: maskPhone(r.phone_e164), pastVisits: Number(n) },
+      customer: { id: r.customer_id, name: name(r.first_name, r.last_name) ?? 'Client', phone: formatPhone(r.phone_e164), phoneE164: r.phone_e164, pastVisits: Number(n) },
       visit: { ref: r.external_ref, service: r.service_name, at: r.starts_at.toISOString(), source: r.source, professional: r.professional_name },
       late,
       // STF-24: "Inside the free-change window (48 h)" / "Late-change rule from Rules: deposit becomes clinic credit".
@@ -420,7 +420,7 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
       [term, phone ?? '', digits, iso(now())],
     );
     // STF-26 "Check match": an old-app record may be this person's (NG-ST-24 d).
-    return rows.map((c) => ({ id: c.id, name: name(c.first_name, c.last_name), phone: maskPhone(c.phone_e164), lastVisit: c.last_visit?.toISOString() ?? null, match: c.check ? ('check' as const) : ('none' as const) }));
+    return rows.map((c) => ({ id: c.id, name: name(c.first_name, c.last_name), phone: formatPhone(c.phone_e164), phoneE164: c.phone_e164, lastVisit: c.last_visit?.toISOString() ?? null, match: c.check ? ('check' as const) : ('none' as const) }));
   });
 
   app.get('/v1/staff/customers/:id', pre('customers.view'), async (request): Promise<CustomerProfile> => {
@@ -446,7 +446,8 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
     return {
       id: c.id,
       name: name(c.first_name, c.last_name),
-      phone: maskPhone(c.phone_e164),
+      phone: formatPhone(c.phone_e164),
+      phoneE164: c.phone_e164,
       email: c.email,
       since: c.created_at.toISOString(),
       offers: consent?.granted ?? false,
@@ -479,10 +480,10 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
       reference: m.reference,
       status: m.status,
       decision: m.decision,
-      newRecord: { name: fullName, phone: maskPhone(m.phone_e164) },
-      oldRecord: record ? { name: `${record.firstName} ${record.lastName}`, phone: maskPhone(m.phone_e164), items: record.items } : null,
+      newRecord: { name: fullName, phone: formatPhone(m.phone_e164) },
+      oldRecord: record ? { name: `${record.firstName} ${record.lastName}`, phone: formatPhone(m.phone_e164), items: record.items } : null,
       sameName: !!record && (fullName ?? '').trim().toLowerCase() === `${record.firstName} ${record.lastName}`.toLowerCase(),
-      ...compareRecords(record, { name: fullName, phoneMasked: maskPhone(m.phone_e164), email: m.email }),
+      ...compareRecords(record, { name: fullName, phoneMasked: formatPhone(m.phone_e164), email: m.email }),
     };
   });
 

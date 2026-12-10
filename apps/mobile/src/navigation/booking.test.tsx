@@ -466,6 +466,9 @@ describe('NANO-13 phase 3a: booking and visits (hand-off mode)', () => {
     basket.ensure('svc_hifu');
     scriptApi({ 'POST /v1/bookings/handoffs': () => ({ status: 409, body: envelope('conflict') }) });
     renderRouter(APP_DIR, { initialUrl: '/book/fresha' });
+    // R5-BKG-1: hand-off mode has no "Backup path" banner (BKG-08 shows it only in mode_inapp).
+    expect(await screen.findByRole('button', { name: 'Continue to Fresha' })).toBeTruthy();
+    expect(screen.queryByText('Backup path')).toBeNull();
     fireEvent.press(await screen.findByRole('button', { name: 'Continue to Fresha' }));
     expect(await screen.findByText('A treatment isn’t bookable right now')).toBeTruthy();
     expect(screen.queryByText('Something went wrong')).toBeNull();
@@ -583,6 +586,28 @@ describe('NANO-13 phase 3a: signed-in Home (HOM-02 / HOM-03)', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Book again' }));
     await waitFor(() => expect(router.getPathname()).toBe('/book/how-it-works'));
     await waitFor(() => expect(basket.get()).toEqual([{ serviceId: 'svc_hifu' }]));
+  });
+
+  it('R5-HOM-1: HOM-03 reads "Welcome back, Maria" with the Last visit card', async () => {
+    await signIn();
+    const past = visit({ id: 'b2222222-2222-4222-8222-222222222222', ref: 'NB-19877', startsAt: inDays(-30), status: 'completed' });
+    scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits({ upcoming: [], past: [past] }) }) });
+    renderRouter(APP_DIR, { initialUrl: '/home' });
+    expect(await screen.findByText('Last visit')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Welcome back, Maria' })).toBeTruthy();
+  });
+
+  it('R5-HOM-1: HOM-02 with an upcoming visit keeps the time-of-day greeting', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 9, 14, 9, 0), doNotFake: ['setTimeout', 'setInterval', 'setImmediate', 'clearTimeout', 'clearInterval', 'clearImmediate', 'nextTick', 'queueMicrotask', 'performance', 'hrtime', 'requestAnimationFrame', 'cancelAnimationFrame'] });
+    try {
+      await signIn();
+      scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits() }) });
+      renderRouter(APP_DIR, { initialUrl: '/home' });
+      expect(await screen.findByText('Good morning, Maria')).toBeTruthy();
+      expect(screen.queryByText('Welcome back, Maria')).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 

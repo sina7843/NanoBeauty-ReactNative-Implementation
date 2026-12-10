@@ -135,8 +135,10 @@ export default function Home() {
         <>
           {me?.customer.firstName ? (
             <Text variant="displayMd" accessibilityRole="header">
-              {/* HOM-02 "Good morning, Maria"; afternoon/evening are the same line for later hours (device clock). */}
-              {t(greetingKey(new Date(now).getHours()), { name: me.customer.firstName })}
+              {/* HOM-03 "Welcome back, Maria" with the Last visit card; HOM-02 "Good morning, Maria" otherwise (device clock). */}
+              {lastVisit
+                ? t('home.welcomeBack', { name: me.customer.firstName })
+                : t(greetingKey(new Date(now).getHours()), { name: me.customer.firstName })}
             </Text>
           ) : null}
           {offlineBanner}

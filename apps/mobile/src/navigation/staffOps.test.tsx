@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { join } from 'node:path';
+import { Linking } from 'react-native';
 
 jest.mock('expo-application', () => ({ nativeApplicationVersion: '1.0.0', applicationId: 'com.nanobeauty.app.dev' }));
 jest.mock('../config/env', () => ({ getEnv: () => ({ appVariant: 'development', apiUrl: 'http://api.test' }) }));
@@ -114,7 +115,7 @@ describe('counter redemption (STF-25): confirm → ledger → receipt', () => {
   it('nothing changes until confirmed; the receipt shows what the server returned', async () => {
     me = { roles: ['Front desk'], permissions: DESK };
     scriptApi({
-      'GET /v1/staff/lookup?phone=6045550123': () => ({ status: 200, body: { customer: { id: 'c2', name: 'Maria L.', phoneMasked: '(604) •••-••23' }, instruments: [pkg(3)] } }),
+      'GET /v1/staff/lookup?phone=6045550123': () => ({ status: 200, body: { customer: { id: 'c2', name: 'Maria L.', phone: '(604) 555-0123', phoneE164: '+16045550123' }, instruments: [pkg(3)] } }),
       // The server is the authority: it says 1 left, not the 2 a phone-side subtraction would show.
       'POST /v1/staff/redemptions': () => ({ status: 200, body: { ...pkg(1), reference: 'RED-0041' } }),
     });
@@ -168,7 +169,7 @@ describe('NANO-13 phase 1 staff fixes', () => {
   it('NG-ST-15 / NG-API-1: Reference mode sends code=, shows who bought it, and redeems with the code', async () => {
     me = { roles: ['Front desk'], permissions: DESK };
     scriptApi({
-      'GET /v1/staff/lookup?code=NB7K2Q94ABCD': () => ({ status: 200, body: { customer: { id: 'c9', name: 'Leila K.', phoneMasked: '(604) •••-••99', relation: 'buyer' }, instruments: [gift] } }),
+      'GET /v1/staff/lookup?code=NB7K2Q94ABCD': () => ({ status: 200, body: { customer: { id: 'c9', name: 'Leila K.', phone: '(604) 555-0199', phoneE164: '+16045550199', relation: 'buyer' }, instruments: [gift] } }),
       'POST /v1/staff/redemptions': () => ({ status: 200, body: { ...gift, balanceCents: 7500, reference: 'RED-0042' } }),
     });
     renderRouter(APP_DIR, { initialUrl: '/staff/redeem' });
@@ -352,7 +353,7 @@ describe('requests (STF-23/24)', () => {
     status: 'submitted',
     message: 'I’m sick',
     createdAt: '2026-10-06T17:00:00.000Z',
-    customer: { id: 'c2', name: 'Maria L.', phone: '(604) •••-••23', pastVisits: 3 },
+    customer: { id: 'c2', name: 'Maria L.', phone: '(604) 555-0123', phoneE164: '+16045550123', pastVisits: 3 },
     visit: { ref: 'FR-1', service: 'HIFU', at: '2026-10-07T01:00:00.000Z', source: 'fresha_sync', professional: null },
     late: true,
     lateRule: 'Inside the free-change window (48 h)',
@@ -369,6 +370,16 @@ describe('requests (STF-23/24)', () => {
     expect(screen.getByText(detail.lateRule)).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Mark as done' }));
     await waitFor(() => expect(calls.find((c) => c.key.endsWith('/transition'))?.body).toEqual({ to: 'done' }));
+  });
+  it('R5-STF-1: Call dials the client straight away, with no dialog and no status change', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    scriptApi({ [`GET /v1/staff/requests/${detail.id}`]: () => ({ status: 200, body: detail }) });
+    renderRouter(APP_DIR, { initialUrl: `/staff/requests/${detail.id}` });
+    fireEvent.press(await screen.findByRole('button', { name: 'Call' }));
+    expect(open).toHaveBeenCalledWith('tel:+16045550123');
+    expect(screen.queryByText('Mark as call needed?')).toBeNull();
+    expect(calls.some((c) => c.key.endsWith('/transition'))).toBe(false);
+    open.mockRestore();
   });
   it('R4-STF-1: Close without a message posts a silent done', async () => {
     scriptApi({

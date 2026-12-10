@@ -33,7 +33,6 @@ export default function RequestDetail() {
   const detail = useStaffQuery(['request', id], `/v1/staff/requests/${id}`, requestDetailSchema, !!id);
   const [busy, setBusy] = useState<To | null>(null);
   const [declining, setDeclining] = useState(false);
-  const [calling, setCalling] = useState(false);
   const [closing, setClosing] = useState(false);
   const [reason, setReason] = useState('');
   const r = detail.data;
@@ -54,7 +53,6 @@ export default function RequestDetail() {
       await detail.refetch();
       queryClient.invalidateQueries({ queryKey: ['staff', 'today'] });
       setDeclining(false);
-      setCalling(false);
       setClosing(false);
     } catch (e) {
       toast({ tone: 'danger', message: problemText(e) });
@@ -84,7 +82,8 @@ export default function RequestDetail() {
           <Button variant="secondary" fullWidth onPress={() => setDeclining(true)}>
             {t('req.decline')}
           </Button>
-          <Button variant="secondary" icon="phone" fullWidth disabled={r.status === 'call_needed'} onPress={() => setCalling(true)}>
+          {/* R5-STF-1 / D-QA-39: Call dials the client straight away; the OS shows its own confirmation (owner: Call only dials). */}
+          <Button variant="secondary" icon="phone" fullWidth onPress={() => Linking.openURL(`tel:${r.customer.phoneE164}`)}>
             {t('req.callNeeded')}
           </Button>
         </FooterRow>
@@ -140,19 +139,6 @@ export default function RequestDetail() {
       ) : (
         <Skeleton lines={5} media={false} />
       )}
-      <Dialog
-        visible={calling}
-        title={t('req.callTitle')}
-        confirmLabel={t('req.callNeeded')}
-        cancelLabel={t('common.cancel')}
-        loading={busy === 'call_needed'}
-        onConfirm={() => move('call_needed')}
-        onCancel={() => setCalling(false)}
-      >
-        <Text variant="body" tone="inkMuted">
-          {t('req.callBody', { name: r?.customer.name ?? '', phone: r?.customer.phone ?? '' })}
-        </Text>
-      </Dialog>
       <Dialog
         visible={closing}
         title={t('req.closeSilentlyTitle')}

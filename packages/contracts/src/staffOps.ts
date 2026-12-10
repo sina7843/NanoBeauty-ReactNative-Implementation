@@ -232,7 +232,7 @@ export const requestDetailSchema = z.object({
   status: z.enum(['submitted', 'in_progress', 'approved', 'declined', 'call_needed', 'done']),
   message: z.string(),
   createdAt: isoTime,
-  customer: z.object({ id: z.string(), name: z.string(), phone: z.string(), pastVisits: z.number().int() }),
+  customer: z.object({ id: z.string(), name: z.string(), phone: z.string(), phoneE164: z.string(), pastVisits: z.number().int() }),
   visit: z.object({ ref: z.string(), service: z.string(), at: isoTime, source: z.string(), professional: z.string().nullable() }),
   late: z.boolean(),
   lateRule: z.string(),
@@ -243,11 +243,12 @@ export const requestDetailSchema = z.object({
 });
 export type RequestDetail = z.infer<typeof requestDetailSchema>;
 
-export const customerRowSchema = z.object({ id: z.string(), name: z.string().nullable(), phone: z.string(), lastVisit: isoTime.nullable(), match: z.enum(['none', 'check']).optional() });
+export const customerRowSchema = z.object({ id: z.string(), name: z.string().nullable(), phone: z.string(), phoneE164: z.string(), lastVisit: isoTime.nullable(), match: z.enum(['none', 'check']).optional() });
 export const customerProfileSchema = z.object({
   id: z.string(),
   name: z.string().nullable(),
   phone: z.string(),
+  phoneE164: z.string(),
   email: z.string().nullable(),
   since: isoTime,
   offers: z.boolean(),

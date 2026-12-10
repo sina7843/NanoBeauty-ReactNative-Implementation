@@ -376,8 +376,6 @@ export const enOps = {
   'art.hoursMissingTitle': 'Clinic hours are missing',
   'today.handoffTitle': 'Hand-off mode',
   'req.title': 'Request',
-  'req.callTitle': 'Mark as call needed?',
-  'req.callBody': 'The request moves to “Call needed” so the team phones {name} on {phone}. The client isn’t messaged.',
   'redeem.titleDesk': 'Redeem at the desk',
   'lookup.notFound': 'Nothing found',
   'lookup.notFoundBody': 'Check the number or reference. Gift cards bought before 2026 are in the old system.',

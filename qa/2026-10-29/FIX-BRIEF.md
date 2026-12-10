@@ -23,7 +23,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
   - With an upcoming visit, it is "Good morning/afternoon/evening, Maria" (mock the clock).
 - **Done when:** `home.welcomeBack` exists and is used only when the Last visit card shows, and the test passes.
 - **Device check:** no.
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed. Tests: `navigation/booking.test.tsx` › R5-HOM-1 (HOM-03 "Welcome back, Maria"; HOM-02 time-of-day greeting with a mocked clock).
 
 ### R5-BKG-1 · Medium (regression) · BKG-08
 - **Problem:** `app/book/fresha.tsx:165-168` (added in 2e0c4fb) renders the info Banner `fresha.backup.title` / `fresha.backup.body` ("Backup path…") on every hand-off.
@@ -37,7 +37,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
 - **Device check:** no.
 
 ---
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed. Banner and `fresha.backup.*` keys deleted, deviations row removed. Test: `navigation/booking.test.tsx` › NG-BV-1 asserts no "Backup path".
 
 ### R5-STF-1 · High · STF-24, STF-26, STF-27, STF-25, STF-11, STF-28
 - **Problem:** every staff endpoint that returns a client masks the number with `maskPhone` ("(604) •••-••42"):
@@ -83,7 +83,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
 - **Device check:** yes. As Front desk, open a request and tap Call: the dialer shows the client's number. Check that the profile and search rows show the full number.
 
 ---
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed. Owner answer: Call only dials. Tests: `apps/api/src/staff/ops.test.ts` (request detail + R5-STF-1 customers/profile, Editor 403), `apps/api/src/app.test.ts` › R5-STF-1 redactUrl, `apps/api/src/wallet/wallet.test.ts` lookup `phone`/`phoneE164`, `navigation/staffOps.test.tsx` › R5-STF-1 Call dials.
 
 ## Phase 2: Medium items
 

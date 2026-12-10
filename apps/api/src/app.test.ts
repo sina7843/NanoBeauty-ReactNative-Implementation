@@ -1,6 +1,6 @@
 import { errorEnvelopeSchema, settingsBootstrapSchema } from '@nano/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildApp } from './app';
+import { buildApp, redactUrl } from './app';
 import { loadConfig } from './config';
 import { openDb, type Db } from './db';
 import { applyDevSampleClinic, revertDevSampleClinic } from './devSample';
@@ -211,5 +211,16 @@ describe('development sample clinic (D-QA-06)', () => {
     await db.query(`UPDATE app_settings SET clinic = jsonb_set(clinic, '{phone}', '"(604) 123-4567"') WHERE id = 1`);
     await revertDevSampleClinic(db);
     expect(settingsBootstrapSchema.parse((await app.inject('/v1/settings')).json()).clinic.phone).toBe('(604) 123-4567');
+  });
+});
+
+describe('R5-STF-1: request logs never carry a searched phone number', () => {
+  it('redacts q= on the staff customer search and phone= on the value lookup', () => {
+    const search = redactUrl('/v1/staff/customers?q=6045550142');
+    expect(search).toBe('/v1/staff/customers?q=:redacted');
+    expect(search).not.toMatch(/604|555|0142/);
+    expect(redactUrl('/v1/staff/customers?limit=20&q=%2B16045550142')).toBe('/v1/staff/customers?limit=20&q=:redacted');
+    expect(redactUrl('/v1/staff/lookup?phone=6045550142')).toBe('/v1/staff/lookup?phone=:redacted');
+    expect(redactUrl('/v1/staff/lookup?code=NB7K2Q94ABCD')).toBe('/v1/staff/lookup?code=NB7K2Q94ABCD');
   });
 });

@@ -434,7 +434,8 @@ describe('front desk operations (STF-23–30)', () => {
     const detail = (await t.req('GET', `/v1/staff/requests/${requestId}`, desk)).json();
     expect(detail.late).toBe(true);
     expect(detail).toMatchObject({ lateRule: 'Inside the free-change window (48 h)', lateRuleDetail: expect.stringMatching(/^Late-cancel rule from Rules: /) });
-    expect(detail.customer.phone).not.toContain('6045550123');
+    // R5-STF-1 / D-QA-39: staff see the full number and can call it.
+    expect(detail.customer).toMatchObject({ phone: '(604) 555-0123', phoneE164: '+16045550123' });
     expect((await t.req('POST', `/v1/staff/requests/${requestId}/transition`, desk, { to: 'approved' })).statusCode).toBe(200);
     expect((await t.req('POST', `/v1/staff/requests/${requestId}/transition`, desk, { to: 'done' })).statusCode).toBe(200);
   });
@@ -485,19 +486,24 @@ describe('front desk operations (STF-23–30)', () => {
     expect(waiting.next).toBeNull();
   });
 
-  it('customer search and profile mask the phone and show only real value', async () => {
+  it('R5-STF-1: customer search and profile show the full phone (Front desk only) and only real value', async () => {
     const t = await opsSetup();
     const customer = await t.signIn(...CUSTOMER);
     await t.req('PUT', '/v1/me/profile', customer, { firstName: 'Maria', lastName: 'Lopez', email: null });
     const desk = await t.signIn(...DESK, 'Front desk');
     const rows = (await t.req('GET', '/v1/staff/customers?q=maria', desk)).json();
     expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ phone: '(604) 555-0123', phoneE164: '+16045550123' });
     expect((await t.req('GET', '/v1/staff/customers?q=0123', desk)).json()).toHaveLength(1);
     // Staff accounts don't show up as customers.
     expect((await t.req('GET', '/v1/staff/customers?q=frontdesk', desk)).json()).toHaveLength(0);
     const profile = (await t.req('GET', `/v1/staff/customers/${rows[0].id}`, desk)).json();
     expect(profile).toMatchObject({ name: 'Maria Lopez', value: [], visits: [], offers: false });
-    expect(profile.phone).not.toContain('6045550123');
+    expect(profile).toMatchObject({ phone: '(604) 555-0123', phoneE164: '+16045550123' });
+    // Editors never reach the client's number.
+    const editor = await t.signIn(...EDITOR, 'Editor');
+    expect((await t.req('GET', '/v1/staff/customers?q=maria', editor)).statusCode).toBe(403);
+    expect((await t.req('GET', `/v1/staff/customers/${rows[0].id}`, editor)).statusCode).toBe(403);
   });
 
   it('inbox reply goes out by text, lands in the customer inbox, and a failed send is shown as failed', async () => {

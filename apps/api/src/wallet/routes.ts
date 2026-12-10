@@ -6,6 +6,7 @@ import {
   giftActionSchema,
   giftCodeSchema,
   giftSendTimeSchema,
+  formatPhone,
   maskPhone,
   normalizePhone,
   orderCreateSchema,
@@ -973,7 +974,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
         'SELECT id, first_name, last_name, phone_e164 FROM customers WHERE id = $1 AND deleted_at IS NULL',
         [holder ?? found.row.buyer_id],
       );
-      const customer = c ? { id: c.id, name: [c.first_name, c.last_name].filter(Boolean).join(' ') || null, phoneMasked: maskPhone(c.phone_e164), relation: holder ? ('holder' as const) : ('buyer' as const) } : null;
+      const customer = c ? { id: c.id, name: [c.first_name, c.last_name].filter(Boolean).join(' ') || null, phone: formatPhone(c.phone_e164), phoneE164: c.phone_e164, relation: holder ? ('holder' as const) : ('buyer' as const) } : null;
       return { customer, instruments: [toInstrument(found.row, sums.get(found.row.id), STAFF, t)] };
     }
     const phone = normalizePhone(q.phone ?? '');
@@ -984,7 +985,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
     );
     if (!c) return { customer: null, instruments: [] };
     const instruments = (await walletFor(db, c.id, t)).filter((i) => i.role === 'owner');
-    return { customer: { id: c.id, name: [c.first_name, c.last_name].filter(Boolean).join(' ') || null, phoneMasked: maskPhone(c.phone_e164), relation: 'holder' as const }, instruments };
+    return { customer: { id: c.id, name: [c.first_name, c.last_name].filter(Boolean).join(' ') || null, phone: formatPhone(c.phone_e164), phoneE164: c.phone_e164, relation: 'holder' as const }, instruments };
   });
 
   // The ledger changes only here, on the staff member's confirm, and only if the value is really there.

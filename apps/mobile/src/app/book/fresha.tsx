@@ -162,10 +162,6 @@ function Handoff() {
           {t('error.body')}
         </Banner>
       ) : null}
-      {/* BKG-08: in-app booking isn't possible in v1 (D33), so this is the "backup path" the board describes. */}
-      <Banner tone="info" title={t('fresha.backup.title')}>
-        {t('fresha.backup.body')}
-      </Banner>
       <ListGroup header={t('fresha.carry')}>
         {names ? <ListRow icon="check" title={t('fresha.carry.treatment')} subtitle={names} chevron={false} /> : null}
         <ListRow icon="check" title={t('fresha.carry.contact')} subtitle={t('fresha.carry.contactSub')} chevron={false} />

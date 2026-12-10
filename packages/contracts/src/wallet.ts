@@ -248,6 +248,6 @@ export const staffRefundSchema = z.object({
 });
 export const lookupResponseSchema = z.object({
   /** holder = whose Wallet it is in; buyer = who bought an unclaimed gift found by its code (STF-11 "Bought by"). */
-  customer: z.object({ id: z.string(), name: z.string().nullable(), phoneMasked: z.string(), relation: z.enum(['holder', 'buyer']).optional() }).nullable(),
+  customer: z.object({ id: z.string(), name: z.string().nullable(), phone: z.string(), phoneE164: z.string(), relation: z.enum(['holder', 'buyer']).optional() }).nullable(),
   instruments: z.array(instrumentSchema),
 });

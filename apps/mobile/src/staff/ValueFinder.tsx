@@ -205,7 +205,7 @@ export function ValueFinder({
           <ListRow
             icon="user-circle"
             title={result.customer.name ?? '—'}
-            subtitle={result.customer.phoneMasked}
+            subtitle={result.customer.phone}
             chevron={can('customers.view')}
             onPress={can('customers.view') ? () => router.push(`/staff/customers/${result.customer!.id}` as Href) : undefined}
           />

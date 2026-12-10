@@ -221,6 +221,11 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
     return out;
   }
   const missingFor = async (tx: Queryable, d: ServiceDraft) => (await gapsFor(tx, d)).map((g) => g.text);
+  /** R5-API-1: a service never goes live in a category that was never published (an Editor's draft category). */
+  const categoryGap = async (tx: Queryable, categoryId: string) => {
+    const [c] = await tx.query<{ published_at: Date | null }>('SELECT published_at FROM categories WHERE id = $1', [categoryId]);
+    return c && !c.published_at ? 'Approve the category first' : null;
+  };
 
   /** "Price: $320 → $250": the STF-09 diff, used by the publish confirm and the approval summary (R4-STF-12). */
   const serviceChangeLines = (live: ServiceDraft | null, d: ServiceDraft) => (live && !same(live.price, d.price) ? [`Price: ${priceText(live.price)} → ${priceText(d.price)}`] : []);
@@ -250,6 +255,8 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
     const d = row.draft ?? liveOf(row);
     const missing = await missingFor(tx, d);
     if (missing.length) throw new HttpError(409, 'conflict', `${missing.length} thing${missing.length > 1 ? 's' : ''} missing: ${missing.join(', ')}.`);
+    const catGap = await categoryGap(tx, d.categoryId);
+    if (catGap) throw new HttpError(409, 'conflict', `${catGap}.`);
     const before = row.published_at ? liveOf(row) : null;
     await tx.query(
       `UPDATE services SET name = $2, category_id = $3, aliases = $4, concerns = $5, description = $6, price = $7, duration_label = $8, duration_min = $9,
@@ -1201,12 +1208,15 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
       const locked = await tx.query<{ status: string }>('SELECT status FROM catalog_imports WHERE id = $1 FOR UPDATE', [id]);
       if (locked[0]?.status !== 'draft') throw conflict();
       const categories = await tx.query<{ id: string; name: string }>('SELECT id, name FROM categories WHERE NOT archived');
+      // D-QA-33 / R5-API-1: an Owner's new category is live at once; an Editor's is a draft waiting for the Owner.
+      const canPublish = ctx.permissions.includes('content.publish');
       const catId = async (name: string) => {
         const found = categories.find((c) => c.name.toLowerCase() === name.toLowerCase());
         if (found) return found.id;
         const cid = `cat_${slug(name)}_${randomBytes(2).toString('hex')}`;
-        await tx.query('INSERT INTO categories (id, name, sort, created_at, published_at) VALUES ($1, $2, 99, $3, $3)', [cid, name, iso(now())]);
+        await tx.query('INSERT INTO categories (id, name, sort, created_at, published_at, in_review) VALUES ($1, $2, 99, $3, $4, $5)', [cid, name, iso(now()), canPublish ? iso(now()) : null, !canPublish]);
         await audit(tx, request, `category:${cid}`, 'name', null, name, `import ${j.filename}`);
+        if (!canPublish) await openCategoryApproval(tx, request, cid, name, 'New category', true);
         categories.push({ id: cid, name });
         return cid;
       };
@@ -1214,9 +1224,7 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
         const raw = j.rows[row.index]!;
         const get = (f: ImportField) => (col(f) >= 0 ? (raw[col(f)] ?? '').trim() : '');
         const skipRow = row.kind === 'invalid' || row.kind === 'unchanged' || row.kind === 'conflict' || (row.kind === 'duplicate' && (row.decision === 'keep' || row.decision === 'skip'));
-        // Only someone who can publish creates categories customers would see; a submit skips rows needing one.
-        const knownCategory = categories.some((c) => c.name.toLowerCase() === row.category.toLowerCase());
-        if (skipRow || (action === 'submit' && !knownCategory)) {
+        if (skipRow) {
           result.skipped++;
           continue;
         }
@@ -1253,8 +1261,13 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
             await openApproval(tx, request, fresh, ctx.customerId, risky ? ['price'] : [], `import ${j.filename}`);
             result.waiting++;
           } else {
-            await publishRow(tx, request, fresh, `import ${j.filename}`);
-            result.updated++;
+            // A row in a category still waiting for approval stays a draft; the rest of the import still goes.
+            const catGap = await categoryGap(tx, draft.categoryId);
+            if (catGap) result.keptAsDraft.push({ id: target, name: draft.name, missing: [catGap] });
+            else {
+              await publishRow(tx, request, fresh, `import ${j.filename}`);
+              result.updated++;
+            }
           }
           continue;
         }
@@ -1282,8 +1295,12 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
         const missing = await missingFor(tx, draft);
         if (missing.length) result.keptAsDraft.push({ id: sid, name: draft.name, missing });
         else if (action === 'publish') {
-          await publishRow(tx, request, created, `import ${j.filename}`);
-          result.created++;
+          const catGap = await categoryGap(tx, draft.categoryId);
+          if (catGap) result.keptAsDraft.push({ id: sid, name: draft.name, missing: [catGap] });
+          else {
+            await publishRow(tx, request, created, `import ${j.filename}`);
+            result.created++;
+          }
         } else {
           await openApproval(tx, request, created, ctx.customerId, [], `import ${j.filename}`);
           result.waiting++;

@@ -309,6 +309,24 @@ describe('visit requests (BOOK 18)', () => {
     expect((await go(other.id, 'approved', { silent: true })).statusCode).toBe(400);
   });
 
+  it('R5-NTF-1: a cancel request marked done queues the cancel notice with the service name', async () => {
+    const t = await setup();
+    const maria = await t.signIn(...MARIA);
+    const [first] = (await t.visits(maria)).upcoming;
+    t.clock.t += 31_000;
+    const desk = await t.signIn(...OTHER);
+    await t.db.query(`INSERT INTO staff_roles (customer_id, role) SELECT id, 'Front desk' FROM customers WHERE phone_e164 = $1`, [OTHER[1]]);
+    const cancel = (await t.req('POST', `/v1/visits/${first!.id}/requests`, maria, { type: 'cancel', message: 'Please cancel this visit', idempotencyKey: 'req-key-ntf1' })).json();
+    // No read-back (Fresha down), so the request itself tells the customer.
+    const down = vi.spyOn(t.dev.integrations.fresha, 'readVisits').mockRejectedValue(new Error('down'));
+    const done = await t.req('POST', `/v1/staff/requests/${cancel.id}/transition`, desk, { to: 'done' });
+    down.mockRestore();
+    expect(done.json().customerNotice).toBe('sent');
+    const [n] = await t.db.query<{ data: Record<string, string> }>(`SELECT data FROM notifications WHERE template = 'visit_request_cancel_done'`);
+    expect(n!.data.service).toBe(first!.serviceName);
+    expect(n!.data.service).toBeTruthy();
+  });
+
   it('past or cancelled visits cannot take requests; staff never handle their own', async () => {
     const t = await setup();
     const maria = await t.signIn(...MARIA);

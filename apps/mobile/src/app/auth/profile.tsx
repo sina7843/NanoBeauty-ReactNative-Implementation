@@ -1,6 +1,6 @@
 import { meSchema } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
-import { Redirect } from 'expo-router';
+import { Redirect, Stack } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,6 +9,7 @@ import { continueSignUp } from '../../auth/flow';
 import { useLeaveSignUp } from '../../auth/OnboardingGate';
 import { Banner, Button, Dialog, Text, TextField } from '../../components';
 import { t } from '../../i18n';
+import { HeaderBack } from '../../navigation/HeaderBack';
 import { useTheme } from '../../theme/ThemeProvider';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -51,6 +52,8 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView edges={['bottom', 'left', 'right']} style={[styles.flex, { backgroundColor: colors.bg }]}>
+      {/* R5-AUT-1: the TopBar Back asks "Leave sign-up?" first. */}
+      <Stack.Screen options={{ headerLeft: () => <HeaderBack label={t('common.back')} onPress={leave.ask} /> }} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <View style={styles.heading}>

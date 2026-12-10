@@ -155,6 +155,36 @@ describe('staff access (D34, STF-01, STF-14)', () => {
     expect(screen.queryByText('Approvals')).toBeNull();
   });
 
+  it('R5-STF-2: STF-01 role grids (Owner People has Customers, no Front desk; Front desk; Editor)', async () => {
+    const DESK = ['today.view', 'requests.manage', 'value.redeem', 'value.lookup', 'customers.view'];
+    // Owner: Customers under People, no "Front desk" heading; Redeem and Value lookup stay (owner answer 29 Oct).
+    me = { roles: ['Owner'], permissions: [...OWNER_PERMS, 'value.lookup', 'customers.view', 'professionals.draft'] };
+    scriptApi();
+    let view = renderRouter(APP_DIR, { initialUrl: '/staff' });
+    expect(await screen.findByText('People')).toBeTruthy();
+    expect(screen.queryByText('Front desk')).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Customers' })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Redeem' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Value lookup' })).toBeTruthy();
+    view.unmount();
+    // Front desk only: Today + Front desk.
+    me = { roles: ['Front desk'], permissions: DESK };
+    scriptApi();
+    view = renderRouter(APP_DIR, { initialUrl: '/staff' });
+    expect(await screen.findByText('Front desk')).toBeTruthy();
+    expect(screen.getByText('Today')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Customers' })).toBeTruthy();
+    for (const other of ['People', 'Content', 'Selling', 'Settings and reports']) expect(screen.queryByText(other)).toBeNull();
+    view.unmount();
+    // Editor: no Today section.
+    me = { roles: ['Editor'], permissions: EDITOR_PERMS };
+    scriptApi();
+    renderRouter(APP_DIR, { initialUrl: '/staff' });
+    expect(await screen.findByText('Content')).toBeTruthy();
+    expect(screen.queryByText('Today')).toBeNull();
+    expect(screen.queryByText('Front desk')).toBeNull();
+  });
+
   it('a 403 from the server opens STF-14', async () => {
     scriptApi({ 'GET /v1/staff/team': () => ({ status: 403, body: envelope('forbidden', { missingPermission: 'team.manage' }) }) });
     const router = renderRouter(APP_DIR, { initialUrl: '/staff/team' });

@@ -47,6 +47,16 @@ describe('board copy per template and channel (N-ACC-1, N-ACC-6, NG-WP-6)', () =
     expect(renderChannels('NTF-04.visit_cancelled', { visitId: 'v1', service: '12D HIFU', depositAmount: '' })!.push.body).toBe('Your 12D HIFU visit is cancelled.');
   });
 
+  it('R5-NTF-1: cancel request marked done reads like NTF-04, reference last', () => {
+    const c = renderChannels('visit_request_cancel_done', { service: '12D HIFU', reference: 'REQ-1', visitId: 'v1' })!;
+    expect(c.push.title).toBe('Visit cancelled');
+    expect(c.push.body.startsWith('Your 12D HIFU visit is cancelled.')).toBe(true);
+    expect(c.push.body.endsWith('Reference REQ-1.')).toBe(true);
+    expect(c.sms.startsWith('Nano Beauty: your 12D HIFU visit is cancelled.')).toBe(true);
+    expect(c.email.subject).toBe('Your visit is cancelled');
+    expect(c.email.cta).toBe('See what happens next');
+  });
+
   it('NTF-05 receipt: board copy with cents', () => {
     const c = renderChannels('payment_receipt', { orderId: 'o1', reference: 'PAY-88213', amount: '$50.00', item: '12D HIFU', kind: 'deposit' })!;
     expect(c.push).toEqual({ title: 'Payment received', body: 'Receipt: $50.00 deposit for 12D HIFU. Reference PAY-88213.' });

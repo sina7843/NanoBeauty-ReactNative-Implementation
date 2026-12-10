@@ -1,6 +1,6 @@
 import { meSchema } from '@nano/contracts';
 import { radius, space } from '@nano/design-tokens';
-import { Redirect, useRouter } from 'expo-router';
+import { Redirect, Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,6 +9,7 @@ import { continueSignUp } from '../../auth/flow';
 import { useLeaveSignUp } from '../../auth/OnboardingGate';
 import { Banner, Button, Dialog, ConsentRow, Text } from '../../components';
 import { t } from '../../i18n';
+import { HeaderBack } from '../../navigation/HeaderBack';
 import { useTheme } from '../../theme/ThemeProvider';
 
 /** AUT-03 — three separate choices; offers is optional and starts unchecked (AUTH 09). */
@@ -39,6 +40,8 @@ export default function ConsentsScreen() {
 
   return (
     <SafeAreaView edges={['bottom', 'left', 'right']} style={[styles.flex, { backgroundColor: colors.bg }]}>
+      {/* R5-AUT-1: the TopBar Back asks "Leave sign-up?" first. */}
+      <Stack.Screen options={{ headerLeft: () => <HeaderBack label={t('common.back')} onPress={leave.ask} /> }} />
       <ScrollView contentContainerStyle={styles.body}>
         <View style={styles.heading}>
           <Text variant="displayMd" accessibilityRole="header">

@@ -261,6 +261,20 @@ describe('unfinished sign-up is resumed (FE-1)', () => {
     expect(calls.filter((c) => c === 'POST /v1/me/legacy-match')).toHaveLength(1);
   });
 
+  it('R5-AUT-1: AUT-03 and AUT-04 have a header Back that asks "Leave sign-up?"', async () => {
+    await saveSession();
+    for (const step of ['consents', 'profile'] as const) {
+      scriptApi({ 'GET /v1/me': () => ({ status: 200, body: me(step) }) });
+      const view = renderRouter(APP_DIR, { initialUrl: `/auth/${step}` });
+      await screen.findByText(step === 'consents' ? 'Welcome to Nano Beauty' : 'About you');
+      expect(screen.queryByText('Leave sign-up?')).toBeNull();
+      fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+      expect(await screen.findByText('Leave sign-up?')).toBeTruthy();
+      expect(view.getPathname()).toBe(`/auth/${step}`);
+      view.unmount();
+    }
+  });
+
   it('a deep link while the profile step is pending goes to the profile step', async () => {
     await saveSession();
     scriptApi({ 'GET /v1/me': () => ({ status: 200, body: { ...me('profile'), customer: { ...me('profile').customer, firstName: null, lastName: null } } }) });

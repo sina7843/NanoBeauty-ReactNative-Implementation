@@ -268,6 +268,19 @@ describe('NANO-13 phase 1 staff fixes', () => {
     expect(screen.queryByText(/confirmed|pending/)).toBeNull();
   });
 
+  it('R5-STF-7: hand-off empty Today shows only the banner and "Nothing waiting"; in-app keeps the appointments header', async () => {
+    me = { roles: ['Front desk'], permissions: DESK };
+    scriptApi({ 'GET /v1/staff/today': () => ({ status: 200, body: { bookingMode: 'handoff', synced: false, visits: [], requests: [] } }) });
+    const view = renderRouter(APP_DIR, { initialUrl: '/staff/today' });
+    expect(await screen.findByText('Nothing waiting')).toBeTruthy();
+    expect(screen.queryByText(/Today · 0 appointments/)).toBeNull();
+    expect(screen.queryByText('No visits from the app today. Fresha has the full diary.')).toBeNull();
+    view.unmount();
+    scriptApi({ 'GET /v1/staff/today': () => ({ status: 200, body: { bookingMode: 'inapp', synced: false, visits: [], requests: [] } }) });
+    renderRouter(APP_DIR, { initialUrl: '/staff/today' });
+    expect(await screen.findByText('Today · 0 appointments')).toBeTruthy();
+  });
+
   it('NG-ST-16: Save draft stays a draft; Publish opens the confirm dialog', async () => {
     const view = { version: 7, offers: ['cmp_a'], ratingLine: false, draft: null, waitingApprovalId: null, candidates: [{ id: 'cmp_a', title: 'Autumn laser', phase: 'live', endsAt: '2026-11-01T06:59:00.000Z' }, { id: 'cmp_b', title: 'Halloween', phase: 'scheduled', endsAt: '2026-11-01T06:59:00.000Z' }] };
     scriptApi({

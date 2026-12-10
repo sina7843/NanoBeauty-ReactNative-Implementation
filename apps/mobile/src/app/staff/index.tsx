@@ -14,13 +14,16 @@ import { useTheme } from '../../theme/ThemeProvider';
 /** Every publish permission: the API's approvals queue accepts any of them (ST-23). */
 const PUBLISH: Permission[] = ['content.publish', 'selling.publish', 'professionals.publish', 'policies.publish'];
 
-type Item = { label: StringKey; href: Href; icon: IconName; needs: Permission[] };
+/** `ownerOnly`: shown only to a person who holds `team.manage` (R5-STF-2). */
+type Item = { label: StringKey; href: Href; icon: IconName; needs: Permission[]; ownerOnly?: true };
+const REDEEM: Item = { label: 'stf.redeem', href: '/staff/redeem', icon: 'hand-coins', needs: ['value.redeem'] };
+const LOOKUP: Item = { label: 'stf.lookup', href: '/staff/lookup', icon: 'magnifying-glass', needs: ['value.lookup'] };
 const SECTIONS: { title: StringKey; items: Item[] }[] = [
   {
     title: 'stf.section.frontDesk',
     items: [
-      { label: 'stf.redeem', href: '/staff/redeem', icon: 'hand-coins', needs: ['value.redeem'] },
-      { label: 'stf.lookup', href: '/staff/lookup', icon: 'magnifying-glass', needs: ['value.lookup'] },
+      REDEEM,
+      LOOKUP,
       { label: 'stf.customers', href: '/staff/customers', icon: 'users', needs: ['customers.view'] },
     ],
   },
@@ -51,6 +54,8 @@ const SECTIONS: { title: StringKey; items: Item[] }[] = [
   {
     title: 'stf.section.people',
     items: [
+      // STF-01 role=Owner: Customers sits under People (R5-STF-2).
+      { label: 'stf.customers', href: '/staff/customers', icon: 'users', needs: ['customers.view'], ownerOnly: true },
       { label: 'stf.professionals', href: '/staff/professionals', icon: 'user-circle', needs: ['professionals.draft'] },
       { label: 'stf.team', href: '/staff/team', icon: 'user-gear', needs: ['team.manage'] },
     ],
@@ -108,12 +113,17 @@ export default function StaffHome() {
   const summary = useStaffQuery(['summary'], '/v1/staff/summary', staffSummarySchema, !!me?.permissions.length);
   const today = useStaffQuery(['today'], '/v1/staff/today', todaySchema, can(['today.view']));
   const inbox = useStaffQuery(['inbox', 'open'], '/v1/staff/inbox?status=open', inboxPageSchema, can(['inbox.manage']));
-  const visible = SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => can(i.needs)) })).filter((s) => s.items.length);
+  // R5-STF-2 (owner answer 29 Oct): the Owner has no Front desk section; Redeem and Value lookup stay, in the Today grid.
+  const owner = can(['team.manage']);
+  const visible = SECTIONS.filter((s) => !(owner && s.title === 'stf.section.frontDesk'))
+    .map((s) => ({ ...s, items: s.items.filter((i) => (!i.ownerOnly || owner) && can(i.needs)) }))
+    .filter((s) => s.items.length);
+  const ownerDesk = owner ? [REDEEM, LOOKUP].filter((i) => can(i.needs)) : [];
   const waiting = summary.data;
   const go = (href: Href) => () => router.push(href);
   return (
     <StaffScreen title={t('stf.home')} back={{ to: '/account', label: t('acc.title') }}>
-      {can(['today.view', 'inbox.manage']) ? (
+      {can(['today.view', 'inbox.manage']) || ownerDesk.length ? (
         <>
           <Text variant="overline" tone="inkMuted">
             {t('stf.today')}
@@ -122,6 +132,9 @@ export default function StaffHome() {
             {can(['today.view']) ? <Tile label={t('stf.tile.visits')} icon="calendar-check" count={today.data?.visits.length} onPress={go('/staff/today')} /> : null}
             {can(['today.view']) ? <Tile label={t('stf.tile.requests')} icon="tray" count={today.data?.requests.length} onPress={go('/staff/today')} /> : null}
             {can(['inbox.manage']) ? <Tile label={t('stf.tile.inbox')} icon="chat-circle-text" count={inbox.data?.total} onPress={go('/staff/inbox')} /> : null}
+            {ownerDesk.map((i) => (
+              <Tile key={i.label} label={t(i.label)} icon={i.icon} onPress={go(i.href)} />
+            ))}
           </Grid>
         </>
       ) : null}

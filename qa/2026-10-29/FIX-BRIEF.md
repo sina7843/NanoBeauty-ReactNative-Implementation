@@ -113,7 +113,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
   - `visits/visits.test.ts`: marking a cancel request done queues a notification whose data has `service`.
 - **Done when:** both tests pass, and no customer cancel notice body starts with "Reference".
 - **Device check:** no.
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed. Tests: `apps/api/src/notifications/templates.test.ts` › R5-NTF-1; `apps/api/src/visits/visits.test.ts` › R5-NTF-1.
 
 ### R5-AUT-1 · Medium · AUT-03, AUT-04
 - **Problem:** `app/auth/_layout.tsx:27-28` sets `headerBackVisible: false` and `gestureEnabled: false` on consents and profile, so neither step has a Back in the header. Only Android system Back opens "Leave sign-up?" (`auth/OnboardingGate.tsx:29-49`).
@@ -128,7 +128,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
 - **Test:** `navigation/auth-flow.test.tsx`: on consents and on profile, a button named "Back" exists; pressing it shows "Leave sign-up?".
 - **Done when:** both screens render a HeaderBack, and the test passes.
 - **Device check:** yes. On iOS and Android, sign up with a new number, check that Back is visible on AUT-03 and AUT-04 and that it asks before leaving.
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed (owner: Back opens the dialog on both). Test: `navigation/auth-flow.test.tsx` › R5-AUT-1.
 
 ### R5-DARK-1 · Medium · ACC-03, ACC-06 (every Switch; staff screens share it)
 - **Problem:** `components/Field.tsx:117-129` uses the native `RNSwitch` with `trackColor.false = colors.surfaceMuted` and no border. In dark, the off track (night-850 #28222F) sits on the surface card (night-900 #1F1A25) at about 1.1:1, so "Offers and events" (off by default) is almost invisible.
@@ -151,7 +151,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
   - Pressing it calls `onValueChange(true)`.
 - **Done when:** `RNSwitch` is no longer imported in `Field.tsx`.
 - **Device check:** yes. Open ACC-03 in dark mode: the off switch shows a visible outline, and toggling animates.
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed. Test: `components/components.test.tsx` › R5-DARK-1 (ACC-03 test in `account.test.tsx` now presses the drawn switch).
 
 ### R5-API-1 · Medium · STF-42, STF-41, STF-04
 - **Problem:** an Editor's import ("Submit") skips every row whose category doesn't exist yet. The skip is at `apps/api/src/staff/routes.ts:1217-1222`, and `catId` (`:1204-1212`) only ever creates **live** categories.
@@ -169,7 +169,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
   - The Owner approving the service before the category gets 409 "Approve the category first"; approving the category, then the service, works.
 - **Done when:** the skip condition is gone, `catId` branches on `content.publish`, the publish check reads `published_at`, and row 89 is updated.
 - **Device check:** no.
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed. The category guard sits in `publishRow` (every service publish path). An Owner import row whose category is still waiting is kept as a draft instead of failing the whole import. Tests: `apps/api/src/staff/staff.test.ts` › R5-API-1 and the updated editor-import test.
 
 ### R5-STF-2 · Medium · STF-01
 - **Problem:** `apps/mobile/src/app/staff/index.tsx:18-66` builds the tile sections from permissions alone:
@@ -193,7 +193,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
   - Editor: no Today section.
 - **Done when:** the People section lists Customers for the Owner, the Front desk section is gated as above, and row 75 is rewritten.
 - **Device check:** yes. Open Staff home as Owner and as Front desk, and compare it with STF-01.
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed per owner answers: Owner gets Customers under People and no Front desk section; Owner keeps Redeem and Value lookup (shown in the Today grid, since their section is hidden); Editors keep Home layout, Professionals, Policies. Test: `navigation/staff.test.tsx` › R5-STF-2.
 
 ### R5-STF-7 · Medium · STF-23
 - **Problem:** `apps/mobile/src/app/staff/today.tsx:42-47` always renders the "Today · {n} appointments" ListGroup with the footer "No visits from the app today. Fresha has the full diary." In the empty hand-off state that reads "Today · 0 appointments" + footer + "Nothing waiting".
@@ -208,7 +208,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
 - **Device check:** yes. Open STF-23 with no requests in hand-off mode: you should see only the banner and "Nothing waiting".
 
 ---
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed. Test: `navigation/staffOps.test.tsx` › R5-STF-7.
 
 ## Phase 3: customer screens (Low)
 

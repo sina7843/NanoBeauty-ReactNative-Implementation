@@ -293,10 +293,36 @@ describe('catalogue import (STF-41/42)', () => {
     const job = (await t.req('POST', '/v1/staff/imports', editor, { filename: 'y.csv', csv: 'Name,Category,Price,Duration\nGlow peel,Laser,$120,30\nNew thing,Brand new category,$90,30' })).json();
     expect((await t.req('POST', `/v1/staff/imports/${job.id}/publish`, editor)).statusCode).toBe(403);
     const r = importReviewSchema.parse((await t.req('POST', `/v1/staff/imports/${job.id}/submit`, editor)).json());
-    // A row that would need a new category is skipped: only someone who can publish creates categories.
-    expect(r.result).toEqual({ created: 0, updated: 0, skipped: 1, waiting: 1, keptAsDraft: [] });
+    // R5-API-1 / D-QA-33: a new category is created as a draft waiting for the Owner; no row is skipped.
+    expect(r.result).toEqual({ created: 0, updated: 0, skipped: 0, waiting: 2, keptAsDraft: [] });
     expect((await t.catalog()).categories.some((c) => c.name === 'Brand new category')).toBe(false);
     expect((await t.catalog()).services.some((s) => s.name === 'Glow peel')).toBe(false);
+  });
+
+  it('R5-API-1: an Editor import creates a draft category; the Owner approves the category before its service', async () => {
+    const t = await setup();
+    const editor = await t.signIn(...EDITOR, 'Editor');
+    const job = (await t.req('POST', '/v1/staff/imports', editor, { filename: 'n.csv', csv: 'Name,Category,Price,Duration\nNew thing,Brand new category,$90,30' })).json();
+    const r = importReviewSchema.parse((await t.req('POST', `/v1/staff/imports/${job.id}/submit`, editor)).json());
+    expect(r.result).toMatchObject({ skipped: 0, waiting: 1 });
+    const [cat] = await t.db.query<{ id: string; published_at: Date | null; in_review: boolean }>(`SELECT id, published_at, in_review FROM categories WHERE name = 'Brand new category'`);
+    expect(cat).toMatchObject({ published_at: null, in_review: true });
+    const [svc] = await t.db.query<{ id: string; in_review: boolean }>(`SELECT id, in_review FROM services WHERE name = 'New thing'`);
+    expect(svc!.in_review).toBe(true);
+    const approvals = await t.db.query<{ id: string; item_type: string }>(`SELECT id, item_type FROM approvals WHERE status = 'waiting' ORDER BY item_type`);
+    expect(approvals.map((a) => a.item_type)).toEqual(['category', 'service']);
+    const [catApproval, svcApproval] = approvals;
+
+    const owner = await t.signIn(...OWNER, 'Owner');
+    const early = await t.req('POST', `/v1/staff/approvals/${svcApproval!.id}/decide`, owner, { decision: 'approve' });
+    expect(early.statusCode).toBe(409);
+    expect(early.json().error.message).toContain('Approve the category first');
+    expect((await t.catalog()).services.some((s) => s.name === 'New thing')).toBe(false);
+    expect((await t.req('POST', `/v1/staff/approvals/${catApproval!.id}/decide`, owner, { decision: 'approve' })).statusCode).toBe(200);
+    expect((await t.req('POST', `/v1/staff/approvals/${svcApproval!.id}/decide`, owner, { decision: 'approve' })).statusCode).toBe(200);
+    const c = await t.catalog();
+    expect(c.categories.some((x) => x.name === 'Brand new category')).toBe(true);
+    expect(c.services.find((s) => s.name === 'New thing')).toMatchObject({ status: 'live' });
   });
 
   it('NG-ST-1: Editor import submit keeps incomplete services as drafts and submits the rest', async () => {

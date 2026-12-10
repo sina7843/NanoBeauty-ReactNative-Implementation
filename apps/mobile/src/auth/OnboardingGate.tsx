@@ -24,7 +24,7 @@ export function OnboardingGate() {
 
 /**
  * FE-1: AUT-03/AUT-04 can't be left half-done. Android (predictive) Back asks first; leaving signs the person out.
- * iOS has no Back on these steps (swipe and header back are off, docs/deviations.md).
+ * The header Back (R5-AUT-1) calls `ask`; the iOS swipe stays off so it can't skip the dialog.
  */
 export function useLeaveSignUp() {
   const { signOut } = useAuth();
@@ -40,6 +40,7 @@ export function useLeaveSignUp() {
   );
   return {
     asking,
+    ask: () => setAsking(true),
     stay: () => setAsking(false),
     leave: () => {
       setAsking(false);

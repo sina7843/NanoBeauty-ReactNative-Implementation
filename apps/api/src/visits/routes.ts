@@ -430,13 +430,23 @@ export function registerVisitRoutes(app: FastifyInstance, { now }: { now: () => 
       const waitForFresha = handoff && body.to === 'done' && !!same && !synced && readBack === true;
       const customerNotice = !outcome ? 'none' : synced ? 'sent' : waitForFresha ? 'after_fresha' : 'sent';
       if (template && !synced && !waitForFresha) {
-        const [v] = await tx.query<{ deposit_cad: string | null }>('SELECT deposit_cad FROM visits WHERE id = $1', [r.visit_id]);
+        const [v] = await tx.query<{ deposit_cad: string | null; service_name: string }>('SELECT deposit_cad, service_name FROM visits WHERE id = $1', [r.visit_id]);
+        const deposit = Number(v?.deposit_cad ?? 0);
         await notify(tx, {
           audience: 'customer',
           customerId: r.customer_id,
           template,
           // The new time isn't named: nothing here proves which time Fresha now has ("Open your visit to see the new time").
-          data: { requestId: id, reference: r.reference, visitId: r.visit_id, deposit: Number(v?.deposit_cad ?? 0) > 0 ? '1' : '', ...(body.to === 'declined' ? { reason: body.reason } : {}) },
+          // R5-NTF-1: service + deposit amount so the cancel notice reads like NTF-04.
+          data: {
+            requestId: id,
+            reference: r.reference,
+            visitId: r.visit_id,
+            service: v?.service_name ?? '',
+            deposit: deposit > 0 ? '1' : '',
+            depositAmount: deposit > 0 ? `$${Number.isInteger(deposit) ? deposit : deposit.toFixed(2)}` : '',
+            ...(body.to === 'declined' ? { reason: body.reason } : {}),
+          },
           now: t,
         });
       }

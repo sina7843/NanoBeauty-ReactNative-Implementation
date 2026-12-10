@@ -39,12 +39,15 @@ export default function Today() {
           {d.bookingMode === 'handoff' ? <Banner tone="info" title={t('today.handoffTitle')}>
               {t('today.fresha')}
             </Banner> : null}
-          <ListGroup header={t('today.appointments', { count: d.visits.length })} footer={d.visits.length ? undefined : t('today.noVisits')}>
-            {d.visits.map((v) => (
-              // Readable status words, never the raw token; a plain confirmed visit needs none (NG-ST-9).
-              <ListRow key={v.id} title={`${clinicTime(v.at, tz)} · ${v.customer}`} subtitle={[v.service, v.professional, visitStatus(v.status)].filter(Boolean).join(' · ')} chevron={false} />
-            ))}
-          </ListGroup>
+          {/* R5-STF-7: STF-23 hand-off has no appointments block; it shows only for a real Fresha read-back with visits. */}
+          {d.bookingMode !== 'handoff' || (d.synced && d.visits.length > 0) ? (
+            <ListGroup header={t('today.appointments', { count: d.visits.length })} footer={d.visits.length || d.bookingMode === 'handoff' ? undefined : t('today.noVisits')}>
+              {d.visits.map((v) => (
+                // Readable status words, never the raw token; a plain confirmed visit needs none (NG-ST-9).
+                <ListRow key={v.id} title={`${clinicTime(v.at, tz)} · ${v.customer}`} subtitle={[v.service, v.professional, visitStatus(v.status)].filter(Boolean).join(' · ')} chevron={false} />
+              ))}
+            </ListGroup>
+          ) : null}
           {/* STF-23 empty: "Nothing waiting" (N-STF-17). */}
           {d.requests.length === 0 ? (
             <EmptyState icon="tray" title={t('today.nothingWaiting')}>

@@ -1,9 +1,10 @@
 import { radius, size as sizes, space } from '@nano/design-tokens';
-import { useId, useState } from 'react';
-import { Switch as RNSwitch, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { useEffect, useId, useState } from 'react';
+import { Animated, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { t } from '../i18n';
 import { Text } from '../theme/Text';
 import { useTheme } from '../theme/ThemeProvider';
+import { motion, useReducedMotion } from '../theme/motion';
 import { haptics } from '../platform/haptics';
 import { Icon, type IconName } from './Icon';
 import { FocusPressable, hitSlopFor, OPACITY_DISABLED } from './press';
@@ -91,9 +92,20 @@ export interface SwitchProps {
   locked?: boolean;
 }
 
-/** Native switch, brand tint (never Android dynamic colour). Saves immediately; reversible. */
+/**
+ * Drawn `.nb-switch` (R5-DARK-1): 52×32 track with a 2 px line-strong border so the off state reads in dark (3:1
+ * control colour), 20 px thumb sliding 20 over duration-state / ease-state (80 ms under Reduce Motion). Saves
+ * immediately; reversible.
+ */
 export function Switch({ label, detail, value, onValueChange, disabled, locked }: SwitchProps) {
   const { colors } = useTheme();
+  const reduced = useReducedMotion();
+  const [x] = useState(() => new Animated.Value(value ? 20 : 0));
+  useEffect(() => {
+    const anim = Animated.timing(x, { toValue: value ? 20 : 0, duration: reduced ? motion.duration.reduced : motion.duration.state, easing: motion.ease.state, useNativeDriver: true });
+    anim.start();
+    return () => anim.stop();
+  }, [x, value, reduced]);
   return (
     <View style={[styles.switchRow, disabled && { opacity: OPACITY_DISABLED }]}>
       <View style={styles.flex}>
@@ -114,19 +126,21 @@ export function Switch({ label, detail, value, onValueChange, disabled, locked }
           </Text>
         </View>
       ) : (
-        <RNSwitch
+        <FocusPressable
+          accessibilityRole="switch"
           accessibilityLabel={label}
           accessibilityHint={detail}
-          value={value}
+          accessibilityState={{ checked: value, disabled: !!disabled }}
           disabled={disabled}
-          onValueChange={(next) => {
+          hitSlop={hitSlopFor(SWITCH_H)}
+          onPress={() => {
             haptics.selection();
-            onValueChange?.(next);
+            onValueChange?.(!value);
           }}
-          trackColor={{ true: colors.primary, false: colors.surfaceMuted }}
-          thumbColor={value ? colors.onPrimary : colors.lineStrong}
-          ios_backgroundColor={colors.surfaceMuted}
-        />
+          style={[styles.track, { borderColor: value ? colors.primary : colors.lineStrong, backgroundColor: value ? colors.primary : colors.surfaceMuted }]}
+        >
+          <Animated.View style={[styles.thumb, { backgroundColor: value ? colors.onPrimary : colors.lineStrong, transform: [{ translateX: x }] }]} />
+        </FocusPressable>
       )}
     </View>
   );
@@ -214,6 +228,8 @@ export function SegmentedControl({ options, value, label, onChange }: SegmentedC
   );
 }
 
+const SWITCH_H = 32;
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
@@ -232,6 +248,9 @@ const styles = StyleSheet.create({
   message: { flexDirection: 'row', gap: space['1'], alignItems: 'flex-start' },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: space['4'], paddingVertical: space['3'], minHeight: sizes.touchMin },
   locked: { flexDirection: 'row', alignItems: 'center', gap: space['1'] },
+  // .nb-switch: 52×32, radius full, 2 px border; thumb 20 at 4/4 from the outer edge (absolute children sit inside the border).
+  track: { width: 52, height: SWITCH_H, borderRadius: radius.full, borderWidth: 2 },
+  thumb: { position: 'absolute', top: 2, left: 2, width: 20, height: 20, borderRadius: radius.full },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',

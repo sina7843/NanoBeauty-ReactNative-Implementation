@@ -23,7 +23,7 @@ export default function AuthLayout() {
       screenOptions={{ ...stackHeader(colors), title: '' }}
     >
       <Stack.Screen name="phone" options={{ headerShown: false }} />
-      {/* FE-1: after the code, sign-up steps can't be left half-done (no back, no swipe); Android Back asks to sign out. */}
+      {/* FE-1: after the code, sign-up steps can't be left half-done: no swipe; the drawn Back (R5-AUT-1) and Android Back ask to sign out. */}
       <Stack.Screen name="consents" options={{ headerBackVisible: false, gestureEnabled: false }} />
       <Stack.Screen name="profile" options={{ headerBackVisible: false, gestureEnabled: false }} />
       <Stack.Screen name="match" options={{ headerShown: false, gestureEnabled: false }} />

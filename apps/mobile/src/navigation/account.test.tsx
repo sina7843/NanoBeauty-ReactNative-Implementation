@@ -165,7 +165,7 @@ describe('account (ACC-01…07) on the real screens', () => {
     renderRouter(APP_DIR, { initialUrl: '/account/notifications' });
     expect(await screen.findByText('Notifications are off for Nano Beauty')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open settings' })).toBeTruthy();
-    fireEvent(screen.getByRole('switch', { name: /Offers and events/ }), 'valueChange', true);
+    fireEvent.press(screen.getByRole('switch', { name: /Offers and events/ }));
     await waitFor(() => expect(calls.find((c) => c.key === 'PUT /v1/me/preferences')?.body).toEqual({ reminders: true, aftercare: true, marketing: true }));
     expect(screen.queryByRole('switch', { name: /Booking messages/ })).toBeNull(); // locked: no switch to move
   });

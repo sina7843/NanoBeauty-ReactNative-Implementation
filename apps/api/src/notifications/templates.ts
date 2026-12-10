@@ -95,8 +95,9 @@ export const INBOX: Record<string, (d: Record<string, string>) => Omit<InboxItem
     hrefLabel: d.visitId ? 'See your visit' : null,
   }),
   visit_request_cancel_done: (d) => ({
-    title: 'Your visit was cancelled',
-    body: `Reference ${d.reference}. The clinic cancelled it as you asked.`,
+    // R5-NTF-1: the NTF-04 board wording; the request reference moves to the end.
+    title: 'Visit cancelled',
+    body: `Your ${d.service} visit is cancelled.${d.depositAmount ? ` Your ${d.depositAmount} deposit follows the clinic’s policy.` : ''} Reference ${d.reference}.`,
     href: d.visitId ? `/visits/${d.visitId}/cancelled` : null,
     hrefLabel: d.visitId ? 'See what happens next' : null,
   }),

@@ -217,6 +217,26 @@ describe('forms', () => {
     expect(screen.getByText('Always on')).toBeTruthy();
     expect(screen.queryByRole('switch')).toBeNull();
   });
+
+  it('R5-DARK-1: the drawn switch has role switch, a line-strong off border in dark, and toggles', () => {
+    const onValueChange = jest.fn();
+    const view = renderThemed(<Switch label="Offers and events" value={false} onValueChange={onValueChange} />, 'dark');
+    const off = screen.getByRole('switch', { name: 'Offers and events' });
+    expect(off.props.accessibilityState).toMatchObject({ checked: false });
+    expect(StyleSheet.flatten(off.props.style)).toMatchObject({ width: 52, height: 32, borderWidth: 2, borderColor: themes.dark.lineStrong, backgroundColor: themes.dark.surfaceMuted });
+    fireEvent.press(off);
+    expect(onValueChange).toHaveBeenCalledWith(true);
+    view.rerender(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <ThemeProvider scheme="dark">
+          <Switch label="Offers and events" value onValueChange={onValueChange} />
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+    const on = screen.getByRole('switch', { name: 'Offers and events' });
+    expect(on.props.accessibilityState).toMatchObject({ checked: true });
+    expect(StyleSheet.flatten(on.props.style)).toMatchObject({ borderColor: themes.dark.primary, backgroundColor: themes.dark.primary });
+  });
 });
 
 describe('prices', () => {

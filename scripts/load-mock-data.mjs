@@ -10,10 +10,18 @@
  * Creates:
  *   Maria Chen   (604) 555-0123  $40 clinic credit, $95 gift card from Leila (code NB95-GFTC-ARD5), laser package
  *                                 3 of 6 sessions left, a scheduled $50 gift to Sara, sample Fresha visits.
- *   Leila Karimi (604) 555-0160  sent Maria the gift card.
+ *                                 NANO-16: an unused $50 deposit for 12D HIFU, card Visa 4242, paid Thu 10 Dec 2:14 pm
+ *                                 (receipt R-10482), for HOM-02 / WAL-14 / STF-27.
+ *   Leila Karimi (604) 555-0160  sent Maria the gift card. NANO-16: a $50 e-Transfer sent 3 h ago, NB-3P9X (STF-43).
+ *   Emma Wilson  (604) 555-0188  NANO-16: a $50 e-Transfer sent 27 h ago, NB-9D2M, "Over 1 day" on STF-43. (The manifest's
+ *                                 NB-9D2L can't exist: the code alphabet has no L.)
  *   Staff        (778) 555-0111 Owner, (778) 555-0112 Editor, (778) 555-0113 Front desk.
+ *   Settings     pay before booking on: $50, e-Transfer to payments@nanobeauty.ca (sample address), gate confirm,
+ *                Klarna/Affirm from $200 (BUILD-BRIEF §3, local/dev only: needs the dev-only routes above).
+ * e-Transfer "sent" times are relative to each run, so the STF-43 ages and badge read right whenever it runs.
  */
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 
 const API = process.env.API_URL ?? 'http://localhost:4000';
 const GIFT_CODE = 'NB95GFTCARD5';
@@ -23,6 +31,7 @@ const PEOPLE = {
   owner: ['7785550111', 'Olivia', 'Owner (sample)'],
   editor: ['7785550112', 'Ethan', 'Editor (sample)'],
   desk: ['7785550113', 'Farah', 'Front desk (sample)'],
+  emma: ['6045550188', 'Emma', 'Wilson'],
 };
 const ROLES = { owner: 'Owner', editor: 'Editor', desk: 'Front desk' };
 
@@ -154,6 +163,51 @@ async function main() {
     await pay(m, { kind: 'gift', idempotencyKey: key(), gift: { design: 'thanks', amountCents: 5000, recipientName: 'Sara', recipientPhone: '6045550157', message: 'Thank you for everything!', sendAt: sendAt.toISOString() } });
     console.log(`  $50 to Sara, sends ${sendAt.toISOString()}`);
   } else console.log('  already there');
+
+  // ---------- NANO-16 pay before booking (BUILD-BRIEF §3) ----------
+  console.log('Pay before booking settings');
+  const PREPAY = {
+    enabled: true,
+    amountCAD: 50,
+    methods: { card: true, wallets: true, klarna: true, affirm: true },
+    etransfer: { enabled: true, email: 'payments@nanobeauty.ca', gate: 'confirm', expireDays: 3 },
+    financingMinCAD: 200,
+    remindUnbookedDays: 2,
+  };
+  const current = await call('GET', '/v1/settings');
+  if (!isDeepStrictEqual(current.settings.prepay, PREPAY)) {
+    await call('PUT', '/v1/staff/settings/prepay', { version: current.version, prepay: PREPAY }, tokens.owner);
+    console.log('  on: $50, e-Transfer payments@nanobeauty.ca (sample), gate confirm, financing from $200');
+  } else console.log('  already set');
+
+  console.log("Maria's unused deposit");
+  // Thu 10 Dec 2026, 2:14 pm in Vancouver (PST, UTC-8).
+  const dep = await call('POST', '/v1/dev/sample-deposit', { phone: PEOPLE.maria[0], serviceId: 'svc_hifu', amountCents: 5000, paidAt: '2026-12-10T22:14:00.000Z', receipt: 'R-10482' });
+  console.log(dep.created ? '  $50 for 12D HIFU, Visa •••• 4242, paid Thu 10 Dec 2:14 pm (receipt #R-10482)' : '  already there');
+
+  const HOUR = 3_600_000;
+  for (const [who, code, hours] of [
+    ['leila', 'NB-3P9X', 3],
+    ['emma', 'NB-9D2M', 27],
+  ]) {
+    console.log(`${PEOPLE[who][1]}'s e-Transfer ${code}`);
+    const sentAt = new Date(Date.now() - hours * HOUR).toISOString();
+    let r = await call('POST', '/v1/dev/etransfer-sample', { code, sentAt });
+    if (r.updated) {
+      console.log(`  already there; sent time moved to ${hours} h ago`);
+      continue;
+    }
+    if (r.exists) {
+      console.log('  already handled by staff; left as it is');
+      continue;
+    }
+    const order = await call('POST', '/v1/prepay/orders', { serviceId: 'svc_hifu', idempotencyKey: `mock-etransfer-${code}` }, tokens[who]);
+    const start = await call('POST', `/v1/prepay/orders/${order.id}/etransfer`, {}, tokens[who]);
+    await call('POST', `/v1/prepay/etransfer/${start.reference}/sent`, {}, tokens[who]);
+    r = await call('POST', '/v1/dev/etransfer-sample', { code, from: start.reference, sentAt });
+    if (!r.updated) throw new Error(`e-Transfer ${code} was not set up`);
+    console.log(`  $50 for 12D HIFU, sent ${hours} h ago, waiting for the clinic`);
+  }
 
   console.log("\nMaria's wallet now:");
   for (const i of await wallet(m)) console.log('  ', i.kind, i.role ?? '', i.label ?? '', i.balanceCents ?? '', i.sessions ? `${i.sessions.remaining}/${i.sessions.total}` : '');

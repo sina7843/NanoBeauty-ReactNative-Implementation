@@ -425,7 +425,17 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
       // NTF-05; ctx=deposit is "Deposit paid: $50 for 12D HIFU. Next, pick your time in Fresha." (NANO-16 manifest).
       const receipt =
         o!.kind === 'deposit'
-          ? { orderId: o!.id, reference: updated!.reference, amount: money(o!.amount_cents), item: await itemName(tx, o!), kind: 'deposit', ctx: 'deposit' }
+          ? {
+              orderId: o!.id,
+              reference: updated!.reference,
+              amount: money(o!.amount_cents),
+              exact: moneyExact(o!.amount_cents),
+              item: await itemName(tx, o!),
+              kind: 'deposit',
+              ctx: 'deposit',
+              // The push opens WAL-14 for this deposit (NTF-05 deposit board); fulfil() just made it.
+              instrumentId: (await tx.query<{ id: string }>('SELECT id FROM wallet_instruments WHERE order_id = $1', [o!.id]))[0]?.id ?? '',
+            }
           : { orderId: o!.id, reference: updated!.reference, amount: moneyExact(o!.amount_cents), item: await itemName(tx, o!), kind: o!.kind === 'package' ? 'package' : 'gift card' };
       await notify(tx, { audience: 'customer', customerId: o!.customer_id, template: 'payment_receipt', data: receipt, now: t });
       return out;

@@ -122,8 +122,10 @@ export const INBOX: Record<string, (d: Record<string, string>) => Omit<InboxItem
       d.ctx === 'deposit'
         ? `Deposit paid: ${d.amount}${d.item ? ` for ${d.item}` : ''}. Next, pick your time in Fresha.`
         : `Receipt: ${[d.amount, d.kind, d.item ? `for ${d.item}` : ''].filter(Boolean).join(' ')}${d.amount || d.item ? '. ' : ''}Reference ${d.reference}.`,
-    href: d.orderId ? `/pay/receipt/${d.orderId}` : null,
-    hrefLabel: d.orderId ? 'View receipt' : null,
+    // NTF-05 deposit board: the push opens WAL-14 (the deposit); the email button still opens PAY-09 (CHANNELS).
+    ...(d.ctx === 'deposit' && d.instrumentId
+      ? { href: `/wallet/deposits/${d.instrumentId}`, hrefLabel: 'See your deposit' }
+      : { href: d.orderId ? `/pay/receipt/${d.orderId}` : null, hrefLabel: d.orderId ? 'View receipt' : null }),
   }),
   refund_status: (d) => ({
     title: d.status === 'succeeded' ? 'Refund on its way' : 'Refund didn’t go through',
@@ -201,7 +203,7 @@ export const INBOX: Record<string, (d: Record<string, string>) => Omit<InboxItem
   // NTF-13 (NANO-16): staff confirmed the e-Transfer (STF-44) → PAY-11 received.
   'NTF-13.etransfer_received': (d) => ({
     title: 'e-Transfer received',
-    body: `We’ve received your ${d.amount ?? ''} e-Transfer${d.reference ? ` (${d.reference})` : ''}. You can book your time in Fresha now.`,
+    body: `We’ve received your ${d.amount ? `${d.amount} ` : ''}e-Transfer${d.reference ? ` (${d.reference})` : ''}. You can book your time in Fresha now.`,
     href: '/pay/etransfer/status',
     hrefLabel: 'Book in Fresha',
   }),
@@ -211,6 +213,13 @@ export const INBOX: Record<string, (d: Record<string, string>) => Omit<InboxItem
     body: `We haven’t received your e-Transfer${d.reference ? ` for ${d.reference}` : ''}. Check your bank app, or pay another way in the app.`,
     href: '/pay/etransfer/status',
     hrefLabel: 'Pay another way',
+  }),
+  // NTF-15 (D-QA-50, PREPAY 10): one reminder `prepay.remindUnbookedDays` after an unused deposit was paid → WAL-14.
+  'NTF-15.deposit_unbooked': (d) => ({
+    title: 'Your deposit is waiting',
+    body: `Your ${d.amount ? `${d.amount} ` : ''}deposit is waiting. Pick your time in Fresha whenever you’re ready.`,
+    href: d.instrumentId ? `/wallet/deposits/${d.instrumentId}` : '/wallet',
+    hrefLabel: 'Book in Fresha',
   }),
   data_request_received: (d) => ({
     title: 'We’re preparing your data',
@@ -254,8 +263,9 @@ Object.assign(INBOX, {
 
 type Copy = { title: string; body: string };
 /** What each channel carries (N-ACC-1): push title/body, the text, the email subject/body/button. */
-export type ChannelCopy = { href: string | null; push: Copy; sms: string; email: { subject: string; body: string; cta: string | null } };
-type Overrides = { push?: Partial<Copy>; sms?: string; email?: Partial<ChannelCopy['email']> };
+export type ChannelCopy = { href: string | null; push: Copy; sms: string; email: { subject: string; body: string; cta: string | null }; emailHref?: string };
+/** `emailHref`: the email button opens another screen than the push (NTF-05 deposit: push → WAL-14, email → PAY-09). */
+type Overrides = { push?: Partial<Copy>; sms?: string; email?: Partial<ChannelCopy['email']>; emailHref?: string };
 
 /**
  * Per-channel wording from the NTF boards (Text message / Email panels). Anything not given here follows the inbox
@@ -283,13 +293,25 @@ const CHANNELS: Record<string, (d: Record<string, string>, link: string) => Over
       : { sms: `Nano Beauty: your visit change was made. See the new time: ${link}`, email: { subject: 'Your visit change was made', cta: 'View your visit' } },
   visit_request_cancel_done: () => ({ email: { subject: 'Your visit is cancelled' } }),
   'NTF-04.visit_cancelled': () => ({ email: { subject: 'Your visit is cancelled' } }),
-  payment_receipt: (d) => ({ email: { subject: d.ctx === 'deposit' ? `Deposit paid: ${d.amount}${d.item ? ` for ${d.item}` : ''}` : `Receipt ${d.reference}${d.amount ? `: ${d.amount}${d.kind ? ` ${d.kind}` : ''}` : ''}` } }),
+  // NTF-05 deposit email: "Deposit paid: $50.00 · receipt #R-10482", the push text plus where the deposit is kept.
+  payment_receipt: (d) =>
+    d.ctx === 'deposit'
+      ? {
+          email: {
+            subject: `Deposit paid: ${d.exact || d.amount}${d.reference ? ` · receipt #${d.reference}` : ''}`,
+            body: `Deposit paid: ${d.amount}${d.item ? ` for ${d.item}` : ''}. Next, pick your time in Fresha. Your deposit is saved in Wallet and taken off your bill at the visit.${d.reference ? ` Receipt #${d.reference}.` : ''}`,
+            cta: 'View receipt',
+          },
+          ...(d.orderId ? { emailHref: `/pay/receipt/${d.orderId}` } : {}),
+        }
+      : { email: { subject: `Receipt ${d.reference}${d.amount ? `: ${d.amount}${d.kind ? ` ${d.kind}` : ''}` : ''}` } },
   refund_status: (d) => ({ email: { subject: d.status === 'succeeded' ? `Your ${d.amount ? `${d.amount} ` : ''}refund is on its way` : 'Your refund didn’t go through' } }),
   gift_scheduled: (d) => ({ email: { subject: `Your gift for ${d.name} is scheduled`, cta: 'View gift' } }),
   gift_sent: (d) => ({ email: { subject: `Your gift for ${d.name} was sent`, cta: 'View gift' } }),
   gift_voided: (d) => (d.name ? { email: { subject: `Your gift card for ${d.name} was cancelled` } } : {}),
-  'NTF-13.etransfer_received': (d) => ({ email: { subject: `We’ve received your ${d.amount ?? ''} e-Transfer` } }),
+  'NTF-13.etransfer_received': (d) => ({ email: { subject: `We’ve received your ${d.amount ? `${d.amount} ` : ''}e-Transfer` } }),
   'NTF-14.etransfer_not_received': () => ({ email: { subject: 'We haven’t received your e-Transfer' } }),
+  'NTF-15.deposit_unbooked': (d) => ({ email: { subject: `Your ${d.amount ? `${d.amount} ` : ''}deposit is waiting` } }),
   'NTF-10.support_reply': (d, link) => {
     const about = d.topic ? ` about ${d.topic.toLowerCase()}` : '';
     const body = `Nano Beauty replied to your question${about}. Tap to read.`;
@@ -345,6 +367,8 @@ export interface DeliverySpec {
   channels: Channel[];
   /** Answers something the person just did (receipt, counter use): not held back by quiet hours. */
   urgent?: boolean;
+  /** An ACC-03 switch that turns it off (kind `reminder` always follows `reminders`). */
+  preference?: 'reminders';
 }
 
 /**
@@ -380,9 +404,11 @@ export const DELIVERY: Record<string, DeliverySpec> = {
   privacy_request: { ntf: null, kind: 'staff', channels: ['push'] },
   duplicate_refund_needs_attention: { ntf: null, kind: 'staff', channels: ['push'], urgent: true },
   voided_gift_refund_failed: { ntf: null, kind: 'staff', channels: ['push'], urgent: true },
-  // NANO-16 phase 3: minimal channels per the NTF-13/14/16 boards; phase 6 reviews channels and preferences.
+  // NANO-16: channels as the NTF-13/14/15/16 boards list them. 13/14 are "Booking messages" (always on, like receipts);
+  // NTF-15 is a nudge, not an answer to something just done, so it follows ACC-03 "Appointment reminders" (Phase 6).
   'NTF-13.etransfer_received': { ntf: 'NTF-13', kind: 'transactional', channels: ['push', 'email'], urgent: true },
   'NTF-14.etransfer_not_received': { ntf: 'NTF-14', kind: 'transactional', channels: ['push', 'email'] },
+  'NTF-15.deposit_unbooked': { ntf: 'NTF-15', kind: 'transactional', channels: ['push', 'email'], preference: 'reminders' },
   'NTF-16.etransfer_to_confirm': { ntf: 'NTF-16', kind: 'staff', channels: ['push'], urgent: true },
 };
 
@@ -404,6 +430,7 @@ export function renderChannels(template: string, data: Record<string, string>): 
     push,
     sms: o.sms ?? `Nano Beauty: ${lcFirst(push.body)} ${link}`,
     email: { subject: o.email?.subject ?? v.title, body: o.email?.body ?? push.body, cta: o.email?.cta ?? v.hrefLabel },
+    ...(o.emailHref ? { emailHref: o.emailHref } : {}),
   };
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atSendTime, changePhrase, giftReceivedCopy, INBOX, knownAs, relativeDay, render, renderChannels, STAFF_COPY, visitWhen } from './templates';
+import { atSendTime, changePhrase, DELIVERY, giftReceivedCopy, INBOX, knownAs, relativeDay, render, renderChannels, STAFF_COPY, visitWhen } from './templates';
 
 // Board sample data (NTF-01 … NTF-12). Instants are in October, where every tz data version agrees on BC time (D-QA-13).
 const TZ = 'America/Vancouver';
@@ -148,6 +148,57 @@ describe('board copy per template and channel (N-ACC-1, N-ACC-6, NG-WP-6)', () =
     });
     expect(render('gift_voided', { instrumentId: 'g1', name: 'Sara', refunded: '1' })!.body).toBe('The clinic cancelled it and refunded you. Refunds take 5 to 10 business days.');
     expect(render('gift_voided', { instrumentId: 'g1' })!.title).toBe('A gift card was cancelled');
+  });
+
+  // NANO-16 boards NTF-05 ctx=deposit, NTF-13, NTF-14, NTF-15, NTF-16 (design v1.3 fixtures). Every channel the board shows.
+  const APP = 'https://app.nanobeautystar.com';
+  it('NTF-05 ctx=deposit: push opens WAL-14, email "Deposit paid: $50.00 · receipt #R-10482" opens PAY-09', () => {
+    const c = renderChannels('payment_receipt', { orderId: 'o1', reference: 'R-10482', amount: '$50', exact: '$50.00', item: '12D HIFU', kind: 'deposit', ctx: 'deposit', instrumentId: 'd1' })!;
+    expect(DELIVERY.payment_receipt!.channels).toEqual(['email', 'push']);
+    expect(c.push).toEqual({ title: 'Deposit paid', body: 'Deposit paid: $50 for 12D HIFU. Next, pick your time in Fresha.' });
+    expect(c.href).toBe('/wallet/deposits/d1');
+    expect(c.email).toEqual({
+      subject: 'Deposit paid: $50.00 · receipt #R-10482',
+      body: 'Deposit paid: $50 for 12D HIFU. Next, pick your time in Fresha. Your deposit is saved in Wallet and taken off your bill at the visit. Receipt #R-10482.',
+      cta: 'View receipt',
+    });
+    expect(c.emailHref).toBe('/pay/receipt/o1');
+    // Older rows (before the instrument id was stored) still open the receipt.
+    expect(render('payment_receipt', { orderId: 'o1', reference: 'R-1', amount: '$50', item: '12D HIFU', ctx: 'deposit' })!.href).toBe('/pay/receipt/o1');
+  });
+
+  it('NTF-13 e-Transfer confirmed: push and email', () => {
+    const c = renderChannels('NTF-13.etransfer_received', { amount: '$50', reference: 'NB-7K4Q', orderId: 'o1' })!;
+    expect(DELIVERY['NTF-13.etransfer_received']).toMatchObject({ ntf: 'NTF-13', kind: 'transactional', channels: ['push', 'email'] });
+    expect(c.push).toEqual({ title: 'e-Transfer received', body: 'We’ve received your $50 e-Transfer (NB-7K4Q). You can book your time in Fresha now.' });
+    expect(c.email).toEqual({ subject: 'We’ve received your $50 e-Transfer', body: c.push.body, cta: 'Book in Fresha' });
+    expect(c.href).toBe('/pay/etransfer/status');
+  });
+
+  it('NTF-14 e-Transfer not received: push and email', () => {
+    const c = renderChannels('NTF-14.etransfer_not_received', { reference: 'NB-7K4Q' })!;
+    expect(DELIVERY['NTF-14.etransfer_not_received']).toMatchObject({ ntf: 'NTF-14', kind: 'transactional', channels: ['push', 'email'] });
+    expect(c.push).toEqual({ title: 'e-Transfer not received', body: 'We haven’t received your e-Transfer for NB-7K4Q. Check your bank app, or pay another way in the app.' });
+    expect(c.email).toEqual({ subject: 'We haven’t received your e-Transfer', body: c.push.body, cta: 'Pay another way' });
+    expect(c.href).toBe('/pay/etransfer/status');
+  });
+
+  it('NTF-15 deposit paid, not booked: push and email, opens WAL-14; follows the reminders switch', () => {
+    const c = renderChannels('NTF-15.deposit_unbooked', { instrumentId: 'd1', amount: '$50', label: '12D HIFU' })!;
+    expect(DELIVERY['NTF-15.deposit_unbooked']).toMatchObject({ ntf: 'NTF-15', kind: 'transactional', channels: ['push', 'email'], preference: 'reminders' });
+    expect(c.push).toEqual({ title: 'Your deposit is waiting', body: 'Your $50 deposit is waiting. Pick your time in Fresha whenever you’re ready.' });
+    expect(c.email).toEqual({ subject: 'Your $50 deposit is waiting', body: c.push.body, cta: 'Book in Fresha' });
+    expect(c.href).toBe('/wallet/deposits/d1');
+    expect(c.sms).toBe(`Nano Beauty: your $50 deposit is waiting. Pick your time in Fresha whenever you’re ready. ${APP}/wallet/deposits/d1`);
+  });
+
+  it('NTF-16 staff e-Transfer to confirm: push only, opens STF-44', () => {
+    expect(DELIVERY['NTF-16.etransfer_to_confirm']).toMatchObject({ ntf: 'NTF-16', kind: 'staff', channels: ['push'] });
+    expect(render('NTF-16.etransfer_to_confirm', { name: 'Maria Chen', amount: '$50.00', reference: 'NB-7K4Q' })).toEqual({
+      title: 'e-Transfer to confirm',
+      body: 'New e-Transfer to confirm: Maria Chen · $50.00 · NB-7K4Q',
+      href: '/staff/etransfers/NB-7K4Q',
+    });
   });
 
   it('relative days follow the clinic calendar', () => {

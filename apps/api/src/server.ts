@@ -1,6 +1,7 @@
 import { runDueDeletions } from './account/routes';
 import { buildApp } from './app';
 import { dueGiftIds, pendingRefundIds, staleAttemptIds } from './wallet/routes';
+import { remindUnbookedDeposits } from './wallet/deposits';
 import { expireEtransfers } from './wallet/etransfer';
 import { loadConfig } from './config';
 import { openDb } from './db';
@@ -75,6 +76,8 @@ const walletJobs = setInterval(async () => {
     await each(await pendingRefundIds(db, t), (id) => wallet.retryRefund(id), 'refund check');
     // NANO-16: e-Transfers nobody confirmed within prepay.etransfer.expireDays (one transaction, NTF-14 once).
     await expireEtransfers(db, t).catch((err: unknown) => app.log.error({ err }, 'e-Transfer expiry failed; retried next minute'));
+    // NTF-15: one reminder for a deposit still unused and unbooked after prepay.remindUnbookedDays (dedupe key per deposit).
+    await remindUnbookedDeposits(db, t).catch((err: unknown) => app.log.error({ err }, 'deposit reminder failed; retried next minute'));
   } catch (err) {
     app.log.error({ err }, 'wallet jobs failed');
   } finally {

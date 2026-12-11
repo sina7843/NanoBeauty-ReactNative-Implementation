@@ -27,6 +27,19 @@ describe('deep links (PROMO 05, LEG 07, NANO-09)', () => {
     for (const path of supported) expect(resolveLink(path, 'handoff')).toBe(path);
   });
 
+  it('NANO-16 notification taps: NTF-05 deposit, NTF-13/14, NTF-15, NTF-16 and "Deposit applied"', () => {
+    // NTF-13 / NTF-14 → PAY-11; NTF-05 deposit push, NTF-15 and NTF-09 "Deposit applied" → WAL-14; NTF-05 email → PAY-09.
+    for (const path of ['/pay/etransfer/status', '/wallet/deposits/0b5c2f8e-1d2a-4c3b-9e8f-7a6b5c4d3e2f', '/pay/receipt/o1']) expect(resolveLink(path, 'handoff')).toBe(path);
+    // NTF-16 → STF-44 for that reference (push path, app scheme and the text/email web link).
+    expect(resolveLink('/staff/etransfers/NB-7K4Q', 'handoff')).toBe('/staff/etransfers/NB-7K4Q');
+    expect(resolveLink('nanobeauty://staff/etransfers/NB-7K4Q', 'inapp')).toBe('/staff/etransfers/NB-7K4Q');
+    expect(resolveLink('https://app.nanobeautystar.com/wallet/deposits/d1', 'handoff')).toBe('/wallet/deposits/d1');
+    // Prepay is hand-off only (D-QA-43): PAY-11 isn't reachable in in-app mode; the deposit itself always is.
+    expect(resolveLink('/pay/etransfer/status', 'inapp')).toBe(OLD);
+    expect(resolveLink('/wallet/deposits/d1', 'inapp')).toBe('/wallet/deposits/d1');
+    expect(resolveLink('/staff/etransfers/NB-7K4Q/x', 'handoff')).toBe(OLD);
+  });
+
   it('accepts the app scheme and the clinic web domain; a gift link opens the in-app claim', () => {
     expect(toAppPath('nanobeauty://visits/v1')).toBe('/visits/v1');
     expect(toAppPath('nanobeauty-dev:///wallet')).toBe('/wallet');

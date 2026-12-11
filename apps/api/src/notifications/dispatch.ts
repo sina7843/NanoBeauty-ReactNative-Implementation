@@ -56,9 +56,9 @@ async function recipients(db: Queryable, n: Note): Promise<Recipient[]> {
 /** Why a channel isn't used for this person, or null when it should go. */
 async function skipReason(db: Queryable, spec: DeliverySpec, r: Recipient, ctx: Ctx): Promise<string | null> {
   if (r.deleted) return 'account_deleted';
-  if (spec.kind === 'reminder') {
-    // NOTIF 07: one sender. If Fresha sends reminders the app never does, even for rows queued before the switch.
-    if (ctx.settings.reminderSender !== 'app') return 'fresha_sends_reminders';
+  // NOTIF 07: one sender. If Fresha sends reminders the app never does, even for rows queued before the switch.
+  if (spec.kind === 'reminder' && ctx.settings.reminderSender !== 'app') return 'fresha_sends_reminders';
+  if (spec.kind === 'reminder' || spec.preference === 'reminders') {
     const [p] = await db.query<{ reminders: boolean }>('SELECT reminders FROM customer_preferences WHERE customer_id = $1', [r.id]);
     if (p && !p.reminders) return 'reminders_off';
   }
@@ -67,7 +67,8 @@ async function skipReason(db: Queryable, spec: DeliverySpec, r: Recipient, ctx: 
 
 async function send(integrations: Integrations, db: Queryable, channel: Channel, r: Recipient, template: string, msg: ChannelCopy) {
   // Each channel gets its own board copy (N-ACC-1): push title/body, the text, or the email subject/body/button.
-  const base = { href: msg.href ?? '', link: msg.href ? `${APP_LINK_BASE}${msg.href}` : '', recipient: r.id };
+  const href = (channel === 'email' && msg.emailHref) || msg.href;
+  const base = { href: href ?? '', link: href ? `${APP_LINK_BASE}${href}` : '', recipient: r.id };
   const data =
     channel === 'push'
       ? { ...base, title: msg.push.title, body: msg.push.body }

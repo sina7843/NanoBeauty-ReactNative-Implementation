@@ -16,8 +16,10 @@ import { buildApp } from '../app';
 import { openDb } from '../db';
 import { createDevIntegrations } from '../integrations';
 import { migrate } from '../migrate';
+import { dispatchDue } from '../notifications/dispatch';
 import { render } from '../notifications/templates';
 import { onboard } from '../testOnboard';
+import { remindUnbookedDeposits } from './deposits';
 
 // NANO-16 phase 5: STF-25 kind=deposit (apply + 10-minute undo), deposit refunds (Owner and Front desk, D-QA-53),
 // WAL-14 / WAL-01 / WAL-06 data and the STF-27 Deposits section.
@@ -278,5 +280,89 @@ describe('WAL-01 / WAL-14 data and STF-27 Deposits', () => {
         `INSERT INTO role_permissions (role, permission) VALUES ('Front desk', 'prepay.deposit.apply'), ('Front desk', 'prepay.deposit.refund'), ('Front desk', 'prepay.etransfer.confirm') ON CONFLICT DO NOTHING`,
       );
     }
+  });
+});
+
+describe('NTF-15 reminder: deposit paid, not booked (PREPAY 10, D-QA-50)', () => {
+  const DAY = 24 * 60 * MINUTE;
+  const notes = async (t: Awaited<ReturnType<typeof setup>>) =>
+    t.db.query<{ data: Record<string, string>; dedupe_key: string }>(`SELECT data, dedupe_key FROM notifications WHERE template = 'NTF-15.deposit_unbooked' ORDER BY id`);
+
+  it('once per deposit after remindUnbookedDays, not before; a second run queues nothing; never expires the deposit', async () => {
+    const t = await setup();
+    const maria = await t.signIn(MARIA, { name: ['Maria', 'Chen'] });
+    const paidAt = t.clock.t;
+    const id = await t.cardDeposit(maria);
+    expect(await remindUnbookedDeposits(t.db, paidAt + 2 * DAY - 60_000)).toEqual([]);
+    expect(await remindUnbookedDeposits(t.db, paidAt + 2 * DAY + 60_000)).toEqual([id]);
+    expect(await remindUnbookedDeposits(t.db, paidAt + 3 * DAY)).toEqual([]);
+    const n = await notes(t);
+    expect(n).toEqual([{ data: { instrumentId: id, amount: '$50', label: '12D HIFU' }, dedupe_key: `NTF-15:${id}` }]);
+    expect(render('NTF-15.deposit_unbooked', n[0]!.data)).toEqual({
+      title: 'Your deposit is waiting',
+      body: 'Your $50 deposit is waiting. Pick your time in Fresha whenever you’re ready.',
+      href: `/wallet/deposits/${id}`,
+    });
+    t.clock.t = paidAt + 30 * DAY;
+    expect((await t.mine(await t.signIn(MARIA))).deposits[0]!.status).toBe('unused');
+  });
+
+  it('not when the deposit was applied or refunded, a visit was booked since, or prepay is off', async () => {
+    const t = await setup();
+    const maria = await t.signIn(MARIA, { name: ['Maria', 'Chen'] });
+    const leila = await t.signIn(LEILA, { name: ['Leila', 'Karimi'] });
+    const { farah } = await t.staff();
+    const paidAt = t.clock.t;
+    const applied = await t.cardDeposit(maria);
+    expect((await t.apply(farah, applied)).statusCode).toBe(200);
+    const refunded = await t.cardDeposit(leila);
+    expect((await t.refund(farah, refunded)).statusCode).toBe(200);
+    expect(await remindUnbookedDeposits(t.db, paidAt + 3 * DAY)).toEqual([]);
+    // Booked: a visit first seen in the Fresha read-back after the deposit was paid.
+    const own = await t.cardDeposit(farah);
+    await t.db.query(
+      `INSERT INTO visits (customer_id, external_ref, source, service_name, starts_at, status, synced_at, first_seen_at) VALUES ($1, 'fr-1', 'fresha_sync', '12D HIFU', $2, 'confirmed', $3, $3)`,
+      [await t.customerId(FARAH[1]), new Date(t.clock.t + 5 * DAY).toISOString(), new Date(t.clock.t + DAY).toISOString()],
+    );
+    expect(await remindUnbookedDeposits(t.db, t.clock.t + 3 * DAY)).toEqual([]);
+    // Prepay off: nothing, even for an unused unbooked deposit; on again, it goes.
+    await t.db.query(`DELETE FROM visits`);
+    await t.db.exec(`UPDATE app_settings SET settings = jsonb_set(settings, '{prepay,enabled}', 'false') WHERE id = 1`);
+    expect(await remindUnbookedDeposits(t.db, t.clock.t + 3 * DAY)).toEqual([]);
+    await t.db.exec(`UPDATE app_settings SET settings = jsonb_set(settings, '{prepay,enabled}', 'true') WHERE id = 1`);
+    expect(await remindUnbookedDeposits(t.db, t.clock.t + 3 * DAY)).toEqual([own]);
+  });
+
+  it('push + email by default; ACC-03 reminders off → both skipped (reminders_off); NTF-05 deposit push opens WAL-14, email PAY-09', async () => {
+    const t = await setup();
+    const maria = await t.signIn(MARIA, { name: ['Maria', 'Chen'] });
+    const leila = await t.signIn(LEILA, { name: ['Leila', 'Karimi'] });
+    for (const tok of [maria, leila]) expect((await t.req('POST', '/v1/me/devices', tok, { token: `ExponentPushToken[${tok.slice(-8)}]`, platform: 'ios' })).statusCode).toBe(200);
+    await t.db.query(`UPDATE customers SET email = 'maria@example.com' WHERE phone_e164 = $1`, [MARIA[1]]);
+    const send = vi.spyOn(t.dev.integrations.messages, 'send');
+    const paidAt = t.clock.t;
+    const mid = await t.cardDeposit(maria);
+    await t.cardDeposit(leila);
+    const orderId = (await t.mine(maria)).deposits[0]!.orderId!;
+    await dispatchDue(t.db, t.dev.integrations, t.clock.t);
+    const mariaId = await t.customerId(MARIA[1]);
+    const mariaReceipt = send.mock.calls.map((c) => c[0]).filter((m) => m.template === 'payment_receipt' && m.data.recipient === mariaId);
+    expect(mariaReceipt.find((m) => m.channel === 'push')!.data).toMatchObject({ title: 'Deposit paid', href: `/wallet/deposits/${mid}` });
+    expect(mariaReceipt.find((m) => m.channel === 'email')!.data).toMatchObject({ subject: expect.stringMatching(/^Deposit paid: \$50\.00 · receipt #/), cta: 'View receipt', href: `/pay/receipt/${orderId}` });
+    // Leila turned "Appointment reminders" off in ACC-03.
+    await t.db.query(`INSERT INTO customer_preferences (customer_id, reminders, aftercare, updated_at) VALUES ($1, false, true, now())`, [await t.customerId(LEILA[1])]);
+    const at = paidAt + 2 * DAY + MINUTE;
+    expect(await remindUnbookedDeposits(t.db, at)).toHaveLength(2);
+    await dispatchDue(t.db, t.dev.integrations, at);
+    const rows = await t.db.query<{ phone: string; channel: string; status: string; reason: string | null }>(
+      `SELECT c.phone_e164 AS phone, d.channel, d.status, d.reason FROM notification_deliveries d JOIN notifications n ON n.id = d.notification_id JOIN customers c ON c.id = d.recipient_id
+        WHERE n.template = 'NTF-15.deposit_unbooked' ORDER BY c.phone_e164, d.channel`,
+    );
+    expect(rows).toEqual([
+      { phone: MARIA[1], channel: 'email', status: 'sent', reason: null },
+      { phone: MARIA[1], channel: 'push', status: 'sent', reason: null },
+      { phone: LEILA[1], channel: 'email', status: 'skipped', reason: 'reminders_off' },
+      { phone: LEILA[1], channel: 'push', status: 'skipped', reason: 'reminders_off' },
+    ]);
   });
 });

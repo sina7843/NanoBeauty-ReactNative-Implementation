@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import {
   consentsRequestSchema,
+  ETRANSFER_REFERENCE,
   maskPhone,
   matchDecisionRequestSchema,
   normalizePhone,
@@ -417,6 +418,59 @@ export function registerAuthRoutes(app: FastifyInstance, { now, devOtpSink }: Au
         [orderId, hashCode(clean), clean.slice(-4)],
       );
       return { updated: rows.length > 0 };
+    });
+    // NANO-16 mock data: a card deposit paid at a fixed past time (the manifest's "Thu 10 Dec, 2:14 pm"). The API can only
+    // pay "now" and the ledger is append-only, so the rows are inserted here as the paid flow writes them: deposit order,
+    // succeeded card attempt (Visa 4242), deposit instrument and its ledger purchase. Once per receipt reference.
+    app.post('/v1/dev/sample-deposit', async (request) => {
+      const body = z.object({ phone: z.string(), serviceId: z.string(), amountCents: z.number().int().positive(), paidAt: z.iso.datetime(), receipt: z.string().regex(/^[A-Z0-9-]{4,20}$/) }).parse(request.body);
+      const e164 = normalizePhone(body.phone);
+      const [c] = e164 ? await db.query<{ id: string }>('SELECT id FROM customers WHERE phone_e164 = $1', [e164]) : [];
+      if (!c) throw new HttpError(404, 'not_found', 'Sign in with that number first.');
+      const [svc] = await db.query<{ name: string }>('SELECT name FROM services WHERE id = $1', [body.serviceId]);
+      if (!svc) throw new HttpError(404, 'not_found', 'Treatment not found.');
+      const key = `mock-deposit:${body.receipt}`;
+      return db.transaction(async (tx) => {
+        const [had] = await tx.query<{ id: string }>('SELECT id FROM orders WHERE customer_id = $1 AND idempotency_key = $2', [c.id, key]);
+        if (had) return { orderId: had.id, created: false };
+        const [o] = await tx.query<{ id: string }>(
+          `INSERT INTO orders (reference, customer_id, kind, service_id, service_label, amount_cents, status, idempotency_key, created_at, paid_at)
+           VALUES ($1, $2, 'deposit', $3, $4, $5, 'paid', $6, $7, $7) RETURNING id`,
+          [`NB-O-${body.receipt}`, c.id, body.serviceId, svc.name, body.amountCents, key, body.paidAt],
+        );
+        const [a] = await tx.query<{ id: string }>(
+          `INSERT INTO payment_attempts (reference, order_id, method, provider_ref, status, card_brand, card_last4, amount_cents, idempotency_key, created_at, updated_at)
+           VALUES ($1, $2, 'card', $3, 'succeeded', 'Visa', '4242', $4, $5, $6, $6) RETURNING id`,
+          [body.receipt, o!.id, `mock_${body.receipt}`, body.amountCents, key, body.paidAt],
+        );
+        await tx.query('UPDATE orders SET paid_attempt_id = $2 WHERE id = $1', [o!.id, a!.id]);
+        const [i] = await tx.query<{ id: string }>(
+          `INSERT INTO wallet_instruments (customer_id, kind, label, source, status, order_id, created_at) VALUES ($1, 'deposit', $2, 'purchase', 'active', $3, $4) RETURNING id`,
+          [c.id, svc.name, o!.id, body.paidAt],
+        );
+        await tx.query(
+          `INSERT INTO ledger_entries (instrument_id, kind, amount_cents, label, reference, order_id, idempotency_key, created_at) VALUES ($1, 'purchase', $2, 'Booking deposit', $3, $4, $5, $6)`,
+          [i!.id, body.amountCents, `NB-O-${body.receipt}`, o!.id, `order:${o!.id}`, body.paidAt],
+        );
+        return { orderId: o!.id, created: true };
+      });
+    });
+    // NANO-16 mock data: give a sent e-Transfer the manifest's code and a "sent N hours ago" time, so the STF-43 ages and
+    // the "Over 1 day" badge read right whenever the script runs. Only an e-Transfer still waiting (or expired by the job
+    // since the last run) changes; one staff confirmed or marked not received is left alone.
+    app.post('/v1/dev/etransfer-sample', async (request) => {
+      const body = z.object({ code: z.string().regex(ETRANSFER_REFERENCE), from: z.string().regex(ETRANSFER_REFERENCE).optional(), sentAt: z.iso.datetime() }).parse(request.body);
+      const rows = await db.transaction(async (tx) => {
+        if (body.from && body.from !== body.code)
+          await tx.query(`UPDATE payment_attempts SET provider_ref = $2, reference = $3 WHERE method = 'etransfer' AND provider_ref = $1`, [body.from, body.code, `PAY-ET-${body.code.slice(3)}`]);
+        return tx.query(
+          `UPDATE payment_attempts SET status = 'processing', customer_sent_at = $2, created_at = LEAST(created_at, $2::timestamptz), updated_at = $2
+            WHERE method = 'etransfer' AND provider_ref = $1 AND status IN ('processing', 'cancelled') RETURNING id`,
+          [body.code, body.sentAt],
+        );
+      });
+      const [exists] = await db.query('SELECT 1 FROM payment_attempts WHERE method = $1 AND provider_ref = $2', ['etransfer', body.code]);
+      return { updated: rows.length > 0, exists: !!exists };
     });
   }
 

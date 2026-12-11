@@ -16,7 +16,7 @@ import type { Queryable } from '../db';
 import { HttpError } from '../errors';
 import { money, moneyExact } from '../money';
 import { notify } from '../visits/routes';
-import { depositsOf, depositStatus } from './prepay';
+import { depositsOf, depositStatus, prepayOf } from './prepay';
 import type { ledger as appendLedger } from './routes';
 
 // NANO-16 phase 5: the deposit at the visit (STF-27 → STF-25 kind=deposit, D-QA-49) and deposit refunds (D-QA-53).
@@ -33,6 +33,43 @@ const red = (lineId: string) => `RED-${lineId.padStart(4, '0')}`;
 type Line = { id: string; kind: LedgerLine['kind']; amount_cents: number | null; idempotency_key: string; created_at: Date };
 type DepositRow = { id: string; customer_id: string; label: string; order_id: string | null };
 type RefundFn = (attemptId: string, amountCents: number, reason: string, actorId: string | null, key: string, hold: boolean) => Promise<{ id: string; reference: string; status: string }>;
+
+const DAY = 24 * 3600_000;
+/** Visit statuses that show the deposit led to a booking (the Fresha read-back; cancelled / no-show don't count). */
+const BOOKED = ['confirmed', 'pending', 'changed', 'completed'];
+
+/**
+ * NTF-15 job (D-QA-50, PREPAY 10): a deposit still Unused `prepay.remindUnbookedDays` after it was paid, with nothing
+ * booked since, gets one reminder. The server can't see Fresha, so "not booked" = no visit in the read-back first seen
+ * at or after the deposit was paid (a matched hand-off always has such a visit). Once per deposit: the outbox dedupe key
+ * `NTF-15:<deposit id>` (a repeat run, or two servers, queue it once). Only while prepay is on. Never expires anything.
+ * Runs from the API's wallet job timer (server.ts); tests call it with their own clock. Returns the deposit ids reminded.
+ */
+export async function remindUnbookedDeposits(db: Queryable, now: number): Promise<string[]> {
+  const [s] = await db.query<{ settings: { prepay?: unknown } }>('SELECT settings FROM app_settings WHERE id = 1');
+  const prepay = prepayOf(s?.settings);
+  if (!prepay.enabled) return [];
+  const due = await db.query<{ id: string; customer_id: string; label: string; amount_cents: number }>(
+    `SELECT w.id, w.customer_id, w.label, l.amount_cents FROM wallet_instruments w
+       JOIN ledger_entries l ON l.instrument_id = w.id AND l.kind = 'purchase' JOIN customers c ON c.id = w.customer_id
+      WHERE w.kind = 'deposit' AND w.status <> 'voided' AND c.deleted_at IS NULL AND l.created_at <= $1
+        AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.dedupe_key = 'NTF-15:' || w.id::text)
+        AND NOT EXISTS (SELECT 1 FROM visits v WHERE v.customer_id = w.customer_id AND v.first_seen_at >= l.created_at AND v.status = ANY($2))`,
+    [iso(now - prepay.remindUnbookedDays * DAY), BOOKED],
+  );
+  const reminded: string[] = [];
+  for (const d of due) {
+    const lines = await db.query<{ kind: LedgerLine['kind']; created_at: Date }>('SELECT kind, created_at FROM ledger_entries WHERE instrument_id = $1 ORDER BY created_at, id', [d.id]);
+    if (depositStatus(lines.map((l) => ({ kind: l.kind, createdAt: l.created_at }))).status !== 'unused') continue;
+    const rows = await db.query(
+      `INSERT INTO notifications (audience, customer_id, template, data, created_at, dedupe_key) VALUES ('customer', $1, 'NTF-15.deposit_unbooked', $2, $3, $4)
+       ON CONFLICT (dedupe_key) DO NOTHING RETURNING id`,
+      [d.customer_id, JSON.stringify({ instrumentId: d.id, amount: money(d.amount_cents), label: d.label }), iso(now), `NTF-15:${d.id}`],
+    );
+    if (rows.length) reminded.push(d.id);
+  }
+  return reminded;
+}
 
 export function registerDepositRoutes(
   app: FastifyInstance,

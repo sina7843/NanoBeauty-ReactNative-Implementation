@@ -63,7 +63,8 @@ export interface ProviderPayment {
 export interface ProviderEvent {
   eventId: string;
   providerRef: string;
-  type: 'payment.updated' | 'refund.updated';
+  /** `ignored`: a verified event of a kind we don't act on (acknowledged, not stored). */
+  type: 'payment.updated' | 'refund.updated' | 'ignored';
 }
 
 /**
@@ -77,6 +78,8 @@ export interface PaymentProvider {
    * its methods are never offered for deposits outside local development and can't turn prepay on (STF-46).
    */
   readonly live?: boolean;
+  /** Public client key for the device SDK (Stripe publishable key; public by design). Dev provider: unset. */
+  readonly publishableKey?: string;
   /** Methods this provider can really take; ANDed with the staff switches in settings (PAY 14). */
   capabilities(): PaymentMethodId[];
   /** Whether financing can be offered for this amount at all. Never a promise of approval (PAY 04, PAY 12). */
@@ -88,7 +91,18 @@ export interface PaymentProvider {
     amountCents: number;
     context: PaymentContext;
     method: PaymentMethodId;
-  }): Promise<{ providerRef: string; status: PaymentStatus; redirectUrl: string | null }>;
+    /** Our ids, for the provider's metadata and the Klarna/Affirm return link. */
+    orderId?: string;
+    attemptId?: string;
+    /** Klarna/Affirm billing email, when the customer has one. */
+    customerEmail?: string | null;
+  }): Promise<{
+    providerRef: string;
+    status: PaymentStatus;
+    redirectUrl: string | null;
+    /** Card / wallets confirmed on the device with the provider SDK (Stripe client secret). Dev provider: unset. */
+    clientSecret?: string | null;
+  }>;
   confirm(providerRef: string, paymentToken: string): Promise<ProviderPayment>;
   getStatus(providerRef: string): Promise<ProviderPayment>;
   cancel(providerRef: string): Promise<void>;

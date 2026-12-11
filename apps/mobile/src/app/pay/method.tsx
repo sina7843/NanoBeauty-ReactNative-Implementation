@@ -18,6 +18,7 @@ import { useIsStackRoot } from '../../navigation/headerOptions';
 import { useIsOnline } from '../../lib/network';
 import { savePendingPayment } from '../../payments/pendingPayment';
 import { presentWalletPay } from '../../payments/provider';
+import { payWithCardSheet, payWithPlatform, platformPaySupported } from '../../payments/stripe';
 import { orderCaption, useMethods } from '../../payments/queries';
 import { useSettings } from '../../settings/useSettings';
 
@@ -93,6 +94,9 @@ function Choose({ orderId }: { orderId: string | undefined }) {
       void refetch();
     }, [refetch]),
   );
+  // D-QA-46: with Stripe, Apple Pay / Google Pay show only where the device can really use them (never in Expo Go).
+  const stripeKey = methods.data?.stripePublishableKey;
+  const platformPay = useQuery({ queryKey: ['stripe', 'platformPay', stripeKey], queryFn: () => platformPaySupported(stripeKey!), enabled: !!stripeKey, staleTime: Infinity, retry: false });
   const [chosen, setChosen] = useState<PaymentMethod | null>(null);
   const [busy, setBusy] = useState<PaymentMethod | null>(null);
   const [failed, setFailed] = useState(false);
@@ -115,8 +119,12 @@ function Choose({ orderId }: { orderId: string | undefined }) {
   const { order } = methods.data;
   const deposit = order.kind === 'deposit';
   // WP-18: Apple Pay only on iOS, Google Pay only on Android; both show as the wallet button, not a radio row.
+  const walletHidden = !!stripeKey && platformPay.data !== true;
   const list = methods.data.methods.filter(
-    (m): m is MethodOption & { method: PaymentMethod } => m.method !== 'etransfer' && !(m.method === 'apple_pay' && Platform.OS !== 'ios') && !(m.method === 'google_pay' && Platform.OS !== 'android'),
+    (m): m is MethodOption & { method: PaymentMethod } =>
+      m.method !== 'etransfer' &&
+      !(m.method === 'apple_pay' && (Platform.OS !== 'ios' || walletHidden)) &&
+      !(m.method === 'google_pay' && (Platform.OS !== 'android' || walletHidden)),
   );
   // NANO-16 PAY-01 ctx=deposit: Interac e-Transfer (manual, D-QA-47) is a ListRow in the same list (leader decision:
   // PaymentMethodRow has no e-Transfer kind); it opens PAY-10 instead of being selected.
@@ -156,6 +164,18 @@ function Choose({ orderId }: { orderId: string | undefined }) {
       // the provider page opened on PAY-03, or a wallet token below), never for a form or sheet left unpaid.
       const submitted = () => savePendingPayment({ attemptId: attempt.id, orderId: order.id, startedAt: Date.now() });
       if (attempt.status !== 'requires_action') {
+        await submitted();
+        router.replace({ pathname: '/pay/status', params });
+      } else if (stripeKey && method !== 'klarna' && method !== 'affirm') {
+        // Stripe card / Apple Pay / Google Pay: confirmed on the device with the SDK, then the API reports the result.
+        if (!attempt.clientSecret) throw new Error('Stripe attempt without a client secret');
+        const result = method === 'card' ? await payWithCardSheet(stripeKey, attempt.clientSecret) : await payWithPlatform(stripeKey, attempt.clientSecret, order.amountCents);
+        if (result !== 'submitted') {
+          // Sheet closed (or couldn't open): nothing was taken; the provider confirms when the attempt is cancelled.
+          await session.authed(`/v1/payments/attempts/${attempt.id}/cancel`, { method: 'POST', body: {} }).catch(() => undefined);
+          if (result === 'failed') setFailed(true);
+          return;
+        }
         await submitted();
         router.replace({ pathname: '/pay/status', params });
       } else if (method === 'card') router.push({ pathname: '/pay/card', params });

@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+/** Empty (as in .env.example, KEY=) means unset. */
+const optionalSecret = z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional());
+
 const schema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -31,7 +34,11 @@ const schema = z
      * Stripe secret key (D-QA-46). Optional: the Stripe adapter (NANO-16 phase 7) is selected only when it is set;
      * until then the dev provider stays. A secret: never logged, never echoed in config errors.
      */
-    STRIPE_SECRET_KEY: z.string().min(1).optional(),
+    STRIPE_SECRET_KEY: optionalSecret,
+    /** Stripe publishable key, sent to the app with the payment methods (public by design). Required with the secret key. */
+    STRIPE_PUBLISHABLE_KEY: optionalSecret,
+    /** Stripe webhook signing secret for POST /v1/payments/webhook. Required with the secret key. A secret. */
+    STRIPE_WEBHOOK_SECRET: optionalSecret,
     /** App Review demo sign-in (NANO-11): a reviewer-only number and its fixed code. Set only while a review is open. */
     REVIEW_PHONE: z.string().regex(/^\+1\d{10}$/, 'E.164, e.g. +16045550100').optional(),
     REVIEW_CODE: z.string().regex(/^\d{6}$/, '6 digits').optional(),
@@ -61,6 +68,19 @@ const schema = z
     }
     if (env.REVIEW_CODE && /^(\d)\1{5}$|^123456$|^654321$/.test(env.REVIEW_CODE)) {
       ctx.addIssue({ code: 'custom', path: ['REVIEW_CODE'], message: 'is too easy to guess' });
+    }
+    // Stripe (NANO-16 phase 7): all three keys or none, from the same mode (test with test, live with live).
+    if (env.STRIPE_SECRET_KEY || env.STRIPE_PUBLISHABLE_KEY || env.STRIPE_WEBHOOK_SECRET) {
+      for (const k of ['STRIPE_SECRET_KEY', 'STRIPE_PUBLISHABLE_KEY', 'STRIPE_WEBHOOK_SECRET'] as const) {
+        if (!env[k]) ctx.addIssue({ code: 'custom', path: [k], message: 'is required when any STRIPE_* key is set' });
+      }
+      const mode = (v: string | undefined) => (v?.includes('_live_') ? 'live' : v?.includes('_test_') ? 'test' : null);
+      if (env.STRIPE_SECRET_KEY && env.STRIPE_PUBLISHABLE_KEY && mode(env.STRIPE_SECRET_KEY) !== mode(env.STRIPE_PUBLISHABLE_KEY)) {
+        ctx.addIssue({ code: 'custom', path: ['STRIPE_PUBLISHABLE_KEY'], message: 'must be from the same Stripe mode (test/live) as STRIPE_SECRET_KEY' });
+      }
+      if (env.APP_ENV !== 'production' && mode(env.STRIPE_SECRET_KEY) === 'live') {
+        ctx.addIssue({ code: 'custom', path: ['STRIPE_SECRET_KEY'], message: 'live Stripe keys are refused outside APP_ENV=production; use test keys' });
+      }
     }
     if (env.APP_ENV === 'production' && env.INTEGRATIONS_MODE === 'dev') {
       ctx.addIssue({

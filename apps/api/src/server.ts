@@ -8,6 +8,7 @@ import { openDb } from './db';
 import { applyDevSampleClinic, revertDevSampleClinic, SAMPLE_FRESHA_URL } from './devSample';
 import { createDevIntegrations, withReviewAccount } from './integrations';
 import { migrate } from './migrate';
+import { selectPayments } from './payments/stripe';
 import { deliverPushMessages, dispatchDue, queueReminders } from './notifications/dispatch';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -26,6 +27,8 @@ const { integrations, otpSink } = createDevIntegrations({
 });
 const review = config.REVIEW_PHONE && config.REVIEW_CODE && config.REVIEW_EXPIRES ? { phone: config.REVIEW_PHONE, code: config.REVIEW_CODE, expiresAt: Date.parse(config.REVIEW_EXPIRES) } : null;
 integrations.otp = withReviewAccount(integrations.otp, review);
+// D-QA-46: Stripe only when its keys are set; otherwise the dev provider (never offered for deposits outside development).
+integrations.payments = selectPayments(config, integrations.payments);
 const app = buildApp({ config, db, integrations, auth: config.DEV_OTP_SINK ? { devOtpSink: otpSink } : {} });
 
 let closing = false;
@@ -112,6 +115,6 @@ if (review) app.log.warn({ until: config.REVIEW_EXPIRES }, 'App Review sign-in i
 
 await app.listen({ host: config.HOST, port: config.PORT });
 app.log.info(
-  { appEnv: config.APP_ENV, database: config.DATABASE_URL ? 'postgres' : 'pglite-memory', integrations: config.INTEGRATIONS_MODE },
+  { appEnv: config.APP_ENV, database: config.DATABASE_URL ? 'postgres' : 'pglite-memory', integrations: config.INTEGRATIONS_MODE, payments: integrations.payments.live ? 'stripe' : 'dev' },
   'api ready',
 );

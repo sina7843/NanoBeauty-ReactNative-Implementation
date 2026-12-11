@@ -27,3 +27,14 @@ jest.mock('expo-notifications', () => {
     __tap: (href: string, recipient?: string) => listeners.forEach((fn) => fn({ notification: { request: { identifier: `n-${Math.random()}`, content: { data: { href, ...(recipient ? { recipient } : {}) } } } } })),
   };
 });
+
+// @stripe/stripe-react-native (D-QA-46): no native module under jest. Platform pay unsupported unless a test says so;
+// sheets finish successfully unless a test says otherwise.
+jest.mock('@stripe/stripe-react-native', () => ({
+  initStripe: jest.fn(async () => undefined),
+  isPlatformPaySupported: jest.fn(async () => false),
+  initPaymentSheet: jest.fn(async () => ({})),
+  presentPaymentSheet: jest.fn(async () => ({})),
+  confirmPlatformPayPayment: jest.fn(async () => ({})),
+  PlatformPay: { PaymentType: { Immediate: 'Immediate' } },
+}));

@@ -131,6 +131,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         },
       ],
       // STF-36 staff media: photo library only when a staff member taps Upload; no camera, no microphone.
+      // D-QA-46 Stripe SDK (card sheet, Apple Pay, Google Pay; development builds only, not Expo Go). PLACEHOLDER Apple
+      // Pay merchant id: the clinic registers its own with Apple and Stripe and it replaces this (and APPLE_MERCHANT_ID).
+      ['@stripe/stripe-react-native', { merchantIdentifier: 'merchant.com.nanobeauty.app', enableGooglePay: true }],
       ['expo-image-picker', { photosPermission: 'Allow Nano Beauty to use photos you choose for the clinic’s treatments.', cameraPermission: false, microphonePermission: false }],
     ],
     experiments: { typedRoutes: true, tsconfigPaths: false },

@@ -76,7 +76,12 @@ export const methodOptionSchema = z.object({
   available: z.boolean(),
   note: z.string().nullable(),
 });
-export const methodsResponseSchema = z.object({ order: orderSchema, methods: z.array(methodOptionSchema) });
+export const methodsResponseSchema = z.object({
+  order: orderSchema,
+  methods: z.array(methodOptionSchema),
+  /** Set when Stripe is the provider (D-QA-46): the app sets up its SDK with it. Publishable keys are public. */
+  stripePublishableKey: z.string().optional(),
+});
 /** GET /v1/orders/:id/methods: Apple Pay only on iOS, Google Pay only on Android; no platform = all (WP-18, D-N12-A5). */
 export const orderMethodsQuerySchema = z.object({ platform: z.enum(['ios', 'android']).optional() });
 export type MethodOption = z.infer<typeof methodOptionSchema>;
@@ -94,6 +99,11 @@ export const attemptSchema = z.object({
   /** e.g. "Visa •••• 4242" once the provider reports it; never more than brand and last four. */
   methodLabel: z.string().nullable(),
   failureReason: z.enum(['declined', 'cancelled', 'expired_card', 'insufficient_funds', 'provider_error']).nullable(),
+  /**
+   * Stripe card / Apple Pay / Google Pay (D-QA-46): the PaymentIntent client secret the device confirms with. Only in
+   * the POST /v1/orders/:id/attempts response for a new attempt; never stored by the app or logged.
+   */
+  clientSecret: z.string().optional(),
 });
 export type Attempt = z.infer<typeof attemptSchema>;
 

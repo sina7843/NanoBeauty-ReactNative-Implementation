@@ -1,5 +1,6 @@
 import type { Attempt, Instrument, MethodOption, Order } from '@nano/contracts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as StripeSdk from '@stripe/stripe-react-native';
 import * as SecureStore from 'expo-secure-store';
 import { fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { join } from 'node:path';
@@ -335,6 +336,66 @@ describe('payment (PAY-01…09)', () => {
     expect(screen.queryByRole('button', { name: 'Google Pay' })).toBeNull();
     expect(screen.queryByRole('radio', { name: /Google Pay/ })).toBeNull();
     expect(screen.getByText('Or pay with')).toBeTruthy();
+  });
+
+  describe('Stripe provider (D-QA-46, mocked SDK)', () => {
+    const stripeMethods = (list: MethodOption[]) => ({ status: 200, body: { order: order(), methods: list, stripePublishableKey: 'pk_test_fake' } });
+
+    it('card: confirmed in Stripe’s sheet with the attempt’s client secret, then the API status; no dev token confirm', async () => {
+      await signIn();
+      scriptApi({
+        [METHODS]: () => stripeMethods([{ method: 'card', available: true, note: null }]),
+        [`POST /v1/orders/${ORDER_ID}/attempts`]: () => ({ status: 200, body: attempt('requires_action', { clientSecret: 'pi_1_secret_fake' }) }),
+        [`GET /v1/payments/attempts/${ATTEMPT_ID}`]: () => ({ status: 200, body: attempt('succeeded') }),
+      });
+      const router = renderRouter(APP_DIR, { initialUrl: `/pay/method?order=${ORDER_ID}` });
+      fireEvent.press(await screen.findByRole('button', { name: 'Continue' }));
+      await waitFor(() => expect(router.getPathname()).toBe('/pay/status'));
+      expect(StripeSdk.initStripe).toHaveBeenCalledWith(expect.objectContaining({ publishableKey: 'pk_test_fake', merchantIdentifier: 'merchant.com.nanobeauty.app' }));
+      expect(StripeSdk.initPaymentSheet).toHaveBeenCalledWith(expect.objectContaining({ paymentIntentClientSecret: 'pi_1_secret_fake' }));
+      expect(StripeSdk.presentPaymentSheet).toHaveBeenCalled();
+      expect(calls.some((c) => c.key.endsWith('/confirm'))).toBe(false);
+    });
+
+    it('card sheet closed: the attempt is cancelled and the person stays on the methods', async () => {
+      await signIn();
+      jest.mocked(StripeSdk.presentPaymentSheet).mockResolvedValueOnce({ error: { code: 'Canceled', message: 'closed', localizedMessage: 'closed', declineCode: null, stripeErrorCode: null, type: null } } as never);
+      scriptApi({
+        [METHODS]: () => stripeMethods([{ method: 'card', available: true, note: null }]),
+        [`POST /v1/orders/${ORDER_ID}/attempts`]: () => ({ status: 200, body: attempt('requires_action', { clientSecret: 'pi_1_secret_fake' }) }),
+        [`POST /v1/payments/attempts/${ATTEMPT_ID}/cancel`]: () => ({ status: 200, body: attempt('cancelled') }),
+      });
+      const router = renderRouter(APP_DIR, { initialUrl: `/pay/method?order=${ORDER_ID}` });
+      fireEvent.press(await screen.findByRole('button', { name: 'Continue' }));
+      await waitFor(() => expect(calls.some((c) => c.key === `POST /v1/payments/attempts/${ATTEMPT_ID}/cancel`)).toBe(true));
+      expect(router.getPathname()).toBe('/pay/method');
+    });
+
+    it('Apple Pay hidden when the device can’t use it (Expo Go); shown and confirmed natively when it can', async () => {
+      await signIn();
+      const list: MethodOption[] = [
+        { method: 'apple_pay', available: true, note: null },
+        { method: 'card', available: true, note: null },
+      ];
+      scriptApi({ [METHODS]: () => stripeMethods(list) });
+      const first = renderRouter(APP_DIR, { initialUrl: `/pay/method?order=${ORDER_ID}` });
+      expect(await screen.findByRole('radio', { name: /credit card/ })).toBeTruthy();
+      await waitFor(() => expect(StripeSdk.isPlatformPaySupported).toHaveBeenCalled());
+      expect(screen.queryByRole('button', { name: 'Apple Pay' })).toBeNull();
+      first.unmount();
+
+      jest.mocked(StripeSdk.isPlatformPaySupported).mockResolvedValue(true);
+      scriptApi({
+        [METHODS]: () => stripeMethods(list),
+        [`POST /v1/orders/${ORDER_ID}/attempts`]: () => ({ status: 200, body: attempt('requires_action', { method: 'apple_pay', clientSecret: 'pi_2_secret_fake' }) }),
+        [`GET /v1/payments/attempts/${ATTEMPT_ID}`]: () => ({ status: 200, body: attempt('succeeded', { method: 'apple_pay' }) }),
+      });
+      const router = renderRouter(APP_DIR, { initialUrl: `/pay/method?order=${ORDER_ID}` });
+      fireEvent.press(await screen.findByRole('button', { name: 'Apple Pay' }));
+      await waitFor(() => expect(router.getPathname()).toBe('/pay/status'));
+      expect(StripeSdk.confirmPlatformPayPayment).toHaveBeenCalledWith('pi_2_secret_fake', expect.objectContaining({ applePay: expect.objectContaining({ currencyCode: 'CAD', merchantCountryCode: 'CA' }) }));
+      jest.mocked(StripeSdk.isPlatformPaySupported).mockResolvedValue(false);
+    });
   });
 
   it('WP-1: opening the card form saves no relaunch marker', async () => {

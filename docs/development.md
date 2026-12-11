@@ -233,6 +233,63 @@ Runtime boundaries:
   cancels e-Transfers still open `expireDays` after they were sent and sends NTF-14 once. `/v1/staff/summary` carries
   `etransfers {pending, overdue}` for staff with the permission. It is `null` for everyone else.
 
+### Stripe (NANO-16 phase 7)
+
+**Live payments were NOT tested.** There are no Stripe keys yet; the adapter is covered only by unit and API tests
+with a mocked Stripe client (`apps/api/src/payments/stripe.test.ts`) and the app by jest with a mocked SDK. Test it
+end to end in Stripe test mode before anyone takes real money.
+
+- **Selection (D-QA-46).** `selectPayments` (`apps/api/src/payments/stripe.ts`, called in `server.ts`) uses the Stripe
+  adapter only when `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY` and `STRIPE_WEBHOOK_SECRET` are all set. Otherwise the
+  dev provider stays (`live` unset, so its methods are never offered for deposits outside development). Config refuses
+  a partial set, a test/live mix, and live keys outside `APP_ENV=production`; empty values (as in `.env.example`) mean
+  unset. Keys are never logged; config errors name the variable, never its value. The `api ready` log says
+  `payments: stripe|dev`. The SDK pins Stripe API version `2026-11-18.endive` (stripe-node 23).
+- **Env vars** (`.env.example`, empty): `STRIPE_SECRET_KEY` (server only), `STRIPE_PUBLISHABLE_KEY` (public; the API
+  returns it as `stripePublishableKey` in `GET /v1/orders/:id/methods`, so the app needs no build-time key and always
+  matches the server's account and mode), `STRIPE_WEBHOOK_SECRET`.
+- **Card, Apple Pay, Google Pay.** One PaymentIntent in CAD (`allowed_payment_method_types: ['card']`, amount in
+  cents, metadata `orderId`/`attemptId`/`context`/`method`, idempotency key `<orderId>:<client key>`). The
+  `POST /v1/orders/:id/attempts` response carries `clientSecret` for that new attempt only (status polls never do).
+  The app confirms on the device: card in Stripe's PaymentSheet (Stripe's card entry replaces our PAY-02 fields, which
+  a live provider must not collect), Apple Pay / Google Pay with `confirmPlatformPayPayment`. Then `/pay/status` polls
+  the API as today. `confirm` on the API only re-reads Stripe.
+- **Klarna, Affirm.** Confirmed by the API with `payment_method_data` (billing country CA, plus the customer's email
+  when they gave one; Stripe may require an email for Klarna) and `return_url`
+  `<scheme>://pay/status?attempt=…&order=…`. The scheme follows `APP_ENV` (`nanobeauty-dev`, `nanobeauty-staging`,
+  `nanobeauty`) like `app.config.ts`. The hosted page URL is the attempt's `redirectUrl`, so PAY-03 is unchanged.
+  `financingOffered` uses `FINANCING_RANGES_CENTS` (Affirm $50 to $30,000 CAD; Klarna a cautious $50 to $10,000 CAD).
+  Re-check both with Stripe for the clinic's account. Deposits still need `prepay.financingMinCAD` (D-QA-52).
+- **Status mapping.** `succeeded` → succeeded, `processing`/`requires_capture` → processing, `canceled` →
+  cancelled, `requires_action`/`requires_confirmation` → requires_action, `requires_payment_method` → declined when
+  Stripe has a `last_payment_error` (insufficient funds and expired card are kept), otherwise requires_action (not tried
+  yet).
+- **Webhook.** Endpoint `POST /v1/payments/webhook` (public route; the body is read raw by a route-scoped string
+  parser so the signature covers the exact bytes). `Stripe-Signature` is checked with `stripe.webhooks.constructEvent`
+  and `STRIPE_WEBHOOK_SECRET`. A bad signature returns 400 and nothing is stored or read. `payment_intent.*` and
+  `refund.*` events are stored in `provider_events` (replays are acknowledged as duplicates) and then the API re-reads
+  the PaymentIntent or Refund from Stripe. Other event types are acknowledged and ignored. In the dashboard, subscribe
+  the endpoint to `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.canceled`,
+  `payment_intent.processing`, `payment_intent.requires_action`, `refund.created`, `refund.updated` and `refund.failed`.
+- **Refunds.** The existing refund path calls `refunds.create({payment_intent, amount}, {idempotencyKey})` with the
+  refund row's key. Stripe `pending`/`requires_action` → pending, `failed`/`canceled` → failed.
+- **Local test with the Stripe CLI:** put your **test** keys in your local env file (created with
+  `06-CREATE-LOCAL-ENV.cmd`, never committed). Run `stripe listen --forward-to http://127.0.0.1:4000/v1/payments/webhook`,
+  copy the `whsec_…` it prints into `STRIPE_WEBHOOK_SECRET`, restart the API, pay in a development build with
+  `4242 4242 4242 4242`, and try `stripe trigger payment_intent.succeeded` for webhook plumbing.
+- **App.** `@stripe/stripe-react-native` 0.64.0 (the SDK 57 version from `npx expo install`), config plugin in
+  `app.config.ts` with `enableGooglePay: true` and a **placeholder** merchant id `merchant.com.nanobeauty.app`
+  (also `APPLE_MERCHANT_ID` in `src/payments/stripe.ts`). The SDK is loaded lazily and guarded, and set up with
+  `initStripe` only when the API sends a publishable key. With the dev provider nothing changes. Apple Pay / Google Pay
+  rows are hidden unless `isPlatformPaySupported` says yes, so they're hidden in Expo Go and on devices without a
+  wallet card. Card works anywhere the SDK is present. Apple Pay and Google Pay need a development build.
+- **What the clinic must set up:** Stripe account keys (test first, then live) and a webhook endpoint with the events
+  above. Apple Pay: an Apple merchant id registered in the Apple Developer account, the Stripe Apple Pay certificate
+  for it (Stripe dashboard → Apple Pay), then put that id in `app.config.ts` and `APPLE_MERCHANT_ID` and rebuild.
+  Google Pay: turn it on in the Stripe dashboard; for live payments, Google Pay's production access for the app (Google
+  Pay & Wallet console). Klarna and Affirm: turn them on in Stripe dashboard → Payment methods (Canada, CAD) and check
+  the amount ranges. Interac e-Transfer stays manual (D-QA-47).
+
 ## Staff workspace and content governance (NANO-07)
 
 - **Open it:** sign in with a number that has a staff role (grant one in dev with the `staff_roles` INSERT above, or

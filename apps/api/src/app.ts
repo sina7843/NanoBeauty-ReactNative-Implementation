@@ -92,7 +92,7 @@ export function buildApp({ config, db, integrations, auth = {} }: AppDeps) {
         : {
             level: config.LOG_LEVEL,
             // Structured, non-sensitive: never log credentials or session material.
-            redact: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
+            redact: ['req.headers.authorization', 'req.headers.cookie', 'req.headers["stripe-signature"]', 'req.headers["x-provider-signature"]', 'res.headers["set-cookie"]'],
             // URLs only, with bearer-like path segments (deletion status token) masked.
             serializers: {
               req: (req: { method: string; url: string; id: string }) => ({ method: req.method, url: redactUrl(req.url), id: req.id }),

@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomInt } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import {
   attemptConfirmSchema,
   attemptCreateSchema,
@@ -751,7 +751,8 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
       });
     // PAY-01 ctx=deposit: Interac e-Transfer (manual, D-QA-47) after the card rows, when on and the email is set.
     if (o.kind === 'deposit' && etransferReady(prepayOf(settings))) methods.push({ method: 'etransfer', available: true, note: null });
-    return { order: await toOrder(o), methods };
+    // Stripe (D-QA-46): the publishable key lets the app set up its SDK and check Apple Pay / Google Pay support.
+    return { order: await toOrder(o), methods, ...(pay.publishableKey ? { stripePublishableKey: pay.publishableKey } : {}) };
   });
 
   // PAY-01 → provider. A retry first settles or cancels the previous open attempt, so there's never two at once.
@@ -775,13 +776,24 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
     if (paid) return toAttempt(paid);
     const [current] = await db.query<OrderRow>('SELECT * FROM orders WHERE id = $1', [o.id]);
     if (current!.status !== 'pending') throw new HttpError(409, 'conflict', 'This order is already paid.');
-    const intent = await pay.createIntent({ idempotencyKey: `${o.id}:${body.idempotencyKey}`, amountCents: o.amount_cents, context: o.kind, method: m });
+    const attemptId = randomUUID();
+    // Klarna/Affirm ask for a billing email (Stripe): the customer's own, when they gave one.
+    const [customer] = m === 'klarna' || m === 'affirm' ? await db.query<{ email: string | null }>('SELECT email FROM customers WHERE id = $1', [o.customer_id]) : [];
+    const intent = await pay.createIntent({
+      idempotencyKey: `${o.id}:${body.idempotencyKey}`,
+      amountCents: o.amount_cents,
+      context: o.kind,
+      method: m,
+      orderId: o.id,
+      attemptId,
+      customerEmail: customer?.email ?? null,
+    });
     const t = iso(now());
     try {
       await db.query(
-        `INSERT INTO payment_attempts (reference, order_id, method, provider_ref, status, redirect_url, amount_cents, idempotency_key, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9) ON CONFLICT (order_id, idempotency_key) DO NOTHING`,
-        [ref('PAY'), o.id, m, intent.providerRef, intent.status, intent.redirectUrl, o.amount_cents, body.idempotencyKey, t],
+        `INSERT INTO payment_attempts (id, reference, order_id, method, provider_ref, status, redirect_url, amount_cents, idempotency_key, created_at, updated_at)
+         VALUES ($10, $1, $2, $3, $4, $5, $6, $7, $8, $9, $9) ON CONFLICT (order_id, idempotency_key) DO NOTHING`,
+        [ref('PAY'), o.id, m, intent.providerRef, intent.status, intent.redirectUrl, o.amount_cents, body.idempotencyKey, t, attemptId],
       );
     } catch (err) {
       // Another attempt for this order opened at the same moment (one-open index): drop ours, nothing was charged.
@@ -790,7 +802,9 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
       throw new HttpError(409, 'conflict', 'A payment is already in progress for this order.');
     }
     const [a] = await db.query<AttemptRow>('SELECT * FROM payment_attempts WHERE order_id = $1 AND idempotency_key = $2', [o.id, body.idempotencyKey]);
-    return toAttempt(a!);
+    // Stripe card / wallets: the client secret goes back only here, to the device that started this attempt.
+    const clientSecret = a!.id === attemptId && a!.status === 'requires_action' ? (intent.clientSecret ?? null) : null;
+    return { ...toAttempt(a!), ...(clientSecret ? { clientSecret } : {}) };
   });
 
   // PAY-02: card / Apple Pay / Google Pay with a provider token. A second confirm returns the recorded result.
@@ -820,8 +834,12 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
   app.register(async (hooks) => {
     hooks.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) => done(null, body));
     hooks.post('/v1/payments/webhook', async (request, reply) => {
-      const event = pay.parseWebhook(String(request.body ?? ''), request.headers['x-provider-signature'] as string | undefined);
+      // Raw body (string parser above) so the signature is checked over the exact bytes sent. Stripe signs with
+      // `Stripe-Signature`; the dev provider with `x-provider-signature`.
+      const header = request.headers['stripe-signature'] ?? request.headers['x-provider-signature'];
+      const event = pay.parseWebhook(String(request.body ?? ''), typeof header === 'string' ? header : undefined);
       if (!event) throw new HttpError(400, 'bad_request', 'Invalid signature.');
+      if (event.type === 'ignored') return reply.status(200).send({ received: true, duplicate: false });
       const fresh = await db.query('INSERT INTO provider_events (event_id, provider_ref, type, received_at) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING event_id', [
         event.eventId,
         event.providerRef,

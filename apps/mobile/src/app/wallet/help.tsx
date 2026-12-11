@@ -12,7 +12,7 @@ import { centsExact, useWallet } from '../../payments/queries';
 import { useSettings } from '../../settings/useSettings';
 
 /** WAL-12 sent: names what the clinic checks ("your gift card"; NG-WP-14). */
-const ITEM = { gift_card: 'help.item.gift', package: 'help.item.package', credit: 'help.item.credit', membership: 'help.item.membership' } as const;
+const ITEM = { gift_card: 'help.item.gift', package: 'help.item.package', credit: 'help.item.credit', membership: 'help.item.membership', deposit: 'help.item.deposit' } as const;
 
 /** `/wallet/help?id=` — WAL-12 (form, sent; WALT 11). The clinic checks; the balance doesn't change meanwhile. */
 export default function BalanceHelp() {

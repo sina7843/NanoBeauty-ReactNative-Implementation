@@ -81,7 +81,8 @@ function SignedIn() {
   const { data, source, savedAt } = wallet.data;
   const owned = data.instruments.filter((i) => i.role === 'owner');
   const credits = owned.filter((i) => i.kind === 'credit');
-  const others = owned.filter((i) => i.kind !== 'credit');
+  // Deposits (NANO-16) get their own WAL-01 row and WAL-14 screen in phase 5; until then they aren't drawn as generic rows.
+  const others = owned.filter((i) => i.kind !== 'credit' && i.kind !== 'deposit');
   const sent = data.instruments.filter((i) => i.role === 'sender');
   const open = (href: Href) => router.push(href);
   const history = <ListRow icon="receipt" title={t('wal.history')} onPress={() => router.push('/wallet/history')} />;

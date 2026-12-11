@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { clinicHoursSchema, featuresSchema, settingsSchema } from './settings';
+import { clinicHoursSchema, featuresSchema, prepaySchema, settingsSchema } from './settings';
 import { publishStateSchema } from './staff';
 
 // NANO-08 staff selling, operations, settings and reports (STF-05–07, 11, 15–35, 37). Draftable items share the
@@ -170,7 +170,6 @@ export const rulesUpdateSchema = z.object({
   version,
   settings: settingsSchema.pick({
     bookingMode: true,
-    deposit: true,
     freeChangeHours: true,
     lateCancelOutcome: true,
     lateChangeOutcome: true,
@@ -189,6 +188,27 @@ export const rulesUpdateSchema = z.object({
   }),
   features: featuresSchema,
 });
+/**
+ * STF-46 save (`PUT /v1/staff/settings/prepay`). Shapes are checked here; the rules (amount > 0, e-Transfer needs an
+ * email, a real way to pay before turning it on) are checked by the API so each refusal is a 422 naming its field.
+ */
+export const prepayUpdateSchema = z.object({
+  version,
+  prepay: z.object({
+    enabled: z.boolean(),
+    amountCAD: z.number().finite(),
+    methods: prepaySchema.shape.methods,
+    etransfer: z.object({
+      enabled: z.boolean(),
+      email: z.string().trim().max(254).nullable(),
+      gate: z.enum(['confirm', 'none']),
+      expireDays: z.number().int(),
+    }),
+    financingMinCAD: z.number().finite(),
+    remindUnbookedDays: z.number().int(),
+  }),
+});
+export type PrepayUpdate = z.infer<typeof prepayUpdateSchema>;
 /** The gift card faces the app can draw (GiftDesignPicker, D-QA-05); STF-17 hides some, never adds unknown ones (NG-ST-18). */
 export const GIFT_DESIGN_KEYS = ['birthday', 'thanks', 'holiday', 'love', 'congrats', 'selfcare'] as const;
 export const giftSettingsUpdateSchema = z.object({ version, gift: settingsSchema.shape.gift, giftRefundDays: z.number().int().min(0).max(365) });

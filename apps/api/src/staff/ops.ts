@@ -9,6 +9,7 @@ import {
   normalizePhone,
   GIFT_DESIGN_KEYS,
   pushCreateSchema,
+  prepayUpdateSchema,
   pushUpdateSchema,
   replySchema,
   rulesUpdateSchema,
@@ -30,6 +31,7 @@ import { HttpError } from '../errors';
 import { notify } from '../visits/routes';
 import { walletFor } from '../wallet/routes';
 import { effectiveBookingMode } from '../bookingGate';
+import { hasRealPaymentMethod } from '../prepay';
 import { diffFields, iso, staffKit } from './kit';
 import { compareRecords } from './matchCompare';
 import { periodRange } from './periods';
@@ -147,6 +149,28 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
         .map(([m]) => m);
       const notice = missing.length ? `Switched on but not offered by the payment provider, so customers won’t see: ${missing.join(', ')}.` : 'Applies to new bookings and purchases from now on.';
       return { version, notice };
+    });
+  });
+
+  // STF-46 "Pay before booking" (NANO-16, D-QA-45). Same versioned save and conflict pattern as STF-32; Owner only.
+  app.put('/v1/staff/settings/prepay', pre('rules.manage'), async (request) => {
+    const { version, prepay: input } = prepayUpdateSchema.parse(request.body);
+    const invalid = (field: string, message: string) => new HttpError(422, 'validation_failed', message, { field: `prepay.${field}` });
+    const email = input.etransfer.email?.trim() || null;
+    if (!(input.amountCAD > 0) || input.amountCAD > 10_000) throw invalid('amountCAD', 'Enter a deposit between $0.01 and $10,000.');
+    if (!(input.financingMinCAD >= 0) || input.financingMinCAD > 10_000) throw invalid('financingMinCAD', 'Enter $0 or more.');
+    if (input.etransfer.expireDays < 1 || input.etransfer.expireDays > 30) throw invalid('etransfer.expireDays', 'Between 1 and 30 days.');
+    if (input.remindUnbookedDays < 1 || input.remindUnbookedDays > 30) throw invalid('remindUnbookedDays', 'Between 1 and 30 days.');
+    if (email && !z.email().safeParse(email).success) throw invalid('etransfer.email', 'Enter a valid email.');
+    if (input.etransfer.enabled && !email) throw invalid('etransfer.email', 'Add the email customers send e-Transfers to.');
+    const prepay = { ...input, amountCAD: Math.round(input.amountCAD * 100) / 100, financingMinCAD: Math.round(input.financingMinCAD * 100) / 100, etransfer: { ...input.etransfer, email } };
+    // Safety: never turn on a gate customers can't pay through (dev-provider methods don't count).
+    if (prepay.enabled && !hasRealPaymentMethod(prepay, { live: integrations.payments.live === true }))
+      throw new HttpError(422, 'NO_PAYMENT_METHOD', 'Can’t turn this on yet. Add the e-Transfer email or connect Stripe first.', { field: 'prepay.enabled' });
+    return db.transaction(async (tx) => {
+      const before = await lockSettings(tx, version);
+      const version2 = await saveSettings(tx, request, before, { ...before, settings: { ...before.settings, prepay } }, 'pay before booking');
+      return { version: version2, notice: 'Applies to new deposits from now on. Deposits already paid keep their rules.' };
     });
   });
 

@@ -383,6 +383,7 @@ export const enCustomer = {
   'help.item.package': 'your package',
   'help.item.credit': 'your clinic credit',
   'help.item.membership': 'your membership',
+  'help.item.deposit': 'your deposit',
   'help.item.balance': 'your balance',
   'help.back': 'Back to Wallet',
   'hist.title': 'Receipts and history',

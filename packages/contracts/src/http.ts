@@ -20,6 +20,8 @@ export const errorCodeSchema = z.enum([
   'token_expired',
   /** Session ended (30-day limit, sign-out elsewhere, or replayed refresh token): sign in again (AUT-08). */
   'session_expired',
+  /** STF-46: prepay can't be turned on without a real way to pay (Stripe connected, or e-Transfer with an email). */
+  'NO_PAYMENT_METHOD',
   'internal_error',
   'service_unavailable',
 ]);

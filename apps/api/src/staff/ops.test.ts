@@ -322,6 +322,53 @@ describe('settings change app behaviour without a rebuild (STF-17/31/32/34)', ()
     expect(audit.map((a) => a.field)).toEqual(expect.arrayContaining(['settings.freeChangeHours', 'features.legacyMembership']));
   });
 
+  it('pay before booking (STF-46): owner-only, versioned, validated; never on without a real way to pay', async () => {
+    const t = await opsSetup();
+    const owner = await t.signIn(...OWNER, 'Owner');
+    const editor = await t.signIn(...EDITOR, 'Editor');
+    const desk = await t.signIn(...DESK, 'Front desk');
+    const boot = (await t.req('GET', '/v1/settings')).json();
+    expect(boot.settings.prepay).toMatchObject({ enabled: false, amountCAD: 50, financingMinCAD: 200, remindUnbookedDays: 2, etransfer: { enabled: true, email: null, gate: 'confirm', expireDays: 3 } });
+    const base = { ...boot.settings.prepay, etransfer: { ...boot.settings.prepay.etransfer, email: 'payments@nanobeauty.ca' } };
+    type P = typeof base;
+    const put = (token: string, over: Partial<P> = {}, version = boot.version) => t.req('PUT', '/v1/staff/settings/prepay', token, { version, prepay: { ...base, ...over } });
+    for (const who of [editor, desk]) {
+      const res = await put(who);
+      expect(res.statusCode).toBe(403);
+      expect(res.json().error.missingPermission).toBe('rules.manage');
+    }
+    const refused = async (over: Partial<P>, field: string, code = 'validation_failed') => {
+      const res = await put(owner, over);
+      expect(res.statusCode).toBe(422);
+      expect(res.json().error).toMatchObject({ code, field });
+    };
+    await refused({ etransfer: { ...base.etransfer, email: null } }, 'prepay.etransfer.email');
+    await refused({ etransfer: { ...base.etransfer, email: '  ' } }, 'prepay.etransfer.email');
+    await refused({ etransfer: { ...base.etransfer, email: 'not-an-email' } }, 'prepay.etransfer.email');
+    await refused({ amountCAD: 0 }, 'prepay.amountCAD');
+    await refused({ amountCAD: -5 }, 'prepay.amountCAD');
+    await refused({ financingMinCAD: -1 }, 'prepay.financingMinCAD');
+    await refused({ etransfer: { ...base.etransfer, expireDays: 0 } }, 'prepay.etransfer.expireDays');
+    await refused({ remindUnbookedDays: 0 }, 'prepay.remindUnbookedDays');
+    // Dev provider only and no e-Transfer: nothing real to pay with.
+    const noEtransfer = { etransfer: { ...base.etransfer, enabled: false, email: null } };
+    await refused({ ...noEtransfer, enabled: true }, 'prepay.enabled', 'NO_PAYMENT_METHOD');
+    expect((await t.req('GET', '/v1/settings')).json().version).toBe(boot.version);
+    // Off with no e-Transfer is fine; on with e-Transfer + email is fine (e-Transfer-only prepay).
+    const off = await put(owner, noEtransfer);
+    expect(off.statusCode).toBe(200);
+    const on = await put(owner, { enabled: true, amountCAD: 49.999 }, off.json().version);
+    expect(on.statusCode).toBe(200);
+    expect((await t.req('GET', '/v1/settings')).json().settings.prepay).toMatchObject({ enabled: true, amountCAD: 50, etransfer: { email: 'payments@nanobeauty.ca' } });
+    // Someone else's older copy can't overwrite it.
+    expect((await put(owner, { amountCAD: 60 }, off.json().version)).statusCode).toBe(409);
+    // A live provider (Stripe, phase 7) is a real way to pay on its own.
+    t.dev.integrations.payments = { ...t.dev.integrations.payments, live: true };
+    expect((await put(owner, { ...noEtransfer, enabled: true }, on.json().version)).statusCode).toBe(200);
+    const audit = await t.db.query<{ field: string }>(`SELECT field FROM audit_entries WHERE item = 'settings' ORDER BY id`);
+    expect(audit.map((a) => a.field)).toContain('settings.prepay');
+  });
+
   it('gift settings keep presets inside the custom range; expiry stays locked off', async () => {
     const t = await opsSetup();
     const owner = await t.signIn(...OWNER, 'Owner');

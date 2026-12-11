@@ -27,6 +27,11 @@ const schema = z
     DEV_SAMPLE_FRESHA: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
     /** Local development only: made-up clinic phone, opening hours and Fresha link (D-QA-06). */
     DEV_SAMPLE_CLINIC: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+    /**
+     * Stripe secret key (D-QA-46). Optional: the Stripe adapter (NANO-16 phase 7) is selected only when it is set;
+     * until then the dev provider stays. A secret: never logged, never echoed in config errors.
+     */
+    STRIPE_SECRET_KEY: z.string().min(1).optional(),
     /** App Review demo sign-in (NANO-11): a reviewer-only number and its fixed code. Set only while a review is open. */
     REVIEW_PHONE: z.string().regex(/^\+1\d{10}$/, 'E.164, e.g. +16045550100').optional(),
     REVIEW_CODE: z.string().regex(/^\d{6}$/, '6 digits').optional(),

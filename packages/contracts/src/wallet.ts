@@ -113,7 +113,8 @@ export type Receipt = z.infer<typeof receiptSchema>;
 
 // ---------- Wallet ----------
 
-export const instrumentKindSchema = z.enum(['credit', 'package', 'gift_card', 'membership']);
+/** `deposit` (NANO-16, D-QA-49): a paid booking deposit; WAL screens show it from phase 5 (WAL-14). */
+export const instrumentKindSchema = z.enum(['credit', 'package', 'gift_card', 'membership', 'deposit']);
 export const ledgerLineSchema = z.object({
   kind: z.enum(['purchase', 'issue', 'redeem', 'refund', 'adjust', 'expire', 'reverse', 'import']),
   label: z.string(),
@@ -186,11 +187,59 @@ export const historyItemSchema = z.object({
   /** Opens PAY-09 for purchases. */
   orderId: z.string().nullable(),
   /** NG-WP-10: what the line is about, for its WAL-06 icon (gift card, package…); null for refunds. Optional for older servers. */
-  itemKind: z.enum(['gift_card', 'package', 'credit', 'membership']).nullable().optional(),
+  itemKind: z.enum(['gift_card', 'package', 'credit', 'membership', 'deposit']).nullable().optional(),
   createdAt: isoTime,
 });
 export const historyResponseSchema = z.array(historyItemSchema);
 export type HistoryItem = z.infer<typeof historyItemSchema>;
+
+// ---------- Pay before booking (NANO-16, D-QA-43..52) ----------
+// Amounts here are CAD (dollars), as in the build brief and `settings.prepay`; the ledger underneath stays in cents.
+
+/** How a deposit was paid: a provider method, Interac e-Transfer (manual, D-QA-47) or clinic credit (D-QA-51). */
+export const depositMethodSchema = z.enum([...paymentMethodSchema.options, 'etransfer', 'credit']);
+export type DepositMethod = z.infer<typeof depositMethodSchema>;
+
+/** WAL-14 / PAY-09 ctx=deposit. Status comes from the ledger: purchase only = unused; redeem = applied; refund = refunded. */
+export const depositInstrumentSchema = z.object({
+  id: z.string(),
+  amountCAD: z.number().nonnegative(),
+  status: z.enum(['unused', 'applied', 'refunded']),
+  serviceLabel: z.string().nullable(),
+  paidAt: isoTime,
+  method: depositMethodSchema,
+  /** Receipt (#R-…) or the e-Transfer code (NB-…). */
+  reference: z.string(),
+  appliedAt: isoTime.optional(),
+  refundedAt: isoTime.optional(),
+});
+export type DepositInstrument = z.infer<typeof depositInstrumentSchema>;
+
+/** e-Transfer reference: NB- + 4 chars without 0/O/1/I/L (matches the 0018 CHECK). */
+export const ETRANSFER_REFERENCE = /^NB-[2-9ABCDEFGHJKMNPQRSTUVWXYZ]{4}$/;
+
+/** PAY-10 / PAY-11. "I've sent it" (`sent`) is never payment; only staff confirmation (`received`) is (D-QA-47). */
+export const etransferAttemptSchema = z.object({
+  reference: z.string().regex(ETRANSFER_REFERENCE),
+  amountCAD: z.number().positive(),
+  email: z.email(),
+  status: z.enum(['awaiting', 'sent', 'received', 'not_received', 'expired']),
+  sentAt: isoTime.optional(),
+  confirmedAt: isoTime.optional(),
+});
+export type EtransferAttempt = z.infer<typeof etransferAttemptSchema>;
+
+/** `GET /v1/prepay/status` (phase 2). `paid` = the customer holds an unused deposit instrument. */
+export const prepayStateSchema = z.enum(['not_required', 'needs_payment', 'paid', 'etransfer_pending', 'etransfer_not_received']);
+export type PrepayState = z.infer<typeof prepayStateSchema>;
+export const prepayStatusSchema = z.object({
+  required: z.boolean(),
+  state: prepayStateSchema,
+  deposit: depositInstrumentSchema.optional(),
+  etransfer: etransferAttemptSchema.optional(),
+  amountCAD: z.number().nonnegative(),
+});
+export type PrepayStatus = z.infer<typeof prepayStatusSchema>;
 
 // ---------- Gifts ----------
 

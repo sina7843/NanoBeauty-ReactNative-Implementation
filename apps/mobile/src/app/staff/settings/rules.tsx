@@ -1,8 +1,8 @@
 import { bookedCountSchema, type Features, type Settings } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
 import { useState, type ReactNode } from 'react';
-import { Modal, StyleSheet, View } from 'react-native';
-import { Badge, Banner, Button, Card, FormSection, SegmentedControl, SettingRow, Sheet, Skeleton, Switch, Text, TextField } from '../../../components';
+import { StyleSheet, View } from 'react-native';
+import { Badge, Banner, Button, Card, FormSection, SegmentedControl, SettingRow, Skeleton, Text, TextField } from '../../../components';
 import { money as moneyText } from '../../../i18n/format';
 import { ActionSheet } from '../../../staff/ActionSheet';
 import { t } from '../../../i18n';
@@ -23,7 +23,7 @@ const METHODS = [
   ['affirm', 'Affirm'],
 ] as const;
 /** The settings this screen saves; `changedKeys` compares only these. */
-const SAVED = ['bookingMode', 'deposit', 'freeChangeHours', 'lateCancelOutcome', 'lateChangeOutcome', 'noShowOutcome', 'slotHoldMinutes', 'slotHoldWarningMinutes', 'paymentMethods', 'financingLine', 'consultation', 'secondApprover', 'ratingLine', 'deletionGraceDays', 'reminderSender', 'reminderHours', 'quietHours'] as const;
+const SAVED = ['bookingMode', 'freeChangeHours', 'lateCancelOutcome', 'lateChangeOutcome', 'noShowOutcome', 'slotHoldMinutes', 'slotHoldWarningMinutes', 'paymentMethods', 'financingLine', 'consultation', 'secondApprover', 'ratingLine', 'deletionGraceDays', 'reminderSender', 'reminderHours', 'quietHours'] as const;
 const num = (v: string, fallback = 0) => {
   const c = centsOf(v);
   return c === null ? fallback : c / 100;
@@ -40,8 +40,8 @@ export function changedKeys(live: { settings: Settings; features: Features }, fo
 }
 
 /**
- * `/staff/settings/rules` — STF-32 / TAB-05 (ready, changed, offline). Booking, Payment methods, Deposit, Approvals,
- * Reminders and Features as sections (two per row on tablets); edits show "N unsaved changes" and each changed row says
+ * `/staff/settings/rules` — STF-32 / TAB-05 (ready, changed, offline). Booking, Payment methods, Approvals, Reminders
+ * and Features (the deposit moved to STF-46 "Pay before booking", NANO-16) as sections (two per row on tablets); edits show "N unsaved changes" and each changed row says
  * so; the aside explains what changes (N-SEL-12, N-DS-9). Saved rules apply to new bookings and purchases without an
  * app update; in-app booking stays locked (D33).
  */
@@ -52,7 +52,7 @@ export default function Rules() {
   const live = s.settings ? { settings: s.settings.settings, features: s.settings.features } : null;
   const f = form ?? live;
   const ro = s.readOnly;
-  const [picking, setPicking] = useState<'late' | 'lateChange' | 'deposit' | null>(null);
+  const [picking, setPicking] = useState<'late' | 'lateChange' | null>(null);
   // Text while typing (ST-1, ST-13): money keeps "25." and "49.9"; the reminder list keeps commas and spaces. Parsed on save.
   const [raw, setRaw] = useState<Record<string, string>>({});
   const changed = form && live ? changedKeys(live, form) : [];
@@ -128,20 +128,6 @@ export default function Rules() {
       <SettingRow kind="value" label={t('rules.lateCancelNoShow')} value={outcomeLabel} changed={isChanged('lateCancelOutcome') || isChanged('noShowOutcome')} disabled={ro} onPress={() => setPicking('late')} />
     </FormSection>
   ) : null;
-  const deposit = f ? (
-    <FormSection key="deposit" title={t('rules.deposit')}>
-      <SettingRow
-        kind="value"
-        label={t('rules.deposit')}
-        detail={f.settings.deposit ? t('rules.depositDetail', { amount: moneyText(f.settings.deposit.amountCAD), over: moneyText(f.settings.deposit.overCAD) }) : undefined}
-        value={f.settings.deposit ? t('rules.on') : t('rules.off')}
-        changed={isChanged('deposit')}
-        disabled={ro}
-        onPress={() => setPicking('deposit')}
-      />
-      {twoCol ? financing : null}
-    </FormSection>
-  ) : null;
   const payments = f ? (
     <FormSection key="payments" title={t('rules.payments')}>
       {METHODS.map(([key, label]) =>
@@ -159,8 +145,8 @@ export default function Rules() {
           />
         ),
       )}
-      {twoCol ? null : financing}
-      {!twoCol && f.settings.financingLine.on ? money('financingMin', t('rules.financingMin'), f.settings.financingLine.minCAD, (n) => set({ financingLine: { ...f.settings.financingLine, minCAD: n } }), 'financingLine') : null}
+      {financing}
+      {f.settings.financingLine.on ? money('financingMin', t('rules.financingMin'), f.settings.financingLine.minCAD, (n) => set({ financingLine: { ...f.settings.financingLine, minCAD: n } }), 'financingLine') : null}
     </FormSection>
   ) : null;
   const approvals = f ? (
@@ -243,7 +229,7 @@ export default function Rules() {
       ) : null}
       {f ? (
         <>
-          {/* TAB-05: Booking + Payment methods on the left, Deposit + Approvals on the right. */}
+          {/* TAB-05: Booking + Payment methods on the left, Approvals on the right (Deposit moved to STF-46). */}
           {twoCol ? (
             <View style={styles.cols}>
               <View style={styles.colsCell}>
@@ -251,14 +237,12 @@ export default function Rules() {
                 {payments}
               </View>
               <View style={styles.colsCell}>
-                {deposit}
                 {approvals}
               </View>
             </View>
           ) : (
             <>
               {booking}
-              {deposit}
               {payments}
               {approvals}
             </>
@@ -273,23 +257,6 @@ export default function Rules() {
         actions={pickOutcome(picking === 'lateChange' ? ['lateChangeOutcome'] : ['lateCancelOutcome', 'noShowOutcome'])}
         onClose={() => setPicking(null)}
       />
-      <Modal visible={picking === 'deposit'} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setPicking(null)}>
-        {f ? (
-          <Sheet
-            title={t('rules.deposit')}
-            onClose={() => setPicking(null)}
-            actions={
-              <Button fullWidth onPress={() => setPicking(null)}>
-                {t('rules.done')}
-              </Button>
-            }
-          >
-            <Switch label={t('rules.depositOn')} value={!!f.settings.deposit} disabled={ro} onValueChange={(on) => set({ deposit: on ? { amountCAD: 50, overCAD: 150 } : null })} />
-            {f.settings.deposit ? money('depositAmount', t('rules.depositAmount'), f.settings.deposit.amountCAD, (n) => set({ deposit: { ...f.settings.deposit!, amountCAD: n } }), 'deposit') : null}
-            {f.settings.deposit ? money('depositOver', t('rules.depositOver'), f.settings.deposit.overCAD, (n) => set({ deposit: { ...f.settings.deposit!, overCAD: n } }), 'deposit') : null}
-          </Sheet>
-        ) : null}
-      </Modal>
     </StaffScreen>
   );
 }

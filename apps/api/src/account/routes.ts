@@ -50,7 +50,8 @@ export const DELETION_PLAN = {
     { label: 'Promo code use and old-account decisions, linked only to the removed record', tables: ['promo_redemptions', 'legacy_match_cases'] },
     {
       label: 'Payment and tax records (purchases, receipts, refunds, gift cards and the balance ledger) for the period required in BC, linked only to the removed record. [Legal to confirm.]',
-      tables: ['orders', 'refunds', 'wallet_instruments', 'ledger_entries'],
+      // payment_attempts.confirmed_by: the staff member who confirmed an e-Transfer (NANO-16).
+      tables: ['orders', 'payment_attempts', 'refunds', 'wallet_instruments', 'ledger_entries'],
     },
     { label: 'Bookings in Fresha are kept by the clinic in Fresha; ask the clinic about them.', tables: [] },
     {

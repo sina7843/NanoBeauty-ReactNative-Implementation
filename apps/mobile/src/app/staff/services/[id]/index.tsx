@@ -71,7 +71,8 @@ export default function ServiceEdit() {
   // R4-DS-3: TAB-01 pairs fields side by side inside sections.
   const cols = twoCol ? 2 : 1;
   const toggle = <K extends 'concerns' | 'professionals'>(key: K, v: string) => editor.setForm({ [key]: f[key].includes(v) ? f[key].filter((x) => x !== v) : [...f[key], v] } as Pick<typeof f, K>);
-  const deposit = settings?.deposit;
+  // NANO-16: the deposit is the STF-46 prepay setting (one amount for every booking), no longer STF-32's deposit rule.
+  const prepay = settings?.prepay;
 
   // R4-STF-3: the eye previews this draft (STF-07 frame), never the live customer page.
   const openPreview = () => {
@@ -200,7 +201,7 @@ export default function ServiceEdit() {
             ))}
         </View>
       </FormSection>
-      <FormSection title={t('svc.deposit')} summary={deposit ? t('svc.depositRule', { amount: money(deposit.amountCAD), over: money(deposit.overCAD) }) : t('svc.noDeposit')} open={false}>
+      <FormSection title={t('svc.deposit')} summary={prepay?.enabled ? t('svc.depositRule', { amount: money(prepay.amountCAD) }) : t('svc.noDeposit')} open={false}>
         <Text variant="caption" tone="inkMuted">
           {t('svc.depositNote')}
         </Text>

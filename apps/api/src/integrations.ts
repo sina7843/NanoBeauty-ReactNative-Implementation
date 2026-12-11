@@ -72,6 +72,11 @@ export interface ProviderEvent {
  * Webhooks only say "something changed"; the API then asks the provider for the authoritative state.
  */
 export interface PaymentProvider {
+  /**
+   * True only for an adapter that moves real money (Stripe, NANO-16 phase 7). The dev provider leaves it unset, so
+   * its methods are never offered for deposits outside local development and can't turn prepay on (STF-46).
+   */
+  readonly live?: boolean;
   /** Methods this provider can really take; ANDed with the staff switches in settings (PAY 14). */
   capabilities(): PaymentMethodId[];
   /** Whether financing can be offered for this amount at all. Never a promise of approval (PAY 04, PAY 12). */

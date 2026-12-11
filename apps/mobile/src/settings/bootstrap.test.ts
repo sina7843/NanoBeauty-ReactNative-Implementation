@@ -1,4 +1,4 @@
-import type { SettingsBootstrap } from '@nano/contracts';
+import { PREPAY_DEFAULTS, type SettingsBootstrap } from '@nano/contracts';
 import { ApiError, type ApiResponse } from '../api/client';
 import { loadSettings, SETTINGS_CACHE_KEY, type KeyValueStore } from './bootstrap';
 
@@ -7,7 +7,7 @@ const sample: SettingsBootstrap = {
   updatedAt: '2026-10-01T10:00:00.000Z',
   settings: {
     bookingMode: 'handoff',
-    deposit: { amountCAD: 50, overCAD: 150 },
+    prepay: PREPAY_DEFAULTS,
     freeChangeHours: 48,
     lateCancelOutcome: 'credit',
     lateChangeOutcome: 'credit',

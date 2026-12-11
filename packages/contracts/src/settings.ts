@@ -30,11 +30,48 @@ export const clinicHoursSchema = z.object({
   closures: z.array(isoDate),
 });
 
+/** STF-46 "Pay before booking". Every clinic choice is a setting (D-QA-45); defaults in migration 0018. */
+export const prepaySchema = z.object({
+  /** Master switch. Turning it on needs a real way to pay (API refuses with NO_PAYMENT_METHOD). */
+  enabled: z.boolean(),
+  /** One deposit for every booking (D-QA-45). */
+  amountCAD: cad,
+  /** Deposit-only switches, ANDed with the global `paymentMethods` and provider capability. `wallets` = Apple Pay + Google Pay. */
+  methods: z.object({ card: z.boolean(), wallets: z.boolean(), klarna: z.boolean(), affirm: z.boolean() }),
+  /** D-QA-47 manual method. Can't be enabled without an email (checked on save). */
+  etransfer: z.object({
+    enabled: z.boolean(),
+    email: z.email().nullable(),
+    /** confirm = Fresha after staff confirm; none = Fresha right after "I've sent it" (PREPAY 05). */
+    gate: z.enum(['confirm', 'none']),
+    expireDays: z.number().int().min(1),
+  }),
+  /** D-QA-52: Klarna / Affirm only at or above this amount. */
+  financingMinCAD: cad,
+  /** D-QA-50: one reminder this many days after an unbooked deposit is paid. */
+  remindUnbookedDays: z.number().int().min(1),
+});
+export type Prepay = z.infer<typeof prepaySchema>;
+/** Migration 0018 defaults; also what an app reads from an older server or cache that has no `prepay` yet. */
+export const PREPAY_DEFAULTS: Prepay = {
+  enabled: false,
+  amountCAD: 50,
+  methods: { card: true, wallets: true, klarna: true, affirm: true },
+  etransfer: { enabled: true, email: null, gate: 'confirm', expireDays: 3 },
+  financingMinCAD: 200,
+  remindUnbookedDays: 2,
+};
+
 export const settingsSchema = z.object({
   /** D33. `inapp` routes stay unreachable while this is `handoff`. */
   bookingMode: bookingModeSchema,
-  /** A4. `null` = no deposit. */
-  deposit: z.object({ amountCAD: cad, overCAD: cad }).nullable(),
+  /**
+   * @deprecated NANO-16 (D-QA-45): replaced by `prepay.amountCAD`; nothing reads it. Kept optional for one release so
+   * older apps still parse the bootstrap. Remove after that release.
+   */
+  deposit: z.object({ amountCAD: cad, overCAD: cad }).nullable().optional(),
+  /** NANO-16 pay before booking (D-QA-43..52, STF-46). Off by default. */
+  prepay: prepaySchema.default(PREPAY_DEFAULTS),
   freeChangeHours: z.number().int().nonnegative(),
   lateCancelOutcome: lateOutcomeSchema,
   /** Late-change rule: same outcome family as late cancel (spec 1). */

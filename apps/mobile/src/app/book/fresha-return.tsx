@@ -2,16 +2,19 @@ import { handoffStatusSchema, type HandoffStatus } from '@nano/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { space } from '@nano/design-tokens';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { SignInGate } from '../../auth/SignInGate';
-import { AsyncStatus, Button, Screen, SupportContext } from '../../components';
+import { AsyncStatus, Button, Card, Icon, Screen, SupportContext, Text } from '../../components';
 import { basket } from '../../booking/basket';
 import { clearPendingHandoff } from '../../booking/pendingHandoff';
 import { hoursLabel } from '../../content/clinic';
 import { t } from '../../i18n';
 import { HeaderBack } from '../../navigation/HeaderBack';
-import { clinicDay, clinicTime } from '../../i18n/format';
+import { clinicDay, clinicTime, money } from '../../i18n/format';
+import { markDepositBooked, usePrepayStatus } from '../../payments/prepay';
 import { analytics } from '../../lib/analytics';
 import { OLD_LINK_HREF } from '../../navigation/routes';
 import { haptics } from '../../platform/haptics';
@@ -83,6 +86,14 @@ function Check({ id }: { id: string }) {
     gcTime: 0,
   });
   const state = status.data?.state;
+  // NANO-16: the deposit lines only for a customer holding an unused deposit (prepay on); otherwise today's copy.
+  const prepay = usePrepayStatus().data;
+  const deposit = prepay?.state === 'paid' && prepay.deposit?.status === 'unused' ? prepay.deposit : undefined;
+  const depositId = deposit?.id;
+  // HOM-02 "unbooked" ends once this check confirms a booking made after paying (the only evidence; D-QA-44).
+  useEffect(() => {
+    if (depositId && (state === 'confirmed' || state === 'notvisible')) void markDepositBooked(queryClient, depositId);
+  }, [depositId, state, queryClient]);
 
   useEffect(() => {
     if (!state || state === 'checking') return;
@@ -139,7 +150,7 @@ function Check({ id }: { id: string }) {
         }
       >
         <AsyncStatus state="success" title={t('ret.confirmed.title')} reference={v?.ref}>
-          {body}
+          {deposit ? [body, t('ret.deposit.confirmed')].filter(Boolean).join('\n') : body}
         </AsyncStatus>
       </StatusScreen>
     );
@@ -168,9 +179,24 @@ function Check({ id }: { id: string }) {
       <StatusScreen
         header
         footer={
-          <Button size="lg" fullWidth icon="arrow-clockwise" loading={status.isFetching} onPress={() => status.refetch()}>
-            {t('ret.checkAgain')}
-          </Button>
+          <View style={styles.actions}>
+            <Button size="lg" fullWidth icon="arrow-clockwise" loading={status.isFetching} onPress={() => status.refetch()}>
+              {t('ret.checkAgain')}
+            </Button>
+            {deposit ? (
+              <Button
+                variant="tertiary"
+                iconAfter="arrow-square-out"
+                fullWidth
+                onPress={() => {
+                  clearPendingHandoff();
+                  router.replace('/book/fresha');
+                }}
+              >
+                {t('ret.deposit.openAgain')}
+              </Button>
+            ) : null}
+          </View>
         }
       >
         {/* The only way out besides "Check again" (BKG-09 has one button): a header Close, as on the booking modal. */}
@@ -182,6 +208,16 @@ function Check({ id }: { id: string }) {
         <AsyncStatus state="timeout" title={t('ret.notyet.title')}>
           {t('ret.notyet.body')}
         </AsyncStatus>
+        {deposit ? (
+          <Card tone="tint">
+            <View style={styles.deposit}>
+              <Icon name="wallet" size={20} tone="ink" />
+              <Text variant="body" style={styles.flex}>
+                {t('ret.deposit.stays', { amount: money(deposit.amountCAD) })}
+              </Text>
+            </View>
+          </Card>
+        ) : null}
         {support}
       </StatusScreen>
     );
@@ -194,3 +230,9 @@ function Check({ id }: { id: string }) {
     </StatusScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  actions: { gap: space['2'] },
+  deposit: { flexDirection: 'row', alignItems: 'flex-start', gap: space['3'] },
+  flex: { flex: 1 },
+});

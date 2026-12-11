@@ -1,14 +1,18 @@
 import { orderSchema, prepayStatusSchema, type Order, type PrepayStatus, type Settings } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
-import { useQueryClient } from '@tanstack/react-query';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Href } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
+import { basket } from '../booking/basket';
 import { newIdempotencyKey } from '../booking/visits';
 import { Badge, Icon, Text, type IconName } from '../components';
 import { t } from '../i18n';
+import { PRIVATE_PREFIX } from '../lib/private-cache';
 import { useSettings } from '../settings/useSettings';
-import { useAuthed, useWallet } from './queries';
+import { useWallet } from './queries';
 
 /**
  * NANO-16 pay before booking (D-QA-43..52). Shared by BKG-01/10/12 and PAY-01 here, and by BKG-08, HOM-02 and
@@ -22,10 +26,43 @@ export function prepayOn(settings: Pick<Settings, 'bookingMode'> & { prepay?: Se
   return !!settings?.prepay?.enabled && (settings.bookingMode ?? 'handoff') === 'handoff';
 }
 
-/** GET /v1/prepay/status for the signed-in customer; only asked while prepay applies. */
-export function usePrepayStatus() {
+/**
+ * GET /v1/prepay/status for the signed-in customer; only asked while prepay applies. `pollMs` (PAY-11) re-asks while
+ * an e-Transfer waits for the clinic; pushes NTF-13/14 also invalidate this key (NotificationBridge).
+ */
+export function usePrepayStatus(pollMs?: number) {
   const on = prepayOn(useSettings().data?.data.settings);
-  return useAuthed(PREPAY_STATUS_KEY, '/v1/prepay/status', prepayStatusSchema, on);
+  const { status, session } = useAuth();
+  return useQuery({
+    queryKey: PREPAY_STATUS_KEY,
+    queryFn: async () => prepayStatusSchema.parse((await session.authed('/v1/prepay/status')).body),
+    enabled: on && status === 'signedIn',
+    retry: (count, error) => !(error instanceof ApiError && ['not_found', 'unauthorized', 'forbidden', 'conflict'].includes(error.code)) && count < 2,
+    refetchInterval: pollMs ? (q) => ((q.state.data as PrepayStatus | undefined)?.state === 'etransfer_pending' ? pollMs : false) : undefined,
+  });
+}
+
+/** BKG-08 notpaid / PAY-11 notreceived "Pay $50 deposit" → PAY-01 for the first treatment in the visit, else BKG-01. */
+export function payDepositHref(): Href {
+  const service = basket.get()[0]?.serviceId;
+  return service ? { pathname: '/pay/method', params: { service } } : '/book/service';
+}
+
+/**
+ * HOM-02 "unbooked" = an unused deposit and no booking confirmed on BKG-09 since it was paid. Fresha has no API
+ * (D-QA-44), so the only evidence is BKG-09's own check reaching confirmed / not visible: it records the deposit id
+ * here (private cache, wiped on sign-out). A new deposit has a new id, so the card comes back for it.
+ */
+const BOOKED_KEY = `${PRIVATE_PREFIX}prepay.bookedDeposit`;
+const BOOKED_QUERY = ['prepay', 'bookedDeposit'] as const;
+
+export function useBookedDeposit(enabled = true) {
+  return useQuery({ queryKey: BOOKED_QUERY, queryFn: async () => (await AsyncStorage.getItem(BOOKED_KEY).catch(() => null)) ?? '', enabled });
+}
+
+export async function markDepositBooked(queryClient: ReturnType<typeof useQueryClient>, depositId: string) {
+  await AsyncStorage.setItem(BOOKED_KEY, depositId).catch(() => undefined);
+  queryClient.setQueryData(BOOKED_QUERY, depositId);
 }
 
 /**

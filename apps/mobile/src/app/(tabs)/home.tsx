@@ -11,6 +11,7 @@ import { bookableService } from '../../booking/summary';
 import { addVisitToCalendar, byClock, careBeforeCount, useVisits } from '../../booking/visits';
 import {
   AppointmentPass,
+  Badge,
   Banner,
   Button,
   Card,
@@ -33,9 +34,10 @@ import { effectiveState, useServerNow } from '../../content/offerClock';
 import { useCatalog, useHomeContent } from '../../content/queries';
 import { t } from '../../i18n';
 import { useNow } from '../../lib/useNow';
-import { clinicDate, clinicDay, clinicTime, savedAtLabel } from '../../i18n/format';
+import { clinicDate, clinicDay, clinicTime, money, moneyExact, savedAtLabel } from '../../i18n/format';
 import { useIsOnline } from '../../lib/network';
 import { cents, useWallet } from '../../payments/queries';
+import { useBookedDeposit, usePrepay } from '../../payments/prepay';
 import { FocusPressable } from '../../components/press';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useSettings } from '../../settings/useSettings';
@@ -86,6 +88,8 @@ export default function Home() {
     .map((o) => ({ ...o, state: effectiveState(o, serverNow) }))
     .filter((o) => o.state !== 'expired');
   const concerns = (catalog.data?.data.concerns ?? []).filter((c) => c.homeRank !== null).sort((a, b) => a.homeRank! - b.homeRank!);
+
+  const prepayCard = usePrepayCard();
 
   const offlineBanner =
     online === false ? (
@@ -142,7 +146,9 @@ export default function Home() {
             </Text>
           ) : null}
           {offlineBanner}
-          <NextVisit zone={zone} compact={online === false} eyebrow={mode === 'inapp' ? t('pass.nextVisit') : t('pass.fresha')} catalog={catalog.data?.data} />
+          {/* NANO-16 HOM-02 prepay: the deposit card sits above every other card; any visit pass below goes compact. */}
+          {prepayCard}
+          <NextVisit zone={zone} compact={online === false || !!prepayCard} eyebrow={mode === 'inapp' ? t('pass.nextVisit') : t('pass.fresha')} catalog={catalog.data?.data} />
           {lastVisit ? <LastVisit visit={lastVisit} zone={zone} mode={mode} catalog={catalog.data?.data} /> : null}
           <YourValue />
         </>
@@ -231,6 +237,9 @@ const styles = StyleSheet.create({
   care: { flexDirection: 'row', alignItems: 'center', gap: space['3'], paddingVertical: space['3'], paddingHorizontal: space['4'], borderRadius: radius.md },
   careText: { flex: 1 },
   last: { gap: space['2'] },
+  prepay: { gap: space['3'] },
+  prepayText: { gap: space['1'] },
+  prepayLine: { flexDirection: 'row', alignItems: 'center', gap: space['2'] },
   hero: { gap: space['4'] },
   heroPhoto: { borderRadius: radius.xl, overflow: 'hidden' },
   actions: { gap: space['2'] },
@@ -240,6 +249,52 @@ const styles = StyleSheet.create({
   chipsBleed: { marginHorizontal: -space['5'] },
   chips: { flexDirection: 'row', gap: space['2'], paddingHorizontal: space['5'] },
 });
+
+/**
+ * HOM-02 `prepay` (NANO-16): unbooked = an unused deposit and no booking confirmed on BKG-09 since it was paid
+ * (`useBookedDeposit`) → "You've paid a $50 deposit" → BKG-08; pending = an e-Transfer waiting for the clinic → PAY-11.
+ * Nothing while prepay is off or status is loading, so today's Home is unchanged.
+ */
+function usePrepayCard() {
+  const router = useRouter();
+  const { on, plan, status, sample } = usePrepay();
+  const booked = useBookedDeposit(on);
+  const s = status.data;
+  if (!on || !s) return null;
+  if (plan === 'paid' && s.deposit?.status === 'unused' && booked.data !== undefined && booked.data !== s.deposit.id) {
+    return (
+      <Card>
+        <View style={styles.prepay}>
+          <View style={styles.prepayText}>
+            <Text variant="headline">{t('home.prepay.paid', { amount: money(s.deposit.amountCAD) })}</Text>
+            <View style={styles.prepayLine}>
+              <Text variant="body" tone="inkMuted" style={styles.careText}>
+                {t('home.prepay.pick')}
+              </Text>
+              {sample ? <Badge tone="sample">{t('badge.sample')}</Badge> : null}
+            </View>
+          </View>
+          <Button iconAfter="arrow-square-out" fullWidth onPress={() => router.push('/book/fresha')}>
+            {t('pay.deposit.paid.book')}
+          </Button>
+        </View>
+      </Card>
+    );
+  }
+  if (plan === 'pending' && s.etransfer) {
+    return (
+      <ListGroup>
+        <ListRow
+          icon="hourglass-medium"
+          title={t('fresha.pay.pending')}
+          subtitle={t('home.prepay.pendingSub', { reference: s.etransfer.reference, amount: moneyExact(s.etransfer.amountCAD) })}
+          onPress={() => router.push('/pay/etransfer/status')}
+        />
+      </ListGroup>
+    );
+  }
+  return null;
+}
 
 /** HOM-02 offline: when the visits shown were last loaded ("Last updated today, 9:41 am."). */
 function signedInOffline(savedAt: string | undefined, zone: string, now = new Date()): string {

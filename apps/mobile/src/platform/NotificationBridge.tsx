@@ -1,9 +1,11 @@
+import { useQueryClient } from '@tanstack/react-query';
 import * as Notifications from 'expo-notifications';
 import { useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { analytics } from '../lib/analytics';
 import { resolveLink } from '../navigation/links';
+import { PREPAY_STATUS_KEY } from '../payments/prepay';
 import { useSettings } from '../settings/useSettings';
 import { registerPushDevice } from './push';
 
@@ -29,6 +31,7 @@ export function NotificationBridge() {
   // Taps wait here until auth is ready, so a cold-start tap isn't checked against a `me` that hasn't loaded (WP-2).
   const pending = useRef<Notifications.NotificationResponse[]>([]);
   const latest = useRef({ ready, status, me, mode, router });
+  const queryClient = useQueryClient();
 
   const flush = useCallback(() => {
     const { ready, status, me, mode, router } = latest.current;
@@ -56,9 +59,22 @@ export function NotificationBridge() {
     if (status === 'signedIn' && onboarded) registerPushDevice(session).catch(() => undefined);
   }, [status, session, onboarded]);
 
+  // NANO-16: an e-Transfer confirmed / not received push (NTF-13/14) changes prepay status; re-read it wherever it shows
+  // (PAY-11, BKG-08, HOM-02), whether the push arrives in the foreground or is tapped.
+  useEffect(() => {
+    let sub: { remove(): void } | undefined;
+    try {
+      sub = Notifications.addNotificationReceivedListener(() => void queryClient.invalidateQueries({ queryKey: PREPAY_STATUS_KEY }));
+    } catch {
+      // unavailable (tests, web)
+    }
+    return () => sub?.remove();
+  }, [queryClient]);
+
   useEffect(() => {
     const queue = (response: Notifications.NotificationResponse | null) => {
       if (!response) return;
+      void queryClient.invalidateQueries({ queryKey: PREPAY_STATUS_KEY });
       pending.current.push(response);
       flush();
     };
@@ -71,7 +87,7 @@ export function NotificationBridge() {
       // unavailable (tests, web)
     }
     return () => sub?.remove();
-  }, [flush]);
+  }, [flush, queryClient]);
 
   // Keep the latest auth/mode for the listener; once auth is ready, route whatever was tapped before.
   useEffect(() => {

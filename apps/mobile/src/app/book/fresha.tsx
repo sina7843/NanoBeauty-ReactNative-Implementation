@@ -1,12 +1,12 @@
-import { handoffResponseSchema, type VisitsResponse } from '@nano/contracts';
+import { handoffResponseSchema, prepayStatusSchema, type VisitsResponse } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
 import { useQueryClient } from '@tanstack/react-query';
-import { Stack, useRouter } from 'expo-router';
+import { Redirect, Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { SignInGate } from '../../auth/SignInGate';
-import { Badge, Banner, Button, ListGroup, ListRow, Screen, Text } from '../../components';
+import { Badge, Banner, Button, ListGroup, ListRow, Screen, Skeleton, Text } from '../../components';
 import type { Cached } from '../../content/cache';
 import { ApiError } from '../../api/client';
 import { basket, useBasket } from '../../booking/basket';
@@ -16,6 +16,8 @@ import { openAndWaitForReturn } from '../../platform/browser';
 import { newIdempotencyKey } from '../../booking/visits';
 import { useCatalog } from '../../content/queries';
 import { t } from '../../i18n';
+import { money, moneyExact } from '../../i18n/format';
+import { PREPAY_STATUS_KEY, payDepositHref, usePrepay } from '../../payments/prepay';
 import { useModalClose } from '../../navigation/modalClose';
 import { analytics } from '../../lib/analytics';
 import { useIsOnline } from '../../lib/network';
@@ -24,6 +26,8 @@ import { useSettings } from '../../settings/useSettings';
 /**
  * `/book/fresha` — BKG-08, the hand-off boundary (BOOK 15). Fresha opens in the system in-app browser (not a
  * WebView we control); nothing is booked by this screen, and coming back proves nothing (BKG-09 checks).
+ * NANO-16 `pay` states (D-QA-44, a UX gate only): paid / pending (gate `none`) / notpaid from GET /v1/prepay/status;
+ * notpaid never opens Fresha, and a 409 PREPAY_REQUIRED from the hand-off switches to it. Prepay off = today's screen.
  */
 export default function FreshaHandoff() {
   const { status } = useAuth();
@@ -59,6 +63,10 @@ function Handoff() {
   // BV-5: when Visits already knows the clinic has no Fresha link, say so up front instead of after a tap.
   const knownUrl = useQueryClient().getQueryData<Cached<VisitsResponse>>(['visits'])?.data.freshaUrl;
   const [problem, setProblem] = useState<'failed' | 'notConfigured' | 'removed' | null>(knownUrl === null ? 'notConfigured' : null);
+  const prepay = usePrepay();
+  const queryClient = useQueryClient();
+  // The server's gate said no (409 PREPAY_REQUIRED) even if the cached status looked paid: stay on notpaid.
+  const [refused, setRefused] = useState(false);
   const names = items.map((i) => catalog?.services.find((s) => s.id === i.serviceId)?.name).filter(Boolean).join(', ');
 
   /** NG-BV-1: only live lines are posted; anything else leaves the basket. Laser without areas goes to BKG-10 first. */
@@ -95,6 +103,17 @@ function Handoff() {
       await openAndWaitForReturn(handoff.url);
       router.replace({ pathname: '/book/fresha-return', params: { handoff: handoff.id } });
     } catch (e) {
+      if (e instanceof ApiError && e.code === 'PREPAY_REQUIRED') {
+        // Nothing was opened. Re-read status: an e-Transfer still waiting for the clinic goes to PAY-11, else pay first.
+        const fresh = await queryClient.fetchQuery({
+          queryKey: PREPAY_STATUS_KEY,
+          queryFn: async () => prepayStatusSchema.parse((await session.authed('/v1/prepay/status')).body),
+          staleTime: 0,
+        }).catch(() => null);
+        if (fresh?.state === 'etransfer_pending') router.replace('/pay/etransfer/status');
+        else setRefused(true);
+        return;
+      }
       if (e instanceof ApiError && e.code === 'conflict') {
         // A treatment stopped being bookable since the catalogue loaded: take it out and say so (never a generic error).
         const fresh = (await catalogQuery.refetch()).data?.data;
@@ -109,28 +128,13 @@ function Handoff() {
   }
 
   const digits = phone?.replace(/[^\d+]/g, '');
-  return (
-    <Screen
-      topInset={false}
-      footer={
-        <View style={styles.actions}>
-          <Button size="lg" fullWidth iconAfter="arrow-square-out" loading={busy} disabled={online === false || problem === 'notConfigured'} onPress={go}>
-            {t('fresha.continue')}
-          </Button>
-          {digits ? (
-            <Button variant="tertiary" icon="phone" fullWidth onPress={() => Linking.openURL(`tel:${digits}`).catch(() => undefined)}>
-              {t('fresha.call')}
-            </Button>
-          ) : null}
-        </View>
-      }
-    >
-      <Text variant="titleLg" accessibilityRole="header">
-        {t('fresha.title')}
-      </Text>
-      <Text variant="body" tone="inkMuted">
-        {t('fresha.body')}
-      </Text>
+  const call = digits ? (
+    <Button variant="tertiary" icon="phone" fullWidth onPress={() => Linking.openURL(`tel:${digits}`).catch(() => undefined)}>
+      {t('fresha.call')}
+    </Button>
+  ) : null;
+  const banners = (
+    <>
       {online === false ? (
         <Banner tone="offline" title={t('offline.title')}>
           {t('offline.banner')}
@@ -162,6 +166,99 @@ function Handoff() {
           {t('error.body')}
         </Banner>
       ) : null}
+    </>
+  );
+
+  if (prepay.on) {
+    if (!prepay.ready) {
+      return (
+        <Screen topInset={false}>
+          <Skeleton lines={4} media={false} />
+        </Screen>
+      );
+    }
+    const { plan, status } = prepay;
+    // An e-Transfer waiting with gate `confirm` can't open Fresha: its status screen explains (BKG-08 pending is gate `none` only).
+    if (!refused && plan === 'pending' && prepay.gate !== 'none') return <Redirect href="/pay/etransfer/status" />;
+    if (refused || plan !== 'off') {
+      const pay = refused ? 'notpaid' : plan === 'paid' ? 'paid' : plan === 'pending' ? 'pending' : 'notpaid';
+      const deposit = status.data?.deposit;
+      const amount = deposit?.amountCAD ?? prepay.amountCAD;
+      return (
+        <Screen
+          topInset={false}
+          footer={
+            <View style={styles.actions}>
+              {pay === 'notpaid' ? (
+                <Button size="lg" fullWidth onPress={() => router.push(payDepositHref())}>
+                  {t('fresha.pay.button', { amount: money(amount) })}
+                </Button>
+              ) : (
+                <Button size="lg" fullWidth iconAfter="arrow-square-out" loading={busy} disabled={online === false || problem === 'notConfigured'} onPress={go}>
+                  {t('fresha.continue')}
+                </Button>
+              )}
+              {call}
+            </View>
+          }
+        >
+          <Text variant="titleLg" accessibilityRole="header">
+            {t('fresha.title')}
+          </Text>
+          {pay === 'paid' ? <Banner tone="success" title={t('fresha.pay.paid', { amount: moneyExact(amount) })} /> : null}
+          {pay === 'pending' ? <Banner tone="info" title={t('fresha.pay.pending')} /> : null}
+          {pay === 'notpaid' ? (
+            <Banner tone="warning" title={t('fresha.pay.notpaid.title')}>
+              {t('fresha.pay.notpaid.body', { amount: money(amount) })}
+            </Banner>
+          ) : null}
+          {banners}
+          <ListGroup header={t('fresha.carry')}>
+            {names ? <ListRow icon="check" title={t('fresha.carry.treatment')} subtitle={names} chevron={false} /> : null}
+            <ListRow icon="check" title={t('fresha.carry.contact')} subtitle={t('fresha.carry.contactSub')} chevron={false} />
+            {pay === 'paid' ? (
+              <ListRow icon="wallet" title={t('fresha.pay.wallet')} subtitle={t('fresha.pay.walletSub', { amount: moneyExact(amount) })} chevron={false} />
+            ) : pay === 'pending' ? (
+              <ListRow
+                icon="hourglass-medium"
+                title={status.data?.etransfer ? t('fresha.pay.etransfer', { reference: status.data.etransfer.reference }) : t('pay.method.etransfer')}
+                subtitle={t('pay.ets.wait.title')}
+                chevron={false}
+              />
+            ) : (
+              <ListRow icon="info" title={t('fresha.pay.time')} subtitle={t('fresha.pay.timeSub')} chevron={false} />
+            )}
+          </ListGroup>
+          <ListGroup header={t('fresha.expect')}>
+            <ListRow icon="arrow-square-out" title={t('fresha.expect.opens')} subtitle={t('fresha.expect.opensSub')} chevron={false} />
+            {pay !== 'notpaid' ? <ListRow icon="shield-check" title={t('fresha.pay.skip')} subtitle={t('fresha.pay.skipSub')} chevron={false} /> : null}
+            <ListRow icon="calendar-check" title={t('fresha.expect.back')} subtitle={t('fresha.expect.backSub')} chevron={false} />
+          </ListGroup>
+          <Badge tone="sample">{pay === 'notpaid' ? t('fresha.assumption') : t('fresha.pay.depends')}</Badge>
+        </Screen>
+      );
+    }
+  }
+
+  return (
+    <Screen
+      topInset={false}
+      footer={
+        <View style={styles.actions}>
+          <Button size="lg" fullWidth iconAfter="arrow-square-out" loading={busy} disabled={online === false || problem === 'notConfigured'} onPress={go}>
+            {t('fresha.continue')}
+          </Button>
+          {call}
+        </View>
+      }
+    >
+      <Text variant="titleLg" accessibilityRole="header">
+        {t('fresha.title')}
+      </Text>
+      <Text variant="body" tone="inkMuted">
+        {t('fresha.body')}
+      </Text>
+      {banners}
       <ListGroup header={t('fresha.carry')}>
         {names ? <ListRow icon="check" title={t('fresha.carry.treatment')} subtitle={names} chevron={false} /> : null}
         <ListRow icon="check" title={t('fresha.carry.contact')} subtitle={t('fresha.carry.contactSub')} chevron={false} />

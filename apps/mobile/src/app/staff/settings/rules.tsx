@@ -1,8 +1,9 @@
-import { bookedCountSchema, type Features, type Settings } from '@nano/contracts';
+import { bookedCountSchema, PREPAY_DEFAULTS, type Features, type Settings } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
+import { useRouter, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Badge, Banner, Button, Card, FormSection, SegmentedControl, SettingRow, Skeleton, Text, TextField } from '../../../components';
+import { Badge, Banner, Button, Card, FormSection, ListGroup, ListRow, SegmentedControl, SettingRow, Skeleton, Text, TextField } from '../../../components';
 import { money as moneyText } from '../../../i18n/format';
 import { ActionSheet } from '../../../staff/ActionSheet';
 import { t } from '../../../i18n';
@@ -30,6 +31,15 @@ const num = (v: string, fallback = 0) => {
 };
 const hoursOf = (v: string) => v.split(',').map((x) => Number.parseInt(x.trim(), 10)).filter((n) => n > 0 && n <= 168).slice(0, 3);
 
+/** STF-32 "Pay before booking" row: "On · $50 deposit · 5 methods" (a deposit method needs its global switch too). */
+export function prepaySummary(settings: Settings): string {
+  const p = settings.prepay ?? PREPAY_DEFAULTS;
+  if (!p.enabled) return t('rules.prepayOff');
+  const g = settings.paymentMethods;
+  const count = [p.methods.card, p.methods.wallets && (g.applePay || g.googlePay), p.methods.klarna && g.klarna, p.methods.affirm && g.affirm, p.etransfer.enabled].filter(Boolean).length;
+  return t('rules.prepayOn', { amount: moneyText(p.amountCAD), count });
+}
+
 /** STF-32 changed: which saved settings (and feature flags) differ from what is live (N-SEL-12). */
 export function changedKeys(live: { settings: Settings; features: Features }, form: { settings: Settings; features: Features }): string[] {
   const out: string[] = SAVED.filter((k) => k !== 'paymentMethods' && JSON.stringify(live.settings[k]) !== JSON.stringify(form.settings[k]));
@@ -47,6 +57,7 @@ export function changedKeys(live: { settings: Settings; features: Features }, fo
  */
 export default function Rules() {
   const s = useSettingsSave('/v1/staff/settings/rules');
+  const router = useRouter();
   const twoCol = useTwoColumns();
   const [form, setForm] = useState<{ settings: Settings; features: Features } | null>(null);
   const live = s.settings ? { settings: s.settings.settings, features: s.settings.features } : null;
@@ -226,6 +237,11 @@ export default function Rules() {
         <View style={styles.start}>
           <Badge tone="sample">{t('rules.sampleBadge')}</Badge>
         </View>
+      ) : null}
+      {live ? (
+        <ListGroup>
+          <ListRow icon="hand-coins" title={t('rules.prepay')} subtitle={prepaySummary(live.settings)} onPress={() => router.push('/staff/settings/prepay' as Href)} />
+        </ListGroup>
       ) : null}
       {f ? (
         <>

@@ -12,5 +12,37 @@
     "signIn": true,
     "staffRole": false,
     "bookingMode": "handoff"
+  },
+  {
+    "route": "/staff/etransfers",
+    "screens": "STF-43",
+    "signIn": true,
+    "staffRole": true,
+    "bookingMode": "both",
+    "roles": [
+      "Owner",
+      "Front desk"
+    ]
+  },
+  {
+    "route": "/staff/etransfers/[reference]",
+    "screens": "STF-44",
+    "signIn": true,
+    "staffRole": true,
+    "bookingMode": "both",
+    "roles": [
+      "Owner",
+      "Front desk"
+    ]
+  },
+  {
+    "route": "/staff/settings/prepay",
+    "screens": "STF-46",
+    "signIn": true,
+    "staffRole": true,
+    "bookingMode": "both",
+    "roles": [
+      "Owner"
+    ]
   }
 ]

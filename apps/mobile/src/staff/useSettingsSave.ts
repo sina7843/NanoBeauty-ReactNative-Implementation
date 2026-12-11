@@ -23,6 +23,8 @@ export function useSettingsSave(path: string) {
   /** The form field a 400 is about ("gift.customRangeCAD.1"), so the screen marks it (NG-ST-5). */
   const [field, setField] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
+  /** The server's error code (STF-46 NO_PAYMENT_METHOD has its own Banner copy). */
+  const [code, setCode] = useState<string | null>(null);
   const online = useIsOnline();
   /** ST-10: the version the form was built from, pinned at the first edit so a background refetch can't win without a 409. */
   const pinned = useRef<number | null>(null);
@@ -41,6 +43,7 @@ export function useSettingsSave(path: string) {
     warning,
     message,
     field,
+    code,
     conflict,
     /** Call from every edit handler. */
     pin: () => {
@@ -49,6 +52,7 @@ export function useSettingsSave(path: string) {
     reload: async () => {
       pinned.current = null;
       setProblem(null);
+      setCode(null);
       await refetch();
     },
     save: async (body: Record<string, unknown>) => {
@@ -64,6 +68,7 @@ export function useSettingsSave(path: string) {
         setProblem(null);
         setMessage(null);
         setField(null);
+        setCode(null);
         pinned.current = null;
         await queryClient.invalidateQueries({ queryKey: settingsQueryKey });
         return true;
@@ -72,6 +77,7 @@ export function useSettingsSave(path: string) {
         setProblem(p.kind);
         setMessage(p.message);
         setField(e instanceof ApiError ? (e.info.field ?? null) : null);
+        setCode(e instanceof ApiError ? e.code : null);
         setConflict(p.conflict ?? {});
         return false;
       } finally {

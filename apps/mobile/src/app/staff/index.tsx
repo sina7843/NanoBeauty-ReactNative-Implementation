@@ -1,12 +1,13 @@
-import { inboxPageSchema, staffSummarySchema, todaySchema, type Permission } from '@nano/contracts';
+import { inboxPageSchema, staffEtransferListSchema, staffSummarySchema, todaySchema, type Permission } from '@nano/contracts';
 import { radius, space } from '@nano/design-tokens';
 import { useRouter, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
-import { Banner, Icon, Text, type IconName } from '../../components';
+import { Banner, Icon, ListGroup, QueueItem, Text, type IconName } from '../../components';
 import { FocusPressable, pressFeedback } from '../../components/press';
 import { t, type StringKey } from '../../i18n';
+import { ageLabel } from '../../i18n/format';
 import { useStaffQuery } from '../../staff/api';
 import { StaffScreen } from '../../staff/StaffScreen';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -120,6 +121,12 @@ export default function StaffHome() {
     .filter((s) => s.items.length);
   const ownerDesk = owner ? [REDEEM, LOOKUP].filter((i) => can(i.needs)) : [];
   const waiting = summary.data;
+  // STF-01 (NANO-16): "e-Transfers to confirm" for holders of prepay.etransfer.confirm; the server sends null to others.
+  const et = can(['prepay.etransfer.confirm']) ? (waiting?.etransfers ?? null) : null;
+  // The oldest waiting one names the overdue hint and the age ("Emma Wilson’s is over a day old · 27 h").
+  const etList = useStaffQuery(['etransfers', 'pending'], '/v1/staff/etransfers?view=pending', staffEtransferListSchema, !!et && et.pending > 0);
+  const oldest = etList.data?.rows[0];
+  const oldestName = oldest?.customer.name;
   const go = (href: Href) => () => router.push(href);
   return (
     <StaffScreen title={t('stf.home')} back={{ to: '/account', label: t('acc.title') }}>
@@ -137,6 +144,18 @@ export default function StaffHome() {
             ))}
           </Grid>
         </>
+      ) : null}
+      {et ? (
+        <ListGroup>
+          <QueueItem
+            icon="hand-coins"
+            title={t('et.tile', { count: et.pending })}
+            subtitle={et.overdue === 1 && oldest?.overdue && oldestName ? t('et.tileOverdueName', { name: oldestName }) : et.overdue > 0 ? t('et.tileOverdue', { count: et.overdue }) : null}
+            status={et.pending > 0 ? 'new' : 'done'}
+            since={et.pending > 0 && oldest ? ageLabel(oldest.sentAt ?? oldest.createdAt) : undefined}
+            onPress={go('/staff/etransfers' as Href)}
+          />
+        </ListGroup>
       ) : null}
       {waiting && waiting.myWaiting > 0 && !can(PUBLISH) ? (
         <Banner tone="info" title={t('stf.myWaitingTitle')}>

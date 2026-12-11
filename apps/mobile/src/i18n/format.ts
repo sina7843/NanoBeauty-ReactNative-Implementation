@@ -94,6 +94,12 @@ export function sinceLabel(iso: string, now: number = Date.now()): string {
   return t('time.d', { n: Math.floor(min / (24 * 60)) });
 }
 
+/** STF-01 / STF-43 e-Transfer age: "25 min", "3 h", "27 h" (hours, never rounded up to days, as on the boards). */
+export function ageLabel(iso: string, now: number = Date.now()): string {
+  const min = Math.max(1, Math.floor((now - Date.parse(iso)) / 60_000));
+  return min < 60 ? t('time.min', { n: min }) : t('time.h', { n: Math.floor(min / 60) });
+}
+
 /** EditConflict "when": "just now", "12 min ago", "3 h ago", else "on 12 Oct" in the clinic's zone. */
 export function savedWhen(iso: string, timeZone: string, now: number = Date.now()): string {
   const ms = now - Date.parse(iso);

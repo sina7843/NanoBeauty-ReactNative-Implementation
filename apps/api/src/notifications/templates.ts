@@ -97,7 +97,8 @@ export const INBOX: Record<string, (d: Record<string, string>) => Omit<InboxItem
   visit_request_cancel_done: (d) => ({
     // R5-NTF-1: the NTF-04 board wording; the request reference moves to the end.
     title: 'Visit cancelled',
-    body: `Your ${d.service} visit is cancelled.${d.depositAmount ? ` Your ${d.depositAmount} deposit follows the clinic’s policy.` : ''} Reference ${d.reference}.`,
+    // ACC-04/05 re-render stored rows: ones queued before R5-NTF-1 have no `service`, so never print "undefined".
+    body: `Your ${d.service ? `${d.service} ` : ''}visit is cancelled.${d.depositAmount ? ` Your ${d.depositAmount} deposit follows the clinic’s policy.` : ''} Reference ${d.reference}.`,
     href: d.visitId ? `/visits/${d.visitId}/cancelled` : null,
     hrefLabel: d.visitId ? 'See what happens next' : null,
   }),

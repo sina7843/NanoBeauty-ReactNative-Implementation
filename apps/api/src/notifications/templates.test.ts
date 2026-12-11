@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { atSendTime, changePhrase, giftReceivedCopy, knownAs, relativeDay, render, renderChannels, STAFF_COPY, visitWhen } from './templates';
+import { atSendTime, changePhrase, giftReceivedCopy, INBOX, knownAs, relativeDay, render, renderChannels, STAFF_COPY, visitWhen } from './templates';
 
 // Board sample data (NTF-01 … NTF-12). Instants are in October, where every tz data version agrees on BC time (D-QA-13).
 const TZ = 'America/Vancouver';
@@ -64,6 +64,8 @@ describe('board copy per template and channel (N-ACC-1, N-ACC-6, NG-WP-6)', () =
     expect(c.sms.startsWith('Nano Beauty: your 12D HIFU visit is cancelled.')).toBe(true);
     expect(c.email.subject).toBe('Your visit is cancelled');
     expect(c.email.cta).toBe('See what happens next');
+    // Regression (QA-GATE §D): a row stored before R5-NTF-1 has no service; the inbox re-renders it at read time.
+    expect(INBOX.visit_request_cancel_done!({ reference: 'REQ-0', visitId: 'v0' }).body).toBe('Your visit is cancelled. Reference REQ-0.');
   });
 
   it('NTF-05 receipt: board copy with cents', () => {

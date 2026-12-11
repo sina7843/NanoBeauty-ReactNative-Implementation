@@ -1,4 +1,4 @@
-import { attemptSchema, errorEnvelopeSchema, handoffResponseSchema, historyResponseSchema, methodsResponseSchema, orderSchema, otpVerifyResponseSchema, prepayStatusSchema, walletSchema } from '@nano/contracts';
+import { attemptSchema, errorEnvelopeSchema, handoffResponseSchema, historyResponseSchema, methodsResponseSchema, orderSchema, otpVerifyResponseSchema, prepayStatusSchema, receiptSchema, walletSchema } from '@nano/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app';
 import { openDb } from '../db';
@@ -161,7 +161,15 @@ describe('paying a deposit: exactly one instrument, NTF-05 once', () => {
     expect(walletSchema.parse((await t.req('GET', '/v1/wallet', token)).json()).instruments.map((i) => i.kind)).toEqual(['deposit']);
     const history = historyResponseSchema.parse((await t.req('GET', '/v1/wallet/history', token)).json());
     expect(history[0]).toMatchObject({ title: 'Booking deposit · 12D HIFU', amountCents: -5000, itemKind: 'deposit', orderId: o.id });
-    expect((await t.req('GET', `/v1/receipts/${o.id}`, token)).statusCode).toBe(200);
+    // PAY-09 ctx=deposit: the line names the treatment and the receipt carries the deposit's ledger status.
+    const receipt = receiptSchema.parse((await t.req('GET', `/v1/receipts/${o.id}`, token)).json());
+    expect(receipt.lines).toEqual([{ label: 'Booking deposit · 12D HIFU', amountCents: 5000 }]);
+    expect(receipt.deposit).toEqual({ status: 'unused' });
+    // Applied at the visit (ledger redeem) → Applied with its date.
+    const [dep] = await t.db.query<{ id: string }>(`SELECT id FROM wallet_instruments WHERE kind = 'deposit'`);
+    await t.db.query(`INSERT INTO ledger_entries (instrument_id, kind, amount_cents, label, idempotency_key, created_at) VALUES ($1, 'redeem', -5000, 'Deposit applied at visit', 'apply-test', '2026-12-18T19:00:00Z')`, [dep!.id]);
+    const applied = receiptSchema.parse((await t.req('GET', `/v1/receipts/${o.id}`, token)).json());
+    expect(applied.deposit).toEqual({ status: 'applied', appliedAt: '2026-12-18T19:00:00.000Z' });
   });
 
   it('double tap: two parallel confirms pay once and create one deposit', async () => {

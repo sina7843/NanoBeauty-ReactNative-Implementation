@@ -26,7 +26,7 @@ export const centsExact = (value: number) => moneyExact(value / 100);
 
 const noRetry = (count: number, error: unknown) => !(error instanceof ApiError && ['not_found', 'unauthorized', 'forbidden', 'conflict'].includes(error.code)) && count < 2;
 
-function useAuthed<T>(key: readonly unknown[], path: string, schema: z.ZodType<T>, enabled = true) {
+export function useAuthed<T>(key: readonly unknown[], path: string, schema: z.ZodType<T>, enabled = true) {
   const { status, session } = useAuth();
   return useQuery({
     queryKey: key,
@@ -40,12 +40,12 @@ function useAuthed<T>(key: readonly unknown[], path: string, schema: z.ZodType<T
  * WAL-01. Server-confirmed balances only; an offline copy is labelled with its time (never edited locally) and
  * wiped on sign-out with the other `nano.private.*` keys.
  */
-export function useWallet() {
+export function useWallet(enabled = true) {
   const { status, session } = useAuth();
   return useQuery({
     queryKey: ['wallet'],
     queryFn: () => loadCached(`${PRIVATE_PREFIX}wallet`, '/v1/wallet', walletSchema, AsyncStorage, (path, init) => session.authed(path, init), undefined, 7 * 24 * 3600_000),
-    enabled: status === 'signedIn',
+    enabled: enabled && status === 'signedIn',
     staleTime: (q) => ((q.state.data as Cached<unknown> | undefined)?.source === 'cache' ? 0 : 30_000),
     retry: noRetry,
   });

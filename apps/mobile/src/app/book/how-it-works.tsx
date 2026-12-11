@@ -1,9 +1,12 @@
 import { radius, space } from '@nano/design-tokens';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Badge, Button, ConsentRow, Icon, Screen, Text, type IconName } from '../../components';
+import { Badge, Banner, Button, ConsentRow, Icon, Screen, Text, type IconName } from '../../components';
+import { money } from '../../i18n/format';
+import { PrepayNote, usePrepay, useSpendCredit } from '../../payments/prepay';
+import { cents } from '../../payments/queries';
 import { basket, useBasket } from '../../booking/basket';
 import { bookableService, summarize } from '../../booking/summary';
 import { useCatalog } from '../../content/queries';
@@ -27,6 +30,10 @@ export default function HowItWorks() {
   const catalog = catalogQuery.data?.data;
   const items = useBasket();
   const close = useModalClose();
+  const prepay = usePrepay();
+  const spendCredit = useSpendCredit();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   // NG-BV-1: only a live treatment enters the basket (a hidden one would make Fresha's hand-off fail).
   const adding = !!catalog && !!bookableService(catalog, service) && !items.some((i) => i.serviceId === service);
 
@@ -41,7 +48,7 @@ export default function HowItWorks() {
     else if (catalog) basket.keepOnly(catalog.services.filter((s) => s.status === 'live').map((s) => s.id));
   }, [adding, service, catalog]);
 
-  if (dismissed === null || catalogQuery.isPending || adding) return null;
+  if (dismissed === null || catalogQuery.isPending || adding || !prepay.ready) return null;
   // Without a catalogue (offline, no saved copy) the hand-off screen still guards the post.
   const summary = catalog ? summarize(items, catalog, null) : null;
   // A treatment was asked for but nothing bookable is left: the picker (BKG-01), never a hand-off that can only fail.
@@ -49,18 +56,50 @@ export default function HowItWorks() {
   if (summary && (service || items.length) && !summary.lines.length) return <Redirect href="/book/service" />;
   // A per-area (laser) treatment always goes through BKG-10 first.
   if (summary?.needsAreas) return <Redirect href={{ pathname: '/book/areas', params: { service: summary.needsAreas.id } }} />;
-  if (dismissed) return <Redirect href="/book/fresha" />;
+
+  // NANO-16 route (unchanged order): PAY-01 when a deposit is needed; BKG-08 when credit covered it, it's already paid
+  // or prepay is off; PAY-11 while an e-Transfer waits for the clinic (BKG-08 itself when the gate is `none`).
+  const { plan } = prepay;
+  const toPay = plan === 'deposit' || plan === 'credit';
+  // One deposit covers the visit; it is recorded against the first treatment.
+  const first = summary?.lines[0]?.key ?? items[0]?.serviceId;
+  // A deposit is for a treatment: an empty basket (Open Fresha, a professional's page) picks one first.
+  if (toPay && !first) return <Redirect href="/book/service" />;
+  const payHref: Href = { pathname: '/pay/method', params: { service: first! } };
+  const dest: Href = plan === 'deposit' ? payHref : plan === 'pending' && prepay.gate === 'confirm' ? '/pay/etransfer/status' : '/book/fresha';
+  // Spending clinic credit always takes a tap, so the credit step shows even when "don't show again" is set.
+  if (dismissed && plan !== 'credit') return <Redirect href={dest} />;
 
   const next = async () => {
     if (dontShow) await AsyncStorage.setItem(DISMISSED_KEY, '1').catch(() => undefined);
-    router.push('/book/fresha');
+    if (plan !== 'credit') return router.push(dest);
+    setBusy(true);
+    setFailed(false);
+    try {
+      // Covered → BKG-08. Refused (not enough credit, prepay off, already paid) → PAY-01, which re-checks with the
+      // server and sends prepay-off / already-paid on to BKG-08.
+      router.push((await spendCredit(first!)) ? '/book/fresha' : payHref);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const steps: readonly (readonly ['how.step1.title' | 'how.step2.title' | 'how.step3.title', 'how.step1.body' | 'how.step2.body' | 'how.step3.body', IconName])[] = [
-    ['how.step1.title', 'how.step1.body', 'compass'],
-    ['how.step2.title', 'how.step2.body', 'arrow-square-out'],
-    ['how.step3.title', 'how.step3.body', 'calendar-check'],
-  ];
+  type StepKey = 'how.step1' | 'how.step2' | 'how.step3' | 'how.deposit.step1' | 'how.deposit.step2' | 'how.deposit.step3';
+  const deposit = plan !== 'off';
+  const steps: readonly (readonly [StepKey, IconName])[] = deposit
+    ? [
+        ['how.deposit.step1', 'wallet'],
+        ['how.deposit.step2', 'arrow-square-out'],
+        ['how.deposit.step3', 'receipt'],
+      ]
+    : [
+        ['how.step1', 'compass'],
+        ['how.step2', 'arrow-square-out'],
+        ['how.step3', 'calendar-check'],
+      ];
+  const amount = money(prepay.amountCAD);
 
   return (
     <>
@@ -69,11 +108,23 @@ export default function HowItWorks() {
       <Screen
         topInset={false}
         footer={
-          <Button size="lg" fullWidth onPress={next}>
-            {t('bkg.continue')}
-          </Button>
+          <>
+            {plan === 'credit' ? (
+              <PrepayNote icon="wallet" sample={prepay.sample}>
+                {t('bkg.prepay.credit', { credit: cents(prepay.creditCents) })}
+              </PrepayNote>
+            ) : null}
+            <Button size="lg" fullWidth loading={busy} onPress={next}>
+              {plan === 'credit' ? t('bkg.prepay.useCredit') : t('bkg.continue')}
+            </Button>
+          </>
         }
       >
+        {failed ? (
+          <Banner tone="danger" title={t('error.title')}>
+            {t('error.body')}
+          </Banner>
+        ) : null}
         <Text variant="titleLg" accessibilityRole="header">
           {t('how.title')}
         </Text>
@@ -81,23 +132,21 @@ export default function HowItWorks() {
           {t('how.body')}
         </Text>
         <View style={styles.steps}>
-          {steps.map(([title, body, icon]) => (
-            <View key={title} style={styles.step} accessible>
+          {steps.map(([key, icon]) => (
+            <View key={key} style={styles.step} accessible>
               <View style={[styles.stepIcon, { backgroundColor: colors.surfaceTint }]}>
                 <Icon name={icon} size={20} tone="onTint" />
               </View>
               <View style={styles.stepText}>
-                <Text variant="headline">{t(title)}</Text>
+                <Text variant="headline">{t(`${key}.title`, { amount })}</Text>
                 <Text variant="body" tone="inkMuted">
-                  {t(body)}
+                  {t(`${key}.body`)}
                 </Text>
               </View>
             </View>
           ))}
         </View>
-        <Badge tone="sample">
-          {t('how.assumption')}
-        </Badge>
+        <Badge tone="sample">{deposit ? t('how.deposit.sample') : t('how.assumption')}</Badge>
         {/* BKG-12: the ConsentRow checkbox, with no Optional tag. */}
         <ConsentRow label={t('how.dontShow')} checked={dontShow} onChange={setDontShow} tag={false} />
       </Screen>

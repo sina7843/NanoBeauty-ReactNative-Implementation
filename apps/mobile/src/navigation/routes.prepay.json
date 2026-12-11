@@ -1,0 +1,16 @@
+[
+  {
+    "route": "/pay/etransfer",
+    "screens": "PAY-10",
+    "signIn": true,
+    "staffRole": false,
+    "bookingMode": "handoff"
+  },
+  {
+    "route": "/pay/etransfer/status",
+    "screens": "PAY-11",
+    "signIn": true,
+    "staffRole": false,
+    "bookingMode": "handoff"
+  }
+]

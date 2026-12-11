@@ -1,5 +1,6 @@
 import type { BookingMode } from '@nano/contracts';
 import table from './routes.json';
+import prepayTable from './routes.prepay.json';
 
 // `routes.json` is a verbatim snapshot of the handover export (a test fails if it drifts).
 export interface RouteMeta {
@@ -11,11 +12,16 @@ export interface RouteMeta {
 }
 
 export const ROUTES = table as RouteMeta[];
+/**
+ * NANO-16 routes from design v1.3 (pay before booking), which ships boards but no route map: kept apart so
+ * `routes.json` stays the verbatim handover snapshot. The coverage audit reads both.
+ */
+export const PREPAY_ROUTES = prepayTable as RouteMeta[];
 
 /** `/(tabs)/home` → `/home`; groups don't appear in URLs. */
 const toPath = (route: string) => route.replace(/\/\([^)]+\)/g, '') || '/';
 
-const MATCHERS = ROUTES.map((meta) => ({
+const MATCHERS = [...ROUTES, ...PREPAY_ROUTES].map((meta) => ({
   meta,
   pattern: new RegExp(`^${toPath(meta.route).replace(/\[[^\]]+\]/g, '[^/]+')}/?$`),
 }));

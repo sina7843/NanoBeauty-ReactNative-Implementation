@@ -76,7 +76,8 @@ export interface AsyncStatusProps {
    */
   state: AsyncState;
   title: string;
-  children?: string;
+  /** Body text; may nest a strong <Text> line (PAY-05 deposit "$50.00 · Visa •••• 4242"). */
+  children?: ReactNode;
   /** A reference the customer can quote to support. */
   reference?: string;
   actions?: ReactNode;

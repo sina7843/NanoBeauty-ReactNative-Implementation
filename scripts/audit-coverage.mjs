@@ -29,7 +29,8 @@ for (const line of trace.split('\n').filter((l) => l.startsWith('|'))) {
 const untraced = ids.filter((id) => !traced.has(id));
 
 // ---------- routes ----------
-const routes = JSON.parse(read('apps/mobile/src/navigation/routes.json'));
+// routes.json = the verbatim handover map; routes.prepay.json = NANO-16 (design v1.3) additions.
+const routes = [...JSON.parse(read('apps/mobile/src/navigation/routes.json')), ...JSON.parse(read('apps/mobile/src/navigation/routes.prepay.json'))];
 const appDir = 'apps/mobile/src/app';
 // Expo Router groups such as `(tabs)` don't appear in the URL: /treatments/list lives in (tabs)/treatments/list.tsx.
 const fileFor = (route) => {

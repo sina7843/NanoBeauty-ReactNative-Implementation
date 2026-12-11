@@ -8,7 +8,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { SignInGate } from '../../auth/SignInGate';
-import { AsyncStatus, Button, Screen } from '../../components';
+import { AsyncStatus, Button, Screen, Text } from '../../components';
+import { PREPAY_STATUS_KEY } from '../../payments/prepay';
 import { t } from '../../i18n';
 import { amountBand, analytics } from '../../lib/analytics';
 import { OLD_LINK_HREF } from '../../navigation/routes';
@@ -88,6 +89,7 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
       if (order?.kind === 'gift') giftDraft.clear();
       queryClient.invalidateQueries({ queryKey: ['wallet'] });
       queryClient.invalidateQueries({ queryKey: ['inbox'] });
+      queryClient.invalidateQueries({ queryKey: PREPAY_STATUS_KEY });
       const band = order ? amountBand(order.amountCents) : undefined;
       analytics.track('payment_succeeded', { context: order?.kind ?? 'unknown', method: a.method, ...(band ? { amount_band: band } : {}) });
       if (order?.kind === 'gift') analytics.track('gift_purchased', { ...(band ? { amount_band: band } : {}), scheduled: order.detail?.includes(' · sends ') ?? false });
@@ -108,7 +110,49 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
   );
   // R4-PAY-1: back to the PAY-01 already in the stack, never a second one on top.
   const chooseMethod = () => router.dismissTo({ pathname: '/pay/method', params: { order: orderId } });
+  // NANO-16 ctx=deposit (PAY-05/06/07): deposit copy and CTAs; every other order keeps today's screens.
+  const deposit = order?.kind === 'deposit';
+  const home = (
+    <Button variant="tertiary" fullWidth onPress={() => router.dismissTo('/home')}>
+      {t('pay.deposit.cancelled.home')}
+    </Button>
+  );
 
+  if (a?.status === 'succeeded' && deposit) {
+    return (
+      <Result
+        actions={
+          <>
+            {/* "Book in Fresha" → BKG-08, which still passes the server's gate (D-QA-44). */}
+            <Button size="lg" iconAfter="arrow-square-out" fullWidth onPress={() => router.dismissTo('/book/fresha')}>
+              {t('pay.deposit.paid.book')}
+            </Button>
+            <Button variant="tertiary" fullWidth onPress={() => router.dismissTo('/home')}>
+              {t('pay.deposit.paid.later')}
+            </Button>
+            <Button
+              variant="tertiary"
+              icon="receipt"
+              fullWidth
+              onPress={() => {
+                router.dismissAll();
+                router.replace({ pathname: '/pay/receipt/[id]', params: { id: orderId } });
+              }}
+            >
+              {t('pay.paid.receipt')}
+            </Button>
+          </>
+        }
+      >
+        <AsyncStatus state="success" title={t('pay.deposit.paid.title')} reference={a.reference}>
+          <Text variant="body" strong>
+            {t('pay.deposit.paid.line', { amount: centsExact(order.amountCents), method: a.methodLabel ?? t(`pay.method.${a.method}`) })}
+          </Text>
+          {`\n${t('pay.deposit.paid.body')}`}
+        </AsyncStatus>
+      </Result>
+    );
+  }
   if (a?.status === 'succeeded') {
     return (
       <Result
@@ -152,7 +196,7 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
       >
         {/* PAY-06: AsyncStatus failed with no reference (help still carries it to SUP-03). */}
         <AsyncStatus state="failed" title={t('pay.declined.title')}>
-          {t('pay.declined.body')}
+          {deposit ? `${t('pay.deposit.declined.body')}\n${t('pay.deposit.declined.extra')}` : t('pay.declined.body')}
         </AsyncStatus>
       </Result>
     );
@@ -161,14 +205,27 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
     return (
       <Result
         actions={
-          <Button size="lg" fullWidth onPress={chooseMethod}>
-            {t('pay.cancelled.choose')}
-          </Button>
+          deposit ? (
+            <>
+              <Button size="lg" fullWidth onPress={chooseMethod}>
+                {t('pay.deposit.cancelled.pay')}
+              </Button>
+              {home}
+            </>
+          ) : (
+            <Button size="lg" fullWidth onPress={chooseMethod}>
+              {t('pay.cancelled.choose')}
+            </Button>
+          )
         }
       >
         <AsyncStatus state="failed" title={t('pay.cancelled.title')}>
           {/* PAY-07 names the provider the person left (Klarna / Affirm). */}
-          {a.method === 'klarna' || a.method === 'affirm' ? t('pay.cancelled.body', { provider: t(`pay.method.${a.method}`) }) : t('pay.cancelled.bodyNoProvider')}
+          {deposit
+            ? t('pay.deposit.cancelled.body')
+            : a.method === 'klarna' || a.method === 'affirm'
+              ? t('pay.cancelled.body', { provider: t(`pay.method.${a.method}`) })
+              : t('pay.cancelled.bodyNoProvider')}
         </AsyncStatus>
       </Result>
     );

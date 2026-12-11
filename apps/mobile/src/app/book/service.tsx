@@ -3,7 +3,7 @@ import { radius, space } from '@nano/design-tokens';
 import { Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Badge, BookingStepper, Button, Icon, Screen, SearchField, ServiceBasket, Skeleton, Text } from '../../components';
+import { Badge, Banner, BookingStepper, Button, Icon, Screen, SearchField, ServiceBasket, Skeleton, Text } from '../../components';
 import { FocusPressable } from '../../components/press';
 import { basket, useBasket } from '../../booking/basket';
 import { bookableService, bookingSteps, MAX_VISIT_MINUTES, priceLabel, summarize } from '../../booking/summary';
@@ -14,6 +14,9 @@ import { HeaderBack } from '../../navigation/HeaderBack';
 import { useSettings } from '../../settings/useSettings';
 import { useTheme } from '../../theme/ThemeProvider';
 import { analytics } from '../../lib/analytics';
+import { money } from '../../i18n/format';
+import { PrepayNote, usePrepay, useSpendCredit } from '../../payments/prepay';
+import { cents } from '../../payments/queries';
 
 /**
  * `/book/service` — BKG-01. Pick one or more live treatments for one visit (BOOK 17); laser goes to BKG-10 for
@@ -38,13 +41,48 @@ export default function BookService() {
 
   const summary = catalog.data ? summarize(items, catalog.data.data, consultation) : null;
   const several = (summary?.lines.length ?? 0) >= 2;
+  // NANO-16 (D-QA-43): with pay before booking, the deposit line sits above "Continue"; clinic credit ≥ deposit
+  // pays it ("Use credit and continue", D-QA-51). Off, already paid or a waiting e-Transfer: today's button.
+  const prepay = usePrepay();
+  const spendCredit = useSpendCredit();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const toPay = mode === 'handoff' && (prepay.plan === 'deposit' || prepay.plan === 'credit');
+  const credit = toPay && prepay.plan === 'credit';
+  const spendNow = credit && !summary?.needsAreas;
+  const amount = money(prepay.amountCAD);
   const next = (): Href =>
     summary?.needsAreas
       ? { pathname: '/book/areas', params: { service: summary.needsAreas.id } }
       : mode === 'handoff'
         ? '/book/how-it-works'
         : '/book/professional';
-  const label = summary?.needsAreas ? t('bkg.chooseLaserAreas') : mode === 'handoff' ? t('bkg.continueFresha') : t('bkg.continue');
+  const label = summary?.needsAreas
+    ? t('bkg.chooseLaserAreas')
+    : spendNow
+      ? t('bkg.prepay.useCredit')
+      : mode === 'handoff' && !toPay
+        ? t('bkg.continueFresha')
+        : t('bkg.continue');
+  const onContinue = async () => {
+    analytics.track('booking_started', { entry_point: service ? 'treatment' : 'book', service_count: summary?.lines.length ?? 0, mode });
+    analytics.track('booking_step_completed', { step: 'service', mode });
+    const first = summary?.lines[0];
+    if (spendNow && first) {
+      // One deposit covers the visit; the server records it against the first treatment.
+      setBusy(true);
+      setFailed(false);
+      try {
+        await spendCredit(first.key);
+      } catch {
+        setFailed(true);
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
+    router.push(next());
+  };
 
   return (
     <>
@@ -58,22 +96,33 @@ export default function BookService() {
       <Screen
         topInset={false}
         footer={
-          <Button
-            size="lg"
-            fullWidth
-            iconAfter={mode === 'handoff' && !summary?.needsAreas ? 'arrow-square-out' : undefined}
-            disabled={!summary?.lines.length || summary.tooLong}
-            onPress={() => {
-              analytics.track('booking_started', { entry_point: service ? 'treatment' : 'book', service_count: summary?.lines.length ?? 0, mode });
-              analytics.track('booking_step_completed', { step: 'service', mode });
-              router.push(next());
-            }}
-          >
-            {label}
-          </Button>
+          <>
+            {credit ? (
+              <PrepayNote icon="wallet" sample={prepay.sample}>
+                {t('bkg.prepay.credit', { credit: cents(prepay.creditCents) })}
+              </PrepayNote>
+            ) : toPay ? (
+              <PrepayNote icon="lock">{several ? t('bkg.prepay.several', { amount }) : t('bkg.prepay.deposit', { amount })}</PrepayNote>
+            ) : null}
+            <Button
+              size="lg"
+              fullWidth
+              iconAfter={mode === 'handoff' && !summary?.needsAreas && (!toPay || spendNow) ? 'arrow-square-out' : undefined}
+              disabled={!summary?.lines.length || summary.tooLong || !prepay.ready}
+              loading={busy}
+              onPress={onContinue}
+            >
+              {label}
+            </Button>
+          </>
         }
       >
         <BookingStepper steps={bookingSteps()} current={0} />
+        {failed ? (
+          <Banner tone="danger" title={t('error.title')}>
+            {t('error.body')}
+          </Banner>
+        ) : null}
         <SearchField value={query} onChangeText={setQuery} placeholder={t('bkg.search')} />
         {/* BKG-01 one: the hint and the browse link; several: the compact basket instead (no remove buttons; untick above). */}
         {several ? null : (

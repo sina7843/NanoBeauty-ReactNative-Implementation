@@ -8,7 +8,7 @@ import { Badge, Banner, Button, Card, ListGroup, ListRow, Logo, Screen, Skeleton
 import { useTheme } from '../../../theme/ThemeProvider';
 import { t } from '../../../i18n';
 import { HeaderBack } from '../../../navigation/HeaderBack';
-import { clinicDateTime } from '../../../i18n/format';
+import { clinicDateTime, clinicDay, clinicDayTimeShort } from '../../../i18n/format';
 import { useIsStackRoot } from '../../../navigation/headerOptions';
 import { OLD_LINK_HREF } from '../../../navigation/routes';
 import { centsExact, useReceipt } from '../../../payments/queries';
@@ -61,6 +61,15 @@ function Receipt({ orderId }: { orderId: string | undefined }) {
   }
   const r = receipt.data;
   const statusLabel = r.status === 'paid' ? t('rcpt.paid') : r.status === 'refunded' ? t('rcpt.refunded') : t('rcpt.partial');
+  // NANO-16 PAY-09 ctx=deposit: the deposit's ledger status (Unused / Applied Fri 18 Dec / Refunded).
+  const dep = r.deposit;
+  const depLabel = !dep
+    ? ''
+    : dep.status === 'applied'
+      ? t('rcpt.deposit.applied', { date: dep.appliedAt ? clinicDay(dep.appliedAt, zone) : '' }).trim()
+      : dep.status === 'refunded'
+        ? t('rcpt.deposit.refunded')
+        : t('rcpt.deposit.unused');
   const refundLabel = (s: string) => (s === 'succeeded' ? t('rcpt.refundDone') : s === 'failed' ? t('rcpt.refundFailed') : t('rcpt.refundPending'));
   const text = [
     clinic?.name ?? 'Nano Beauty',
@@ -112,10 +121,28 @@ function Receipt({ orderId }: { orderId: string | undefined }) {
         {row(t('rcpt.total'), centsExact(r.totalCents), true)}
         <Divider />
         {r.methodLabel ? row(t('rcpt.method'), r.methodLabel) : null}
-        {row(t('rcpt.date'), clinicDateTime(r.paidAt, zone, true))}
+        {/* PAY-09 ctx=deposit: "Thu 10 Dec, 2:14 pm", the reference and the deposit's status; no order row. */}
+        {row(t('rcpt.date'), dep ? clinicDayTimeShort(r.paidAt, zone) : clinicDateTime(r.paidAt, zone, true))}
         {row(t('rcpt.reference'), r.reference)}
         {/* WP-21: the order reference is the one Receipts and history shows, so both screens match. */}
-        {row(t('rcpt.order'), r.orderReference)}
+        {dep ? null : row(t('rcpt.order'), r.orderReference)}
+        {dep ? (
+          <>
+            <View style={styles.line} accessible accessibilityLabel={`${t('rcpt.status')}, ${depLabel}`}>
+              <Text variant="body" tone="inkMuted" style={styles.flex}>
+                {t('rcpt.status')}
+              </Text>
+              <Badge tone={dep.status === 'applied' ? 'success' : dep.status === 'refunded' ? 'neutral' : 'info'} icon={dep.status === 'applied' ? 'check' : dep.status === 'refunded' ? 'arrow-clockwise' : 'wallet'}>
+                {depLabel}
+              </Badge>
+            </View>
+            {dep.status === 'unused' ? (
+              <Text variant="caption" tone="inkMuted" style={styles.end}>
+                {t('rcpt.deposit.note')}
+              </Text>
+            ) : null}
+          </>
+        ) : null}
       </Card>
       {r.refunds.length ? (
         <ListGroup>
@@ -146,5 +173,6 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'baseline', gap: space['3'], paddingVertical: space['1'] },
   divider: { height: StyleSheet.hairlineWidth, marginVertical: space['1'] },
   flex: { flex: 1 },
+  end: { textAlign: 'right' },
   inline: { flexDirection: 'row', alignItems: 'center', gap: space['2'] },
 });

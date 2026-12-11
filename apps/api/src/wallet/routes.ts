@@ -846,12 +846,20 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
       [a!.id],
     );
     const view = await toOrder(o);
+    // PAY-09 ctx=deposit: "Booking deposit · {treatment}" and the deposit's status (Unused / Applied / Refunded).
+    let deposit: Receipt['deposit'];
+    if (o.kind === 'deposit') {
+      const [inst] = await db.query<{ id: string }>(`SELECT id FROM wallet_instruments WHERE order_id = $1 AND kind = 'deposit'`, [o.id]);
+      const d = inst ? (await depositsOf(db, o.customer_id)).find((x) => x.id === inst.id) : undefined;
+      if (d) deposit = { status: d.status, ...(d.appliedAt ? { appliedAt: d.appliedAt } : {}), ...(d.refundedAt ? { refundedAt: d.refundedAt } : {}) };
+    }
     return {
       orderId: o.id,
       reference: a!.reference,
       orderReference: o.reference,
       status: o.status as Receipt['status'],
-      lines: [{ label: view.title, amountCents: o.amount_cents }],
+      lines: [{ label: o.kind === 'deposit' && view.detail ? `${view.title} · ${view.detail}` : view.title, amountCents: o.amount_cents }],
+      ...(deposit ? { deposit } : {}),
       taxIncludedCents: taxIncluded(o.amount_cents),
       totalCents: o.amount_cents,
       methodLabel: methodLabel(a!) ?? METHOD_NAMES[a!.method],

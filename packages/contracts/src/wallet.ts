@@ -116,6 +116,10 @@ export const receiptSchema = z.object({
   paidAt: isoTime,
   refunds: z.array(z.object({ reference: z.string(), amountCents: cents, status: z.enum(['pending', 'succeeded', 'failed']), createdAt: isoTime })),
   sample: z.boolean(),
+  /** PAY-09 ctx=deposit (NANO-16): the deposit instrument's ledger status. Absent for other orders and older servers. */
+  deposit: z
+    .object({ status: z.enum(['unused', 'applied', 'refunded']), appliedAt: isoTime.optional(), refundedAt: isoTime.optional() })
+    .optional(),
 });
 export type Receipt = z.infer<typeof receiptSchema>;
 

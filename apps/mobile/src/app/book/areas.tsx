@@ -3,7 +3,10 @@ import { space } from '@nano/design-tokens';
 import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AreaPicker, Badge, BookingStepper, Button, Screen, Skeleton, Text } from '../../components';
+import { AreaPicker, Badge, Banner, BookingStepper, Button, Screen, Skeleton, Text } from '../../components';
+import { money } from '../../i18n/format';
+import { PrepayNote, usePrepay, useSpendCredit } from '../../payments/prepay';
+import { cents } from '../../payments/queries';
 import { basket } from '../../booking/basket';
 import { bookingSteps } from '../../booking/summary';
 import { ContentGate } from '../../content/ContentGate';
@@ -40,8 +43,31 @@ function Areas({ service }: { service: Service }) {
   const [names, setNames] = useState<string[]>(existing?.names ?? []);
   const max = areas.maxAreasPerVisit;
 
-  const done = () => {
+  // NANO-16: the multi-treatment path reaches the same deposit step (BKG-12 → PAY-01) before any Fresha link, so
+  // with a deposit to pay this reads "Continue", and clinic credit that covers it is spent here on a tap (D-QA-51).
+  const prepay = usePrepay();
+  const spendCredit = useSpendCredit();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const toPay = mode === 'handoff' && (prepay.plan === 'deposit' || prepay.plan === 'credit');
+  const credit = toPay && prepay.plan === 'credit';
+  const amount = money(prepay.amountCAD);
+
+  const done = async () => {
     basket.setAreas(service.id, { set, names });
+    if (credit) {
+      const first = basket.get()[0]?.serviceId ?? service.id;
+      setBusy(true);
+      setFailed(false);
+      try {
+        await spendCredit(first);
+      } catch {
+        setFailed(true);
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
     // Hand-off: straight on to Fresha (BKG-12 first time); in-app: the basket (BKG-11, NANO-09).
     router.push(mode === 'handoff' ? '/book/how-it-works' : '/book/basket');
   };
@@ -50,11 +76,32 @@ function Areas({ service }: { service: Service }) {
     <Screen
       topInset={false}
       footer={
-        <Button size="lg" fullWidth disabled={names.length === 0} iconAfter={mode === 'handoff' && names.length > 0 ? 'arrow-square-out' : undefined} onPress={done}>
-          {names.length === 0 ? t('areas.chooseOne') : mode === 'handoff' ? t('bkg.continueFresha') : t('bkg.continue')}
-        </Button>
+        <>
+          {names.length > 0 && credit ? (
+            <PrepayNote icon="wallet" sample={prepay.sample}>
+              {t('bkg.prepay.credit', { credit: cents(prepay.creditCents) })}
+            </PrepayNote>
+          ) : names.length > 0 && toPay ? (
+            <PrepayNote icon="lock">{basket.get().length > 1 ? t('bkg.prepay.several', { amount }) : t('bkg.prepay.deposit', { amount })}</PrepayNote>
+          ) : null}
+          <Button
+            size="lg"
+            fullWidth
+            disabled={names.length === 0 || !prepay.ready}
+            loading={busy}
+            iconAfter={mode === 'handoff' && names.length > 0 && (!toPay || credit) ? 'arrow-square-out' : undefined}
+            onPress={done}
+          >
+            {names.length === 0 ? t('areas.chooseOne') : credit ? t('bkg.prepay.useCredit') : mode === 'handoff' && !toPay ? t('bkg.continueFresha') : t('bkg.continue')}
+          </Button>
+        </>
       }
     >
+      {failed ? (
+        <Banner tone="danger" title={t('error.title')}>
+          {t('error.body')}
+        </Banner>
+      ) : null}
       <BookingStepper steps={bookingSteps()} current={0} />
       <View style={styles.title}>
         <Text variant="titleMd" accessibilityRole="header" style={styles.flex}>

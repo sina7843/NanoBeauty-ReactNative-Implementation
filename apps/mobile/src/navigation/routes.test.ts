@@ -34,6 +34,14 @@ describe('booking mode gating (D33)', () => {
     expect(isReachable('/book/how-it-works', undefined)).toBe(true);
   });
 
+  it('NANO-16: PAY-10 / PAY-11 are hand-off routes from the v1.3 table, not added to the handover snapshot', () => {
+    expect(routeMeta('/pay/etransfer')?.screens).toBe('PAY-10');
+    expect(routeMeta('/pay/etransfer/status')?.screens).toBe('PAY-11');
+    expect(isReachable('/pay/etransfer', 'handoff')).toBe(true);
+    expect(isReachable('/pay/etransfer/status', 'inapp')).toBe(false);
+    expect(ROUTES.some((r) => r.route.startsWith('/pay/etransfer'))).toBe(false);
+  });
+
   it('treats unknown paths as unreachable', () => {
     expect(isReachable('/book/does-not-exist', 'handoff')).toBe(false);
   });

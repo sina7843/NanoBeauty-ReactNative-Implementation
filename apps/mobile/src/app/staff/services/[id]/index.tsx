@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
+import { useAuth } from '../../../../auth/AuthProvider';
 import { Banner, Button, Card, Chip, FormSection, FullRow, SegmentedControl, ServiceCard, SimpleTextEditor, Skeleton, Switch, Text, TextField } from '../../../../components';
 import { priceLabel } from '../../../../booking/summary';
 import { useCatalog } from '../../../../content/queries';
@@ -36,6 +37,7 @@ const priceValid = (p: Price) =>
 export default function ServiceEdit() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { me } = useAuth();
   const editor = useServiceEditor(id);
   const twoCol = useTwoColumns();
   const categories = useStaffQuery(['categories'], '/v1/staff/categories', z.array(categoryRowSchema));
@@ -205,6 +207,12 @@ export default function ServiceEdit() {
         <Text variant="caption" tone="inkMuted">
           {t('svc.depositNote')}
         </Text>
+        {/* NANO-16: read-only here; the deposit is set in STF-46 "Pay before booking" (Owner, phase 5 screen). */}
+        {me?.permissions.includes('rules.manage') ? (
+          <Button variant="tertiary" size="sm" iconAfter="caret-right" onPress={() => router.push('/staff/settings/prepay' as Href)}>
+            {t('svc.depositLink')}
+          </Button>
+        ) : null}
       </FormSection>
       <PhotoField value={f.photo} onChange={(photo) => editor.setForm({ photo })} disabled={ro} error={fieldGap(editor, 'photo', t('photo.altText'))} open={fieldGap(editor, 'photo') !== undefined} complete={!!f.photo && !fieldGap(editor, 'photo')} />
       <FormSection title={t('svc.visibility')} open={false} summary={f.visibility === 'live' ? t('svc.bookable') : t('svc.notBookable')}>

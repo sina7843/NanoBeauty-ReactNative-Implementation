@@ -587,6 +587,7 @@ export const enOps = {
   'svc.depositRule': '{amount} deposit before Fresha (from Pay before booking)',
   'svc.noDeposit': 'No deposit (Pay before booking is off)',
   'svc.depositNote': 'One deposit for every treatment, set in Pay before booking.',
+  'svc.depositLink': 'Pay before booking',
   'svc.notBookable': 'Not bookable right now',
   'svc.faqSummary': '{count} questions · edit in FAQ editor',
   'svc.faqSummary.one': '1 question · edit in FAQ editor',

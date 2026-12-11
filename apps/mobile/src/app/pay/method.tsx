@@ -1,4 +1,4 @@
-import { attemptSchema, type Attempt, type MethodOption } from '@nano/contracts';
+import { attemptSchema, type Attempt, type MethodOption, type PaymentMethod } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -52,8 +52,8 @@ function Choose({ orderId }: { orderId: string | undefined }) {
       void refetch();
     }, [refetch]),
   );
-  const [chosen, setChosen] = useState<MethodOption['method'] | null>(null);
-  const [busy, setBusy] = useState<MethodOption['method'] | null>(null);
+  const [chosen, setChosen] = useState<PaymentMethod | null>(null);
+  const [busy, setBusy] = useState<PaymentMethod | null>(null);
   const [failed, setFailed] = useState(false);
   // A fresh key per tap: `busy` stops double taps, and the server settles or cancels any earlier open attempt
   // before starting a new one, so a retry after a cancelled sheet or hosted page can never charge twice.
@@ -73,7 +73,10 @@ function Choose({ orderId }: { orderId: string | undefined }) {
   }
   const { order } = methods.data;
   // WP-18: Apple Pay only on iOS, Google Pay only on Android; both show as the wallet button, not a radio row.
-  const list = methods.data.methods.filter((m) => !(m.method === 'apple_pay' && Platform.OS !== 'ios') && !(m.method === 'google_pay' && Platform.OS !== 'android'));
+  // NANO-16: the e-Transfer row (deposit orders) is skipped here until its PAY-10 screen exists (phase 4).
+  const list = methods.data.methods.filter(
+    (m): m is MethodOption & { method: PaymentMethod } => m.method !== 'etransfer' && !(m.method === 'apple_pay' && Platform.OS !== 'ios') && !(m.method === 'google_pay' && Platform.OS !== 'android'),
+  );
   const wallet = list.find((m) => m.method === 'apple_pay' || m.method === 'google_pay');
   const rows = list.filter((m) => m !== wallet);
   const available = list.filter((m) => m.available);
@@ -88,7 +91,7 @@ function Choose({ orderId }: { orderId: string | undefined }) {
     );
   }
 
-  async function go(method: MethodOption['method'] | null) {
+  async function go(method: PaymentMethod | null) {
     if (!method) return;
     setBusy(method);
     setFailed(false);

@@ -1,6 +1,7 @@
 import { runDueDeletions } from './account/routes';
 import { buildApp } from './app';
 import { dueGiftIds, pendingRefundIds, staleAttemptIds } from './wallet/routes';
+import { expireEtransfers } from './wallet/etransfer';
 import { loadConfig } from './config';
 import { openDb } from './db';
 import { applyDevSampleClinic, revertDevSampleClinic, SAMPLE_FRESHA_URL } from './devSample';
@@ -72,6 +73,8 @@ const walletJobs = setInterval(async () => {
     await each(await dueGiftIds(db, t), (id) => wallet.deliverGift(id), 'gift send');
     await each(await staleAttemptIds(db, t), (id) => wallet.reconcileById(id), 'payment check');
     await each(await pendingRefundIds(db, t), (id) => wallet.retryRefund(id), 'refund check');
+    // NANO-16: e-Transfers nobody confirmed within prepay.etransfer.expireDays (one transaction, NTF-14 once).
+    await expireEtransfers(db, t).catch((err: unknown) => app.log.error({ err }, 'e-Transfer expiry failed; retried next minute'));
   } catch (err) {
     app.log.error({ err }, 'wallet jobs failed');
   } finally {

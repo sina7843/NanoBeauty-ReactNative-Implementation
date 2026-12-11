@@ -456,6 +456,8 @@ export const enOps = {
   'perm.reports.view': 'view reports',
   'perm.team.manage': 'manage the team',
   'perm.audit.view': 'view the audit log',
+  'perm.prepay.etransfer.confirm': 'confirm e-Transfers',
+  'perm.prepay.deposit.apply': 'apply deposits at the visit',
   'perm.default': 'do this',
   'stf.missingBody': '{list} before you publish.',
   'stf.required': 'Required',

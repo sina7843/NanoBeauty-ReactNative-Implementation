@@ -40,7 +40,8 @@ import type { Integrations, PaymentMethodId, ProviderPayment } from '../integrat
 import { formatWhenZoned, giftReceivedCopy, visitWhen } from '../notifications/templates';
 import { clinicTz, notify } from '../visits/routes';
 import type { Config } from '../config';
-import { depositMethods } from '../prepay';
+import { depositMethods, etransferReady } from '../prepay';
+import { registerEtransferRoutes } from './etransfer';
 import { depositsOf, prepayOf, readPrepay, registerPrepayRoutes, toCents } from './prepay';
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -55,7 +56,9 @@ const GIFT_TERMS = ['No expiry.', 'Use it for any treatment at Nano Beauty.', 'I
 const CREDIT_TERMS = ['Clinic credit can be used for treatments at Nano Beauty.', 'It isn’t cash and can’t be withdrawn.'];
 /** Unambiguous characters for gift codes (no 0/O, 1/I/L). 12 characters ≈ 60 bits. */
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const METHOD_NAMES: Record<PaymentMethod, string> = { card: 'Card', apple_pay: 'Apple Pay', google_pay: 'Google Pay', klarna: 'Klarna', affirm: 'Affirm' };
+/** Provider methods plus Interac e-Transfer, the manual deposit method (D-QA-47). */
+type AttemptMethod = PaymentMethod | 'etransfer';
+const METHOD_NAMES: Record<AttemptMethod, string> = { card: 'Card', apple_pay: 'Apple Pay', google_pay: 'Google Pay', klarna: 'Klarna', affirm: 'Affirm', etransfer: 'Interac e-Transfer' };
 const SETTING_KEY: Record<PaymentMethod, 'card' | 'applePay' | 'googlePay' | 'klarna' | 'affirm'> = {
   card: 'card',
   apple_pay: 'applePay',
@@ -64,6 +67,9 @@ const SETTING_KEY: Record<PaymentMethod, 'card' | 'applePay' | 'googlePay' | 'kl
   affirm: 'affirm',
 };
 
+const fail = (message: string): never => {
+  throw new Error(message);
+};
 const ref = (prefix: string) => `${prefix}-${randomBytes(3).toString('hex').toUpperCase()}`;
 export const hashCode = (code: string) => createHash('sha256').update(code.replace(/[\s-]/g, '').toUpperCase()).digest('hex');
 const newGiftCode = () => Array.from({ length: 12 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');
@@ -85,11 +91,11 @@ export type OrderRow = {
   created_at: Date;
   paid_at: Date | null;
 };
-type AttemptRow = {
+export type AttemptRow = {
   id: string;
   reference: string;
   order_id: string;
-  method: PaymentMethod;
+  method: AttemptMethod;
   provider_ref: string;
   status: Attempt['status'];
   redirect_url: string | null;
@@ -136,7 +142,8 @@ const toAttempt = (a: AttemptRow): Attempt => ({
   id: a.id,
   reference: a.reference,
   orderId: a.order_id,
-  method: a.method,
+  // e-Transfer attempts never reach the provider-attempt routes (they are filtered out in SQL); this is the backstop.
+  method: a.method === 'etransfer' ? fail('e-Transfer is not a provider attempt') : a.method,
   status: a.status,
   redirectUrl: a.status === 'requires_action' ? a.redirect_url : null,
   methodLabel: methodLabel(a),
@@ -314,11 +321,37 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
   }
   async function ownAttempt(customerId: string, id: string): Promise<AttemptRow> {
     const [a] = await db.query<AttemptRow>(
-      'SELECT a.* FROM payment_attempts a JOIN orders o ON o.id = a.order_id WHERE a.id = $1 AND o.customer_id = $2',
+      `SELECT a.* FROM payment_attempts a JOIN orders o ON o.id = a.order_id WHERE a.id = $1 AND o.customer_id = $2 AND a.method <> 'etransfer'`,
       [id, customerId],
     );
     if (!a) throw new HttpError(404, 'not_found', 'Payment not found.');
     return a;
+  }
+
+  /**
+   * One open attempt per order: before a new one, the open one is settled or cancelled at the provider. Returns an
+   * attempt that turned out to have succeeded. An e-Transfer code never sent is dropped (nothing can have moved);
+   * one the customer marked sent blocks a second payment until the clinic confirms it, marks it not received, or it
+   * expires (D-QA-47): the money may be on its way.
+   */
+  async function closeOpen(o: OrderRow): Promise<AttemptRow | null> {
+    for (const open of await db.query<AttemptRow>(`SELECT * FROM payment_attempts WHERE order_id = $1 AND status IN ('requires_action', 'processing')`, [o.id])) {
+      if (open.method === 'etransfer') {
+        if (open.status === 'processing') throw new HttpError(409, 'ETRANSFER_PENDING', 'Your e-Transfer is waiting for the clinic. We’ll let you know when it’s confirmed.');
+        await db.query(`UPDATE payment_attempts SET status = 'cancelled', updated_at = $2 WHERE id = $1 AND status = 'requires_action'`, [open.id, iso(now())]);
+        continue;
+      }
+      const settled = await reconcile(open);
+      if (settled.status === 'succeeded') return settled;
+      if (settled.status === 'requires_action' || settled.status === 'processing') {
+        await pay.cancel(settled.provider_ref);
+        const after = await reconcile(settled);
+        if (after.status === 'succeeded') return after;
+        // Provider still busy: ask the person to wait rather than risk a second charge.
+        if (after.status !== 'cancelled' && after.status !== 'declined') throw new HttpError(409, 'conflict', 'A payment is still being checked.');
+      }
+    }
+    return null;
   }
 
   // ---------- Fulfilment and settlement ----------
@@ -410,7 +443,8 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
 
   /** Asks the provider for the authoritative state of an open attempt and records it. */
   async function reconcile(a: AttemptRow): Promise<AttemptRow> {
-    if (a.status !== 'requires_action' && a.status !== 'processing') return a;
+    // e-Transfer has no provider to ask: only staff confirm it (D-QA-47).
+    if (a.method === 'etransfer' || (a.status !== 'requires_action' && a.status !== 'processing')) return a;
     return settle(a.id, await pay.getStatus(a.provider_ref));
   }
 
@@ -427,6 +461,8 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
       if (existing) return { existing };
       const [a] = await tx.query<AttemptRow>('SELECT * FROM payment_attempts WHERE id = $1 FOR UPDATE', [attemptId]);
       if (!a || a.status !== 'succeeded') throw new HttpError(409, 'conflict', 'Only a completed payment can be refunded.');
+      // D-QA-49: an e-Transfer is refunded by hand and recorded (phase 5), never sent to the card provider.
+      if (a.method === 'etransfer') throw new HttpError(409, 'conflict', 'e-Transfers are refunded by hand from the clinic’s bank.');
       // Wallet value belongs to the payment that paid the order; a stray duplicate charge holds nothing.
       const [paid] = await tx.query<{ paid_attempt_id: string | null; amount_cents: number }>('SELECT paid_attempt_id, amount_cents FROM orders WHERE id = $1', [a.order_id]);
       hold = hold && paid!.paid_attempt_id === a.id;
@@ -702,6 +738,8 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
         const min = pay.financingMinimumCents?.(m) ?? null;
         return { method: m, available: false, note: min !== null && o.amount_cents < min ? `Available for purchases over ${money(min)}` : 'Not offered for this amount' };
       });
+    // PAY-01 ctx=deposit: Interac e-Transfer (manual, D-QA-47) after the card rows, when on and the email is set.
+    if (o.kind === 'deposit' && etransferReady(prepayOf(settings))) methods.push({ method: 'etransfer', available: true, note: null });
     return { order: await toOrder(o), methods };
   });
 
@@ -722,17 +760,8 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
     if (!methodRule(settings)(o, m)) throw new HttpError(409, 'conflict', 'That payment method isn’t available.');
     const minCents = o.kind === 'deposit' ? toCents(prepayOf(settings).financingMinCAD) : 0;
     if ((m === 'klarna' || m === 'affirm') && (o.amount_cents < minCents || !pay.financingOffered(m, o.amount_cents))) throw new HttpError(409, 'conflict', 'Not offered for this amount.');
-    for (const open of await db.query<AttemptRow>(`SELECT * FROM payment_attempts WHERE order_id = $1 AND status IN ('requires_action', 'processing')`, [o.id])) {
-      const settled = await reconcile(open);
-      if (settled.status === 'succeeded') return toAttempt(settled);
-      if (settled.status === 'requires_action' || settled.status === 'processing') {
-        await pay.cancel(settled.provider_ref);
-        const after = await reconcile(settled);
-        if (after.status === 'succeeded') return toAttempt(after);
-        // Provider still busy: ask the person to wait rather than risk a second charge.
-        if (after.status !== 'cancelled' && after.status !== 'declined') throw new HttpError(409, 'conflict', 'A payment is still being checked.');
-      }
-    }
+    const paid = await closeOpen(o);
+    if (paid) return toAttempt(paid);
     const [current] = await db.query<OrderRow>('SELECT * FROM orders WHERE id = $1', [o.id]);
     if (current!.status !== 'pending') throw new HttpError(409, 'conflict', 'This order is already paid.');
     const intent = await pay.createIntent({ idempotencyKey: `${o.id}:${body.idempotencyKey}`, amountCents: o.amount_cents, context: o.kind, method: m });
@@ -794,7 +823,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
           const [r] = await db.query<{ id: string }>('SELECT id FROM refunds WHERE provider_ref = $1', [event.providerRef]);
           if (r) await applyRefund(r.id, await pay.getRefundStatus(event.providerRef));
         } else {
-          const [a] = await db.query<AttemptRow>('SELECT * FROM payment_attempts WHERE provider_ref = $1', [event.providerRef]);
+          const [a] = await db.query<AttemptRow>(`SELECT * FROM payment_attempts WHERE provider_ref = $1 AND method <> 'etransfer'`, [event.providerRef]);
           if (a) await settle(a.id, await pay.getStatus(a.provider_ref));
         }
       } catch (err) {
@@ -1308,6 +1337,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
     return after;
   }
   registerPrepayRoutes(app, { now, kit, ledger, toOrder });
+  registerEtransferRoutes(app, { now, kit, staffOnly, audit, fulfil, closeOpen });
   return { reconcileById, deliverGift, retryRefund };
 }
 
@@ -1325,7 +1355,7 @@ export async function pendingRefundIds(db: Db, now: number): Promise<string[]> {
 
 /** Payments still open after a while: ask the provider again (PAY 07 recovery after the app closed). */
 export async function staleAttemptIds(db: Db, now: number): Promise<string[]> {
-  const rows = await db.query<{ id: string }>(`SELECT id FROM payment_attempts WHERE status IN ('requires_action', 'processing') AND updated_at <= $1`, [iso(now - 5 * 60_000)]);
+  const rows = await db.query<{ id: string }>(`SELECT id FROM payment_attempts WHERE status IN ('requires_action', 'processing') AND method <> 'etransfer' AND updated_at <= $1`, [iso(now - 5 * 60_000)]);
   return rows.map((r) => r.id);
 }
 

@@ -121,7 +121,7 @@ describe('deposit order (POST /v1/prepay/orders)', () => {
     await t.setPrepay();
     const o = orderSchema.parse((await t.depositOrder(token)).json());
     const m = methodsResponseSchema.parse((await t.req('GET', `/v1/orders/${o.id}/methods?platform=ios`, token)).json()).methods;
-    expect(m.map((x) => x.method)).toEqual(['apple_pay', 'card', 'klarna', 'affirm']);
+    expect(m.map((x) => x.method)).toEqual(['apple_pay', 'card', 'klarna', 'affirm', 'etransfer']);
     expect(m.find((x) => x.method === 'klarna')).toEqual({ method: 'klarna', available: false, note: 'Klarna and Affirm are available for payments over $200' });
     expect((await t.req('POST', `/v1/orders/${o.id}/attempts`, token, { method: 'affirm', idempotencyKey: 'affirm-small' })).statusCode).toBe(409);
     await t.setPrepay({ financingMinCAD: 50 });
@@ -130,7 +130,7 @@ describe('deposit order (POST /v1/prepay/orders)', () => {
     // The STF-46 deposit switch narrows the list for deposits only.
     await t.db.exec(`UPDATE app_settings SET settings = jsonb_set(settings, '{prepay,methods,wallets}', 'false') WHERE id = 1;`);
     const m3 = methodsResponseSchema.parse((await t.req('GET', `/v1/orders/${o.id}/methods`, token)).json()).methods;
-    expect(m3.map((x) => x.method)).toEqual(['card', 'klarna', 'affirm']);
+    expect(m3.map((x) => x.method)).toEqual(['card', 'klarna', 'affirm', 'etransfer']);
     expect((await t.req('POST', `/v1/orders/${o.id}/attempts`, token, { method: 'apple_pay', idempotencyKey: 'apple-off' })).statusCode).toBe(409);
   });
 });

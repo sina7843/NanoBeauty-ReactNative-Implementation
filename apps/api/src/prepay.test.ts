@@ -33,7 +33,7 @@ describe('migration 0018_prepay', () => {
       await migrate(db, dir);
       await db.exec(`UPDATE app_settings SET settings = jsonb_set(settings, '{deposit}', '{"amountCAD": 75, "overCAD": 150}') WHERE id = 1;`);
       const before = await settingsOf(db);
-      expect(await migrate(db)).toEqual(['0018_prepay.sql']);
+      expect((await migrate(db))[0]).toBe('0018_prepay.sql');
       const after = await settingsOf(db);
       expect(after.settings.prepay).toEqual({ ...PREPAY_DEFAULTS, amountCAD: 75 });
       expect(after.version).toBe(before.version + 1);

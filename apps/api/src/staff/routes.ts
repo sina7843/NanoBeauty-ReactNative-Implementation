@@ -45,6 +45,7 @@ import { changePhrase } from '../notifications/templates';
 import { staffKit, type Gap } from './kit';
 import { notify } from '../visits/routes';
 import { ENTITY_PERMS } from './entities';
+import { etransferCounts } from '../wallet/etransfer';
 
 const iso = (ms: number) => new Date(ms).toISOString();
 const DAY = 24 * 3600_000;
@@ -749,7 +750,14 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
       `SELECT COUNT(*) FILTER (WHERE submitted_by = $1)::text AS mine, COUNT(*)::text AS all FROM approvals WHERE status = 'waiting'`,
       [me],
     )) as [{ mine: string; all: string }];
-    return { myWaiting: Number(mine), waitingApprovals: Number(all), secondApprover: (await settings()).secondApprover.on };
+    // STF-01 "e-Transfers to confirm · 3" (PREPAY 14): only for those who can confirm them.
+    const etransfers = auth(request).permissions.includes('prepay.etransfer.confirm') ? await etransferCounts(db, now()) : null;
+    return {
+      myWaiting: Number(mine),
+      waitingApprovals: Number(all),
+      secondApprover: (await settings()).secondApprover.on,
+      etransfers: etransfers && { pending: etransfers.pending, overdue: etransfers.overdue },
+    };
   });
 
   // ---------- Audit log (STF-12) — read only; entries can't be changed (DB trigger) ----------

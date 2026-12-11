@@ -67,6 +67,10 @@ export const PERMISSIONS = [
   'reports.view',
   'team.manage',
   'audit.view',
+  /** NANO-16 (migration 0019): confirm or mark not received an Interac e-Transfer (STF-43/44); Front desk, Owner. */
+  'prepay.etransfer.confirm',
+  /** NANO-16 phase 5: apply a paid deposit at the visit (STF-25 kind=deposit); Front desk, Owner. */
+  'prepay.deposit.apply',
 ] as const;
 export const permissionSchema = z.enum(PERMISSIONS);
 export type Permission = z.infer<typeof permissionSchema>;

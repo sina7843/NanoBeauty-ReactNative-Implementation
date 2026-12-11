@@ -237,4 +237,10 @@ export const importReviewSchema = z.object({
 export type ImportReview = z.infer<typeof importReviewSchema>;
 export const importDecisionsSchema = z.object({ decisions: z.record(z.string().regex(/^\d+$/), z.enum(['keep', 'replace', 'both', 'skip'])) });
 
-export const staffSummarySchema = z.object({ myWaiting: z.number().int(), waitingApprovals: z.number().int(), secondApprover: z.boolean() });
+export const staffSummarySchema = z.object({
+  myWaiting: z.number().int(),
+  waitingApprovals: z.number().int(),
+  secondApprover: z.boolean(),
+  /** STF-01 "e-Transfers to confirm" (PREPAY 14): holders of prepay.etransfer.confirm only, null for everyone else. */
+  etransfers: z.object({ pending: z.number().int(), overdue: z.number().int() }).nullable().optional(),
+});

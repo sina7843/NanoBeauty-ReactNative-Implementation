@@ -191,6 +191,20 @@ export const INBOX: Record<string, (d: Record<string, string>) => Omit<InboxItem
           href: '/support/contact',
           hrefLabel: 'Contact the clinic',
         },
+  // NTF-13 (NANO-16): staff confirmed the e-Transfer (STF-44) → PAY-11 received.
+  'NTF-13.etransfer_received': (d) => ({
+    title: 'e-Transfer received',
+    body: `We’ve received your ${d.amount ?? ''} e-Transfer${d.reference ? ` (${d.reference})` : ''}. You can book your time in Fresha now.`,
+    href: '/pay/etransfer/status',
+    hrefLabel: 'Book in Fresha',
+  }),
+  // NTF-14: marked not received (STF-44) or expired after `expireDays` → PAY-11 not received.
+  'NTF-14.etransfer_not_received': (d) => ({
+    title: 'e-Transfer not received',
+    body: `We haven’t received your e-Transfer${d.reference ? ` for ${d.reference}` : ''}. Check your bank app, or pay another way in the app.`,
+    href: '/pay/etransfer/status',
+    hrefLabel: 'Pay another way',
+  }),
   data_request_received: (d) => ({
     title: 'We’re preparing your data',
     body: `Reference ${d.reference}. We’ll email you when it’s ready, usually within 30 days.`,
@@ -267,6 +281,8 @@ const CHANNELS: Record<string, (d: Record<string, string>, link: string) => Over
   gift_scheduled: (d) => ({ email: { subject: `Your gift for ${d.name} is scheduled`, cta: 'View gift' } }),
   gift_sent: (d) => ({ email: { subject: `Your gift for ${d.name} was sent`, cta: 'View gift' } }),
   gift_voided: (d) => (d.name ? { email: { subject: `Your gift card for ${d.name} was cancelled` } } : {}),
+  'NTF-13.etransfer_received': (d) => ({ email: { subject: `We’ve received your ${d.amount ?? ''} e-Transfer` } }),
+  'NTF-14.etransfer_not_received': () => ({ email: { subject: 'We haven’t received your e-Transfer' } }),
   'NTF-10.support_reply': (d, link) => {
     const about = d.topic ? ` about ${d.topic.toLowerCase()}` : '';
     const body = `Nano Beauty replied to your question${about}. Tap to read.`;
@@ -306,6 +322,12 @@ export const STAFF_COPY: Record<string, (d: Record<string, string>) => { title: 
   balance_help: (d) => ({ title: 'Balance question', body: `Reference ${d.reference ?? ''}`, href: '/staff/lookup' }),
   privacy_request: (d) => ({ title: d.kind === 'delete' ? 'Account deletion requested' : 'Data export requested', body: `Reference ${d.reference ?? ''}`, href: '/staff/customers' }),
   duplicate_refund_needs_attention: (d) => ({ title: 'Refund needs attention', body: `Payment ${d.attempt ?? ''}`, href: '/staff' }),
+  // NTF-16 "New e-Transfer to confirm: Maria Chen · $50.00 · NB-7K4Q" → STF-44.
+  'NTF-16.etransfer_to_confirm': (d) => ({
+    title: 'e-Transfer to confirm',
+    body: `New e-Transfer to confirm: ${[d.name || 'A client', d.amount, d.reference].filter(Boolean).join(' · ')}`,
+    href: d.reference ? `/staff/etransfers/${d.reference}` : '/staff/etransfers',
+  }),
   voided_gift_refund_failed: (d) => ({ title: 'Refund for a voided gift card failed', body: `Reference ${d.reference ?? ''}`, href: d.instrumentId ? `/staff/gift-cards/${d.instrumentId}` : '/staff/gift-cards' }),
 };
 
@@ -350,6 +372,10 @@ export const DELIVERY: Record<string, DeliverySpec> = {
   privacy_request: { ntf: null, kind: 'staff', channels: ['push'] },
   duplicate_refund_needs_attention: { ntf: null, kind: 'staff', channels: ['push'], urgent: true },
   voided_gift_refund_failed: { ntf: null, kind: 'staff', channels: ['push'], urgent: true },
+  // NANO-16 phase 3: minimal channels per the NTF-13/14/16 boards; phase 6 reviews channels and preferences.
+  'NTF-13.etransfer_received': { ntf: 'NTF-13', kind: 'transactional', channels: ['push', 'email'], urgent: true },
+  'NTF-14.etransfer_not_received': { ntf: 'NTF-14', kind: 'transactional', channels: ['push', 'email'] },
+  'NTF-16.etransfer_to_confirm': { ntf: 'NTF-16', kind: 'staff', channels: ['push'], urgent: true },
 };
 
 /** Every channel's copy for one notification, or null for a template nobody is sent. */

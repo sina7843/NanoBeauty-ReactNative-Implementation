@@ -219,6 +219,19 @@ Runtime boundaries:
   API and its booking link is public, so anyone who has the link can still book in Fresha without paying. The app
   can't verify a Fresha booking, attach the deposit to it or block it. The deposit stays in the Wallet until the front
   desk applies it at the visit. Copy never says the app booked anything or knows the time.
+- **Interac e-Transfer (D-QA-47, D-QA-48).** A manual method in `apps/api/src/wallet/etransfer.ts`, not a payment
+  provider. `POST /v1/prepay/orders/:id/etransfer` returns `{reference, amountCAD, email, autodeposit}` with a code
+  `NB-` + 4 characters (no 0/O/1/I/L); calling it again returns the same open code. It answers `409 ETRANSFER_OFF`
+  when e-Transfer is off or has no email. `POST /v1/prepay/etransfer/:reference/sent` marks it sent (status
+  `etransfer_pending`) and tells Front desk and Owner (NTF-16). Marking it sent never pays. While it is sent, a card
+  payment on the same order returns `409 ETRANSFER_PENDING`. A code that was never sent is dropped when the customer
+  pays another way. Staff with `prepay.etransfer.confirm` (migration 0019) use `GET /v1/staff/etransfers?view=`,
+  `GET /v1/staff/etransfers/:reference`, `POST …/confirm {amountReceivedCAD}` and `POST …/not-received`. When staff
+  confirm the deposit amount or more, the order is paid, one deposit instrument is created and the customer gets
+  NTF-13. Less than the deposit is a `mismatch`: the deposit stays unpaid and nothing is created. Not received sends
+  NTF-14. Every staff action writes an audit row. `expireEtransfers` (run every minute by the wallet job timer)
+  cancels e-Transfers still open `expireDays` after they were sent and sends NTF-14 once. `/v1/staff/summary` carries
+  `etransfers {pending, overdue}` for staff with the permission. It is `null` for everyone else.
 
 ## Staff workspace and content governance (NANO-07)
 

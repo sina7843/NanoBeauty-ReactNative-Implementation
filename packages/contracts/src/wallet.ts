@@ -70,7 +70,8 @@ export type Order = z.infer<typeof orderSchema>;
  * added in phase 3.
  */
 export const methodOptionSchema = z.object({
-  method: paymentMethodSchema,
+  /** `etransfer` (NANO-16, D-QA-47): deposit orders only, a manual method (POST /v1/prepay/orders/:id/etransfer). */
+  method: z.enum([...paymentMethodSchema.options, 'etransfer']),
   /** Neutral wording when financing can't be offered for this amount; never implies approval (PAY 04, PAY 12). */
   available: z.boolean(),
   note: z.string().nullable(),
@@ -235,6 +236,47 @@ export const etransferAttemptSchema = z.object({
   confirmedAt: isoTime.optional(),
 });
 export type EtransferAttempt = z.infer<typeof etransferAttemptSchema>;
+
+/** POST /v1/prepay/orders/:id/etransfer (PAY-10): what to send, where, and the code for the message. */
+export const etransferStartSchema = z.object({
+  reference: z.string().regex(ETRANSFER_REFERENCE),
+  amountCAD: z.number().positive(),
+  email: z.email(),
+  /** Q2c: the clinic's account takes Autodeposit (no security question). Always true until a setting exists. */
+  autodeposit: z.boolean(),
+});
+export type EtransferStart = z.infer<typeof etransferStartSchema>;
+
+/**
+ * STF-43 row / STF-44 detail (NANO-16 phase 3). The phone is shown in full to staff (D-QA-39).
+ * `state`: awaiting = code shown, not sent yet (kept out of the queue); pending = sent, waiting for staff;
+ * mismatch = staff recorded less than the deposit (D-QA-48, still pending); confirmed; notreceived = marked not
+ * received or expired (`status` tells which).
+ */
+export const staffEtransferSchema = z.object({
+  reference: z.string().regex(ETRANSFER_REFERENCE),
+  customer: z.object({ id: z.string(), name: z.string().nullable(), phone: z.string(), phoneE164: z.string() }),
+  amountCAD: z.number().positive(),
+  amountReceivedCAD: z.number().nonnegative().nullable(),
+  serviceLabel: z.string().nullable(),
+  status: etransferAttemptSchema.shape.status,
+  state: z.enum(['awaiting', 'pending', 'mismatch', 'confirmed', 'notreceived']),
+  createdAt: isoTime,
+  sentAt: isoTime.nullable(),
+  /** Sent more than 24 hours ago and still waiting (STF-43 "Over 1 day", PREPAY 14). */
+  overdue: z.boolean(),
+  confirmedAt: isoTime.nullable(),
+  /** First name of the staff member who confirmed ("Confirmed by Farah"). */
+  confirmedBy: z.string().nullable(),
+});
+export type StaffEtransfer = z.infer<typeof staffEtransferSchema>;
+export const staffEtransferViewSchema = z.enum(['pending', 'confirmed', 'notreceived']);
+export const staffEtransferCountsSchema = z.object({ pending: z.number().int(), confirmed: z.number().int(), notreceived: z.number().int(), overdue: z.number().int() });
+/** GET /v1/staff/etransfers?view=… : pending oldest sent first; confirmed / not received newest first. */
+export const staffEtransferListSchema = z.object({ view: staffEtransferViewSchema, rows: z.array(staffEtransferSchema), counts: staffEtransferCountsSchema });
+export type StaffEtransferList = z.infer<typeof staffEtransferListSchema>;
+/** POST /v1/staff/etransfers/:reference/confirm: what arrived in the clinic's bank. */
+export const etransferConfirmSchema = z.object({ amountReceivedCAD: z.number().positive().max(100_000) });
 
 /** `GET /v1/prepay/status` (phase 2). `paid` = the customer holds an unused deposit instrument. */
 export const prepayStateSchema = z.enum(['not_required', 'needs_payment', 'paid', 'etransfer_pending', 'etransfer_not_received']);

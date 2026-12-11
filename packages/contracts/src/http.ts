@@ -29,6 +29,10 @@ export const errorCodeSchema = z.enum([
   'PREPAY_REQUIRED',
   /** POST /v1/prepay/use-credit: clinic credit is less than the deposit (D-QA-51). */
   'NOT_ENOUGH_CREDIT',
+  /** POST /v1/prepay/orders/:id/etransfer: e-Transfer is switched off or the clinic hasn't given the email (STF-46). */
+  'ETRANSFER_OFF',
+  /** A new payment on a deposit order while the customer's e-Transfer is marked sent and waiting for the clinic. */
+  'ETRANSFER_PENDING',
   'internal_error',
   'service_unavailable',
 ]);

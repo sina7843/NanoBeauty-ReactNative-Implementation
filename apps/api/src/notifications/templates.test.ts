@@ -25,6 +25,15 @@ describe('board copy per template and channel (N-ACC-1, N-ACC-6, NG-WP-6)', () =
     expect(renderChannels('NTF-02.reminder', { ...d, freeRel: '' })!.push.body).toBe('Reminder: 12D HIFU tomorrow at 2:30 pm.');
   });
 
+  it('R5-NTF-2: a 72 h reminder with a 24 h free-change window reads "Free changes until Sat 17 Oct", never "until on"', () => {
+    const startsAt = Date.parse('2026-10-18T21:30:00Z'); // Sun 18 Oct 2:30 pm clinic time
+    const data = { visitId: 'v1', service: '12D HIFU', startsAt: new Date(startsAt).toISOString(), freeEndsAt: new Date(startsAt - 24 * 3600_000).toISOString(), tz: TZ };
+    const c = renderChannels('NTF-02.reminder', atSendTime('NTF-02.reminder', data, startsAt - 72 * 3600_000))!;
+    expect(c.sms).toContain('Free changes until Sat 17 Oct 2:30 pm:');
+    expect(c.sms).not.toContain('until on');
+    expect(c.push.body).toContain('Free changes end on Sat 17 Oct at 2:30 pm.');
+  });
+
   it('NTF-03 visit moved: deposit carries over; email "Your visit moved to Tue 20 Oct"', () => {
     const c = renderChannels('NTF-03.visit_changed', { visitId: 'v1', service: '12D HIFU', ...TUE, deposit: '1' })!;
     expect(c.push).toEqual({ title: 'Your visit moved', body: 'Your visit moved to Tue 20 Oct at 10:00 am. Your deposit carries over.' });

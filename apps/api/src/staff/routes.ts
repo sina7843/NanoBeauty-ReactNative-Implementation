@@ -40,6 +40,7 @@ import { z } from 'zod';
 import { authenticate, type AuthContext } from '../auth/session';
 import type { Db, Queryable } from '../db';
 import { HttpError } from '../errors';
+import { money } from '../money';
 import { changePhrase } from '../notifications/templates';
 import { staffKit, type Gap } from './kit';
 import { notify } from '../visits/routes';
@@ -158,8 +159,14 @@ export function parsePrice(raw: string): Price | null {
   if (nums.length >= 2 && /[-–]|to/i.test(s)) return nums[0]! <= nums[1]! ? { kind: 'range', min: nums[0]!, max: nums[1]! } : null;
   return { kind: /from/i.test(s) ? 'from' : 'fixed', amount: nums[0]! };
 }
+/** R5-API-2 / D-QA-11: "$1,250", cents only when present. */
+const dollars = (x: number | undefined) => (x === undefined ? '' : money(Math.round(x * 100)));
 const priceText = (p: Price) =>
-  p.kind === 'consultation' ? 'consultation' : p.kind === 'range' ? `$${p.min}–$${p.max}` : `${p.kind === 'from' ? 'from ' : ''}$${p.amount}${p.kind === 'perUnit' ? ` ${p.unit ?? ''}` : ''}`.trim();
+  p.kind === 'consultation'
+    ? 'consultation'
+    : p.kind === 'range'
+      ? `${dollars(p.min)}–${dollars(p.max)}`
+      : `${p.kind === 'from' ? 'from ' : ''}${dollars(p.amount)}${p.kind === 'perUnit' ? ` ${p.unit ?? ''}` : ''}`.trim();
 
 export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => number }) {
   const { db, integrations } = app;

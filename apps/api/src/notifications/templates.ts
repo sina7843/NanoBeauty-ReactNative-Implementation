@@ -244,7 +244,7 @@ const CHANNELS: Record<string, (d: Record<string, string>, link: string) => Over
     d.rel
       ? {
           push: { title: d.rel === 'today' || d.rel === 'tomorrow' ? `${cap(d.rel)} at ${d.time}` : `${d.day} at ${d.time}` },
-          sms: `Nano Beauty: reminder, ${d.service} ${d.rel} at ${d.time}.${d.freeRel ? ` Free changes until ${d.freeRel} ${d.freeTime}:` : ''} ${link}`,
+          sms: `Nano Beauty: reminder, ${d.service} ${d.rel} at ${d.time}.${d.freeRel ? ` Free changes until ${d.freeRel.replace(/^on /, '')} ${d.freeTime}:` : ''} ${link}`,
         }
       : {},
   'NTF-03.visit_changed': (d, link) => ({

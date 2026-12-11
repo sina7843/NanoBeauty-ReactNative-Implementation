@@ -185,6 +185,21 @@ describe('services: drafts, versions, publish (STF-02/03/09, D35)', () => {
     expect((await t.service(owner, 'svc_hifu')).state).toBe('live'); // back to editing, still unpublished
     expect((await t.catalog()).services.find((s) => s.id === 'svc_hifu')!.price).toEqual({ kind: 'from', amount: 250 });
   });
+
+  it('R5-API-2: approval summaries format prices as money ("$1,250", D-QA-11)', async () => {
+    const t = await setup();
+    await t.db.exec(`UPDATE app_settings SET settings = jsonb_set(settings, '{secondApprover,on}', 'true') WHERE id = 1;`);
+    await t.db.exec(`UPDATE services SET price = '{"kind":"fixed","amount":1250}' WHERE id = 'svc_hifu';`);
+    const owner = await t.signIn(...OWNER, 'Owner');
+    const hifu = await t.service(owner, 'svc_hifu');
+    const edited = staffServiceSchema.parse(
+      (await t.req('PUT', '/v1/staff/services/svc_hifu/draft', owner, { version: hifu.version, draft: { ...hifu.draft, price: { kind: 'fixed', amount: 1100 } } })).json(),
+    );
+    expect(edited.changeLines).toEqual(['Price: $1,250 → $1,100']);
+    expect((await t.req('POST', '/v1/staff/services/svc_hifu/publish', owner, { version: edited.version })).json().outcome).toBe('waiting');
+    const [waiting] = (await t.req('GET', '/v1/staff/approvals', owner)).json().waiting;
+    expect(waiting.summary).toBe('Price: $1,250 → $1,100');
+  });
 });
 
 describe('archive and delete rules (D36, STF-39)', () => {
@@ -356,6 +371,15 @@ describe('catalogue import (STF-41/42)', () => {
     expect(r.result).toMatchObject({ created: 1, keptAsDraft: [expect.objectContaining({ id: 'svc_hifu' })] });
     expect((await t.catalog()).services.find((s) => s.id === 'svc_hifu')!.price).toEqual(before);
     expect((await t.service(owner, 'svc_hifu')).draft.price).toMatchObject({ amount: 330 });
+  });
+
+  it('R5-API-2: an import price change reads "price $55 per area → $50 per area"', async () => {
+    const t = await setup();
+    await t.db.exec(`UPDATE services SET price = '{"kind":"perUnit","amount":55,"unit":"per area"}' WHERE id = 'svc_laser';`);
+    const owner = await t.signIn(...OWNER, 'Owner');
+    const job = (await t.req('POST', '/v1/staff/imports', owner, { filename: 'p.csv', csv: 'Name,Category,Price\nLaser Hair Removal,Laser,$50 per area' })).json();
+    const review = importReviewSchema.parse((await t.req('GET', `/v1/staff/imports/${job.id}/review`, owner)).json());
+    expect(review.rows[0]).toMatchObject({ kind: 'changed', detail: 'price $55 per area → $50 per area' });
   });
 
   it('an import never overwrites unpublished work or a waiting approval', async () => {

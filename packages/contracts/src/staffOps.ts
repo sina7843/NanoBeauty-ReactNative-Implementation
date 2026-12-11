@@ -258,6 +258,8 @@ export const customerProfileSchema = z.object({
   pastVisitCount: z.number().int(),
   openMatchCase: z.object({ id: z.string(), reference: z.string(), state: z.string(), decision: z.string() }).nullable(),
   lastMessage: z.string().nullable(),
+  /** R5-DEV-3: the thread STF-27 "Messages" opens (STF-30); null without `inbox.manage`. */
+  lastMessageId: z.string().nullable(),
 });
 export type CustomerProfile = z.infer<typeof customerProfileSchema>;
 

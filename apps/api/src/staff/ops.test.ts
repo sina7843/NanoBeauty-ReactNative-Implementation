@@ -1,4 +1,4 @@
-import { entitySchema, homeLayoutViewSchema, inboxPageSchema, otpVerifyResponseSchema, type CampaignDraft, type PackageDraft } from '@nano/contracts';
+import { customerProfileSchema, entitySchema, homeLayoutViewSchema, inboxPageSchema, otpVerifyResponseSchema, type CampaignDraft, type PackageDraft } from '@nano/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app';
 import { openDb } from '../db';
@@ -506,6 +506,26 @@ describe('front desk operations (STF-23–30)', () => {
     expect((await t.req('GET', `/v1/staff/customers/${rows[0].id}`, editor)).statusCode).toBe(403);
   });
 
+  it('R5-DEV-3: the profile carries the last message id for inbox roles, null without inbox.manage', async () => {
+    const t = await opsSetup();
+    const customer = await t.signIn(...CUSTOMER);
+    await t.req('PUT', '/v1/me/profile', customer, { firstName: 'Maria', lastName: 'Lopez', email: null });
+    const desk = await t.signIn(...DESK, 'Front desk');
+    const [c] = await t.db.query<{ id: string }>(`SELECT id FROM customers WHERE phone_e164 = $1`, [CUSTOMER[1]]);
+    const [q] = await t.db.query<{ id: string }>(
+      `INSERT INTO support_questions (reference, customer_id, topic, channel, message, status, idempotency_key, created_at) VALUES ('SUP-1', $1, 'Laser', 'app', 'Thanks, see you Thursday', 'new', 'q-1', now()) RETURNING id`,
+      [c!.id],
+    );
+    const profile = customerProfileSchema.parse((await t.req('GET', `/v1/staff/customers/${c!.id}`, desk)).json());
+    expect(profile).toMatchObject({ lastMessage: 'Thanks, see you Thursday', lastMessageId: q!.id });
+    await t.db.query(`DELETE FROM role_permissions WHERE role = 'Front desk' AND permission = 'inbox.manage'`);
+    try {
+      expect(customerProfileSchema.parse((await t.req('GET', `/v1/staff/customers/${c!.id}`, desk)).json())).toMatchObject({ lastMessage: null, lastMessageId: null });
+    } finally {
+      await t.db.query(`INSERT INTO role_permissions (role, permission) VALUES ('Front desk', 'inbox.manage') ON CONFLICT DO NOTHING`);
+    }
+  });
+
   it('inbox reply goes out by text, lands in the customer inbox, and a failed send is shown as failed', async () => {
     const t = await opsSetup();
     const customer = await t.signIn(...CUSTOMER);
@@ -700,6 +720,31 @@ describe('NANO-13 phase 4: staff editors tell the truth about what is missing', 
     const again = await t.req('POST', '/v1/staff/promo-codes', owner, { draft });
     expect(again.statusCode).toBe(409);
     expect(again.json().error.message).toBe('Already used by “Winter 2026”. Pick another.');
+  });
+
+  it('R5-STF-10: promo rows read as on STF-19; an archived package counts its owners (STF-15)', async () => {
+    const t = await opsSetup();
+    t.clock.t = Date.parse('2026-10-25T17:00:00Z');
+    const owner = await t.signIn(...OWNER, 'Owner');
+    await t.db.exec(`UPDATE promo_codes SET description = '15% off laser packages' WHERE code = 'GLOW25';`);
+    await t.db.exec(`UPDATE promo_codes SET starts_at = '2026-11-27T19:00:00Z' WHERE code = 'BFRIDAY';`);
+    await t.db.exec(`UPDATE promo_codes SET used = 61 WHERE code = 'HALLO25';`);
+    await t.db.exec(
+      `INSERT INTO promo_codes (code, description, applies_to, applies_label, total_limit, used, discount, published_at) VALUES ('HIFU50', '$50 off HIFU', 'service:svc_hifu', '12D HIFU', 50, 50, '{"type":"amount","value":5000}', now());`,
+    );
+    const list = async (filter: string) => (await t.req('GET', `/v1/staff/promo-codes?filter=${filter}`, owner)).json().map((r: { subtitle: string }) => r.subtitle);
+    expect(await list('all')).toEqual(
+      expect.arrayContaining(['20% off facials · 38 of 100 used', '15% off laser packages · until 31 Oct', '$20 off first visit · no limit', '25% off packages · starts 27 Nov', '$50 off HIFU · used up (50 of 50)']),
+    );
+    expect(await list('archived')).toEqual(['Halloween 2025 · 61 used']);
+
+    const created = entitySchema.parse((await t.req('POST', '/v1/staff/packages', owner, { draft: pkg() })).json());
+    const live = (await t.req('POST', `/v1/staff/packages/${created.id}/publish`, owner, { version: created.version })).json().entity;
+    const [c] = await t.db.query<{ id: string }>('SELECT id FROM customers LIMIT 1');
+    await t.db.query(`INSERT INTO wallet_instruments (customer_id, kind, label, source, status, package_id, created_at) VALUES ($1, 'package', 'Winter glow x3', 'purchase', 'active', $2, now())`, [c!.id, created.id]);
+    expect((await t.req('POST', `/v1/staff/packages/${created.id}/archive`, owner, { version: live.version })).statusCode).toBe(200);
+    const archived = (await t.req('GET', '/v1/staff/packages?filter=archived', owner)).json().find((r: { id: string }) => r.id === created.id);
+    expect(archived.subtitle).toMatch(/^Archived \d{1,2} [A-Z][a-z]{2} · 1 owner$/);
   });
 
   it('NG-ST-8: the editor view carries the campaign’s lifecycle phase', async () => {

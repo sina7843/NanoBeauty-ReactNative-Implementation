@@ -116,11 +116,11 @@ export const DEFS: Def[] = [
     }),
     name: (d) => String(d.name),
     subtitle: async (r, d, _now, tz, tx) => {
-      // STF-15 archived view: "Archived 2 Sep · 14 owners still using it" (N-SEL-4).
+      // STF-15 archived view: "Archived 12 Aug · 3 owners" (N-SEL-4, R5-STF-10).
       if (r.archived_at) {
         const [{ n }] = (await tx.query<{ n: string }>(`SELECT COUNT(*)::text AS n FROM wallet_instruments WHERE package_id = $1 AND status = 'active'`, [r.id])) as [{ n: string }];
         const when = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: tz }).format(r.archived_at);
-        return `Archived ${when} · ${n === '1' ? '1 owner' : `${n} owners`} still using it`;
+        return `Archived ${when} · ${n === '1' ? '1 owner' : `${n} owners`}`;
       }
       const price = Number(d.priceCents);
       const regular = d.regularCents ? Number(d.regularCents) : null;
@@ -270,7 +270,26 @@ export const DEFS: Def[] = [
       perPerson: r.per_person,
     }),
     name: (d) => String(d.code),
-    subtitle: (r, d) => `${d.description}${r.total_limit ? ` · ${r.used} of ${r.total_limit} used` : r.used ? ` · ${r.used} used` : ''}`,
+    // R5-STF-10 / STF-19: "· 38 of 100 used", "· until 31 Oct", "· no limit", "· starts 27 Nov", "· used up (50 of 50)"; archived "· 61 used".
+    subtitle: (r, d, now, tz) => {
+      const fmt = (x: Date) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: tz }).format(x);
+      const used = Number(r.used ?? 0);
+      const limit = r.total_limit ? Number(r.total_limit) : null;
+      const starts = r.starts_at as Date | null;
+      const ends = r.ends_at as Date | null;
+      const tail = r.archived_at
+        ? `${used} used`
+        : limit && used >= limit
+          ? `used up (${used} of ${limit})`
+          : starts && starts.getTime() > now
+            ? `starts ${fmt(starts)}`
+            : limit
+              ? `${used} of ${limit} used`
+              : ends
+                ? `until ${fmt(ends)}`
+                : 'no limit';
+      return `${d.description} · ${tail}`;
+    },
     liveState: () => 'live',
     phase: (r, now) => {
       if (!r.published_at || r.archived_at) return null;

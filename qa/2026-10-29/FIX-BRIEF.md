@@ -364,7 +364,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
 - **Test:** `apps/api/src/staff/staff.test.ts`: a service price change 1250 → 1100 gives the approval summary "Price: $1,250 → $1,100"; an import row from "$55 per area" to "$50 per area" gives "price $55 per area → $50 per area".
 - **Done when:** `priceText` contains no raw `$${`.
 - **Device check:** no.
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed. Tests: `apps/api/src/staff/staff.test.ts` › R5-API-2 (approval summary "Price: $1,250 → $1,100"; import "price $55 per area → $50 per area").
 
 ### R5-NTF-2 · Low · NTF-02
 - **Problem:** the SMS template (`apps/api/src/notifications/templates.ts:246`) writes `Free changes until ${d.freeRel} ${d.freeTime}:`. `relativeDay` returns "on Thu 16 Oct" beyond tomorrow, so the text reads "until on Thu 16 Oct 2:30 am:".
@@ -373,7 +373,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
 - **Test:** `apps/api/src/notifications/templates.test.ts`: `renderChannels('NTF-02.reminder', atSendTime(...))` with reminderHours 72 and freeChangeHours 24 (October instants, D-QA-13): the sms contains "Free changes until Sat 17 Oct" and not "until on".
 - **Done when:** the sms template no longer prints "until on".
 - **Device check:** no.
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed. Test: `apps/api/src/notifications/templates.test.ts` › R5-NTF-2.
 
 ### R5-STF-8 · Low · STF-23
 - **Problem:** request rows (`apps/mobile/src/app/staff/today.tsx:57-61`):
@@ -392,7 +392,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
 - **Test:** `apps/mobile/src/navigation/staffOps.test.tsx`: a late change request shows "inside 48 h"; a `call_needed` request shows "Call back: Omar H.".
 - **Done when:** the keys exist, and `today.late` is no longer used in the row subtitle.
 - **Device check:** no.
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed. `today.late` stays only on the STF-24 badge. Test: `navigation/staffOps.test.tsx` › R5-STF-8.
 
 ### R5-STF-10 · Low · STF-19, STF-15
 - **Problem:**
@@ -421,7 +421,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
 - **Test:** `apps/api/src/staff/ops.test.ts` (promo list): six rows with the board states give the six strings above; the package archive gives "Archived … · 1 owner".
 - **Done when:** the subtitle covers all six branches.
 - **Device check:** no.
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed. Test: `apps/api/src/staff/ops.test.ts` › R5-STF-10 (six STF-19 strings; archived package "· 1 owner").
 
 ### R5-DEV-3 · Low · STF-27, STF-30
 - **Problem:** the profile returns only the last message text (`apps/api/src/staff/ops.ts:445`, contract `lastMessage` in `packages/contracts/src/staffOps.ts:259`). The "Messages" row opens the Inbox list (`apps/mobile/src/app/staff/customers/[id]/index.tsx:76`).
@@ -440,7 +440,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
 ---
 
 **Time estimate for Claude Code:** about 3–4 hours, including tests and `npm run check`. R5-STF-1 is about 1 h (contracts, five endpoints, log redaction, tests); R5-API-1 about 45 min; the others 10–25 min each. R5-STF-2 is shorter until the owner answers.
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed. Tests: `apps/api/src/staff/ops.test.ts` › R5-DEV-3; `navigation/staffOps.test.tsx` › R5-DEV-3.
 
 ## Phase 5: deviations and the gate
 

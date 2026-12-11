@@ -163,6 +163,8 @@ export const enOps = {
   'today.requests': 'Open requests · {count}',
   'today.noRequests': 'New requests from the app show up here. You’ll also get a notification.',
   'today.late': 'Late',
+  'today.callBack': 'Call back: {name}',
+  'today.inside': 'inside {hours} h',
   'req.detail': 'Request detail',
   'req.change': 'Move my visit',
   'req.cancel': 'Cancel my visit',

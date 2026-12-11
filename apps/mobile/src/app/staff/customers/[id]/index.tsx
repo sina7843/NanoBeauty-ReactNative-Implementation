@@ -72,8 +72,14 @@ export default function CustomerProfile() {
           </ListGroup>
           <ListGroup header={t('cust.contact')}>
             {p.lastMessage ? (
-              // STF-30 needs a thread id the profile doesn't carry, so Messages opens the Inbox (D-N12-C5).
-              <ListRow icon="chat-circle-text" title={t('cust.messages')} subtitle={t('cust.lastMessageSub', { text: p.lastMessage })} onPress={seesInbox ? () => router.push('/staff/inbox') : undefined} chevron={seesInbox} />
+              // R5-DEV-3: Messages opens that client's last thread (STF-30).
+              <ListRow
+                icon="chat-circle-text"
+                title={t('cust.messages')}
+                subtitle={t('cust.lastMessageSub', { text: p.lastMessage })}
+                onPress={seesInbox && p.lastMessageId ? () => router.push(`/staff/inbox/${p.lastMessageId}` as Href) : undefined}
+                chevron={seesInbox && !!p.lastMessageId}
+              />
             ) : null}
             <ListRow icon="user-circle" title={t('cust.account')} subtitle={[t('cust.appAccount'), p.offers ? t('cust.offersOn') : t('cust.offersOff')].join(' · ')} chevron={false} />
           </ListGroup>

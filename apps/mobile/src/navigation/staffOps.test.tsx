@@ -268,6 +268,33 @@ describe('NANO-13 phase 1 staff fixes', () => {
     expect(screen.queryByText(/confirmed|pending/)).toBeNull();
   });
 
+  it('R5-DEV-3: STF-27 Messages opens the last thread (STF-30)', async () => {
+    me = { roles: ['Front desk'], permissions: DESK };
+    const msgId = '22222222-2222-4222-8222-222222222222';
+    const profile = {
+      id: 'c9', name: 'Maria Lopez', phone: '(604) 555-0123', phoneE164: '+16045550123', email: null, since: '2026-06-01T17:00:00.000Z', offers: false,
+      visits: [], value: [], pastVisitCount: 0, openMatchCase: null, lastMessage: 'Thanks, see you Thursday', lastMessageId: msgId,
+    };
+    scriptApi({ 'GET /v1/staff/customers/c9': () => ({ status: 200, body: profile }) });
+    const r = renderRouter(APP_DIR, { initialUrl: '/staff/customers/c9' });
+    fireEvent.press(await screen.findByText('Last: “Thanks, see you Thursday”'));
+    await waitFor(() => expect(r.getPathname()).toBe(`/staff/inbox/${msgId}`));
+  });
+
+  it('R5-STF-8: request rows show the free-change window and "Call back" for call_needed', async () => {
+    me = { roles: ['Front desk'], permissions: DESK };
+    const req = (id: string, customer: string, status: string, late: boolean) => ({
+      id, reference: `NB-${id}`, customer, type: 'change', status, message: 'Next week please', visitAt: '2026-10-16T18:30:00.000Z', late, createdAt: '2026-10-06T16:00:00.000Z',
+    });
+    scriptApi({ 'GET /v1/staff/today': () => ({ status: 200, body: { bookingMode: 'handoff', synced: false, visits: [], requests: [req('r1', 'Jenna T.', 'submitted', true), req('r2', 'Omar H.', 'call_needed', false)] } }) });
+    renderRouter(APP_DIR, { initialUrl: '/staff/today' });
+    expect(await screen.findByText('Move my visit: Jenna T.')).toBeTruthy();
+    expect(screen.getByText(/· inside 48 h$/)).toBeTruthy();
+    expect(screen.queryByText(/Late/)).toBeNull();
+    expect(screen.getByText('Call back: Omar H.')).toBeTruthy();
+    expect(screen.queryByText('Move my visit: Omar H.')).toBeNull();
+  });
+
   it('R5-STF-7: hand-off empty Today shows only the banner and "Nothing waiting"; in-app keeps the appointments header', async () => {
     me = { roles: ['Front desk'], permissions: DESK };
     scriptApi({ 'GET /v1/staff/today': () => ({ status: 200, body: { bookingMode: 'handoff', synced: false, visits: [], requests: [] } }) });

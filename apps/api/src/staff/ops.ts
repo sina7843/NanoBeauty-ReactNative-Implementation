@@ -442,7 +442,7 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
       `SELECT id, reference, state, decision FROM legacy_match_cases WHERE customer_id = $1 AND status = 'awaiting_clinic' LIMIT 1`,
       [id],
     );
-    const [q] = await db.query<{ message: string }>('SELECT message FROM support_questions WHERE customer_id = $1 ORDER BY created_at DESC LIMIT 1', [id]);
+    const [q] = await db.query<{ id: string; message: string }>('SELECT id, message FROM support_questions WHERE customer_id = $1 ORDER BY created_at DESC LIMIT 1', [id]);
     return {
       id: c.id,
       name: name(c.first_name, c.last_name),
@@ -461,6 +461,8 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
       openMatchCase: match ?? null,
       // Support messages are inbox data: shown only to roles that handle the inbox.
       lastMessage: seesInbox ? (q?.message ?? null) : null,
+      // R5-DEV-3: STF-27 Messages opens that thread (STF-30).
+      lastMessageId: seesInbox ? (q?.id ?? null) : null,
     };
   });
 

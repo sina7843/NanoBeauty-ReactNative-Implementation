@@ -22,6 +22,7 @@ export default function Today() {
   const router = useRouter();
   const settings = useSettings();
   const tz = settings.data?.data.clinic.timezone ?? 'America/Vancouver';
+  const freeHours = settings.data?.data.settings.freeChangeHours ?? 48;
   // "See the 3 visits" from a closure opens the visits of that clinic day (NG-ST-24 c).
   const raw = useLocalSearchParams<{ date?: string }>().date;
   const date = typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
@@ -59,9 +60,10 @@ export default function Today() {
             {d.requests.map((r) => (
               <QueueItem
                 key={r.id}
-                icon={r.type === 'cancel' ? 'calendar-x' : 'calendar-blank'}
-                title={`${t(r.type === 'cancel' ? 'req.cancel' : 'req.change')}: ${r.customer}`}
-                subtitle={[`${clinicDate(r.visitAt, tz)} ${clinicTime(r.visitAt, tz)}`, BROADER.has(r.status) ? t(`req.status.${r.status}` as 'req.status.done') : null, r.late ? t('today.late') : null].filter(Boolean).join(' · ')}
+                // R5-STF-8: STF-23 QueueItems: calendar-x for requests, phone + "Call back" when a call is needed.
+                icon={r.status === 'call_needed' ? 'phone' : 'calendar-x'}
+                title={r.status === 'call_needed' ? t('today.callBack', { name: r.customer }) : `${t(r.type === 'cancel' ? 'req.cancel' : 'req.change')}: ${r.customer}`}
+                subtitle={[`${clinicDate(r.visitAt, tz)} ${clinicTime(r.visitAt, tz)}`, BROADER.has(r.status) ? t(`req.status.${r.status}` as 'req.status.done') : null, r.late ? t('today.inside', { hours: freeHours }) : null].filter(Boolean).join(' · ')}
                 status={QUEUE[r.status] ?? 'new'}
                 since={sinceLabel(r.createdAt)}
                 onPress={() => router.push(`/staff/requests/${r.id}` as Href)}

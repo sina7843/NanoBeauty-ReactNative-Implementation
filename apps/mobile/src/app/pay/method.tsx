@@ -21,6 +21,7 @@ import { presentWalletPay } from '../../payments/provider';
 import { payWithCardSheet, payWithPlatform, platformPaySupported } from '../../payments/stripe';
 import { orderCaption, useMethods } from '../../payments/queries';
 import { useSettings } from '../../settings/useSettings';
+import { usePolicy } from '../../content/queries';
 
 /**
  * `/pay/method?order=` — PAY-01 (package, gift, deposit; none). Methods come from settings AND the provider (PAY 12–14).
@@ -100,6 +101,8 @@ function Choose({ orderId }: { orderId: string | undefined }) {
   const [chosen, setChosen] = useState<PaymentMethod | null>(null);
   const [busy, setBusy] = useState<PaymentMethod | null>(null);
   const [failed, setFailed] = useState(false);
+  // D-QA-54: the policy line's Sample badge goes once the clinic's booking policy is published (not sample).
+  const bookingPolicy = usePolicy(methods.data?.order.kind === 'deposit' ? 'booking' : undefined);
   // A fresh key per tap: `busy` stops double taps, and the server settles or cancels any earlier open attempt
   // before starting a new one, so a retry after a cancelled sheet or hosted page can never charge twice.
 
@@ -209,10 +212,11 @@ function Choose({ orderId }: { orderId: string | undefined }) {
 
   const digits = phone?.replace(/[^\d+]/g, '');
   const offline = online === false;
-  // PAY-01 ctx=deposit: the cancellation policy line (Sample until the clinic confirms) sits above the button.
+  // PAY-01 ctx=deposit: the cancellation policy line (Sample until the clinic's policy is published) sits above the button.
+  const policySample = bookingPolicy.data ? bookingPolicy.data.data.sample : settings?.sample !== false;
   const policy = deposit ? (
-    <View style={styles.secure}>
-      {settings?.sample !== false ? <Badge tone="sample">{t('badge.sample')}</Badge> : null}
+    <View style={styles.secure} testID="pay-policy">
+      {policySample ? <Badge tone="sample">{t('badge.sample')}</Badge> : null}
       <Text variant="caption" tone="inkMuted" style={styles.flex}>
         {t('pay.deposit.policy', { hours: settings?.freeChangeHours ?? 24 })}
       </Text>

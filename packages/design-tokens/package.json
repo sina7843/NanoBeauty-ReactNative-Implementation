@@ -2,6 +2,7 @@
   "name": "@nano/design-tokens",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "description": "Nano Beauty design tokens (copied verbatim from the handover export/nano-tokens.ts).",
   "main": "./src/entry.ts",
   "types": "./src/entry.ts",

@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
 import * as WebBrowser from 'expo-web-browser';
 import * as SecureStore from 'expo-secure-store';
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { join } from 'node:path';
 import { basket } from '../booking/basket';
 
@@ -226,11 +226,27 @@ describe('NANO-16 booking route with pay before booking', () => {
     expect(screen.getByRole('radio', { name: 'Affirm, Only for payments over $200' })).toBeTruthy();
     expect(screen.getByText('Confirmed by the clinic, usually within 2 business hours')).toBeTruthy();
     expect(screen.getByText('Free to cancel up to 24 h before. Later cancellations keep the deposit.')).toBeTruthy();
-    expect(screen.getAllByText('Sample').length).toBeGreaterThan(0);
+    // No published clinic policy (404 here): the policy line keeps its Sample badge.
+    expect(within(screen.getByTestId('pay-policy')).getByText('Sample')).toBeTruthy();
     expect(screen.getByText('Paid securely through [payment provider].')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Interac e-Transfer, Confirmed by the clinic, usually within 2 business hours' }));
     await waitFor(() => expect(router.getPathname()).toBe('/pay/etransfer'));
     expect(router.getSearchParams()).toMatchObject({ order: ORDER_ID });
+  });
+
+  it('PAY-01 policy line: no Sample badge once the clinic’s booking policy is published (D-QA-54)', async () => {
+    await signIn();
+    scriptApi({
+      [METHODS]: () => ({ status: 200, body: { order: depositOrder(), methods: depositMethods } }),
+      'GET /v1/policies/booking': () => ({
+        status: 200,
+        body: { id: 'booking', title: 'Booking policy', version: 'v2', updatedOn: '2026-12-10', sections: [{ heading: '', body: 'Clinic text.' }], sample: false },
+      }),
+    });
+    renderRouter(APP_DIR, { initialUrl: `/pay/method?order=${ORDER_ID}` });
+    expect(await screen.findByText('Free to cancel up to 24 h before. Later cancellations keep the deposit.')).toBeTruthy();
+    await waitFor(() => expect(calls.some((c) => c.key === 'GET /v1/policies/booking')).toBe(true));
+    await waitFor(() => expect(within(screen.getByTestId('pay-policy')).queryByText('Sample')).toBeNull());
   });
 
   it('BKG-12 dismissed: the deposit step still comes before Fresha (straight to PAY-01)', async () => {

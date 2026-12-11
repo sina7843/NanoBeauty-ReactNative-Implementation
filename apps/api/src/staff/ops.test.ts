@@ -265,9 +265,10 @@ describe('selling items share the draft model (STF-05/07/15/16, D35/D36)', () =>
     // NG-ST-other c: published at 6:30 pm PT on 6 Oct (01:30 UTC on 7 Oct) → dated 6 Oct, the clinic's day.
     expect((await t.req('GET', '/v1/policies/booking')).json().updatedOn).toBe('2026-10-06');
     const after = await t.entity(owner, 'policies', 'booking');
-    expect((after.history ?? []).map((h) => h.note)).toEqual(['Clearer change window', 'First version']);
+    // 0021 published the clinic's cancellation text as v2 (D-QA-54).
+    expect((after.history ?? []).map((h) => h.note)).toEqual(['Clearer change window', 'Clinic cancellation policy (clinic answers, 10 Dec 2026)', 'First version']);
     const customer = (await t.req('GET', '/v1/policies/booking')).json();
-    expect(customer.version).toBe('v2');
+    expect(customer.version).toBe('v3');
     expect(customer.sections[0].body).toBe('Change up to 48 hours before.');
   });
 });
@@ -312,10 +313,10 @@ describe('settings change app behaviour without a rebuild (STF-17/31/32/34)', ()
     const cardOff = await t.req('PUT', '/v1/staff/settings/rules', owner, body({ paymentMethods: { ...boot.settings.paymentMethods, card: false } }));
     expect(cardOff.statusCode).toBe(409);
     expect(cardOff.json().error).toMatchObject({ code: 'conflict', message: 'Card payments are always on.' });
-    const res = (await t.req('PUT', '/v1/staff/settings/rules', owner, body({ freeChangeHours: 24 }))).json();
+    const res = (await t.req('PUT', '/v1/staff/settings/rules', owner, body({ freeChangeHours: 36 }))).json();
     expect(res.version).toBe(boot.version + 1);
     const after = (await t.req('GET', '/v1/settings')).json();
-    expect(after).toMatchObject({ settings: { freeChangeHours: 24, sample: false }, features: { legacyMembership: true } });
+    expect(after).toMatchObject({ settings: { freeChangeHours: 36, sample: false }, features: { legacyMembership: true } });
     // Someone else's older copy can't overwrite this.
     expect((await t.req('PUT', '/v1/staff/settings/rules', owner, body({ freeChangeHours: 12 }))).statusCode).toBe(409);
     const audit = await t.db.query<{ field: string }>(`SELECT field FROM audit_entries WHERE item = 'settings' ORDER BY id`);
@@ -328,7 +329,8 @@ describe('settings change app behaviour without a rebuild (STF-17/31/32/34)', ()
     const editor = await t.signIn(...EDITOR, 'Editor');
     const desk = await t.signIn(...DESK, 'Front desk');
     const boot = (await t.req('GET', '/v1/settings')).json();
-    expect(boot.settings.prepay).toMatchObject({ enabled: false, amountCAD: 50, financingMinCAD: 200, remindUnbookedDays: 2, etransfer: { enabled: true, email: null, gate: 'confirm', expireDays: 3 } });
+    // 0021: the clinic's answers (D-QA-54), still off until the Owner switches it on.
+    expect(boot.settings.prepay).toMatchObject({ enabled: false, amountCAD: 25, financingMinCAD: 500, remindUnbookedDays: 1, etransfer: { enabled: true, email: 'nanobeauty7@gmail.com', gate: 'none', expireDays: 1 } });
     const base = { ...boot.settings.prepay, etransfer: { ...boot.settings.prepay.etransfer, email: 'payments@nanobeauty.ca' } };
     type P = typeof base;
     const put = (token: string, over: Partial<P> = {}, version = boot.version) => t.req('PUT', '/v1/staff/settings/prepay', token, { version, prepay: { ...base, ...over } });
@@ -480,7 +482,7 @@ describe('front desk operations (STF-23–30)', () => {
     expect(today.requests[0]).toMatchObject({ id: requestId, late: true, type: 'cancel' });
     const detail = (await t.req('GET', `/v1/staff/requests/${requestId}`, desk)).json();
     expect(detail.late).toBe(true);
-    expect(detail).toMatchObject({ lateRule: 'Inside the free-change window (48 h)', lateRuleDetail: expect.stringMatching(/^Late-cancel rule from Rules: /) });
+    expect(detail).toMatchObject({ lateRule: 'Inside the free-change window (24 h)', lateRuleDetail: expect.stringMatching(/^Late-cancel rule from Rules: /) });
     // R5-STF-1 / D-QA-39: staff see the full number and can call it.
     expect(detail.customer).toMatchObject({ phone: '(604) 555-0123', phoneE164: '+16045550123' });
     expect((await t.req('POST', `/v1/staff/requests/${requestId}/transition`, desk, { to: 'approved' })).statusCode).toBe(200);

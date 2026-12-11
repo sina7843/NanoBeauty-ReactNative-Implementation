@@ -15,3 +15,9 @@ Run on the phone with Expo Go SDK 57 after `docker compose ... up --build` and `
 | 9 | Olivia 7785550111 | Settings → Booking and payment rules → Pay before booking → switch off → Save | New customer goes straight to Fresha, no payment step |
 | 10 | Olivia | Turn it back on, set gate to "Nothing" | e-Transfer customer can open Fresha right after "I've sent it" |
 | 11 | Any customer | Dark mode on the phone | All new screens readable; switches visible |
+| 12 | Any customer | Account → Booking policy; then Book → Continue to the payment screen (PAY-01) | The clinic's cancellation text ("We kindly ask that you cancel or reschedule at least 24 hours…") with no Sample badge; PAY-01's line reads "Free to cancel up to 24 h before…" with no Sample badge (D-QA-54) |
+| 13 | Any customer, iOS and Android | Phone text size to the largest (200 %): BKG-01 bottom bar, PAY-01 (policy line + Continue), PAY-10, PAY-11, WAL-14, STF-46 | No clipped or overlapping buttons; footer text wraps; everything reachable by scrolling (QA-GATE §C) |
+| 14 | Customer 2 (Android) | On PAY-11 "Waiting for the clinic" press the hardware back button | Returns to the payment methods (PAY-01), not to "I've sent it" (PAY-10) |
+| 15 | Customer 2 | On PAY-10 tap each copy button, then paste in Notes | The email and the NB- code are pasted exactly; "Copied" shows and is read by VoiceOver / TalkBack |
+| 16 | Any customer, Expo Go | PAY-01 for a deposit | No Apple Pay / Google Pay button (needs a development build, D-QA-46); Card and e-Transfer are offered |
+| 17 | Any customer | Reduce Motion on, then repeat checks 2 and 4 | Screens change without slide animations; nothing is lost |

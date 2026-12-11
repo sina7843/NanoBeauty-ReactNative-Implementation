@@ -4,7 +4,7 @@ import { buildApp } from '../app';
 import { openDb } from '../db';
 import { createDevIntegrations } from '../integrations';
 import { migrate } from '../migrate';
-import { onboard } from '../testOnboard';
+import { onboard, packPrepayDefaults } from '../testOnboard';
 import { depositStatus } from './prepay';
 
 let close: (() => Promise<unknown>) | undefined;
@@ -22,6 +22,7 @@ type Prepay = { enabled?: boolean; gate?: 'confirm' | 'none'; financingMinCAD?: 
 async function setup({ bookingProvider = false }: { bookingProvider?: boolean } = {}) {
   const db = await openDb(process.env.TEST_DATABASE_URL);
   await migrate(db);
+  await packPrepayDefaults(db);
   await db.exec(
     'TRUNCATE balance_help_cases, ledger_entries, wallet_instruments, refunds, provider_events, payment_attempts, orders, privacy_requests, customer_preferences, notifications, visit_requests, booking_handoffs, visits, audit_entries, staff_roles, consents, used_refresh_tokens, sessions, auth_locks, otp_challenges, support_questions, promo_redemptions, legacy_match_cases, customers CASCADE;',
   );

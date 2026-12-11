@@ -69,7 +69,8 @@ function Form() {
 
   if (sent) {
     return (
-      // R4-PAY-11: the PAY-05..08 result pattern — status at 96 from the top, "Back to Wallet" in the footer bar.
+      // WAL-12 sent keeps its TopBar "Balance help", content `padding: 8px 20px 16px` (R5-DS-8; the board wins over
+      // R4-PAY-11's 96, which fits only the headerless PAY-05..08); "Back to Wallet" in the footer bar.
       <Screen topInset={false} footer={<Button size="lg" fullWidth onPress={() => router.dismissTo('/wallet')}>{t('help.back')}</Button>}>
         <View style={styles.result}>
           <AsyncStatus state="success" title={t('help.sentTitle')} reference={sent}>
@@ -157,7 +158,7 @@ function Form() {
 }
 
 const styles = StyleSheet.create({
-  result: { paddingTop: 96 },
+  result: { paddingTop: space['2'] },
   flex: { flex: 1 },
   list: { gap: space['2'] },
 });

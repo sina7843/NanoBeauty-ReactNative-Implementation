@@ -15,8 +15,12 @@ export function priceLabel(price: Price, consultationCAD: number | null): string
       return `${t('price.from')} ${money(price.amount ?? 0)}`;
     case 'range':
       return `${money(price.min ?? 0)}–${money(price.max ?? 0)}`;
-    case 'perUnit':
-      return `${t('price.from')} ${money(price.amount ?? 0)} / ${price.unit ?? ''}`.trim();
+    case 'perUnit': {
+      // TRT-05 "From $50 per area": the stored unit already reads "per area"; a legacy bare unit gets "per ".
+      const unit = price.unit?.trim();
+      const from = `${t('price.from')} ${money(price.amount ?? 0)}`;
+      return unit ? `${from} ${/^per\s/i.test(unit) ? unit : `per ${unit}`}` : from;
+    }
     case 'consultation':
       return consultationCAD === null ? t('price.consultation') : t('trt.consultation', { price: money(consultationCAD) });
     case 'promo':

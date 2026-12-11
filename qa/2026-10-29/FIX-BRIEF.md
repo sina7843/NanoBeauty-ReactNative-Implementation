@@ -223,7 +223,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
 - **Test:** `navigation/discovery.test.tsx` TRT-07: the photo frame's flattened style has `opacity: 0.55`.
 - **Done when:** the TRT-07 photo uses 0.55, and the OfferCard still uses 0.4.
 - **Device check:** no.
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed. Test: `navigation/discovery.test.tsx` › TRT-07 (photo frame opacity 0.55); OfferCard keeps 0.4.
 
 ### R5-WAL-2 · Low · WAL-08
 - **Problem:** `app/wallet/gift/value.tsx:109-110` gives the preset tiles `flex: 1` in a row, so they stretch or shrink with the number of `settings.gift.presetsCAD`. The row also stays visible while a custom amount is typed.
@@ -236,7 +236,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
   - After typing "75", the tiles are gone.
 - **Done when:** no `flex: 1` remains in `value.tsx` styles.tile.
 - **Device check:** no.
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed. Test: `navigation/wallet.test.tsx` › R5-WAL-2 (jest has no layout pass, so it checks equal cell widths and no flex, not measured width).
 
 ### R5-PAY-2 · Low · PAY-01 (no methods)
 - **Problem:** `app/pay/method.tsx:201-206` always renders the lock caption `pay.secure`.
@@ -245,7 +245,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
 - **Test:** `navigation/wallet.test.tsx` PAY-01 none: `queryByText(/processed securely/)` is null.
 - **Done when:** that test passes.
 - **Device check:** no.
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed. Test: `navigation/wallet.test.tsx` › R5-PAY-2.
 
 ### R5-PAY-3 · Low · PAY-05, PAY-06, PAY-07
 - **Problem:**
@@ -268,7 +268,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
   - Declined has no "Reference".
 - **Done when:** these three tests pass.
 - **Device check:** no.
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed. Tests: `navigation/wallet.test.tsx` › R5-PAY-3 (Klarna), package → card → paid ("$1,200.00 package paid with …"), declined (no Reference).
 
 ### R5-ACC-4 · Low · ACC-05
 - **Problem:** `app/account/inbox/[id].tsx:76` passes `eyebrow={t('pass.upcoming')}` ("Upcoming").
@@ -277,7 +277,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
 - **Test:** `navigation/account.test.tsx` ACC-05 visit message: "Next appointment" is present.
 - **Done when:** that test passes.
 - **Device check:** no.
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed. Test: `navigation/account.test.tsx` › ACC-05 visit message ("Next appointment").
 
 ### R5-ACC-7 · Low · ACC-10
 - **Problem:** the requested state renders `AsyncStatus state="timeout"` (hourglass, warning tone) (`app/account/delete.tsx:261`).
@@ -288,7 +288,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
 - **Test:** `navigation/account.test.tsx` deletion flow: after confirm, the status has the success icon (`check-circle`, test id of the AsyncStatus icon) and the title "Deletion requested".
 - **Done when:** that test passes.
 - **Device check:** no.
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed. Test: `navigation/account.test.tsx` › deletion flow (check-circle, "Deletion requested").
 
 ### R5-DS-8 · Low · SUP-05, VIS-05, WAL-12 (sent)
 - **Problem:**
@@ -308,7 +308,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
 - **Test:** `navigation/wallet.test.tsx` and `booking.test.tsx`: the wrapper style `paddingTop` is 8 and 72 respectively. `account.test` / support test: SUP-05 sets `headerShown: false`.
 - **Done when:** the three values match the boards.
 - **Device check:** yes. Glance at SUP-05, VIS-05 and WAL-12 sent: no empty header bar, and the status sits mid-upper screen.
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed. Tests: `navigation/wallet.test.tsx` balance help sent (paddingTop 8); `navigation/booking.test.tsx` VIS-05 (paddingTop 72, gap 24) and NG-BV-12 (SUP-05 header hidden).
 
 ### R5-DS-6 · Low · AUT-03, WAL-13
 - **Problem:** Continue is disabled with no explanation:
@@ -326,7 +326,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
   - `navigation/wallet.test.tsx`: WAL-13 opens with the first design checked and Continue enabled.
 - **Done when:** both tests pass.
 - **Device check:** no.
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed. Tests: `navigation/auth-flow.test.tsx` OTP → consents ("Tick this to continue" ×2, nothing posted); `navigation/wallet.test.tsx` › R5-DS-6.
 
 ### R5-OFR-1 · Low · OFR-01 (paused)
 - **Problem:** the paused Banner body is always `offer.paused.body` "The clinic has paused this offer for now." (`app/offers/[id]/index.tsx:104`, `en.ts:798`).
@@ -338,7 +338,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
 - **Test:** `navigation/discovery.test.tsx` OFR-01 paused: a package offer shows the long body, and a facials offer shows the short one.
 - **Done when:** that test passes.
 - **Device check:** no.
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed. Test: `navigation/discovery.test.tsx` › R5-OFR-1.
 
 ### R5-X-1 · Low · STF-02, STF-03, TRT-04, TRT-05, BKG-01
 - **Problem:** `priceLabel` (`apps/mobile/src/booking/summary.ts:19`) builds `From $50 / per area`. The stored unit already contains "per" (`parsePrice`, `apps/api/src/staff/routes.ts:157`; seed `"unit":"per area"`). This shows on:
@@ -351,7 +351,7 @@ The work order for one Claude Code session. Read all of it, plus `QA-GATE.md` an
 - **Test:** `apps/mobile/src/booking/booking.test.ts`: `priceLabel({kind:'perUnit', amount:50, unit:'per area'}, null) === 'From $50 per area'`, and with `unit:'area'` the same result.
 - **Done when:** no " / " is left in the perUnit branch.
 - **Device check:** no.
-- [ ] **Status:** _(Claude Code: `fixed` or `partly fixed: …`, plus the test name)_
+- [x] **Status:** fixed. Test: `booking/booking.test.ts` › priceLabel (R5-X-1). Note: the DS `PriceTag` component still renders `$50 / {unit}` as in the design-system bundle; not in this item's scope.
 
 ## Phase 4: staff, API and notifications (Low)
 

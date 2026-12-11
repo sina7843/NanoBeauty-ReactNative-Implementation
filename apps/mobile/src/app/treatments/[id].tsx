@@ -20,6 +20,7 @@ import {
   Text,
   UrgentLine,
 } from '../../components';
+import { OPACITY_UNAVAILABLE } from '../../components/press';
 import { ContentGate } from '../../content/ContentGate';
 import { imageFor } from '../../content/images';
 import { useCatalog } from '../../content/queries';
@@ -225,7 +226,7 @@ function NotBookable({ service, catalog }: { service: Service; catalog: Catalog 
         </Button>
       }
     >
-      <PhotoFrame source={imageFor(service.photo)} alt={service.name} ratio="16 / 10" dimmed />
+      <PhotoFrame source={imageFor(service.photo)} alt={service.name} ratio="16 / 10" dimmed dimOpacity={OPACITY_UNAVAILABLE} />
       <View style={styles.heading}>
         {category ? (
           <Text variant="overline" tone="inkMuted">

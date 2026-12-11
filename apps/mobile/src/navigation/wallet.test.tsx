@@ -11,13 +11,14 @@ import { haptics } from '../platform/haptics';
 jest.mock('expo-application', () => ({ nativeApplicationVersion: '1.0.0', applicationId: 'com.nanobeauty.app.dev' }));
 jest.mock('../config/env', () => ({ getEnv: () => ({ appVariant: 'development', apiUrl: 'http://api.test' }) }));
 let mockFeatures = { legacyMembership: false };
+let mockPresets = [50, 100, 150, 200];
 jest.mock('../settings/useSettings', () => ({
   useSettings: () => ({
     data: {
       data: {
         settings: {
           bookingMode: 'handoff',
-          gift: { presetsCAD: [50, 100, 150, 200], customRangeCAD: [25, 500], expiry: null, designs: ['thanks', 'birthday', 'holiday', 'love'] },
+          gift: { presetsCAD: mockPresets, customRangeCAD: [25, 500], expiry: null, designs: ['thanks', 'birthday', 'holiday', 'love'] },
           clinicHours: null,
           ratingLine: { on: false, source: 'Fresha' },
           sample: true,
@@ -122,6 +123,7 @@ async function signIn() {
 
 beforeEach(async () => {
   mockFeatures = { legacyMembership: false };
+  mockPresets = [50, 100, 150, 200];
   giftDraft.clear();
   await AsyncStorage.clear();
   await SecureStore.deleteItemAsync('nano.session.v2');
@@ -222,7 +224,8 @@ describe('payment (PAY-01…09)', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Pay $1,200.00' }));
     const successHaptic = jest.spyOn(haptics, 'confirmed');
     expect(await screen.findByText('Payment received')).toBeTruthy();
-    expect(screen.getByText('$1,200.00 paid with Visa •••• 4242. A receipt is in your Wallet.')).toBeTruthy();
+    // R5-PAY-3: PAY-05 names the kind.
+    expect(screen.getByText('$1,200.00 package paid with Visa •••• 4242. A receipt is in your Wallet.')).toBeTruthy();
     // N-DS-2: one success haptic once the provider confirms.
     await waitFor(() => expect(successHaptic).toHaveBeenCalledTimes(1));
     successHaptic.mockRestore();
@@ -272,10 +275,27 @@ describe('payment (PAY-01…09)', () => {
     await waitFor(() => expect(failed).toHaveBeenCalledTimes(1));
     failed.mockRestore();
     expect(screen.getByText('Nothing was charged. Try another card or method.')).toBeTruthy();
+    // R5-PAY-3: PAY-06 shows no reference.
+    expect(screen.queryByText(/Reference/)).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Try another method' }));
     await waitFor(() => expect(router.getPathname()).toBe('/pay/method'));
     // R4-PAY-1: one method screen in the pay stack, never a stale one under it.
     expect(payRoutes(router.getRouterState()).filter((n) => n === 'method')).toHaveLength(1);
+  });
+
+  it('R5-PAY-3: PAY-07 a cancelled Klarna attempt names Klarna', async () => {
+    await signIn();
+    scriptApi({ [`GET /v1/payments/attempts/${ATTEMPT_ID}`]: () => ({ status: 200, body: attempt('cancelled', { method: 'klarna' }) }) });
+    renderRouter(APP_DIR, { initialUrl: `/pay/status?attempt=${ATTEMPT_ID}&order=${ORDER_ID}` });
+    expect(await screen.findByText('You left Klarna before finishing. Nothing was charged.')).toBeTruthy();
+  });
+
+  it('R5-PAY-2: PAY-01 none has no lock caption', async () => {
+    await signIn();
+    scriptApi({ [METHODS]: () => methods([]) });
+    renderRouter(APP_DIR, { initialUrl: `/pay/method?order=${ORDER_ID}` });
+    expect(await screen.findByText('Online payment isn’t available right now')).toBeTruthy();
+    expect(screen.queryByText(/processed securely/)).toBeNull();
   });
 
   it('no method switched on: says so and offers the clinic instead', async () => {
@@ -431,6 +451,28 @@ describe('gift cards (WAL-13, 08–11)', () => {
     expect(screen.getByRole('button', { name: 'Continue' }).props.accessibilityState).toMatchObject({ disabled: true });
   });
 
+  it('R5-WAL-2: WAL-08 tiles are equal grid cells, shown only in the preset state', async () => {
+    mockPresets = [50, 100, 150];
+    giftDraft.set({ design: 'love' });
+    renderRouter(APP_DIR, { initialUrl: '/wallet/gift/value' });
+    await screen.findByRole('radio', { name: '$100' });
+    const tiles = screen.getAllByRole('radio').map((r) => StyleSheet.flatten(r.props.style));
+    expect(tiles).toHaveLength(3);
+    for (const tile of tiles) {
+      expect(tile.width).toBe(tiles[0].width);
+      expect(tile.width).toBeDefined();
+      expect(tile.flex).toBeUndefined();
+    }
+    fireEvent.changeText(screen.getByLabelText('Or choose an amount'), '75');
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+  });
+
+  it('R5-DS-6: WAL-13 opens with the first design checked and Continue enabled', async () => {
+    renderRouter(APP_DIR, { initialUrl: '/wallet/gift/design' });
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Thank you' }).props.accessibilityState).toMatchObject({ checked: true }));
+    expect(screen.getByRole('button', { name: 'Continue' }).props.accessibilityState).not.toMatchObject({ disabled: true });
+  });
+
   it('WP-14: a short code is a field error, not "not found"', async () => {
     await signIn();
     scriptApi();
@@ -479,6 +521,10 @@ describe('balance help (WAL-12)', () => {
     // R4-PAY-11: "Back to Wallet" sits in the footer bar.
     expect(within(screen.getByTestId('screen-footer')).getByRole('button', { name: 'Back to Wallet' })).toBeTruthy();
     expect(body).toMatchObject({ instrumentId: pkg.id, expected: 'I thought I had 4 left' });
+    // R5-DS-8: WAL-12 sent keeps its TopBar; content starts 8 down (board `padding: 8px 20px 16px`).
+    let wrap = screen.getByText('Sent to the clinic').parent;
+    while (wrap && StyleSheet.flatten(wrap.props.style)?.paddingTop === undefined) wrap = wrap.parent;
+    expect(StyleSheet.flatten(wrap?.props.style).paddingTop).toBe(8);
   });
 });
 

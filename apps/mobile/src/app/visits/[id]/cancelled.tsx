@@ -42,11 +42,14 @@ function Cancelled({ visit }: { visit: Visit }) {
   const zone = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
   if (visit.status !== 'cancelled') return <Redirect href={`/visits/${visit.id}` as Href} />;
   // VIS-05: AsyncStatus success with the reference; "Book another time" / "Back to visits" sit in the footer.
+  // Content `padding: 72px 20px 16px; gap: 24px` (R5-DS-8).
   return (
-    <AsyncStatus state="success" title={t('cancelled.title')} reference={visit.ref}>
-      {t('cancelled.body', { service: visit.serviceName, date: clinicDay(visit.startsAt, zone) })}
-    </AsyncStatus>
+    <View style={styles.result}>
+      <AsyncStatus state="success" title={t('cancelled.title')} reference={visit.ref}>
+        {t('cancelled.body', { service: visit.serviceName, date: clinicDay(visit.startsAt, zone) })}
+      </AsyncStatus>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({ actions: { gap: space['1'] } });
+const styles = StyleSheet.create({ actions: { gap: space['1'] }, result: { paddingTop: 72, gap: space['6'] } });

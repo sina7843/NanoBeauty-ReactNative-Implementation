@@ -7,6 +7,7 @@ import { t } from '../../../i18n';
 import { customGiftCents, defaultGiftCents, GIFT_STEPS, giftDraft, typedGiftDollars, useGiftDraft } from '../../../payments/giftDraft';
 import { useSettings } from '../../../settings/useSettings';
 import { useTheme } from '../../../theme/ThemeProvider';
+import { useColumns } from '../../../components/grid';
 import { FocusPressable } from '../../../components/press';
 
 /** `/wallet/gift/value` — WAL-08 (preset, custom, error). Amounts and range are settings (A7); no expiry (BC). */
@@ -18,6 +19,8 @@ export default function GiftValue() {
   const presets = gift?.presetsCAD ?? [];
   const [custom, setCustom] = useState(() => (draft.amountCents && !presets.includes(draft.amountCents / 100) ? String(draft.amountCents / 100) : ''));
   const [error, setError] = useState<string>();
+  // WAL-08 `repeat(4, minmax(0, 1fr)); gap: 8px`: the same tile width whatever the number of presets.
+  const grid = useColumns(4, space['2'], '23%');
   // WAL-08 preset: a fresh draft starts on the default preset (the one WAL-13 previewed), so Continue is ready.
   useEffect(() => {
     const start = defaultGiftCents(presets);
@@ -59,26 +62,29 @@ export default function GiftValue() {
         >
           <BookingStepper steps={GIFT_STEPS.map((step) => t(step))} current={1} />
           <GiftCard amount={(amountCents ?? 0) / 100} design={draft.design} code={t('gift.preview')} />
-          <View style={styles.tiles} accessibilityRole="radiogroup" accessibilityLabel={t('gift.value')}>
-            {presets.map((v) => {
-              const on = !custom.trim() && draft.amountCents === v * 100;
-              return (
-                <FocusPressable
-                  key={v}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: on }}
-                  onPress={() => {
-                    setCustom('');
-                    setError(undefined);
-                    giftDraft.set({ amountCents: v * 100 });
-                  }}
-                  style={[styles.tile, { backgroundColor: on ? colors.surfaceTint : colors.surface, borderColor: on ? colors.primary : colors.line, borderWidth: on ? 2 : 1.5 }]}
-                >
-                  <Text variant="headline">{`$${v}`}</Text>
-                </FocusPressable>
-              );
-            })}
-          </View>
+          {/* WAL-08: tiles only in the preset state; a typed amount hides them (custom and error states). */}
+          {!custom.trim() ? (
+            <View style={styles.tiles} onLayout={grid.onLayout} accessibilityRole="radiogroup" accessibilityLabel={t('gift.value')}>
+              {presets.map((v) => {
+                const on = draft.amountCents === v * 100;
+                return (
+                  <FocusPressable
+                    key={v}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: on }}
+                    onPress={() => {
+                      setCustom('');
+                      setError(undefined);
+                      giftDraft.set({ amountCents: v * 100 });
+                    }}
+                    style={[styles.tile, grid.cell, { backgroundColor: on ? colors.surfaceTint : colors.surface, borderColor: on ? colors.primary : colors.line, borderWidth: on ? 2 : 1.5 }]}
+                  >
+                    <Text variant="headline">{`$${v}`}</Text>
+                  </FocusPressable>
+                );
+              })}
+            </View>
+          ) : null}
           <TextField
             label={t('gift.custom')}
             placeholder={t('gift.customPlaceholder', { min, max })}
@@ -106,6 +112,6 @@ export default function GiftValue() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  tiles: { flexDirection: 'row', gap: space['2'] },
-  tile: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
+  tile: { minHeight: 52, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md },
 });

@@ -94,8 +94,10 @@ describe('sign-in flow on the real screens (AUT-01 → AUT-05)', () => {
 
     // AUT-03: Continue needs the two required choices; offers stays unticked.
     expect(await screen.findByText('Welcome to Nano Beauty')).toBeTruthy();
-    const cont = screen.getByRole('button', { name: 'Continue' });
-    expect(cont.props.accessibilityState).toMatchObject({ disabled: true });
+    // R5-DS-6: Continue is enabled; pressing it with nothing ticked marks both required rows and posts nothing.
+    fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getAllByText('Tick this to continue')).toHaveLength(2);
+    expect(calls).not.toContain('POST /v1/me/consents');
     fireEvent.press(screen.getByRole('checkbox', { name: 'I agree to the Terms of Service and Privacy Policy, Required' }));
     fireEvent.press(screen.getByRole('checkbox', { name: 'Text me codes and appointment updates, Required' }));
     fireEvent.press(screen.getByRole('button', { name: 'Continue' }));

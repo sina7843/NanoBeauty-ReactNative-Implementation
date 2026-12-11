@@ -2,7 +2,7 @@ import type { Catalog, Service } from '@nano/contracts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { basket } from './basket';
 import { clearPendingHandoff, loadPendingHandoff, RESUME_WINDOW_MS, savePendingHandoff } from './pendingHandoff';
-import { summarize } from './summary';
+import { priceLabel, summarize } from './summary';
 import { byClock, careBeforeCount, careProgress, isLate, lateBannerText, outcomeText, passStatus, pastRowState, syncNote } from './visits';
 
 const svc = (over: Partial<Service>): Service => ({
@@ -87,6 +87,13 @@ describe('basket summary (BOOK 17)', () => {
     basket.toggle('hifu');
     expect(basket.has('hifu')).toBe(false);
     basket.clear();
+  });
+});
+
+describe('priceLabel (R5-X-1)', () => {
+  it('per-unit prices read "From $50 per area", with or without "per" in the stored unit', () => {
+    expect(priceLabel({ kind: 'perUnit', amount: 50, unit: 'per area' }, null)).toBe('From $50 per area');
+    expect(priceLabel({ kind: 'perUnit', amount: 50, unit: 'area' }, null)).toBe('From $50 per area');
   });
 });
 

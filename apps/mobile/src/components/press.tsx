@@ -5,6 +5,8 @@ import { useTheme } from '../theme/ThemeProvider';
 
 /** tokens.json `opacity-disabled` (local token, DS-21). Fills and imagery only, never text contrast. */
 export const OPACITY_DISABLED = opacity.disabled;
+/** Unavailable but still readable (TRT-07 hero photo `opacity: 0.55`; bundle.css `.nb-provider:disabled`). */
+export const OPACITY_UNAVAILABLE = 0.55;
 /** tokens.json `opacity-pressed-overlay`: ink overlay on pressed photo cards. */
 export const OPACITY_PRESSED_OVERLAY = opacity.pressedOverlay;
 

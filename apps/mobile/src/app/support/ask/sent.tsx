@@ -1,4 +1,5 @@
 import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { View } from 'react-native';
 import { AsyncStatus, Button, Screen } from '../../../components';
 import { t } from '../../../i18n';
 import { returnPathParam } from '../../../navigation/headerOptions';
@@ -18,9 +19,10 @@ export default function AskSent() {
   if (!/^SUP-[0-9A-F]{6}$/.test(reference ?? '') || !(channel in HOW)) return <Redirect href="/support" />;
   return (
     <>
-      <Stack.Screen options={{ title: '', headerBackVisible: false, gestureEnabled: false }} />
+      {/* SUP-05: no TopBar; content `padding: 56px 20px 16px` (R5-DS-8). */}
+      <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
       <Screen
-        topInset={false}
+        topInset
         footer={
           <>
             <Button size="lg" fullWidth onPress={() => router.dismissTo(back as never)}>
@@ -32,9 +34,11 @@ export default function AskSent() {
           </>
         }
       >
-        <AsyncStatus state="success" title={t('ask.sent.title')} reference={reference}>
-          {reply ? t('ask.sent.body', { how, time: reply }) : t('ask.sent.bodyNoTime', { how })}
-        </AsyncStatus>
+        <View style={{ paddingTop: 56 }}>
+          <AsyncStatus state="success" title={t('ask.sent.title')} reference={reference}>
+            {reply ? t('ask.sent.body', { how, time: reply }) : t('ask.sent.bodyNoTime', { how })}
+          </AsyncStatus>
+        </View>
       </Screen>
     </>
   );

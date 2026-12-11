@@ -73,7 +73,6 @@ function Detail({ id }: { id: string | undefined }) {
             time={clinicTime(visit.startsAt, zone)}
             provider={visit.professional}
             status={passStatus(visit)}
-            eyebrow={t('pass.upcoming')}
             onPress={() => router.push(`/visits/${visit.id}` as Href)}
           />
           <Button variant="secondary" icon="calendar-check" fullWidth onPress={() => router.push({ pathname: '/care/[visitId]', params: { visitId: visit.id, back: t('inbox.title') } })}>

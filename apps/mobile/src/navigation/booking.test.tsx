@@ -5,7 +5,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { router as appRouter } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { join } from 'node:path';
-import { AppState } from 'react-native';
+import { AppState, StyleSheet } from 'react-native';
 import { basket } from '../booking/basket';
 import { goToNext, setReturnTo } from '../auth/flow';
 import { clinicDate } from '../i18n/format';
@@ -395,6 +395,10 @@ describe('Visits (BOOK 08, 18, 19) on the real screens', () => {
     scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits({ upcoming: [visit({}), gone] }) }) });
     const router = renderRouter(APP_DIR, { initialUrl: `/visits/${gone.id}/cancelled` });
     expect(await screen.findByText('Visit cancelled')).toBeTruthy();
+    // R5-DS-8: VIS-05 content starts 72 down with a 24 gap (board `padding: 72px 20px 16px; gap: 24px`).
+    let wrap = screen.getByTestId('async-status').parent;
+    while (wrap && StyleSheet.flatten(wrap.props.style)?.paddingTop === undefined) wrap = wrap.parent;
+    expect(StyleSheet.flatten(wrap?.props.style)).toMatchObject({ paddingTop: 72, gap: 24 });
     fireEvent.press(screen.getByRole('button', { name: 'Book another time' }));
     await waitFor(() => expect(router.getPathname()).toBe('/book/service'));
     expect(router.getSearchParams()).toMatchObject({ service: 'svc_hifu' });
@@ -731,6 +735,10 @@ describe('NANO-13 phase 3b: booking, visits and Ask us', () => {
     fireEvent.changeText(screen.getByLabelText('Your question'), 'Can I move it to Friday?');
     fireEvent.press(screen.getByRole('button', { name: 'Send question' }));
     await waitFor(() => expect(router.getPathname()).toBe('/support/ask/sent'));
+    // R5-DS-8: SUP-05 has no TopBar (headerShown: false): the top screen's native header config is hidden.
+    await screen.findByText('Question sent');
+    const headers = screen.UNSAFE_root.findAll((n) => typeof n.type !== 'string' && (n.type as { displayName?: string }).displayName === 'ScreenStackHeaderConfig');
+    expect(headers.at(-1)?.props.hidden).toBe(true);
     const post = calls.find(({ key }) => key === 'POST /v1/support/questions')!;
     expect(post.body).toMatchObject({ reference: 'NB-20418', topic: 'This visit' });
     fireEvent.press(await screen.findByRole('button', { name: 'Done' }));

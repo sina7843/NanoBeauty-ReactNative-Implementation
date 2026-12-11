@@ -258,7 +258,7 @@ function Status({ token }: { token: string }) {
       {t('del.cancelledBody')}
     </AsyncStatus>
   ) : (
-    <AsyncStatus state="timeout" title={t('del.requestedTitle')} reference={s.reference} actions={action}>
+    <AsyncStatus state="success" title={t('del.requestedTitle')} reference={s.reference} actions={action}>
       {t('del.requestedBody', { days })}
     </AsyncStatus>
   );

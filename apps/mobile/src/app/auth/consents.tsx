@@ -22,10 +22,14 @@ export default function ConsentsScreen() {
   const [offers, setOffers] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  // R5-DS-6: Continue stays enabled; pressing it with a required box unticked marks that row (ConsentRow error).
+  const [tried, setTried] = useState(false);
   const leave = useLeaveSignUp();
   if (status === 'guest') return <Redirect href="/auth/phone" />;
 
   async function submit() {
+    setTried(true);
+    if (!terms || !texts) return;
     setBusy(true);
     setFailed(false);
     try {
@@ -59,8 +63,9 @@ export default function ConsentsScreen() {
             onLink={() => router.push('/legal/terms')}
             checked={terms}
             onChange={setTerms}
+            error={tried && !terms ? t('aut.consents.required') : undefined}
           />
-          <ConsentRow required label={t('aut.consents.texts')} detail={t('aut.consents.textsDetail')} checked={texts} onChange={setTexts} />
+          <ConsentRow required label={t('aut.consents.texts')} detail={t('aut.consents.textsDetail')} checked={texts} onChange={setTexts} error={tried && !texts ? t('aut.consents.required') : undefined} />
           <ConsentRow label={t('aut.consents.offers')} detail={t('aut.consents.offersDetail')} checked={offers} onChange={setOffers} />
         </View>
         {failed ? (
@@ -70,7 +75,7 @@ export default function ConsentsScreen() {
         ) : null}
       </ScrollView>
       <View style={styles.footer}>
-        <Button size="lg" fullWidth loading={busy} disabled={!terms || !texts} onPress={submit}>
+        <Button size="lg" fullWidth loading={busy} onPress={submit}>
           {t('aut.consents.continue')}
         </Button>
       </View>

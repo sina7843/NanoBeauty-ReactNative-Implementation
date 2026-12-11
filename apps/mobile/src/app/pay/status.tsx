@@ -133,7 +133,7 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
         }
       >
         <AsyncStatus state="success" title={t('pay.paid.title')} reference={a.reference}>
-          {order ? t('pay.paid.body', { amount: centsExact(order.amountCents), method: a.methodLabel ?? t(`pay.method.${a.method}`) }) : undefined}
+          {order ? t('pay.paid.body', { amount: centsExact(order.amountCents), kind: t(`pay.paid.kind.${order.kind}`), method: a.methodLabel ?? t(`pay.method.${a.method}`) }) : undefined}
         </AsyncStatus>
       </Result>
     );
@@ -150,7 +150,8 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
           </>
         }
       >
-        <AsyncStatus state="failed" title={t('pay.declined.title')} reference={a.reference}>
+        {/* PAY-06: AsyncStatus failed with no reference (help still carries it to SUP-03). */}
+        <AsyncStatus state="failed" title={t('pay.declined.title')}>
           {t('pay.declined.body')}
         </AsyncStatus>
       </Result>
@@ -166,7 +167,8 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
         }
       >
         <AsyncStatus state="failed" title={t('pay.cancelled.title')}>
-          {t('pay.cancelled.body')}
+          {/* PAY-07 names the provider the person left (Klarna / Affirm). */}
+          {a.method === 'klarna' || a.method === 'affirm' ? t('pay.cancelled.body', { provider: t(`pay.method.${a.method}`) }) : t('pay.cancelled.bodyNoProvider')}
         </AsyncStatus>
       </Result>
     );

@@ -199,12 +199,15 @@ function Choose({ orderId }: { orderId: string | undefined }) {
           {t('error.body')}
         </Banner>
       ) : null}
-      <View style={styles.secure}>
-        <Icon name="lock" size={16} tone="inkMuted" />
-        <Text variant="caption" tone="inkMuted" style={styles.flex}>
-          {t('pay.secure')}
-        </Text>
-      </View>
+      {/* PAY-01: the lock caption sits inside `sc-if hasMethods`; the none state has no caption. */}
+      {available.length > 0 ? (
+        <View style={styles.secure}>
+          <Icon name="lock" size={16} tone="inkMuted" />
+          <Text variant="caption" tone="inkMuted" style={styles.flex}>
+            {t('pay.secure')}
+          </Text>
+        </View>
+      ) : null}
     </Screen>
   );
 }

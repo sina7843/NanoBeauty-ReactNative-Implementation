@@ -195,6 +195,10 @@ describe('guest discovery on the real screens (NANO-03)', () => {
     renderRouter(APP_DIR, { initialUrl: '/treatments/svc_prp' });
     expect(await screen.findByText('Not bookable in the app right now')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ask the clinic' })).toBeTruthy();
+    // R5-TRT-1: the hero photo frame is dimmed to 0.55 as on the board (not opacity-disabled 0.4).
+    let frame = screen.getAllByLabelText('Clinic photo pending')[0]?.parent;
+    while (frame && StyleSheet.flatten(frame.props.style)?.aspectRatio === undefined) frame = frame.parent;
+    expect(StyleSheet.flatten(frame?.props.style)).toMatchObject({ opacity: 0.55 });
   });
 
   it('search explains aliases and helps with spelling', async () => {
@@ -214,6 +218,22 @@ describe('guest discovery on the real screens (NANO-03)', () => {
     expect(screen.getByText('$378 → $321')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Choose a package' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Terms and exclusions' })).toBeTruthy();
+  });
+
+  it('R5-OFR-1: OFR-01 paused names packages only for a package offer', async () => {
+    const paused: Offer = { ...offer, id: 'cmp_paused_pkg', state: 'paused' };
+    const facials: Offer = { ...offer, id: 'cmp_paused_facial', state: 'paused', cta: { label: 'See facials', href: '/treatments/list?category=facials' } };
+    const scripted = global.fetch;
+    global.fetch = jest.fn(async (url: string, init: RequestInit) => {
+      const hit = [paused, facials].find((o) => url.endsWith(`/v1/offers/${o.id}`));
+      if (hit) return new Response(JSON.stringify({ offer: hit, alternatives: [], serverTime: now }), { status: 200, headers: { 'content-type': 'application/json' } });
+      return scripted(url, init);
+    }) as unknown as typeof fetch;
+    const first = renderRouter(APP_DIR, { initialUrl: '/offers/cmp_paused_pkg' });
+    expect(await screen.findByText('The clinic has paused this offer for now. Packages are still available at the regular price.')).toBeTruthy();
+    first.unmount();
+    renderRouter(APP_DIR, { initialUrl: '/offers/cmp_paused_facial' });
+    expect(await screen.findByText('The clinic has paused this offer for now.')).toBeTruthy();
   });
 
   it('promo code: invalid and valid states', async () => {

@@ -1,4 +1,5 @@
 import { Stack, useRouter } from 'expo-router';
+import { useEffect } from 'react';
 import { BookingStepper, Button, GiftCard, GiftDesignPicker, Screen, Text } from '../../../components';
 import { t } from '../../../i18n';
 import { defaultGiftCents, designName, GIFT_STEPS, giftDraft, useGiftDraft } from '../../../payments/giftDraft';
@@ -12,13 +13,19 @@ export default function GiftDesign() {
   const designs = (gift?.designs ?? []).map((key) => ({ key, name: designName(key) }));
   // The preview shows the chosen face with the value picked so far, or the preset WAL-08 starts on (N-PAY-9).
   const previewCents = draft.amountCents ?? defaultGiftCents(gift?.presetsCAD ?? []) ?? 0;
+  // WAL-13 opens with a design selected (board `sel: 'birthday'`): the first design once settings load, so Continue
+  // is only disabled while loading (Button README: no unexplained disabled state).
+  const first = gift?.designs[0];
+  useEffect(() => {
+    if (first && giftDraft.get().design === null) giftDraft.set({ design: first });
+  }, [first]);
   return (
     <>
       <Stack.Screen options={{ title: t('gift.designTitle'), headerBackTitle: t('wal.title') }} />
       <Screen
         topInset={false}
         footer={
-          <Button size="lg" fullWidth disabled={!draft.design || !gift} onPress={() => router.push('/wallet/gift/value')}>
+          <Button size="lg" fullWidth disabled={!gift} onPress={() => router.push('/wallet/gift/value')}>
             {t('pay.continue')}
           </Button>
         }

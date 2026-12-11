@@ -248,6 +248,10 @@ describe('account deletion (ACC-08…10)', () => {
     expect(calls.find((c) => c.key === 'POST /v1/me/deletion')).toBeUndefined();
     fireEvent.press(screen.getByRole('button', { name: 'Delete my account' }));
     expect(await screen.findByText('Deletion requested')).toBeTruthy();
+    // R5-ACC-7: ACC-10 requested is the success state (check-circle), not the hourglass.
+    const status = screen.getByTestId('async-status');
+    expect(status.findAll((n) => n.props.name === 'check-circle')).not.toHaveLength(0);
+    expect(status.findAll((n) => n.props.name === 'hourglass-medium')).toHaveLength(0);
     expect(screen.getByText(/You’re signed out. Your account will be deleted within 30 days/)).toBeTruthy();
     expect(await SecureStore.getItemAsync('nano.session.v2')).toBeNull();
     // N-ACC-15: Android Back on ACC-10 acts like Done and leaves to Home.
@@ -322,6 +326,8 @@ describe('NANO-13 phase 3b: account (NG-WP-other f, i)', () => {
     const router = renderRouter(APP_DIR, { initialUrl: '/account/inbox/11' });
     expect(await screen.findByRole('button', { name: 'See preparation steps' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'See your visit' })).toBeNull();
+    // R5-ACC-4: the compact pass keeps the component's default eyebrow, as on ACC-05.
+    expect(screen.getByText('Next appointment')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Need to change it?' }));
     await waitFor(() => expect(router.getPathname()).toBe(`/visits/${id}`));
   });

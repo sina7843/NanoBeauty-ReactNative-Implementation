@@ -244,6 +244,7 @@ export function PhotoFrame({
   label = t('photo.pending'),
   rounded = true,
   dimmed,
+  dimOpacity = OPACITY_DISABLED,
 }: {
   source?: ImageSourcePropType;
   /** Required with a real photo: the treatment context, not the person's looks. */
@@ -254,10 +255,12 @@ export function PhotoFrame({
   rounded?: boolean;
   /** Inactive imagery at `opacity-disabled` (expired or paused offers). */
   dimmed?: boolean;
+  /** Opacity when dimmed; TRT-07 uses `OPACITY_UNAVAILABLE`. */
+  dimOpacity?: number;
 }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.photo, { aspectRatio: RATIOS[ratio], backgroundColor: colors.surfaceMuted }, !rounded && { borderRadius: 0 }, dimmed && { opacity: OPACITY_DISABLED }]}>
+    <View style={[styles.photo, { aspectRatio: RATIOS[ratio], backgroundColor: colors.surfaceMuted }, !rounded && { borderRadius: 0 }, dimmed && { opacity: dimOpacity }]}>
       {source ? (
         <Image source={source} accessible accessibilityLabel={alt} style={styles.photoImage} resizeMode="cover" />
       ) : (

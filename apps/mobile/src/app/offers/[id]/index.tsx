@@ -101,7 +101,8 @@ function Live({ offer, state }: { offer: Offer; state: Offer['state'] }) {
         ) : null}
         {state === 'paused' ? (
           <Banner tone="warning" title={t('offer.paused.title')}>
-            {t('offer.paused.body')}
+            {/* OFR-01 paused: "Packages are still available…" is only true when the offer targets packages. */}
+            {offer.cta.href.startsWith('/wallet/buy-package') ? t('offer.paused.bodyPackages') : t('offer.paused.body')}
           </Banner>
         ) : null}
         {offer.audience === 'returning' ? (

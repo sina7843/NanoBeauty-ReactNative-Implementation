@@ -310,3 +310,138 @@ describe('STF-32 Pay before booking row and STF-46', () => {
     }
   });
 });
+
+// ---------- Phase 5b: STF-27 Deposits, STF-25 kind=deposit, deposit refunds (D-QA-53) ----------
+describe('STF-27 Deposits and STF-25 kind=deposit', () => {
+  const CUSTOMER_ID = '5b5c3e1a-4d2f-4a6b-9c8d-7e6f5a4b3c2d';
+  const DEP_ID = '6b5c3e1a-4d2f-4a6b-9c8d-7e6f5a4b3c2d';
+  // September instants (no winter Vancouver wall times in tests): paid Thu 10 Sep.
+  const deposit = { id: DEP_ID, amountCAD: 50, status: 'unused' as const, serviceLabel: '12D HIFU', paidAt: '2026-09-10T21:14:00.000Z', method: 'card' as const, reference: 'R-10482', methodLabel: 'Visa •••• 4242', orderId: 'o1' };
+  const profile = (over: object = {}) => ({
+    id: CUSTOMER_ID,
+    name: 'Maria Chen',
+    phone: '(604) 555-0123',
+    phoneE164: '+16045550123',
+    email: null,
+    since: '2023-05-01T17:00:00.000Z',
+    offers: false,
+    visits: [],
+    value: [],
+    pastVisitCount: 0,
+    openMatchCase: null,
+    lastMessage: null,
+    lastMessageId: null,
+    deposits: [deposit],
+    pendingEtransfers: [{ reference: 'NB-7K4Q', amountCAD: 50, serviceLabel: '12D HIFU' }],
+    ...over,
+  });
+  const PROFILE = `GET /v1/staff/customers/${CUSTOMER_ID}`;
+  const APPLY = `POST /v1/staff/deposits/${DEP_ID}/apply`;
+  const UNDO = `POST /v1/staff/deposits/${DEP_ID}/undo`;
+  const REFUND = `POST /v1/staff/deposits/${DEP_ID}/refund`;
+  const sent = (route: string) => calls.filter((c) => c.key === route);
+  const applied = (undoMs: number, notified = true) => {
+    const asOf = Date.now();
+    return { status: 200, body: { deposit: { ...deposit, status: 'applied', appliedAt: new Date(asOf).toISOString() }, reference: 'RED-2042', notified, undoUntil: new Date(asOf + undoMs).toISOString(), asOf: new Date(asOf).toISOString() } };
+  };
+
+  it('STF-27: the deposit row with "Apply to today’s visit" → STF-25 kind=deposit', async () => {
+    scriptApi({ [PROFILE]: () => ({ status: 200, body: profile() }) });
+    me = { roles: ['Front desk'], permissions: [...DESK, 'prepay.deposit.apply'] };
+    const view = renderRouter(APP_DIR, { initialUrl: `/staff/customers/${CUSTOMER_ID}` });
+    expect(await screen.findByText('$50.00 · 12D HIFU')).toBeTruthy();
+    expect(screen.getByText('Booking deposit · paid Thu 10 Sep')).toBeTruthy();
+    expect(screen.getByText('Unused')).toBeTruthy();
+    expect(screen.getByText('NB-7K4Q · Waiting for the clinic')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Apply to today’s visit' }));
+    await waitFor(() => expect(view.getPathname()).toBe('/staff/redeem'));
+    expect(view.getSearchParams()).toMatchObject({ kind: 'deposit', customer: CUSTOMER_ID, deposit: DEP_ID });
+  });
+
+  it('STF-27: the pending row opens STF-44; without the permissions the server sends null and the section is gone', async () => {
+    scriptApi({ [PROFILE]: () => ({ status: 200, body: profile() }) });
+    let view = renderRouter(APP_DIR, { initialUrl: `/staff/customers/${CUSTOMER_ID}` });
+    fireEvent.press(await screen.findByText('NB-7K4Q · Waiting for the clinic'));
+    await waitFor(() => expect(view.getPathname()).toBe('/staff/etransfers/NB-7K4Q'));
+    view.unmount();
+    scriptApi({ [PROFILE]: () => ({ status: 200, body: profile({ deposits: null, pendingEtransfers: null }) }) });
+    view = renderRouter(APP_DIR, { initialUrl: `/staff/customers/${CUSTOMER_ID}` });
+    expect(await screen.findByText('Maria Chen')).toBeTruthy();
+    expect(screen.queryByText('Deposits')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Apply to today’s visit' })).toBeNull();
+  });
+
+  it('STF-25 kind=deposit: found → Apply deposit → done with RED- reference, "Maria was notified" and Undo; Undo posts and returns to found', async () => {
+    me = { roles: ['Front desk'], permissions: [...DESK, 'prepay.deposit.apply'] };
+    scriptApi({ [PROFILE]: () => ({ status: 200, body: profile() }), [APPLY]: () => applied(10 * 60_000), [UNDO]: () => ({ status: 200, body: { deposit } }) });
+    renderRouter(APP_DIR, { initialUrl: `/staff/redeem?kind=deposit&customer=${CUSTOMER_ID}&deposit=${DEP_ID}` });
+    expect(await screen.findByText('Apply Maria’s $50.00 deposit to today’s visit?')).toBeTruthy();
+    expect(screen.getByText('Charge the rest in Fresha as usual.')).toBeTruthy();
+    expect(screen.getByLabelText('Paid with, Visa •••• 4242')).toBeTruthy();
+    expect(screen.getByLabelText('Paid on, Thu 10 Sep')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Apply deposit' }));
+    expect(await screen.findByText('Deposit applied · $50.00')).toBeTruthy();
+    expect(screen.getByText('Maria was notified. You can undo this for 10 minutes.')).toBeTruthy();
+    expect(screen.getByText(/RED-2042/)).toBeTruthy();
+    expect(sent(APPLY)[0]!.body).toMatchObject({ idempotencyKey: expect.any(String) });
+    expect(screen.getByRole('button', { name: 'Next client' })).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText('Undone. The deposit is unused again.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Apply deposit' })).toBeTruthy();
+    expect(sent(UNDO)).toHaveLength(1);
+  });
+
+  it('STF-25 kind=deposit: Undo disappears when the server’s window closes; not notified says "They’ll see it in Wallet."', async () => {
+    me = { roles: ['Front desk'], permissions: [...DESK, 'prepay.deposit.apply'] };
+    scriptApi({ [PROFILE]: () => ({ status: 200, body: profile() }), [APPLY]: () => applied(300, false) });
+    renderRouter(APP_DIR, { initialUrl: `/staff/redeem?kind=deposit&customer=${CUSTOMER_ID}&deposit=${DEP_ID}` });
+    fireEvent.press(await screen.findByRole('button', { name: 'Apply deposit' }));
+    expect(await screen.findByText('They’ll see it in Wallet. You can undo this for 10 minutes.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull(), { timeout: 3000 });
+    expect(screen.getByText('They’ll see it in Wallet.')).toBeTruthy();
+  });
+
+  it('STF-25 kind=deposit: a late Undo (409 UNDO_EXPIRED) hides the button and says why', async () => {
+    me = { roles: ['Front desk'], permissions: [...DESK, 'prepay.deposit.apply'] };
+    scriptApi({
+      [PROFILE]: () => ({ status: 200, body: profile() }),
+      [APPLY]: () => applied(10 * 60_000),
+      [UNDO]: () => ({ status: 409, body: envelope('UNDO_EXPIRED') }),
+    });
+    renderRouter(APP_DIR, { initialUrl: `/staff/redeem?kind=deposit&customer=${CUSTOMER_ID}&deposit=${DEP_ID}` });
+    fireEvent.press(await screen.findByRole('button', { name: 'Apply deposit' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText('The 10 minutes to undo this have passed.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+
+  it('refund (D-QA-53): Front desk refunds an e-Transfer deposit with the note; the note is required', async () => {
+    me = { roles: ['Front desk'], permissions: [...DESK, 'prepay.deposit.apply', 'prepay.deposit.refund'] };
+    const etDeposit = { ...deposit, method: 'etransfer', methodLabel: 'Interac e-Transfer', reference: 'NB-7K4Q' };
+    scriptApi({
+      [PROFILE]: () => ({ status: 200, body: profile({ deposits: [etDeposit], pendingEtransfers: [] }) }),
+      [REFUND]: () => ({ status: 200, body: { deposit: { ...etDeposit, status: 'refunded' }, refund: 'recorded' } }),
+    });
+    renderRouter(APP_DIR, { initialUrl: `/staff/customers/${CUSTOMER_ID}` });
+    fireEvent.press(await screen.findByRole('button', { name: 'Refund deposit' }));
+    expect(await screen.findByText('Send it back by e-Transfer from the clinic’s bank first, then record it here.')).toBeTruthy();
+    const note = screen.getByDisplayValue('Refunded by e-Transfer, done by hand');
+    fireEvent.changeText(note, '');
+    fireEvent.press(screen.getByRole('button', { name: 'Refund' }));
+    expect(await screen.findByText('Add a note for an e-Transfer refund.')).toBeTruthy();
+    expect(sent(REFUND)).toHaveLength(0);
+    fireEvent.changeText(note, 'Sent back from the clinic account');
+    fireEvent.press(screen.getByRole('button', { name: 'Refund' }));
+    expect(await screen.findByText('Deposit refunded.')).toBeTruthy();
+    expect(sent(REFUND)[0]!.body).toMatchObject({ note: 'Sent back from the clinic account', idempotencyKey: expect.any(String) });
+  });
+
+  it('refund: hidden without prepay.deposit.refund', async () => {
+    me = { roles: ['Front desk'], permissions: [...DESK, 'prepay.deposit.apply'] };
+    scriptApi({ [PROFILE]: () => ({ status: 200, body: profile() }) });
+    renderRouter(APP_DIR, { initialUrl: `/staff/customers/${CUSTOMER_ID}` });
+    expect(await screen.findByRole('button', { name: 'Apply to today’s visit' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Refund deposit' })).toBeNull();
+  });
+});

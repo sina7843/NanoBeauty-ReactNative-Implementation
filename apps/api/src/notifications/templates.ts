@@ -163,6 +163,13 @@ export const INBOX: Record<string, (d: Record<string, string>) => Omit<InboxItem
       hrefLabel: 'See your package',
     };
   },
+  // NTF-09 style for STF-25 kind=deposit (NANO-16 phase 5): the front desk applied the deposit at the visit.
+  'NTF-09.deposit_applied': (d) => ({
+    title: 'Deposit applied',
+    body: `Your ${d.amount ? `${d.amount} ` : ''}deposit${d.label ? ` for ${d.label}` : ''} was taken off your bill at the visit${d.reference ? ` · ${d.reference}` : ''}.`,
+    href: d.instrumentId ? `/wallet/deposits/${d.instrumentId}` : '/wallet',
+    hrefLabel: 'See your deposit',
+  }),
   value_used: (d) => ({
     title: 'Balance used at your visit',
     body: `${d.amount ? `${d.amount} used from ` : ''}${d.label}${d.reference ? ` · ${d.reference}` : ''}.`,
@@ -362,6 +369,7 @@ export const DELIVERY: Record<string, DeliverySpec> = {
   gift_voided: { ntf: null, kind: 'transactional', channels: ['push', 'email'] },
   'NTF-09.package_session_used': { ntf: 'NTF-09', kind: 'transactional', channels: ['push'], urgent: true },
   value_used: { ntf: 'NTF-09', kind: 'transactional', channels: ['push'], urgent: true },
+  'NTF-09.deposit_applied': { ntf: 'NTF-09', kind: 'transactional', channels: ['push'], urgent: true },
   'NTF-10.support_reply': { ntf: 'NTF-10', kind: 'transactional', channels: ['push'] },
   'NTF-11.request_needs_you': { ntf: 'NTF-11', kind: 'staff', channels: ['push'], urgent: true },
   'NTF-12.approval_needed': { ntf: 'NTF-12', kind: 'staff', channels: ['push'], urgent: true },

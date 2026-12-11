@@ -71,6 +71,8 @@ export const PERMISSIONS = [
   'prepay.etransfer.confirm',
   /** NANO-16 phase 5: apply a paid deposit at the visit (STF-25 kind=deposit); Front desk, Owner. */
   'prepay.deposit.apply',
+  /** NANO-16 phase 5 (migration 0020, D-QA-53): refund an unused deposit; Front desk, Owner (clinic answer 10 Dec). */
+  'prepay.deposit.refund',
 ] as const;
 export const permissionSchema = z.enum(PERMISSIONS);
 export type Permission = z.infer<typeof permissionSchema>;

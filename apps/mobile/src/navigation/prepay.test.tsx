@@ -693,3 +693,117 @@ describe('NANO-16 HOM-02 prepay card', () => {
     expect(calledPrepay()).toBe(false);
   });
 });
+
+// ---------- Phase 5b: WAL-01 deposit row, WAL-14, WAL-06 ----------
+// Instants in September (no winter Vancouver wall times, D-N13-01): paid Thu 10 Sep 2:14 pm, applied Fri 18 Sep.
+const PAID_AT = '2026-09-10T21:14:00.000Z';
+const deposit5b = (over: Partial<DepositInstrument> = {}): DepositInstrument => dep({ id: 'dep-5b', paidAt: PAID_AT, methodLabel: 'Visa •••• 4242', orderId: ORDER_ID, ...over });
+const depositInstrument: Instrument = { ...credit(5000), id: 'dep-5b', kind: 'deposit', label: '12D HIFU', source: 'purchase' };
+const waitingEt = { reference: 'NB-7K4Q', amountCAD: 50, serviceLabel: '12D HIFU', sentAt: '2026-09-10T21:20:00.000Z' };
+const depositsApi = (deposits: DepositInstrument[], waiting: typeof waitingEt | null = null) => ({ 'GET /v1/wallet/deposits': () => ({ status: 200, body: { deposits, pending: waiting } }) });
+
+describe('NANO-16 WAL-01 Booking deposit row', () => {
+  it('unused: "Booking deposit · 12D HIFU · Unused · $50.00" → WAL-14', async () => {
+    await signIn();
+    scriptApi(depositsApi([deposit5b(), deposit5b({ id: 'dep-old', status: 'applied' })]), { wallet: [depositInstrument] });
+    const router = renderRouter(APP_DIR, { initialUrl: '/wallet' });
+    expect(await screen.findByText('12D HIFU · Unused')).toBeTruthy();
+    expect(screen.getAllByText('Booking deposit')).toHaveLength(1); // applied deposits are history, not a row
+    expect(screen.getByText('$50.00')).toBeTruthy();
+    fireEvent.press(screen.getByText('12D HIFU · Unused'));
+    await waitFor(() => expect(router.getPathname()).toBe('/wallet/deposits/dep-5b'));
+  });
+
+  it('pending: "e-Transfer · Waiting for the clinic" → WAL-14 pending, even with nothing else in the Wallet', async () => {
+    await signIn();
+    scriptApi(depositsApi([], waitingEt));
+    const router = renderRouter(APP_DIR, { initialUrl: '/wallet' });
+    expect(await screen.findByText('e-Transfer · Waiting for the clinic')).toBeTruthy();
+    fireEvent.press(screen.getByText('e-Transfer · Waiting for the clinic'));
+    await waitFor(() => expect(router.getPathname()).toBe('/wallet/deposits/NB-7K4Q'));
+  });
+});
+
+describe('NANO-16 WAL-14 Booking deposit', () => {
+  it('unused: amount, Unused badge, rows, "How it’s used"; Book in Fresha → BKG-08; Ask for a refund → SUP-03 with the deposit', async () => {
+    await signIn();
+    scriptApi(depositsApi([deposit5b()]));
+    const router = renderRouter(APP_DIR, { initialUrl: '/wallet/deposits/dep-5b' });
+    expect(await screen.findByText('Unused')).toBeTruthy();
+    expect(screen.getByLabelText('Treatment, 12D HIFU')).toBeTruthy();
+    expect(screen.getByLabelText('Paid with, Visa •••• 4242')).toBeTruthy();
+    expect(screen.getByLabelText('Paid on, Thu 10 Sep, 2:14 pm')).toBeTruthy();
+    expect(screen.getByLabelText('Reference, R-10482')).toBeTruthy();
+    expect(screen.getByText('The front desk takes it off your bill at the visit.')).toBeTruthy();
+    expect(screen.getByText('Saved in your Wallet. Pick your time in Fresha whenever you’re ready.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'View receipt' })).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Ask for a refund' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/support/contact'));
+    expect(router.getSearchParams()).toMatchObject({ reference: 'R-10482', topic: 'Deposit refund' });
+    expect(await screen.findByText(/R-10482/)).toBeTruthy();
+  });
+
+  it('unused: Book in Fresha opens BKG-08', async () => {
+    await signIn();
+    scriptApi(depositsApi([deposit5b()]), { prepay: paid() });
+    const router = renderRouter(APP_DIR, { initialUrl: '/wallet/deposits/dep-5b' });
+    fireEvent.press(await screen.findByRole('button', { name: 'Book in Fresha' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/book/fresha'));
+  });
+
+  it('pending: "Waiting" badge, sent time and code, the banner, "View e-Transfer details" → PAY-10; no refund or Fresha', async () => {
+    await signIn();
+    scriptApi(depositsApi([], waitingEt), { prepay: pending() });
+    const router = renderRouter(APP_DIR, { initialUrl: '/wallet/deposits/NB-7K4Q' });
+    expect(await screen.findByText('Waiting')).toBeTruthy();
+    expect(screen.getByLabelText('Paid with, Interac e-Transfer')).toBeTruthy();
+    expect(screen.getByLabelText('Sent on, Thu 10 Sep, 2:20 pm')).toBeTruthy();
+    expect(screen.getByLabelText('Reference, NB-7K4Q')).toBeTruthy();
+    expect(screen.getByText('Waiting for the clinic')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ask for a refund' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Book in Fresha' })).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'View e-Transfer details' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/pay/etransfer'));
+  });
+
+  it.each([
+    [{ status: 'applied' as const, appliedAt: '2026-09-18T19:00:00.000Z' }, 'Applied', 'Applied Fri 18 Sep by the front desk', 'It was taken off your bill for 12D HIFU.'],
+    [{ status: 'refunded' as const, refundedAt: '2026-09-19T19:00:00.000Z' }, 'Refunded', 'Refunded to Visa •••• 4242', 'It can take 3 to 5 business days to show on your statement.'],
+    [{ status: 'refunded' as const, method: 'etransfer' as const, methodLabel: 'Interac e-Transfer' }, 'Refunded', 'Refunded by e-Transfer', 'The clinic sent it back by e-Transfer.'],
+  ])('%j: badge %s, banner "%s"', async (over, badge, title, body) => {
+    await signIn();
+    scriptApi(depositsApi([deposit5b(over)]));
+    renderRouter(APP_DIR, { initialUrl: '/wallet/deposits/dep-5b' });
+    expect(await screen.findByText(title)).toBeTruthy();
+    expect(screen.getByText(badge)).toBeTruthy();
+    expect(screen.getByText(body)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'View receipt' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ask for a refund' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Book in Fresha' })).toBeNull();
+  });
+});
+
+describe('NANO-16 WAL-06 deposit rows', () => {
+  it('"Deposit applied · at your visit" without a sign, "e-Transfer deposit · NB-7K4Q · Waiting for the clinic", "Deposit · 12D HIFU" −$50.00', async () => {
+    await signIn();
+    scriptApi({
+      'GET /v1/wallet/history': () => ({
+        status: 200,
+        body: [
+          { id: 'ledger:9', title: 'Deposit applied', subtitle: 'at your visit', amountCents: -5000, sessions: null, reference: null, orderId: null, itemKind: 'deposit', createdAt: '2026-09-18T19:00:00.000Z' },
+          { id: 'etransfer:NB-7K4Q', title: 'e-Transfer deposit', subtitle: 'NB-7K4Q · Waiting for the clinic', amountCents: -5000, sessions: null, reference: 'NB-7K4Q', orderId: null, itemKind: 'deposit', createdAt: '2026-09-12T19:00:00.000Z' },
+          { id: `order:${ORDER_ID}`, title: 'Deposit · 12D HIFU', subtitle: 'Visa •••• 4242', amountCents: -5000, sessions: null, reference: 'NB-O-1A2B3C', orderId: ORDER_ID, itemKind: 'deposit', createdAt: PAID_AT },
+        ],
+      }),
+    });
+    const router = renderRouter(APP_DIR, { initialUrl: '/wallet/history' });
+    expect(await screen.findByText('Deposit applied')).toBeTruthy();
+    expect(screen.getByText('18 Sep · at your visit')).toBeTruthy();
+    expect(screen.getByText('$50.00')).toBeTruthy();
+    expect(screen.getAllByText('−$50.00')).toHaveLength(2);
+    expect(screen.getByText('12 Sep · NB-7K4Q · Waiting for the clinic')).toBeTruthy();
+    expect(screen.getByText('10 Sep · Visa •••• 4242')).toBeTruthy();
+    fireEvent.press(screen.getByText('e-Transfer deposit'));
+    await waitFor(() => expect(router.getPathname()).toBe('/pay/etransfer/status'));
+  });
+});

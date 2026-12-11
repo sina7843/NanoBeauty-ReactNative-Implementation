@@ -160,7 +160,8 @@ describe('paying a deposit: exactly one instrument, NTF-05 once', () => {
     // Wallet and history keep working with a deposit in them.
     expect(walletSchema.parse((await t.req('GET', '/v1/wallet', token)).json()).instruments.map((i) => i.kind)).toEqual(['deposit']);
     const history = historyResponseSchema.parse((await t.req('GET', '/v1/wallet/history', token)).json());
-    expect(history[0]).toMatchObject({ title: 'Booking deposit · 12D HIFU', amountCents: -5000, itemKind: 'deposit', orderId: o.id });
+    // WAL-06 board (phase 5b): the history row reads "Deposit · 12D HIFU"; the receipt keeps "Booking deposit · …".
+    expect(history[0]).toMatchObject({ title: 'Deposit · 12D HIFU', amountCents: -5000, itemKind: 'deposit', orderId: o.id });
     // PAY-09 ctx=deposit: the line names the treatment and the receipt carries the deposit's ledger status.
     const receipt = receiptSchema.parse((await t.req('GET', `/v1/receipts/${o.id}`, token)).json());
     expect(receipt.lines).toEqual([{ label: 'Booking deposit · 12D HIFU', amountCents: 5000 }]);

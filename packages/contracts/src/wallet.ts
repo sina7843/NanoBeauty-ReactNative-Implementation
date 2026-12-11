@@ -224,8 +224,38 @@ export const depositInstrumentSchema = z.object({
   reference: z.string(),
   appliedAt: isoTime.optional(),
   refundedAt: isoTime.optional(),
+  /** WAL-14 "Paid with": "Visa •••• 4242", "Interac e-Transfer", "Clinic credit" (phase 5; optional for older servers). */
+  methodLabel: z.string().optional(),
+  /** The paid order, for "View receipt" (PAY-09); absent for a deposit moved from clinic credit. */
+  orderId: z.string().optional(),
 });
 export type DepositInstrument = z.infer<typeof depositInstrumentSchema>;
+
+/** `GET /v1/wallet/deposits` (WAL-01 deposit row, WAL-14): every deposit, plus an e-Transfer waiting for the clinic. */
+export const walletDepositsSchema = z.object({
+  deposits: z.array(depositInstrumentSchema),
+  pending: z
+    .object({ reference: z.string(), amountCAD: z.number().positive(), serviceLabel: z.string().nullable(), sentAt: isoTime.nullable() })
+    .nullable(),
+});
+export type WalletDeposits = z.infer<typeof walletDepositsSchema>;
+
+/** STF-25 kind=deposit "Apply deposit" and "Undo" (`prepay.deposit.apply`). */
+export const depositApplySchema = z.object({ idempotencyKey: z.string().min(8).max(64) });
+/**
+ * Apply result. `reference` is the redemption's RED-… (not the payment's receipt). `notified` = a customer notification
+ * was queued. Undo is open until `undoUntil`; `asOf` is the server's clock, so the app counts down without trusting its own.
+ */
+export const depositApplyResultSchema = z.object({ deposit: depositInstrumentSchema, reference: z.string(), notified: z.boolean(), undoUntil: isoTime, asOf: isoTime });
+export type DepositApplyResult = z.infer<typeof depositApplyResultSchema>;
+/**
+ * `POST /v1/staff/deposits/:id/refund` (`prepay.deposit.refund`: Owner, Front desk, D-QA-53). Card / wallet / Klarna /
+ * Affirm go back through the provider; an e-Transfer is returned by hand from the clinic's bank, so `note` is required
+ * there ("Refunded by e-Transfer, done by hand"); a deposit paid with clinic credit goes back to that credit.
+ */
+export const depositRefundSchema = z.object({ note: z.string().trim().min(3).max(200).optional(), idempotencyKey: z.string().min(8).max(64) });
+export const depositRefundResultSchema = z.object({ deposit: depositInstrumentSchema, refund: z.enum(['provider_pending', 'provider_succeeded', 'provider_failed', 'recorded', 'to_credit']) });
+export type DepositRefundResult = z.infer<typeof depositRefundResultSchema>;
 
 /** e-Transfer reference: NB- + 4 chars without 0/O/1/I/L (matches the 0018 CHECK). */
 export const ETRANSFER_REFERENCE = /^NB-[2-9ABCDEFGHJKMNPQRSTUVWXYZ]{4}$/;

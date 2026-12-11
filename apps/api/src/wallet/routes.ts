@@ -41,6 +41,7 @@ import { formatWhenZoned, giftReceivedCopy, visitWhen } from '../notifications/t
 import { clinicTz, notify } from '../visits/routes';
 import type { Config } from '../config';
 import { depositMethods, etransferReady } from '../prepay';
+import { registerDepositRoutes } from './deposits';
 import { registerEtransferRoutes } from './etransfer';
 import { depositsOf, prepayOf, readPrepay, registerPrepayRoutes, toCents } from './prepay';
 
@@ -932,13 +933,34 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
     const moves = await db.query<{ id: string; label: string; kind: string; amount_cents: number | null; sessions: number | null; reference: string | null; created_at: Date; ilabel: string; ikind: Instrument['kind'] }>(
       `SELECT l.id::text AS id, l.label, l.kind, l.amount_cents, l.sessions, l.reference, l.created_at, w.label AS ilabel, w.kind AS ikind FROM ledger_entries l
          JOIN wallet_instruments w ON w.id = l.instrument_id
-        WHERE w.customer_id = $1 AND l.kind NOT IN ('purchase', 'refund')`,
+        WHERE w.customer_id = $1 AND l.kind NOT IN ('purchase', 'refund')
+          AND l.idempotency_key NOT LIKE 'undo:%'
+          AND NOT EXISTS (SELECT 1 FROM ledger_entries u WHERE u.instrument_id = l.instrument_id AND u.idempotency_key = 'undo:' || l.id::text)`,
       [customerId],
     );
+    // WAL-06 "e-Transfer deposit · NB-7K4Q · Waiting for the clinic": sent, not confirmed yet (never a payment, D-QA-47).
+    const waiting = await db.query<{ provider_ref: string; amount_cents: number; customer_sent_at: Date | null; created_at: Date }>(
+      `SELECT a.provider_ref, a.amount_cents, a.customer_sent_at, a.created_at FROM payment_attempts a JOIN orders o ON o.id = a.order_id
+        WHERE o.customer_id = $1 AND o.kind = 'deposit' AND o.status = 'pending' AND a.method = 'etransfer' AND a.status = 'processing'`,
+      [customerId],
+    );
+    // WAL-06 "Deposit · 12D HIFU" (the receipt itself keeps "Booking deposit · …", PAY-09).
+    const historyTitle = (o: OrderRow, pkg: string | null) => (o.kind === 'deposit' ? ['Deposit', o.service_label].filter(Boolean).join(' · ') : orderTitle(o, pkg));
     const items: HistoryItem[] = [
+      ...waiting.map((w) => ({
+        id: `etransfer:${w.provider_ref}`,
+        title: 'e-Transfer deposit',
+        subtitle: `${w.provider_ref} · Waiting for the clinic`,
+        amountCents: -w.amount_cents,
+        sessions: null,
+        reference: w.provider_ref,
+        orderId: null,
+        itemKind: 'deposit' as const,
+        createdAt: (w.customer_sent_at ?? w.created_at).toISOString(),
+      })),
       ...orders.map((o) => ({
         id: `order:${o.id}`,
-        title: orderTitle(o, o.pkg_name),
+        title: historyTitle(o, o.pkg_name),
         subtitle: methodLabel(o) ?? METHOD_NAMES[o.method],
         amountCents: -o.amount_cents,
         sessions: null,
@@ -949,7 +971,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
       })),
       ...refunds.map((r) => ({
         id: `refund:${r.refund_id}`,
-        title: `Refund · ${orderTitle(r, r.pkg_name)}`,
+        title: `Refund · ${historyTitle(r, r.pkg_name)}`,
         subtitle: [`to ${methodLabel(r) ?? METHOD_NAMES[r.method]}`, r.refund_status === 'succeeded' ? null : r.refund_status === 'failed' ? 'Refund failed' : 'Refund in progress'].filter(Boolean).join(' · '),
         amountCents: r.refund_cents,
         sessions: null,
@@ -961,7 +983,8 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
       ...moves.map((m) => ({
         id: `ledger:${m.id}`,
         title: m.label,
-        subtitle: m.ilabel,
+        // WAL-06 "Deposit applied · 18 Dec · at your visit".
+        subtitle: m.ikind === 'deposit' && m.kind === 'redeem' ? 'at your visit' : m.ilabel,
         amountCents: m.amount_cents,
         sessions: m.sessions,
         reference: m.reference,
@@ -1346,6 +1369,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
   }
   registerPrepayRoutes(app, { now, kit, ledger, toOrder });
   registerEtransferRoutes(app, { now, kit, staffOnly, audit, fulfil, closeOpen });
+  registerDepositRoutes(app, { now, kit, staffOnly, audit, ledger, refund });
   return { reconcileById, deliverGift, retryRefund };
 }
 

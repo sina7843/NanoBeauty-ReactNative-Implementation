@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { clinicHoursSchema, featuresSchema, prepaySchema, settingsSchema } from './settings';
 import { publishStateSchema } from './staff';
+import { depositInstrumentSchema } from './wallet';
 
 // NANO-08 staff selling, operations, settings and reports (STF-05–07, 11, 15–35, 37). Draftable items share the
 // NANO-07 model: versioned drafts, publish-with-confirm, approvals (D35), archive rules (D36), audit.
@@ -280,6 +281,10 @@ export const customerProfileSchema = z.object({
   lastMessage: z.string().nullable(),
   /** R5-DEV-3: the thread STF-27 "Messages" opens (STF-30); null without `inbox.manage`. */
   lastMessageId: z.string().nullable(),
+  /** STF-27 "Deposits" (NANO-16): unused deposits; null without `prepay.deposit.apply` / `prepay.deposit.refund`. */
+  deposits: z.array(depositInstrumentSchema).nullable().optional(),
+  /** STF-27 pending e-Transfer rows (→ STF-44); null without `prepay.etransfer.confirm`. */
+  pendingEtransfers: z.array(z.object({ reference: z.string(), amountCAD: z.number().positive(), serviceLabel: z.string().nullable() })).nullable().optional(),
 });
 export type CustomerProfile = z.infer<typeof customerProfileSchema>;
 

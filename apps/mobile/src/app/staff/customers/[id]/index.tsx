@@ -1,4 +1,5 @@
 import { customerProfileSchema } from '@nano/contracts';
+import { DepositsSection } from '../../../../staff/DepositsSection';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { useAuth } from '../../../../auth/AuthProvider';
@@ -53,6 +54,8 @@ export default function CustomerProfile() {
               {t('cust.matchBody')}
             </Banner>
           ) : null}
+          {/* NANO-16 STF-27 "Deposits": unused deposits (→ STF-25 kind=deposit) and e-Transfers waiting (→ STF-44). */}
+          <DepositsSection profile={p} tz={tz} onChanged={() => profile.refetch()} />
           <ListGroup header={t('cust.visits')} footer={!next && !p.pastVisitCount ? t('cust.noVisits') : undefined}>
             {next ? <ListRow icon="calendar-check" title={t('cust.next', { service: next.service })} subtitle={[clinicDayTimeShort(next.at, tz), next.professional].filter(Boolean).join(' · ')} chevron={false} /> : null}
             {p.pastVisitCount > 0 ? (

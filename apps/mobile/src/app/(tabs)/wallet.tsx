@@ -5,9 +5,9 @@ import { useAuth } from '../../auth/AuthProvider';
 import { setReturnTo } from '../../auth/flow';
 import { Banner, Button, CreditRow, EmptyState, IconButton, ListGroup, ListRow, Screen, Skeleton, Text } from '../../components';
 import { t } from '../../i18n';
-import { clinicDateLong, savedAtLabel } from '../../i18n/format';
+import { clinicDateLong, moneyExact, savedAtLabel } from '../../i18n/format';
 import { InstrumentRow, shown } from '../../payments/InstrumentView';
-import { useWallet } from '../../payments/queries';
+import { useDeposits, useWallet } from '../../payments/queries';
 import { useSettings } from '../../settings/useSettings';
 import { FocusPressable } from '../../components/press';
 
@@ -51,6 +51,7 @@ export default function Wallet() {
 function SignedIn() {
   const router = useRouter();
   const wallet = useWallet();
+  const deposits = useDeposits();
   const zone = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
   const actions = (
     <View style={styles.actions}>
@@ -81,8 +82,33 @@ function SignedIn() {
   const { data, source, savedAt } = wallet.data;
   const owned = data.instruments.filter((i) => i.role === 'owner');
   const credits = owned.filter((i) => i.kind === 'credit');
-  // Deposits (NANO-16) get their own WAL-01 row and WAL-14 screen in phase 5; until then they aren't drawn as generic rows.
+  // Deposits (NANO-16) aren't generic rows: WAL-01 "Booking deposit" rows (unused, or an e-Transfer waiting) → WAL-14.
   const others = owned.filter((i) => i.kind !== 'credit' && i.kind !== 'deposit');
+  const unused = (deposits.data?.deposits ?? []).filter((d) => d.status === 'unused');
+  const pending = deposits.data?.pending ?? null;
+  const depositRows = (
+    <>
+      {unused.map((d) => (
+        <ListRow
+          key={d.id}
+          icon="hand-coins"
+          title={t('dep.title')}
+          subtitle={d.serviceLabel ? t('dep.rowUnused', { treatment: d.serviceLabel }) : t('dep.status.unused')}
+          value={moneyExact(d.amountCAD)}
+          onPress={() => router.push({ pathname: '/wallet/deposits/[id]', params: { id: d.id } })}
+        />
+      ))}
+      {pending ? (
+        <ListRow
+          icon="hourglass-medium"
+          title={t('dep.title')}
+          subtitle={t('dep.rowPending')}
+          value={moneyExact(pending.amountCAD)}
+          onPress={() => router.push({ pathname: '/wallet/deposits/[id]', params: { id: pending.reference } })}
+        />
+      ) : null}
+    </>
+  );
   const sent = data.instruments.filter((i) => i.role === 'sender');
   const open = (href: Href) => router.push(href);
   const history = <ListRow icon="receipt" title={t('wal.history')} onPress={() => router.push('/wallet/history')} />;
@@ -109,8 +135,9 @@ function SignedIn() {
           />
         </FocusPressable>
       ))}
-      {owned.length ? (
+      {owned.length || pending ? (
         <ListGroup>
+          {depositRows}
           {others.map((i) => (
             <InstrumentRow key={i.id} instrument={i} zone={zone} onOpen={open} />
           ))}

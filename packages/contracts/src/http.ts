@@ -33,6 +33,8 @@ export const errorCodeSchema = z.enum([
   'ETRANSFER_OFF',
   /** A new payment on a deposit order while the customer's e-Transfer is marked sent and waiting for the clinic. */
   'ETRANSFER_PENDING',
+  /** POST /v1/staff/deposits/:id/undo: the 10 minutes to undo "Apply deposit" have passed (STF-25 hides Undo). */
+  'UNDO_EXPIRED',
   'internal_error',
   'service_unavailable',
 ]);

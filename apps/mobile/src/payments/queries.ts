@@ -5,6 +5,7 @@ import {
   orderMethodsQuerySchema,
   orderSchema,
   receiptSchema,
+  walletDepositsSchema,
   walletSchema,
   type HistoryItem,
   type Order,
@@ -60,8 +61,11 @@ export function historyKind(h: Pick<HistoryItem, 'id'>): 'payment' | 'refund' | 
 export const orderCaption = (o: Pick<Order, 'kind' | 'title' | 'detail'>) => ((o.kind === 'gift' || o.kind === 'deposit') && o.detail ? o.detail : o.title);
 
 /** WAL-06 (NG-WP-10): gift card → gift, package → package, refund → arrow-clockwise, anything else → receipt. */
-export function historyIcon(h: Pick<HistoryItem, 'id' | 'itemKind'>): 'gift' | 'package' | 'arrow-clockwise' | 'receipt' {
+export function historyIcon(h: Pick<HistoryItem, 'id' | 'itemKind'>): 'gift' | 'package' | 'arrow-clockwise' | 'receipt' | 'hourglass-medium' | 'check-circle' {
   if (historyKind(h) === 'refund') return 'arrow-clockwise';
+  // WAL-06 (NANO-16): an e-Transfer waiting for the clinic (hourglass) and a deposit applied at the visit (check).
+  if (h.id.startsWith('etransfer:')) return 'hourglass-medium';
+  if (h.itemKind === 'deposit' && h.id.startsWith('ledger:')) return 'check-circle';
   return h.itemKind === 'gift_card' ? 'gift' : h.itemKind === 'package' ? 'package' : 'receipt';
 }
 export function filterHistory<T extends Pick<HistoryItem, 'id'>>(items: T[], filter: HistoryFilter): T[] {
@@ -72,6 +76,8 @@ export function filterHistory<T extends Pick<HistoryItem, 'id'>>(items: T[], fil
 
 export const useInstrument = (id: string | undefined) => useAuthed(['wallet', 'instrument', id], `/v1/wallet/instruments/${encodeURIComponent(id ?? '')}`, instrumentDetailSchema, !!id);
 export const useHistory = () => useAuthed(['wallet', 'history'], '/v1/wallet/history', historyResponseSchema);
+/** WAL-01 deposit row and WAL-14 (NANO-16): deposits with their ledger status and an e-Transfer waiting for the clinic. */
+export const useDeposits = (enabled = true) => useAuthed(['wallet', 'deposits'], '/v1/wallet/deposits', walletDepositsSchema, enabled);
 export const useOrder = (id: string | undefined) => useAuthed(['order', id], `/v1/orders/${encodeURIComponent(id ?? '')}`, orderSchema, !!id);
 /** The contract's query (orderMethodsQuerySchema): Apple Pay only on iOS, Google Pay only on Android. */
 const methodsQuery = orderMethodsQuerySchema.parse({ platform: Platform.OS === 'ios' ? 'ios' : 'android' });

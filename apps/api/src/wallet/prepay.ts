@@ -53,10 +53,29 @@ export function depositStatus(lines: readonly { kind: LedgerLine['kind']; create
   return top ? { status: top.kind === 'redeem' ? 'applied' : 'refunded', at: top.createdAt } : { status: 'unused', at: null };
 }
 
+const METHOD_LABEL: Record<DepositMethod, string> = {
+  card: 'Card',
+  apple_pay: 'Apple Pay',
+  google_pay: 'Google Pay',
+  klarna: 'Klarna',
+  affirm: 'Affirm',
+  etransfer: 'Interac e-Transfer',
+  credit: 'Clinic credit',
+};
+
 /** The customer's deposit instruments, newest first, with their ledger-derived status. */
 export async function depositsOf(db: Queryable, customerId: string): Promise<DepositInstrument[]> {
-  const rows = await db.query<{ id: string; label: string; method: DepositMethod | null; attempt_ref: string | null; provider_ref: string | null }>(
-    `SELECT w.id, w.label, a.method, a.reference AS attempt_ref, a.provider_ref FROM wallet_instruments w
+  const rows = await db.query<{
+    id: string;
+    label: string;
+    method: DepositMethod | null;
+    attempt_ref: string | null;
+    provider_ref: string | null;
+    card_brand: string | null;
+    card_last4: string | null;
+    order_id: string | null;
+  }>(
+    `SELECT w.id, w.label, a.method, a.reference AS attempt_ref, a.provider_ref, a.card_brand, a.card_last4, o.id AS order_id FROM wallet_instruments w
        LEFT JOIN orders o ON o.id = w.order_id LEFT JOIN payment_attempts a ON a.id = o.paid_attempt_id
       WHERE w.customer_id = $1 AND w.kind = 'deposit' AND w.status <> 'voided' ORDER BY w.created_at DESC`,
     [customerId],
@@ -85,6 +104,9 @@ export async function depositsOf(db: Queryable, customerId: string): Promise<Dep
         reference: (method === 'etransfer' ? r.provider_ref : r.attempt_ref) ?? purchase.reference ?? '',
         ...(status === 'applied' && at ? { appliedAt: at.toISOString() } : {}),
         ...(status === 'refunded' && at ? { refundedAt: at.toISOString() } : {}),
+        // WAL-14 "Paid with" "Visa •••• 4242" (brand and last four only, as the provider reported them).
+        methodLabel: r.card_last4 ? `${r.card_brand ?? 'Card'} •••• ${r.card_last4}` : METHOD_LABEL[method],
+        ...(r.order_id ? { orderId: r.order_id } : {}),
       },
     ];
   });

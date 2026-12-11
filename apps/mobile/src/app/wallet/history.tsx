@@ -23,7 +23,10 @@ export default function History() {
 }
 
 const value = (h: HistoryItem) =>
-  h.amountCents !== null
+  // WAL-06 "Deposit applied · $50.00": no money moves at the visit, so the row has no sign (NANO-16).
+  h.itemKind === 'deposit' && h.id.startsWith('ledger:') && h.amountCents !== null
+    ? centsExact(Math.abs(h.amountCents))
+    : h.amountCents !== null
     ? `${h.amountCents > 0 ? '+' : '−'}${centsExact(Math.abs(h.amountCents))}`
     : h.sessions !== null
       ? `${h.sessions > 0 ? '+' : '−'}${Math.abs(h.sessions)}`
@@ -75,8 +78,14 @@ function List() {
               // WAL-06: "12 Oct · Visa •••• 4242" — year only outside this year; the reference is on PAY-09 (R4-PAY-7).
               subtitle={[clinicDate(h.createdAt, zone), h.subtitle].filter(Boolean).join(' · ')}
               value={value(h)}
-              chevron={!!h.orderId}
-              onPress={h.orderId ? () => router.push({ pathname: '/pay/receipt/[id]', params: { id: h.orderId! } }) : undefined}
+              chevron={!!h.orderId || h.id.startsWith('etransfer:')}
+              onPress={
+                h.orderId
+                  ? () => router.push({ pathname: '/pay/receipt/[id]', params: { id: h.orderId! } })
+                  : h.id.startsWith('etransfer:')
+                    ? () => router.push('/pay/etransfer/status')
+                    : undefined
+              }
             />
           ))}
         </ListGroup>

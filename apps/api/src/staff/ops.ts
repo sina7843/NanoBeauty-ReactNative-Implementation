@@ -29,6 +29,7 @@ import { z } from 'zod';
 import type { Queryable } from '../db';
 import { HttpError } from '../errors';
 import { notify } from '../visits/routes';
+import { depositsOf } from '../wallet/prepay';
 import { walletFor } from '../wallet/routes';
 import { effectiveBookingMode } from '../bookingGate';
 import { hasRealPaymentMethod } from '../prepay';
@@ -461,7 +462,20 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
       [id],
     );
     const [pc] = await db.query<{ n: string }>("SELECT COUNT(*)::text AS n FROM visits WHERE customer_id = $1 AND starts_at < $2 AND status IN ('completed', 'noshow')", [id, iso(now())]);
-    const value = (await walletFor(db, id, now())).filter((i) => i.role === 'owner' && i.status === 'active');
+    // Deposits have their own STF-27 section (NANO-16); Value lists credit, packages and gift cards.
+    const value = (await walletFor(db, id, now())).filter((i) => i.role === 'owner' && i.status === 'active' && i.kind !== 'deposit');
+    const perms = auth(request).permissions;
+    // STF-27 "Deposits": unused deposits for whoever applies or refunds them; pending e-Transfers for whoever confirms them.
+    const deposits = perms.includes('prepay.deposit.apply') || perms.includes('prepay.deposit.refund') ? (await depositsOf(db, id)).filter((d) => d.status === 'unused') : null;
+    const pendingEtransfers = perms.includes('prepay.etransfer.confirm')
+      ? (
+          await db.query<{ provider_ref: string; amount_cents: number; service_label: string | null }>(
+            `SELECT a.provider_ref, a.amount_cents, o.service_label FROM payment_attempts a JOIN orders o ON o.id = a.order_id
+              WHERE o.customer_id = $1 AND o.kind = 'deposit' AND o.status = 'pending' AND a.method = 'etransfer' AND a.status = 'processing' ORDER BY a.created_at`,
+            [id],
+          )
+        ).map((r) => ({ reference: r.provider_ref, amountCAD: r.amount_cents / 100, serviceLabel: r.service_label }))
+      : null;
     const [match] = await db.query<{ id: string; reference: string; state: string; decision: string }>(
       `SELECT id, reference, state, decision FROM legacy_match_cases WHERE customer_id = $1 AND status = 'awaiting_clinic' LIMIT 1`,
       [id],
@@ -487,6 +501,8 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
       lastMessage: seesInbox ? (q?.message ?? null) : null,
       // R5-DEV-3: STF-27 Messages opens that thread (STF-30).
       lastMessageId: seesInbox ? (q?.id ?? null) : null,
+      deposits,
+      pendingEtransfers,
     };
   });
 

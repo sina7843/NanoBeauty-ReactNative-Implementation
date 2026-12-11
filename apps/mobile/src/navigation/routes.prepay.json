@@ -14,6 +14,13 @@
     "bookingMode": "handoff"
   },
   {
+    "route": "/wallet/deposits/[id]",
+    "screens": "WAL-14",
+    "signIn": true,
+    "staffRole": false,
+    "bookingMode": "both"
+  },
+  {
     "route": "/staff/etransfers",
     "screens": "STF-43",
     "signIn": true,

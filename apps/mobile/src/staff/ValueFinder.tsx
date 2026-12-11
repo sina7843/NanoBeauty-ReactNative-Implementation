@@ -214,6 +214,24 @@ export function ValueFinder({
       {result && (result.customer || result.instruments.length) ? (
         <ListGroup header={redeem ? t('redeem.choose') : t('lookup.value')} footer={result.instruments.length ? undefined : t('lookup.noValue')}>
           {result.instruments.map((i) => {
+            // NANO-16: a deposit is applied whole on its own screen (STF-25 kind=deposit), never part-redeemed here.
+            if (i.kind === 'deposit') {
+              const unused = i.status === 'active' && (i.balanceCents ?? 0) > 0;
+              // Applied or refunded deposits are history (WAL-06), not value to use.
+              if (!unused) return null;
+              const open = redeem && unused && !done && can('prepay.deposit.apply') && !!result.customer;
+              return (
+                <ListRow
+                  key={i.id}
+                  icon="hand-coins"
+                  title={t('sdep.choose')}
+                  subtitle={t('sdep.chooseSub', { treatment: i.label })}
+                  value={open ? t('sdep.use') : money((i.balanceCents ?? 0) / 100)}
+                  chevron={open}
+                  onPress={open ? () => router.push({ pathname: '/staff/redeem', params: { kind: 'deposit', customer: result.customer!.id, deposit: i.id } }) : undefined}
+                />
+              );
+            }
             const giftLink = !redeem && i.kind === 'gift_card' && can('giftcard.actions');
             const pick = redeem && i.status === 'active' && !done;
             const row = valueRow(i, tz, redeem, short && picked?.id === i.id ? dueCents : undefined);

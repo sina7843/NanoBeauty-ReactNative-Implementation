@@ -208,6 +208,7 @@ export const enCustomer = {
   'pay.paid.body': '{amount} {kind} paid with {method}. A receipt is in your Wallet.',
   'pay.paid.kind.package': 'package',
   'pay.paid.kind.gift': 'gift card',
+  'pay.paid.kind.deposit': 'deposit',
   'pay.paid.receipt': 'View receipt',
   'pay.declined.title': 'Your bank declined the payment',
   'pay.declined.body': 'Nothing was charged. Try another card or method.',

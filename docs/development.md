@@ -199,6 +199,27 @@ Runtime boundaries:
 - **Settings:** `paymentMethods` switches, `gift.presetsCAD`, `gift.customRangeCAD`, `gift.designs`. Packages live in
   the `packages` table (sample list).
 
+## Pay before booking (NANO-16)
+
+- **Settings:** `settings.prepay` (STF-46, off by default). It applies only in `handoff` booking mode; `inapp` is unchanged.
+- **Deposit:** `POST /v1/prepay/orders {serviceId, idempotencyKey}` creates a pending `deposit` order for
+  `prepay.amountCAD`. PAY-01 then works as for any other order: `GET /v1/orders/:id/methods` lists the deposit methods
+  (global switch ∧ `prepay.methods` ∧ provider; dev-provider methods only with `APP_ENV=development`; Klarna/Affirm
+  disabled with a note below `financingMinCAD`), and `POST /v1/orders/:id/attempts` pays it. Once paid there is one
+  `deposit` wallet instrument with a `purchase` ledger line, and NTF-05 goes out with `ctx=deposit`.
+  `POST /v1/prepay/use-credit` moves clinic credit into a deposit when the credit is at least the deposit amount
+  (otherwise `NOT_ENOUGH_CREDIT`). `GET /v1/prepay/status` returns the customer's state. With prepay off, both writes
+  return `409 PREPAY_OFF`.
+- **Deposit status:** worked out from the ledger (`depositStatus` in `apps/api/src/wallet/prepay.ts`). A purchase on
+  its own means Unused, a redeem means Applied, a refund means Refunded, and a `reverse` line undoes the latest redeem
+  or refund.
+- **The gate is a UX gate only (D-QA-43, D-QA-44).** `POST /v1/bookings/handoffs` returns the Fresha link only when
+  prepay isn't required, the deposit is paid, or an e-Transfer has been sent and `prepay.etransfer.gate` is `none`.
+  Otherwise it returns `409 PREPAY_REQUIRED`, and the error body's `prepay` field carries the status. Fresha has no
+  API and its booking link is public, so anyone who has the link can still book in Fresha without paying. The app
+  can't verify a Fresha booking, attach the deposit to it or block it. The deposit stays in the Wallet until the front
+  desk applies it at the visit. Copy never says the app booked anything or knows the time.
+
 ## Staff workspace and content governance (NANO-07)
 
 - **Open it:** sign in with a number that has a staff role (grant one in dev with the `staff_roles` INSERT above, or

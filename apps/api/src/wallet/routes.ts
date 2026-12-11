@@ -26,6 +26,7 @@ import {
   type Package,
   type PaymentMethod,
   type Receipt,
+  type Settings,
   type StaffGift,
 } from '@nano/contracts';
 import { money, moneyExact } from '../money';
@@ -38,6 +39,9 @@ import { HttpError } from '../errors';
 import type { Integrations, PaymentMethodId, ProviderPayment } from '../integrations';
 import { formatWhenZoned, giftReceivedCopy, visitWhen } from '../notifications/templates';
 import { clinicTz, notify } from '../visits/routes';
+import type { Config } from '../config';
+import { depositMethods } from '../prepay';
+import { depositsOf, prepayOf, readPrepay, registerPrepayRoutes, toCents } from './prepay';
 
 const iso = (ms: number) => new Date(ms).toISOString();
 const DAY = 24 * 3600_000;
@@ -65,12 +69,15 @@ export const hashCode = (code: string) => createHash('sha256').update(code.repla
 const newGiftCode = () => Array.from({ length: 12 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');
 export const taxIncluded = (totalCents: number) => Math.round((totalCents * GST_RATE) / (1 + GST_RATE));
 
-type OrderRow = {
+export type OrderRow = {
   id: string;
   reference: string;
   customer_id: string;
-  kind: 'package' | 'gift';
+  kind: 'package' | 'gift' | 'deposit';
   package_id: string | null;
+  /** Deposit orders (NANO-16): the treatment, with its name as ordered. */
+  service_id?: string | null;
+  service_label?: string | null;
   gift: { design: string; amountCents: number; recipientName: string; recipientPhone: string; message: string | null; sendAt: string | null } | null;
   amount_cents: number;
   status: Order['status'];
@@ -136,7 +143,9 @@ const toAttempt = (a: AttemptRow): Attempt => ({
   failureReason: a.failure_reason,
 });
 
-const orderTitle = (o: OrderRow, packageName: string | null) => (o.kind === 'package' ? (packageName ?? 'Package') : `Gift card for ${o.gift!.recipientName}`);
+const orderTitle = (o: OrderRow, packageName: string | null) =>
+  o.kind === 'package' ? (packageName ?? 'Package') : o.kind === 'deposit' ? ['Booking deposit', o.service_label].filter(Boolean).join(' · ') : `Gift card for ${o.gift!.recipientName}`;
+const itemKindOf = (o: OrderRow) => (o.kind === 'gift' ? ('gift_card' as const) : o.kind === 'deposit' ? ('deposit' as const) : ('package' as const));
 
 /** Ledger sums per instrument. The ONLY source of balances (WALT 11). */
 export async function ledgerSums(db: Queryable, ids: string[]): Promise<Map<string, Sums>> {
@@ -210,16 +219,37 @@ export async function walletFor(db: Queryable, customerId: string, now: number):
   return rows.map((r) => toInstrument(r, sums.get(r.id), { kind: 'customer', id: customerId }, now));
 }
 
+/** Appends one ledger line; a repeated idempotency key on the same instrument is a no-op. */
+export async function ledger(
+  tx: Queryable,
+  instrumentId: string,
+  kind: LedgerLine['kind'],
+  value: { amount: number } | { sessions: number },
+  label: string,
+  reference: string | null,
+  orderId: string | null,
+  actorId: string | null,
+  key: string,
+  t: number,
+  visit: { treatment: string | null; professional: string | null } = { treatment: null, professional: null },
+) {
+  await tx.query(
+    `INSERT INTO ledger_entries (instrument_id, kind, amount_cents, sessions, label, reference, order_id, actor_id, idempotency_key, created_at, treatment, professional)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT (instrument_id, idempotency_key) DO NOTHING`,
+    [instrumentId, kind, 'amount' in value ? value.amount : null, 'sessions' in value ? value.sessions : null, label, reference, orderId, actorId, key, iso(t), visit.treatment, visit.professional],
+  );
+}
+
 /** Settings slice used here. */
 async function settingsOf(db: Queryable) {
   const [s] = await db.query<{
-    settings: { paymentMethods: Record<string, boolean>; gift: { presetsCAD: number[]; customRangeCAD: [number, number]; designs: string[] } };
+    settings: { paymentMethods: Settings['paymentMethods']; gift: { presetsCAD: number[]; customRangeCAD: [number, number]; designs: string[] }; prepay?: unknown };
     features: { legacyMembership: boolean };
   }>('SELECT settings, features FROM app_settings WHERE id = 1');
   return s!;
 }
 
-export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: () => number; kit: AuthKit }) {
+export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }: { now: () => number; kit: AuthKit; appEnv: Config['APP_ENV'] }) {
   const { db, integrations } = app;
   const pay = integrations.payments;
   const auth = (request: FastifyRequest) => request.auth as AuthContext;
@@ -239,17 +269,30 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
     );
   };
 
+  /**
+   * Which provider methods an order can use: global switch (STF-32) ∧ provider capability; a deposit also needs its
+   * STF-46 switch and, with the dev provider, local development only (`depositMethods`, NANO-16).
+   */
+  const methodRule = (settings: Awaited<ReturnType<typeof settingsOf>>['settings']) => {
+    const deposit = depositMethods({ paymentMethods: settings.paymentMethods, prepay: prepayOf(settings) }, { methods: pay.capabilities(), live: pay.live === true }, appEnv);
+    return (o: Pick<OrderRow, 'kind'>, m: PaymentMethod) =>
+      o.kind === 'deposit' ? deposit.includes(m) : settings.paymentMethods[SETTING_KEY[m]] && pay.capabilities().includes(m as PaymentMethodId);
+  };
+
   async function toOrder(o: OrderRow): Promise<Order> {
     const [p] = o.package_id ? await db.query<{ name: string }>('SELECT name FROM packages WHERE id = $1', [o.package_id]) : [];
     return {
       id: o.id,
       reference: o.reference,
       kind: o.kind,
-      title: orderTitle(o, p?.name ?? null),
+      // PAY-01 ctx=deposit: overline "Deposit", caption = the treatment (detail).
+      title: o.kind === 'deposit' ? 'Booking deposit' : orderTitle(o, p?.name ?? null),
       // PAY-01/02 caption (NG-WP-other c): "For Sara · sent by text"; a scheduled gift names its day like WAL-10
       // ("For Sara · sends Wed 24 Dec, by text", R4-PAY-6); a package's name already carries "· 4 sessions".
       detail:
-        o.kind === 'gift'
+        o.kind === 'deposit'
+          ? (o.service_label ?? null)
+          : o.kind === 'gift'
           ? o.gift!.sendAt
             ? `For ${o.gift!.recipientName} · sends ${visitWhen(new Date(o.gift!.sendAt), await clinicTz(db)).day}, by text`
             : `For ${o.gift!.recipientName} · sent by text`
@@ -262,7 +305,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
   /** NTF-05 "Receipt: $50 deposit for 12D HIFU": what was bought, read after the amount (no doubled "for"). */
   async function itemName(tx: Queryable, o: OrderRow): Promise<string> {
     const [p] = o.package_id ? await tx.query<{ name: string }>('SELECT name FROM packages WHERE id = $1', [o.package_id]) : [];
-    return o.kind === 'package' ? (p?.name ?? 'package') : o.gift!.recipientName;
+    return o.kind === 'package' ? (p?.name ?? 'package') : o.kind === 'deposit' ? (o.service_label ?? '') : o.gift!.recipientName;
   }
   async function ownOrder(customerId: string, id: string): Promise<OrderRow> {
     const [o] = await db.query<OrderRow>('SELECT * FROM orders WHERE id = $1 AND customer_id = $2', [id, customerId]);
@@ -282,6 +325,16 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
 
   /** Creates the wallet value for a paid order, exactly once (unique order_id + ledger idempotency key). */
   async function fulfil(tx: Queryable, o: OrderRow, t: number): Promise<{ deliverGift: string | null }> {
+    if (o.kind === 'deposit') {
+      // D-QA-49: one deposit instrument per paid deposit order (settle holds the order lock; UNIQUE order_id is the backstop).
+      const [i] = await tx.query<{ id: string }>(
+        `INSERT INTO wallet_instruments (customer_id, kind, label, source, status, order_id, created_at)
+         VALUES ($1, 'deposit', $2, 'purchase', 'active', $3, $4) ON CONFLICT (order_id) DO NOTHING RETURNING id`,
+        [o.customer_id, o.service_label ?? 'Booking deposit', o.id, iso(t)],
+      );
+      if (i) await ledger(tx, i.id, 'purchase', { amount: o.amount_cents }, 'Booking deposit', o.reference, o.id, null, `order:${o.id}`, t);
+      return { deliverGift: null };
+    }
     if (o.kind === 'package') {
       const [p] = await tx.query<{ name: string; sessions: number; validity_months: number | null }>('SELECT name, sessions, validity_months FROM packages WHERE id = $1', [o.package_id]);
       const expires = p!.validity_months ? new Date(t) : null;
@@ -335,7 +388,12 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
       }
       await tx.query(`UPDATE orders SET status = 'paid', paid_attempt_id = $2, paid_at = $3 WHERE id = $1`, [o!.id, attemptId, iso(t)]);
       out.deliverGift = (await fulfil(tx, o!, t)).deliverGift;
-      await notify(tx, { audience: 'customer', customerId: o!.customer_id, template: 'payment_receipt', data: { orderId: o!.id, reference: updated!.reference, amount: moneyExact(o!.amount_cents), item: await itemName(tx, o!), kind: o!.kind === 'package' ? 'package' : 'gift card' }, now: t });
+      // NTF-05; ctx=deposit is "Deposit paid: $50 for 12D HIFU. Next, pick your time in Fresha." (NANO-16 manifest).
+      const receipt =
+        o!.kind === 'deposit'
+          ? { orderId: o!.id, reference: updated!.reference, amount: money(o!.amount_cents), item: await itemName(tx, o!), kind: 'deposit', ctx: 'deposit' }
+          : { orderId: o!.id, reference: updated!.reference, amount: moneyExact(o!.amount_cents), item: await itemName(tx, o!), kind: o!.kind === 'package' ? 'package' : 'gift card' };
+      await notify(tx, { audience: 'customer', customerId: o!.customer_id, template: 'payment_receipt', data: receipt, now: t });
       return out;
     });
     // After the commit: the payment is recorded whatever happens next, so these never turn a paid order into an error.
@@ -536,28 +594,6 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
     return { ...found.view, state: 'claimed' };
   }
 
-  // ---------- Ledger ----------
-
-  async function ledger(
-    tx: Queryable,
-    instrumentId: string,
-    kind: LedgerLine['kind'],
-    value: { amount: number } | { sessions: number },
-    label: string,
-    reference: string | null,
-    orderId: string | null,
-    actorId: string | null,
-    key: string,
-    t: number,
-    visit: { treatment: string | null; professional: string | null } = { treatment: null, professional: null },
-  ) {
-    await tx.query(
-      `INSERT INTO ledger_entries (instrument_id, kind, amount_cents, sessions, label, reference, order_id, actor_id, idempotency_key, created_at, treatment, professional)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT (instrument_id, idempotency_key) DO NOTHING`,
-      [instrumentId, kind, 'amount' in value ? value.amount : null, 'sessions' in value ? value.sessions : null, label, reference, orderId, actorId, key, iso(t), visit.treatment, visit.professional],
-    );
-  }
-
   /**
    * What a redemption was for (Q-5-2): the customer's visit with that reference gives the treatment and professional;
    * without one, a package still names its own treatment. Never guessed beyond that.
@@ -647,15 +683,18 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
     const { platform } = orderMethodsQuerySchema.parse(request.query);
     const o = await ownOrder(auth(request).customerId, id);
     const { settings } = await settingsOf(db);
-    const supported = pay.capabilities();
+    const offer = methodRule(settings);
     // Apple Pay / Google Pay first when on (PAY 13).
     const order: PaymentMethod[] = ['apple_pay', 'google_pay', 'card', 'klarna', 'affirm'];
+    const minCents = o.kind === 'deposit' ? toCents(prepayOf(settings).financingMinCAD) : 0;
     const methods: MethodOption[] = order
-      .filter((m) => settings.paymentMethods[SETTING_KEY[m]] && supported.includes(m as PaymentMethodId))
+      .filter((m) => offer(o, m))
       // Apple Pay only on iOS, Google Pay only on Android; no platform given = everything (WP-18).
       .filter((m) => !platform || (m === 'apple_pay' ? platform === 'ios' : m === 'google_pay' ? platform === 'android' : true))
       .map((m) => {
         if (m !== 'klarna' && m !== 'affirm') return { method: m, available: true, note: null };
+        // D-QA-52: on a deposit, Klarna/Affirm only at or above prepay.financingMinCAD; below it, disabled with the note.
+        if (o.amount_cents < minCents) return { method: m, available: false, note: `Klarna and Affirm are available for payments over ${money(minCents)}` };
         const offered = pay.financingOffered(m, o.amount_cents);
         // PAY-01 notes (WP-18, NG-WP-other l): Klarna "4 interest-free payments of $300", Affirm "Monthly payments,
         // subject to approval"; below the provider's minimum "Available for purchases over $50".
@@ -675,8 +714,14 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
     if (same) return toAttempt(same);
     const { settings } = await settingsOf(db);
     const m = body.method;
-    if (!settings.paymentMethods[SETTING_KEY[m]] || !pay.capabilities().includes(m)) throw new HttpError(409, 'conflict', 'That payment method isn’t available.');
-    if ((m === 'klarna' || m === 'affirm') && !pay.financingOffered(m, o.amount_cents)) throw new HttpError(409, 'conflict', 'Not offered for this amount.');
+    if (o.kind === 'deposit') {
+      // A deposit is paid only while prepay applies, and only once (another deposit may have been paid meanwhile).
+      if (!(await readPrepay(db, integrations)).required) throw new HttpError(409, 'PREPAY_OFF', 'Paying a deposit in the app isn’t in use.');
+      if ((await depositsOf(db, o.customer_id)).some((d) => d.status === 'unused')) throw new HttpError(409, 'conflict', 'Your deposit is already paid. You can book in Fresha now.');
+    }
+    if (!methodRule(settings)(o, m)) throw new HttpError(409, 'conflict', 'That payment method isn’t available.');
+    const minCents = o.kind === 'deposit' ? toCents(prepayOf(settings).financingMinCAD) : 0;
+    if ((m === 'klarna' || m === 'affirm') && (o.amount_cents < minCents || !pay.financingOffered(m, o.amount_cents))) throw new HttpError(409, 'conflict', 'Not offered for this amount.');
     for (const open of await db.query<AttemptRow>(`SELECT * FROM payment_attempts WHERE order_id = $1 AND status IN ('requires_action', 'processing')`, [o.id])) {
       const settled = await reconcile(open);
       if (settled.status === 'succeeded') return toAttempt(settled);
@@ -847,7 +892,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
         WHERE o.customer_id = $1`,
       [customerId],
     );
-    const moves = await db.query<{ id: string; label: string; kind: string; amount_cents: number | null; sessions: number | null; reference: string | null; created_at: Date; ilabel: string; ikind: 'credit' | 'package' | 'gift_card' | 'membership' }>(
+    const moves = await db.query<{ id: string; label: string; kind: string; amount_cents: number | null; sessions: number | null; reference: string | null; created_at: Date; ilabel: string; ikind: Instrument['kind'] }>(
       `SELECT l.id::text AS id, l.label, l.kind, l.amount_cents, l.sessions, l.reference, l.created_at, w.label AS ilabel, w.kind AS ikind FROM ledger_entries l
          JOIN wallet_instruments w ON w.id = l.instrument_id
         WHERE w.customer_id = $1 AND l.kind NOT IN ('purchase', 'refund')`,
@@ -862,7 +907,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
         sessions: null,
         reference: o.reference,
         orderId: o.id,
-        itemKind: o.kind === 'gift' ? ('gift_card' as const) : ('package' as const),
+        itemKind: itemKindOf(o),
         createdAt: (o.paid_at ?? o.created_at).toISOString(),
       })),
       ...refunds.map((r) => ({
@@ -1019,6 +1064,8 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
       if (!done) {
         const view = toInstrument(row, (await ledgerSums(tx, [row.id])).get(row.id), STAFF, t);
         if (view.status !== 'active') throw new HttpError(409, 'conflict', `This ${row.kind === 'package' ? 'package' : 'balance'} can’t be used (${view.status}).`);
+        // A deposit is applied whole at the visit (phase 5 "Apply deposit"), never part-redeemed here.
+        if (row.kind === 'deposit') throw new HttpError(409, 'conflict', 'Apply a deposit from the customer’s Deposits section.');
         if (row.kind === 'package') {
           if (!body.sessions || body.sessions > view.sessions!.remaining) throw new HttpError(409, 'conflict', 'Not enough sessions left.');
           await ledger(tx, row.id, 'redeem', { sessions: -body.sessions }, 'Used at your visit', body.reference ?? null, null, ctx.customerId, key, t, await visitFor(tx, row, body.reference));
@@ -1075,7 +1122,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
       }
       const [row] = await tx.query<InstrumentRow>('SELECT * FROM wallet_instruments WHERE id = $1 FOR UPDATE', [instrumentId]);
       if (!row) throw new HttpError(404, 'not_found', 'Not found.');
-      if (row.kind === 'package' || row.kind === 'membership') throw new HttpError(409, 'conflict', 'Only credit or gift-card balances can be adjusted.');
+      if (row.kind === 'package' || row.kind === 'membership' || row.kind === 'deposit') throw new HttpError(409, 'conflict', 'Only credit or gift-card balances can be adjusted.');
       if (row.status === 'voided' || (row.expires_at && row.expires_at.getTime() <= t)) throw new HttpError(409, 'conflict', 'This balance is cancelled or expired and can’t be changed.');
       if (row.customer_id === ctx.customerId || (!row.customer_id && row.buyer_id === ctx.customerId)) throw new HttpError(403, 'forbidden', 'Another staff member must adjust your own value.');
       if (!row.customer_id && row.recipient_phone) {
@@ -1260,6 +1307,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit }: { now: 
     if (after.status === 'requires_action' || after.status === 'processing') await db.query('UPDATE payment_attempts SET updated_at = $2 WHERE id = $1', [id, iso(now())]);
     return after;
   }
+  registerPrepayRoutes(app, { now, kit, ledger, toOrder });
   return { reconcileById, deliverGift, retryRefund };
 }
 

@@ -115,9 +115,13 @@ export const INBOX: Record<string, (d: Record<string, string>) => Omit<InboxItem
     hrefLabel: 'Contact the clinic',
   }),
   payment_receipt: (d) => ({
-    title: 'Payment received',
+    title: d.ctx === 'deposit' ? 'Deposit paid' : 'Payment received',
     // NTF-05: "Receipt: $50.00 deposit for 12D HIFU. Reference PAY-88213." (the item is a product or person name).
-    body: `Receipt: ${[d.amount, d.kind, d.item ? `for ${d.item}` : ''].filter(Boolean).join(' ')}${d.amount || d.item ? '. ' : ''}Reference ${d.reference}.`,
+    // NTF-05 ctx=deposit (NANO-16 manifest): "Deposit paid: $50 for 12D HIFU. Next, pick your time in Fresha."
+    body:
+      d.ctx === 'deposit'
+        ? `Deposit paid: ${d.amount}${d.item ? ` for ${d.item}` : ''}. Next, pick your time in Fresha.`
+        : `Receipt: ${[d.amount, d.kind, d.item ? `for ${d.item}` : ''].filter(Boolean).join(' ')}${d.amount || d.item ? '. ' : ''}Reference ${d.reference}.`,
     href: d.orderId ? `/pay/receipt/${d.orderId}` : null,
     hrefLabel: d.orderId ? 'View receipt' : null,
   }),
@@ -258,7 +262,7 @@ const CHANNELS: Record<string, (d: Record<string, string>, link: string) => Over
       : { sms: `Nano Beauty: your visit change was made. See the new time: ${link}`, email: { subject: 'Your visit change was made', cta: 'View your visit' } },
   visit_request_cancel_done: () => ({ email: { subject: 'Your visit is cancelled' } }),
   'NTF-04.visit_cancelled': () => ({ email: { subject: 'Your visit is cancelled' } }),
-  payment_receipt: (d) => ({ email: { subject: `Receipt ${d.reference}${d.amount ? `: ${d.amount}${d.kind ? ` ${d.kind}` : ''}` : ''}` } }),
+  payment_receipt: (d) => ({ email: { subject: d.ctx === 'deposit' ? `Deposit paid: ${d.amount}${d.item ? ` for ${d.item}` : ''}` : `Receipt ${d.reference}${d.amount ? `: ${d.amount}${d.kind ? ` ${d.kind}` : ''}` : ''}` } }),
   refund_status: (d) => ({ email: { subject: d.status === 'succeeded' ? `Your ${d.amount ? `${d.amount} ` : ''}refund is on its way` : 'Your refund didn’t go through' } }),
   gift_scheduled: (d) => ({ email: { subject: `Your gift for ${d.name} is scheduled`, cta: 'View gift' } }),
   gift_sent: (d) => ({ email: { subject: `Your gift for ${d.name} was sent`, cta: 'View gift' } }),

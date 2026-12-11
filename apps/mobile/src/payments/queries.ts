@@ -7,6 +7,7 @@ import {
   receiptSchema,
   walletSchema,
   type HistoryItem,
+  type Order,
 } from '@nano/contracts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery } from '@tanstack/react-query';
@@ -56,7 +57,7 @@ export function historyKind(h: Pick<HistoryItem, 'id'>): 'payment' | 'refund' | 
   return h.id.startsWith('order:') ? 'payment' : h.id.startsWith('refund:') ? 'refund' : 'move';
 }
 /** PAY-01/02/03 summary caption: the gift's "For Sara · sent by text", else the package name (NG-WP-other c). */
-export const orderCaption = (o: { kind: 'package' | 'gift'; title: string; detail: string | null }) => (o.kind === 'gift' && o.detail ? o.detail : o.title);
+export const orderCaption = (o: Pick<Order, 'kind' | 'title' | 'detail'>) => ((o.kind === 'gift' || o.kind === 'deposit') && o.detail ? o.detail : o.title);
 
 /** WAL-06 (NG-WP-10): gift card → gift, package → package, refund → arrow-clockwise, anything else → receipt. */
 export function historyIcon(h: Pick<HistoryItem, 'id' | 'itemKind'>): 'gift' | 'package' | 'arrow-clockwise' | 'receipt' {

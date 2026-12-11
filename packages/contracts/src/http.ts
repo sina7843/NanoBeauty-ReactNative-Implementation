@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { prepayStatusSchema } from './wallet';
 
 export const errorCodeSchema = z.enum([
   'bad_request',
@@ -22,6 +23,12 @@ export const errorCodeSchema = z.enum([
   'session_expired',
   /** STF-46: prepay can't be turned on without a real way to pay (Stripe connected, or e-Transfer with an email). */
   'NO_PAYMENT_METHOD',
+  /** POST /v1/prepay/*: pay before booking is switched off (or the booking mode isn't the Fresha hand-off). */
+  'PREPAY_OFF',
+  /** POST /v1/bookings/handoffs: the deposit isn't paid yet (D-QA-44 UX gate); `prepay` carries GET /v1/prepay/status. */
+  'PREPAY_REQUIRED',
+  /** POST /v1/prepay/use-credit: clinic credit is less than the deposit (D-QA-51). */
+  'NOT_ENOUGH_CREDIT',
   'internal_error',
   'service_unavailable',
 ]);
@@ -47,6 +54,8 @@ export const errorEnvelopeSchema = z.object({
     changedAt: z.string().optional(),
     /** With `validation_failed` on a settings screen: the form field the sentence is about (NG-ST-5). */
     field: z.string().optional(),
+    /** With `PREPAY_REQUIRED`: the customer's prepay status, so BKG-08 can show `notpaid` / pending without another call. */
+    prepay: prepayStatusSchema.optional(),
   }),
 });
 export type ErrorEnvelope = z.infer<typeof errorEnvelopeSchema>;

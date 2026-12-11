@@ -18,6 +18,7 @@ import { toAreas } from '../content/routes';
 import { HttpError } from '../errors';
 import { effectiveBookingMode } from '../bookingGate';
 import type { FreshaVisit } from '../integrations';
+import { closedGate } from '../wallet/prepay';
 
 const iso = (ms: number) => new Date(ms).toISOString();
 /** A hand-off link stays checkable for a day (relaunch, slow sync); after that the return check is just "not yet". */
@@ -259,6 +260,9 @@ export function registerVisitRoutes(app: FastifyInstance, { now }: { now: () => 
     const body = handoffRequestSchema.parse(request.body);
     const [settings] = await db.query<{ settings: { bookingMode: BookingMode } }>('SELECT settings FROM app_settings WHERE id = 1');
     if (!settings || effectiveBookingMode(settings.settings.bookingMode, integrations) !== 'handoff') throw new HttpError(409, 'conflict', 'Booking hand-off is not in use.');
+    // NANO-16 (D-QA-44): no Fresha link until the deposit is paid. A UX gate only: the link itself is public.
+    const prepay = await closedGate(db, integrations, ctx.customerId);
+    if (prepay) throw new HttpError(409, 'PREPAY_REQUIRED', 'Pay the deposit first.', { prepay });
     const ids = [...new Set(body.items.map((i) => i.serviceId))];
     const live = await db.query<{ id: string; areas: unknown }>(`SELECT id, areas FROM services WHERE id = ANY($1) AND status = 'live'`, [ids]);
     if (live.length !== ids.length) throw new HttpError(409, 'conflict', 'A treatment in the basket is not bookable right now.');

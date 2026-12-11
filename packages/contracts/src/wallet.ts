@@ -52,7 +52,8 @@ export const orderStatusSchema = z.enum(['pending', 'paid', 'cancelled', 'refund
 export const orderSchema = z.object({
   id: z.string(),
   reference: z.string(),
-  kind: z.enum(['package', 'gift']),
+  /** `deposit` (NANO-16): POST /v1/prepay/orders; title "Booking deposit", detail = the treatment. */
+  kind: z.enum(['package', 'gift', 'deposit']),
   title: z.string(),
   detail: z.string().nullable(),
   amountCents: cents,
@@ -61,7 +62,13 @@ export const orderSchema = z.object({
 });
 export type Order = z.infer<typeof orderSchema>;
 
-/** PAY-01. Only methods both switched on in settings AND supported by the provider (and eligible) are listed. */
+/**
+ * PAY-01 (GET /v1/orders/:id/methods). Only methods both switched on in settings AND supported by the provider (and
+ * eligible) are listed. For a `deposit` order (NANO-16) the list is the deposit methods (global switch ∧ `prepay.methods`
+ * ∧ provider, dev provider only in development); Klarna/Affirm come back `available: false` with the note
+ * "Klarna and Affirm are available for payments over $200" below `prepay.financingMinCAD` (D-QA-52). e-Transfer is
+ * added in phase 3.
+ */
 export const methodOptionSchema = z.object({
   method: paymentMethodSchema,
   /** Neutral wording when financing can't be offered for this amount; never implies approval (PAY 04, PAY 12). */
@@ -240,6 +247,9 @@ export const prepayStatusSchema = z.object({
   amountCAD: z.number().nonnegative(),
 });
 export type PrepayStatus = z.infer<typeof prepayStatusSchema>;
+
+/** POST /v1/prepay/orders (pending deposit order, idempotent per key) and POST /v1/prepay/use-credit (D-QA-51). */
+export const prepayRequestSchema = z.object({ serviceId: z.string().min(1).max(80), idempotencyKey: z.string().min(8).max(64) });
 
 // ---------- Gifts ----------
 

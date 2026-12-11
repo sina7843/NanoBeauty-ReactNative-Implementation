@@ -65,7 +65,8 @@ function sendError(
 }
 
 export interface AppDeps {
-  config: Pick<Config, 'LOG_LEVEL' | 'NODE_ENV'> & Partial<Pick<Config, 'TRUST_PROXY'>>;
+  /** APP_ENV: deposit methods from the dev provider are offered only in development (NANO-16); unset = development under test, else production. */
+  config: Pick<Config, 'LOG_LEVEL' | 'NODE_ENV'> & Partial<Pick<Config, 'TRUST_PROXY' | 'APP_ENV'>>;
   db: Db;
   integrations: Integrations;
   /** Injectable clock and the dev-only OTP sink (tests, local QA). */
@@ -159,7 +160,8 @@ export function buildApp({ config, db, integrations, auth = {} }: AppDeps) {
     // Fresha hand-off, visits and visit requests (NANO-04).
     registerVisitRoutes(scope, { now: auth.now ?? Date.now });
     // Payments, wallet, gifts and counter redemption (NANO-06).
-    app.jobs.wallet = registerWalletRoutes(scope, { now: auth.now ?? Date.now, kit });
+    const appEnv = config.APP_ENV ?? (config.NODE_ENV === 'test' ? 'development' : 'production');
+    app.jobs.wallet = registerWalletRoutes(scope, { now: auth.now ?? Date.now, kit, appEnv });
     // Staff workspace core and content governance (NANO-07).
     registerStaffRoutes(scope, { now: auth.now ?? Date.now });
     // Staff selling, operations, settings and reports (NANO-08).

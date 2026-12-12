@@ -123,3 +123,4 @@ procedure (with `npm run reconcile`), cutover/rollback runbook, customer message
 | App IDs, store accounts, deep-link domain | Clinic + tech lead | store builds (NANO-11 configured; `npm run release:gate` lists what's missing) |
 | External security review | Clinic | launch |
 | Expo SDK patch updates (expo-doctor) | Tech lead | toolchain advisories |
+| Payment methods (D-QA-57): after Stripe is connected (keys, webhook, Apple merchant id, Google Pay production, Klarna/Affirm for CA), turn Apple Pay, Google Pay, Klarna and Affirm on in STF-32 › Payment methods (they ship off since migration 0001; card is on), then check STF-46 deposit methods and PAY-01 | Owner + tech lead | real wallet/BNPL payments |

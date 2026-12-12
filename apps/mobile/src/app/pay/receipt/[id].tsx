@@ -8,7 +8,7 @@ import { Badge, Banner, Button, Card, ListGroup, ListRow, Logo, Screen, Skeleton
 import { useTheme } from '../../../theme/ThemeProvider';
 import { t } from '../../../i18n';
 import { HeaderBack } from '../../../navigation/HeaderBack';
-import { clinicDateTime, clinicDay, clinicDayTimeShort } from '../../../i18n/format';
+import { clinicDateTime, clinicDay, clinicDayTimeShort, receiptRef } from '../../../i18n/format';
 import { useIsStackRoot } from '../../../navigation/headerOptions';
 import { OLD_LINK_HREF } from '../../../navigation/routes';
 import { centsExact, useReceipt } from '../../../payments/queries';
@@ -26,7 +26,7 @@ export default function ReceiptScreen() {
       <Stack.Screen
         options={{
           title: t('rcpt.title'),
-          headerLeft: root ? () => <HeaderBack label={t('wal.title')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/wallet'))} /> : undefined,
+          ...(root ? { headerLeft: () => <HeaderBack label={t('wal.title')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/wallet'))} /> } : {}),
         }}
       />
       {status === 'signedIn' ? (
@@ -76,7 +76,7 @@ function Receipt({ orderId }: { orderId: string | undefined }) {
     ...r.lines.map((l) => `${l.label}  ${centsExact(l.amountCents)}`),
     `${t('rcpt.gst')} ${centsExact(r.taxIncludedCents)}`,
     `${t('rcpt.total')} ${centsExact(r.totalCents)}`,
-    `${t('rcpt.reference')} ${r.reference}`,
+    `${t('rcpt.reference')} ${receiptRef(r.reference)}`,
     `${t('rcpt.order')} ${r.orderReference}`,
   ].join('\n');
   const row = (label: string, value: string, strong?: boolean) => (
@@ -105,7 +105,7 @@ function Receipt({ orderId }: { orderId: string | undefined }) {
       <Card>
         <View style={styles.head}>
           <Logo height={26} />
-          <Badge tone={r.status === 'paid' ? 'success' : 'info'} icon={r.status === 'paid' ? 'check' : undefined}>
+          <Badge tone={r.status === 'paid' ? 'success' : r.status === 'refunded' ? 'neutral' : 'info'} icon={r.status === 'paid' ? 'check' : undefined}>
             {statusLabel}
           </Badge>
         </View>
@@ -123,7 +123,7 @@ function Receipt({ orderId }: { orderId: string | undefined }) {
         {r.methodLabel ? row(t('rcpt.method'), r.methodLabel) : null}
         {/* PAY-09 ctx=deposit: "Thu 10 Dec, 2:14 pm", the reference and the deposit's status; no order row. */}
         {row(t('rcpt.date'), dep ? clinicDayTimeShort(r.paidAt, zone) : clinicDateTime(r.paidAt, zone, true))}
-        {row(t('rcpt.reference'), r.reference)}
+        {row(t('rcpt.reference'), receiptRef(r.reference))}
         {/* WP-21: the order reference is the one Receipts and history shows, so both screens match. */}
         {dep ? null : row(t('rcpt.order'), r.orderReference)}
         {dep ? (
@@ -132,7 +132,7 @@ function Receipt({ orderId }: { orderId: string | undefined }) {
               <Text variant="body" tone="inkMuted" style={styles.flex}>
                 {t('rcpt.status')}
               </Text>
-              <Badge tone={dep.status === 'applied' ? 'success' : dep.status === 'refunded' ? 'neutral' : 'info'} icon={dep.status === 'applied' ? 'check' : dep.status === 'refunded' ? 'arrow-clockwise' : 'wallet'}>
+              <Badge tone={dep.status === 'applied' ? 'success' : dep.status === 'refunded' ? 'neutral' : 'primary'} icon={dep.status === 'applied' ? 'check' : dep.status === 'refunded' ? 'arrow-clockwise' : 'wallet'}>
                 {depLabel}
               </Badge>
             </View>

@@ -61,6 +61,12 @@ export default function RequestDetail() {
     }
   }
 
+  const doneMain = handoff || r?.status === 'approved';
+  const markDone = (
+    <Button variant={doneMain ? 'primary' : 'secondary'} fullWidth loading={busy === 'done'} onPress={() => move('done')}>
+      {t('req.markDone')}
+    </Button>
+  );
   const footer = r && open ? (
     <>
       {!handoff && r.status !== 'approved' ? (
@@ -68,15 +74,14 @@ export default function RequestDetail() {
           {t('req.approve')}
         </Button>
       ) : null}
+      {/* ST-6: in hand-off mode nothing can be moved from here; Mark as done is the main action (F8: primary on top). */}
+      {doneMain ? markDone : null}
       {r.freshaUrl ? (
         <Button variant="secondary" fullWidth iconAfter="arrow-square-out" onPress={() => Linking.openURL(r.freshaUrl!)}>
           {t('req.openFresha')}
         </Button>
       ) : null}
-      {/* ST-6: in hand-off mode nothing can be moved from here; Mark as done is the main action. */}
-      <Button variant={handoff || r.status === 'approved' ? 'primary' : 'secondary'} fullWidth loading={busy === 'done'} onPress={() => move('done')}>
-        {t('req.markDone')}
-      </Button>
+      {doneMain ? null : markDone}
       {r.status !== 'approved' ? (
         <FooterRow>
           <Button variant="secondary" fullWidth onPress={() => setDeclining(true)}>

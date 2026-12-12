@@ -19,7 +19,7 @@ import { useIsOnline } from '../../lib/network';
 import { savePendingPayment } from '../../payments/pendingPayment';
 import { presentWalletPay } from '../../payments/provider';
 import { payWithCardSheet, payWithPlatform, platformPaySupported } from '../../payments/stripe';
-import { orderCaption, useMethods } from '../../payments/queries';
+import { orderCaption, orderKindLabel, useMethods } from '../../payments/queries';
 import { useSettings } from '../../settings/useSettings';
 import { usePolicy } from '../../content/queries';
 
@@ -38,7 +38,7 @@ export default function PayMethod() {
       <Stack.Screen
         options={{
           title: t('pay.title'),
-          headerLeft: root ? () => <HeaderBack label={t('gift.review')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/wallet'))} /> : undefined,
+          ...(root ? { headerLeft: () => <HeaderBack label={t('gift.review')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/wallet'))} /> } : {}),
         }}
       />
       <SignInGate>{!order && service ? <NewDeposit serviceId={service} /> : <Choose orderId={order} />}</SignInGate>
@@ -266,9 +266,9 @@ function Choose({ orderId }: { orderId: string | undefined }) {
       }
     >
       <OrderSummary
-        kind={deposit ? t('pay.deposit.kind') : order.kind === 'package' ? t('pkg.title') : t('gc.title')}
+        kind={orderKindLabel(order)}
         amountCents={order.amountCents}
-        caption={deposit ? t('pay.deposit.caption', { treatment: order.detail ?? order.title }) : orderCaption(order)}
+        caption={orderCaption(order)}
       />
       {!anyAvailable ? (
         <>

@@ -161,6 +161,6 @@ export default function TeamMember() {
 }
 
 const styles = StyleSheet.create({
-  group: { gap: space['2'], flexBasis: '100%' },
+  group: { gap: space['2'], alignSelf: 'stretch' },
   role: { paddingHorizontal: space['4'], paddingVertical: space['2'] },
 });

@@ -958,8 +958,8 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
         WHERE o.customer_id = $1`,
       [customerId],
     );
-    const moves = await db.query<{ id: string; label: string; kind: string; amount_cents: number | null; sessions: number | null; reference: string | null; created_at: Date; ilabel: string; ikind: Instrument['kind'] }>(
-      `SELECT l.id::text AS id, l.label, l.kind, l.amount_cents, l.sessions, l.reference, l.created_at, w.label AS ilabel, w.kind AS ikind FROM ledger_entries l
+    const moves = await db.query<{ id: string; label: string; kind: string; amount_cents: number | null; sessions: number | null; reference: string | null; created_at: Date; ilabel: string; ikind: Instrument['kind']; iid: string }>(
+      `SELECT l.id::text AS id, l.label, l.kind, l.amount_cents, l.sessions, l.reference, l.created_at, w.label AS ilabel, w.kind AS ikind, w.id AS iid FROM ledger_entries l
          JOIN wallet_instruments w ON w.id = l.instrument_id
         WHERE w.customer_id = $1 AND l.kind NOT IN ('purchase', 'refund')
           AND l.idempotency_key NOT LIKE 'undo:%'
@@ -1018,6 +1018,8 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
         reference: m.reference,
         orderId: null,
         itemKind: m.ikind,
+        // F4: "Deposit applied" opens WAL-14 for that deposit (it has no order of its own here).
+        ...(m.ikind === 'deposit' ? { instrumentId: m.iid } : {}),
         createdAt: m.created_at.toISOString(),
       })),
     ];

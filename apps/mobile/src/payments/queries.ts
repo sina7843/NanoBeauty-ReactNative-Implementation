@@ -17,6 +17,7 @@ import type { z } from 'zod';
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { loadCached, type Cached } from '../content/cache';
+import { t } from '../i18n';
 import { money, moneyExact } from '../i18n/format';
 import { PRIVATE_PREFIX } from '../lib/private-cache';
 
@@ -57,8 +58,11 @@ export type HistoryFilter = 'all' | 'payments' | 'refunds';
 export function historyKind(h: Pick<HistoryItem, 'id'>): 'payment' | 'refund' | 'move' {
   return h.id.startsWith('order:') ? 'payment' : h.id.startsWith('refund:') ? 'refund' : 'move';
 }
-/** PAY-01/02/03 summary caption: the gift's "For Sara · sent by text", else the package name (NG-WP-other c). */
-export const orderCaption = (o: Pick<Order, 'kind' | 'title' | 'detail'>) => ((o.kind === 'gift' || o.kind === 'deposit') && o.detail ? o.detail : o.title);
+/** PAY-01/02/03 summary caption: the gift's "For Sara · sent by text", a deposit's service line, else the package name (NG-WP-other c). */
+export const orderCaption = (o: Pick<Order, 'kind' | 'title' | 'detail'>) =>
+  o.kind === 'deposit' ? t('pay.deposit.caption', { treatment: o.detail ?? o.title }) : o.kind === 'gift' && o.detail ? o.detail : o.title;
+/** PAY-01/02 summary label (F2): "Deposit", "Package" or "Gift card". */
+export const orderKindLabel = (o: Pick<Order, 'kind'>) => (o.kind === 'deposit' ? t('pay.deposit.kind') : o.kind === 'package' ? t('pkg.title') : t('gc.title'));
 
 /** WAL-06 (NG-WP-10): gift card → gift, package → package, refund → arrow-clockwise, anything else → receipt. */
 export function historyIcon(h: Pick<HistoryItem, 'id' | 'itemKind'>): 'gift' | 'package' | 'arrow-clockwise' | 'receipt' | 'hourglass-medium' | 'check-circle' {

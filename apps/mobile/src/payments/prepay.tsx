@@ -130,13 +130,27 @@ export async function createDepositOrder(authed: ReturnType<typeof useAuth>['ses
   return orderSchema.parse((await authed('/v1/prepay/orders', { method: 'POST', body: { serviceId, idempotencyKey } })).body);
 }
 
-/** The small line above a booking button: lock + "Pay a $50 deposit now…", or wallet + "Your $95 credit covers…". */
-export function PrepayNote({ icon, children, sample }: { icon: IconName; children: string; sample?: boolean }) {
+/**
+ * The small line above a booking button: lock + "Pay a $50 deposit now…" (muted), or the credit line (F11, BKG-01
+ * `prepay=credit`): wallet in success, ink text, the `credit` amount ("$95") in body-strong weight.
+ */
+export function PrepayNote({ icon, children, sample, credit }: { icon: IconName; children: string; sample?: boolean; credit?: string }) {
+  const at = credit ? children.indexOf(credit) : -1;
   return (
     <View style={styles.note}>
-      <Icon name={icon} size={16} tone="inkMuted" />
-      <Text variant="caption" tone="inkMuted" style={styles.flex}>
-        {children}
+      <Icon name={icon} size={16} tone={credit ? 'success' : 'inkMuted'} />
+      <Text variant="caption" tone={credit ? 'ink' : 'inkMuted'} style={styles.flex}>
+        {credit && at >= 0 ? (
+          <>
+            {children.slice(0, at)}
+            <Text variant="caption" tone="ink" strong style={styles.tabular}>
+              {credit}
+            </Text>
+            {children.slice(at + credit.length)}
+          </>
+        ) : (
+          children
+        )}
       </Text>
       {sample ? <Badge tone="sample">{t('badge.sample')}</Badge> : null}
     </View>
@@ -146,4 +160,5 @@ export function PrepayNote({ icon, children, sample }: { icon: IconName; childre
 const styles = StyleSheet.create({
   note: { flexDirection: 'row', alignItems: 'center', gap: space['2'] },
   flex: { flex: 1 },
+  tabular: { fontVariant: ['tabular-nums'] },
 });

@@ -157,4 +157,4 @@ export default function InboxThreadScreen() {
   );
 }
 
-const styles = StyleSheet.create({ footer: { gap: space['2'], flexBasis: '100%' }, start: { alignItems: 'flex-start' } });
+const styles = StyleSheet.create({ footer: { gap: space['2'], alignSelf: 'stretch' }, start: { alignItems: 'flex-start' } });

@@ -168,8 +168,9 @@ const styles = StyleSheet.create({
   columns: { flexDirection: 'row', gap: space['6'] },
   aside: { flexGrow: 0, flexShrink: 0 },
   asideScroll: { paddingTop: space['4'], paddingRight: space['8'], paddingBottom: space['8'] },
-  asideActions: { borderWidth: 1, borderRadius: radius.lg, padding: space['4'], gap: space['2'], flexDirection: 'row', flexWrap: 'wrap' },
-  footer: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'], paddingHorizontal: space['5'], paddingTop: space['3'], paddingBottom: space['3'], borderTopWidth: StyleSheet.hairlineWidth },
+  // F8: footer actions are full width and stack, primary on top (boards); FooterRow is the explicit side-by-side pair.
+  asideActions: { borderWidth: 1, borderRadius: radius.lg, padding: space['4'], gap: space['2'], flexDirection: 'column' },
+  footer: { flexDirection: 'column', gap: space['2'], paddingHorizontal: space['5'], paddingTop: space['3'], paddingBottom: space['3'], borderTopWidth: StyleSheet.hairlineWidth },
   footerTablet: { paddingHorizontal: space['8'] },
-  footerRow: { flexDirection: 'row', gap: space['2'], flexBasis: '100%' },
+  footerRow: { flexDirection: 'row', gap: space['2'], alignSelf: 'stretch' },
 });

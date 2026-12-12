@@ -129,7 +129,9 @@ describe('STF-25 kind=deposit: apply at the visit (PREPAY 08)', () => {
     // WAL-06: "Deposit · 12D HIFU" −$50.00 with the card, and "Deposit applied · at your visit".
     const history = historyResponseSchema.parse((await t.req('GET', '/v1/wallet/history', maria)).json());
     expect(history.find((h) => h.id.startsWith('order:'))).toMatchObject({ title: 'Deposit · 12D HIFU', subtitle: 'Visa •••• 4242', amountCents: -5000, itemKind: 'deposit' });
-    expect(history.find((h) => h.id.startsWith('ledger:'))).toMatchObject({ title: 'Deposit applied', subtitle: 'at your visit', amountCents: -5000, itemKind: 'deposit' });
+    // F4: the applied row carries the deposit instrument (it opens WAL-14); the purchase keeps its order (PAY-09).
+    expect(history.find((h) => h.id.startsWith('ledger:'))).toMatchObject({ title: 'Deposit applied', subtitle: 'at your visit', amountCents: -5000, itemKind: 'deposit', instrumentId: id, orderId: null });
+    expect(history.find((h) => h.id.startsWith('order:'))?.instrumentId).toBeUndefined();
   });
 
   it('undo within 10 minutes → Unused again (and gone from history); after 10 minutes → 409 UNDO_EXPIRED', async () => {

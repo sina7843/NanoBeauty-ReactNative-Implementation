@@ -2,7 +2,7 @@ import { supportQuestionResponseSchema } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { carryDraft, setReturnTo, takeDraft } from '../../../auth/flow';
 import { Banner, Button, Chip, Screen, SegmentedControl, Skeleton, Text, TextField } from '../../../components';
@@ -79,7 +79,9 @@ export default function AskUs() {
   return (
     <>
       <Stack.Screen options={{ title: t('ask.title'), headerBackTitle: t('back.help') }} />
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* S3: Android is edge-to-edge, so the window no longer resizes for the keyboard; pad on both platforms. KAV pads
+          only by the part of the keyboard that overlaps it, so where the window does resize this adds nothing. */}
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <Screen
           topInset={false}
           gap={space['3']}

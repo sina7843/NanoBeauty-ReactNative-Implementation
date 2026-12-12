@@ -35,7 +35,8 @@ function Form() {
   const params = useLocalSearchParams<{ id?: string }>();
   const wallet = useWallet();
   // R4-PAY-9: credit, packages and gift cards (a membership has no balance to check; WAL-12 lists none).
-  const owned = wallet.data?.data.instruments.filter((i) => i.role === 'owner' && i.kind !== 'membership') ?? [];
+  // F3: a deposit only while unused; an applied or refunded one holds nothing ($0) and isn't a balance to report.
+  const owned = wallet.data?.data.instruments.filter((i) => i.role === 'owner' && i.kind !== 'membership' && (i.kind !== 'deposit' || i.balanceCents !== 0)) ?? [];
   const [chosen, setChosen] = useState<string | null>(params.id ?? null);
   const [expected, setExpected] = useState('');
   const [error, setError] = useState<string>();

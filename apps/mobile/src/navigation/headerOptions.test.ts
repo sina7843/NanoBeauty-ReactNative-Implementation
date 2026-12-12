@@ -1,4 +1,6 @@
 import { themes } from '@nano/design-tokens';
+import { isValidElement } from 'react';
+import { StackBack } from './HeaderBack';
 import { returnPathParam, stackHeader } from './headerOptions';
 
 describe('stackHeader (NG-DS-2)', () => {
@@ -6,6 +8,14 @@ describe('stackHeader (NG-DS-2)', () => {
     const header = stackHeader(themes.light);
     expect(header.headerTitleStyle).toMatchObject({ fontFamily: 'Sora-SemiBold', fontSize: 18, color: themes.light.ink });
     expect(header.headerBackTitleStyle.fontFamily).toBe('Sora-Regular');
+  });
+
+  it('F10 (D-QA-58): a pushed screen draws the TopBar back (StackBack) with the native label; a stack root draws none', () => {
+    const header = stackHeader(themes.light);
+    const back = header.headerLeft({ canGoBack: true, label: 'Methods' });
+    expect(isValidElement(back) && back.type).toBe(StackBack);
+    expect(isValidElement(back) && (back.props as { label?: string }).label).toBe('Methods');
+    expect(header.headerLeft({ canGoBack: false })).toBeNull();
   });
 });
 

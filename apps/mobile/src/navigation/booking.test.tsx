@@ -602,7 +602,11 @@ describe('NANO-13 phase 3a: signed-in Home (HOM-02 / HOM-03)', () => {
   });
 
   it('R5-HOM-1: HOM-02 with an upcoming visit keeps the time-of-day greeting', async () => {
-    jest.useFakeTimers({ now: new Date(2026, 9, 14, 9, 0), doNotFake: ['setTimeout', 'setInterval', 'setImmediate', 'clearTimeout', 'clearInterval', 'clearImmediate', 'nextTick', 'queueMicrotask', 'performance', 'hrtime', 'requestAnimationFrame', 'cancelAnimationFrame'] });
+    // Only Date.now (what Home's useNow reads) is pinned to a morning time, never later than the real clock (sessions
+    // stay valid); fake timers here hung the following tests on CI.
+    const real = Date.now();
+    const morning = new Date(real).getHours() < 12 ? real : new Date(real).setHours(9, 0, 0, 0);
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(morning);
     try {
       await signIn();
       scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits() }) });
@@ -610,7 +614,7 @@ describe('NANO-13 phase 3a: signed-in Home (HOM-02 / HOM-03)', () => {
       expect(await screen.findByText('Good morning, Maria')).toBeTruthy();
       expect(screen.queryByText('Welcome back, Maria')).toBeNull();
     } finally {
-      jest.useRealTimers();
+      clock.mockRestore();
     }
   });
 });

@@ -10,7 +10,7 @@ import { Badge, Banner, Button, Icon, OrderSummary, Screen, Text, TextField } fr
 import { t } from '../../i18n';
 import { savePendingPayment } from '../../payments/pendingPayment';
 import { cardErrors, tokenizeCard, type CardInput } from '../../payments/provider';
-import { centsExact, orderCaption, useOrder } from '../../payments/queries';
+import { centsExact, orderCaption, orderKindLabel, useOrder } from '../../payments/queries';
 
 /** While the bank's check is open the form polls the attempt; after this it hands over to PAY-08 "still checking". */
 const VERIFY_POLL_MS = 2000;
@@ -104,7 +104,7 @@ function CardForm({ attemptId, orderId }: { attemptId: string; orderId: string }
       }
     >
       {order ? (
-        <OrderSummary kind={order.kind === 'package' ? t('pkg.title') : t('gc.title')} amountCents={order.amountCents} caption={orderCaption(order)} />
+        <OrderSummary kind={orderKindLabel(order)} amountCents={order.amountCents} caption={orderCaption(order)} />
       ) : null}
       <Badge tone="sample">{t('badge.sample')}</Badge>
       <Text variant="caption" tone="inkMuted">

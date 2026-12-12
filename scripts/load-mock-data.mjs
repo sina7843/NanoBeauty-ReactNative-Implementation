@@ -181,8 +181,8 @@ async function main() {
   } else console.log('  already set');
 
   console.log("Maria's unused deposit");
-  // Thu 10 Dec 2026, 2:14 pm in Vancouver (PST, UTC-8).
-  const dep = await call('POST', '/v1/dev/sample-deposit', { phone: PEOPLE.maria[0], serviceId: 'svc_hifu', amountCents: 5000, paidAt: '2026-12-10T22:14:00.000Z', receipt: 'R-10482' });
+  // Thu 10 Dec 2026, 2:14 pm in Vancouver: BC is on permanent UTC-7 since tz 2026c (D-N13-01), so 21:14Z.
+  const dep = await call('POST', '/v1/dev/sample-deposit', { phone: PEOPLE.maria[0], serviceId: 'svc_hifu', amountCents: 5000, paidAt: '2026-12-10T21:14:00.000Z', receipt: 'R-10482' });
   console.log(dep.created ? '  $50 for 12D HIFU, Visa •••• 4242, paid Thu 10 Dec 2:14 pm (receipt #R-10482)' : '  already there');
 
   const HOUR = 3_600_000;

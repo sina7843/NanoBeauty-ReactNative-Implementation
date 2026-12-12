@@ -1,11 +1,16 @@
 import { typography } from '@nano/design-tokens';
 import { useNavigation, useRoute } from 'expo-router';
+import { createElement } from 'react';
 import { t } from '../i18n';
 import type { Colors } from '../theme/ThemeProvider';
+import { StackBack } from './HeaderBack';
 
 /**
  * Shared native stack header (design-system TopBar): title `.headline` (Sora-SemiBold 18) in ink, iOS back label
  * `.body` (Sora-Regular 15) in primary. D-QA-02: the native header never falls back to the system font (NG-DS-2).
+ * D-QA-58 (F10): pushed screens draw the TopBar back (caret-left in ink, `StackBack`) on both platforms instead of
+ * the native arrow tinted primary. A screen that sets its own `headerLeft` replaces it; one that wants no back
+ * passes `headerLeft: () => null`.
  */
 export function stackHeader(colors: Colors) {
   return {
@@ -15,6 +20,7 @@ export function stackHeader(colors: Colors) {
     headerTitleStyle: { color: colors.ink, fontFamily: typography.headline.fontFamily, fontSize: typography.headline.fontSize },
     headerBackTitleStyle: { fontFamily: typography.body.fontFamily, fontSize: typography.body.fontSize },
     headerShadowVisible: false,
+    headerLeft: ({ canGoBack, label }: { canGoBack?: boolean; label?: string }) => (canGoBack ? createElement(StackBack, { label }) : null),
   } as const;
 }
 

@@ -23,17 +23,19 @@ export default function PhoneScreen() {
   async function send() {
     setNetwork(false);
     setFailed(false);
-    if (!normalizePhone(phone)) {
+    // S1: normalizePhone also maps Persian/Arabic-Indic digits, so the API always gets ASCII E.164.
+    const e164 = normalizePhone(phone);
+    if (!e164) {
       setError(t('aut.phone.invalid'));
       return;
     }
     setError(undefined);
     setBusy(true);
-    const result = await startCode(phone);
+    const result = await startCode(e164);
     setBusy(false);
     if (result.ok) {
       const { challengeId, sentTo, resendAvailableAt } = result.challenge;
-      router.push({ pathname: '/auth/code', params: { challengeId, sentTo, resendAt: resendAvailableAt, phone } });
+      router.push({ pathname: '/auth/code', params: { challengeId, sentTo, resendAt: resendAvailableAt, phone: e164 } });
     } else if (result.kind === 'invalid') setError(t('aut.phone.invalid'));
     else if (result.kind === 'network') setNetwork(true);
     else if (result.kind === 'failed') setFailed(true);

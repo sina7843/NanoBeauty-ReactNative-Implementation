@@ -110,7 +110,7 @@ export default function PrepaySettings() {
             </View>
           ) : null}
           <FormSection title={t('pp.deposit')}>
-            <MoneyField label={t('pp.amount')} dollars={f.amountCAD} onDollars={(v) => set({ amountCAD: v ?? 0 })} helper={is('amountCAD') ? t('rules.changed') : t('pp.amountHelp')} error={fieldError('amountCAD')} disabled={locked} />
+            <MoneyField exact label={t('pp.amount')} dollars={f.amountCAD} onDollars={(v) => set({ amountCAD: v ?? 0 })} helper={is('amountCAD') ? t('rules.changed') : t('pp.amountHelp')} error={fieldError('amountCAD')} disabled={locked} />
           </FormSection>
           <FormSection title={t('pp.methods')}>
             {/* D-QA-04: card is always on globally. */}
@@ -127,6 +127,7 @@ export default function PrepaySettings() {
               onToggle={(v) => set({ etransfer: { ...f.etransfer, enabled: v } })}
             />
             <MoneyField
+              exact
               label={t('pp.financingMin')}
               dollars={f.financingMinCAD}
               onDollars={(v) => set({ financingMinCAD: v ?? 0 })}

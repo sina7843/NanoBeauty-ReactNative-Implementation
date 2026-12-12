@@ -235,10 +235,10 @@ describe('payment (PAY-01…09)', () => {
     expect(await AsyncStorage.getItem('nano.private.payment')).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'View receipt' }));
     expect(await screen.findByText('GST included')).toBeTruthy();
-    // R4-PAY-1: PAY-09 is the pay modal's only screen now, so it draws its "Wallet" back.
+    // F5 (NANO-16.1): PAY-09 is pushed over PAY-05, so its back returns to PAY-05 (was R4-PAY-1's modal root).
     await waitFor(() => expect(router.getPathname()).toBe(`/pay/receipt/${ORDER_ID}`));
-    expect(payRoutes(router.getRouterState())).toEqual(['receipt/[id]']);
-    expect(screen.getByRole('button', { name: 'Wallet' })).toBeTruthy();
+    expect(payRoutes(router.getRouterState()).slice(-2)).toEqual(['status', 'receipt/[id]']);
+    expect(screen.getByRole('button', { name: 'Payment' })).toBeTruthy();
     expect(screen.getByText('$57.14')).toBeTruthy();
     expect(screen.getByText('PAY-88213')).toBeTruthy();
     // WP-21: the receipt also carries the order reference Receipts and history shows.
@@ -589,6 +589,33 @@ describe('balance help (WAL-12)', () => {
   });
 });
 
+describe('F3: WAL-12 lists only live balances', () => {
+  it('an unused deposit is offered; applied/refunded ($0) deposits are not; zero credit and gift cards stay', async () => {
+    await signIn();
+    const dep = (id: string, label: string, balanceCents: number): Instrument => ({ ...pkg, id, kind: 'deposit', label, source: 'purchase', balanceCents, sessions: null, expiresAt: null });
+    scriptApi({
+      'GET /v1/wallet': () => ({
+        status: 200,
+        body: {
+          instruments: [
+            dep('8b5c3e1a-4d2f-4a6b-9c8d-7e6f5a4b3c2d', 'Biomicroneedling SQT', 5000),
+            dep('9b5c3e1a-4d2f-4a6b-9c8d-7e6f5a4b3c2d', '12D HIFU', 0),
+            { ...credit, balanceCents: 0 },
+            { ...pkg, id: 'ab5c3e1a-4d2f-4a6b-9c8d-7e6f5a4b3c2d', kind: 'gift_card', label: 'Gift card', sessions: null, balanceCents: 0, last4: '4821' },
+          ],
+          asOf: '2026-10-06T17:00:00.000Z',
+        },
+      }),
+    });
+    renderRouter(APP_DIR, { initialUrl: '/wallet/help' });
+    expect(await screen.findByRole('radio', { name: /^Biomicroneedling SQT/ })).toBeTruthy();
+    expect(screen.getByText('Shows $50.00')).toBeTruthy();
+    expect(screen.queryByText('12D HIFU')).toBeNull();
+    expect(screen.getByRole('radio', { name: /^Clinic credit/ })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /^Gift card •••• 4821/ })).toBeTruthy();
+  });
+});
+
 describe('NANO-13 Wallet board states (N-PAY-5…9)', () => {
   const membership: Instrument = { ...pkg, id: '6b5c3e1a-4d2f-4a6b-9c8d-7e6f5a4b3c2d', kind: 'membership', label: 'Gold', source: 'legacy', sessions: null, expiresAt: null };
 
@@ -696,6 +723,16 @@ describe('NANO-13 phase 3b: wallet and payment', () => {
     expect(historyIcon(history('order:2', 'package'))).toBe('package');
     expect(historyIcon(history('refund:3', null))).toBe('arrow-clockwise');
     expect(historyIcon(history('ledger:4', 'credit'))).toBe('receipt');
+  });
+
+  it('F2: PAY-01/02 summary labels — package and gift card unchanged, a deposit reads "Deposit" with its service line', () => {
+    const { orderKindLabel, orderCaption } = jest.requireActual('../payments/queries') as typeof import('../payments/queries');
+    expect(orderKindLabel(order())).toBe('Package');
+    expect(orderCaption(order())).toBe('SQT Bio-Microneedling · 4 sessions');
+    expect(orderKindLabel(order({ kind: 'gift', detail: 'For Sara · sent by text' }))).toBe('Gift card');
+    expect(orderCaption(order({ kind: 'gift', detail: 'For Sara · sent by text' }))).toBe('For Sara · sent by text');
+    expect(orderKindLabel(order({ kind: 'deposit', title: 'Booking deposit', detail: '12D HIFU' }))).toBe('Deposit');
+    expect(orderCaption(order({ kind: 'deposit', title: 'Booking deposit', detail: '12D HIFU' }))).toBe('12D HIFU · you pick the time in Fresha next');
   });
 
   it('NG-WP-14: WAL-12 shows the error with Try again when the Wallet can’t load; a gift card help names it', async () => {

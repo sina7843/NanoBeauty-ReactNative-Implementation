@@ -973,7 +973,7 @@ export const enOps = {
   'sdep.refundNoteEt': 'Refunded by e-Transfer, done by hand',
   'sdep.refundNoteRequired': 'Add a note for an e-Transfer refund.',
   'sdep.refundConfirm': 'Refund',
-  'sdep.refunded': 'Deposit refunded.',
+  'sdep.refunded': 'Deposit refunded',
   'sdep.refundPending': 'Refund sent. It shows as refunded once the provider confirms it.',
   'sdep.refundFailed': 'The refund didn’t go through. The deposit is still unused.',
   'sdep.choose': 'Booking deposit',

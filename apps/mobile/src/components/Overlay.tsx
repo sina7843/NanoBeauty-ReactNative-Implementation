@@ -137,6 +137,8 @@ interface ToastMessage {
   tone: ToastTone;
   message: string;
   action?: { label: string; onPress: () => void };
+  /** Space kept clear above the bottom inset when the screen has a taller pinned footer than the tab bar (S2, PAY-10). */
+  bottomOffset?: number;
 }
 const TOAST_ICON: Record<Exclude<ToastTone, 'neutral'>, IconName> = {
   success: 'check-circle',
@@ -197,7 +199,7 @@ function ToastView({ toast, bottomOffset, onDone }: { toast: ToastMessage; botto
     <Animated.View
       accessibilityLiveRegion="polite"
       pointerEvents="box-none"
-      style={[styles.toastWrap, { bottom: insets.bottom + bottomOffset + space['4'], opacity: progress, transform: [{ translateY }] }]}
+      style={[styles.toastWrap, { bottom: insets.bottom + (toast.bottomOffset ?? bottomOffset) + space['4'], opacity: progress, transform: [{ translateY }] }]}
     >
       <View style={[styles.toast, { backgroundColor: colors.surfaceRaised, borderColor: colors.line }, elevation.overlay]}>
         {toast.tone !== 'neutral' ? <Icon name={TOAST_ICON[toast.tone]} size={20} tone={toast.tone} /> : null}

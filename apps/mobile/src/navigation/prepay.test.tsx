@@ -4,7 +4,9 @@ import * as Clipboard from 'expo-clipboard';
 import * as WebBrowser from 'expo-web-browser';
 import * as SecureStore from 'expo-secure-store';
 import { fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
+import { themes } from '@nano/design-tokens';
 import { join } from 'node:path';
+import { StyleSheet } from 'react-native';
 import { basket } from '../booking/basket';
 
 // NANO-16 phase 4a: pay before booking on the real screens (BKG-01, BKG-10, BKG-12, PAY-01, PAY-05/06/07, PAY-09).
@@ -275,7 +277,12 @@ describe('NANO-16 booking route with pay before booking', () => {
       { wallet: [credit(9500)] },
     );
     const router = renderRouter(APP_DIR, { initialUrl: '/book/service?service=svc_hifu' });
-    expect(await screen.findByText('Your $95 credit covers the deposit')).toBeTruthy();
+    const line = await screen.findByText('Your $95 credit covers the deposit');
+    // F11 (BKG-01 prepay=credit): the line in ink, the amount in a nested body-strong Text.
+    expect(StyleSheet.flatten(line.props.style).color).toBe(themes.light.ink);
+    const amount = within(line).getByText('$95');
+    expect(amount).not.toBe(line);
+    expect(StyleSheet.flatten(amount.props.style)).toMatchObject({ fontFamily: 'Sora-SemiBold', color: themes.light.ink });
     await pressWhenReady('Use credit and continue');
     await waitFor(() => expect(router.getPathname()).toBe('/book/how-it-works'));
     expect(calls.filter((c) => c.key === 'POST /v1/prepay/use-credit').map((c) => c.body.serviceId)).toEqual(['svc_hifu']);
@@ -361,6 +368,16 @@ describe('NANO-16 booking route with pay before booking', () => {
     fireEvent.press(await screen.findByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(router.getPathname()).toBe('/pay/etransfer/status'));
   });
+
+  it('F2: PAY-02 for a deposit reads "Deposit", the amount and the service line — never "Gift card"', async () => {
+    await signIn();
+    scriptApi();
+    renderRouter(APP_DIR, { initialUrl: `/pay/card?attempt=${ATTEMPT_ID}&order=${ORDER_ID}` });
+    expect(await screen.findByText('Deposit')).toBeTruthy();
+    expect(screen.getByText('$50.00')).toBeTruthy();
+    expect(screen.getByText('12D HIFU · you pick the time in Fresha next')).toBeTruthy();
+    expect(screen.queryByText(/gift card/i)).toBeNull();
+  });
 });
 
 describe('NANO-16 PAY-05 / PAY-06 / PAY-07 ctx=deposit', () => {
@@ -376,6 +393,28 @@ describe('NANO-16 PAY-05 / PAY-06 / PAY-07 ctx=deposit', () => {
     expect(screen.getByRole('button', { name: 'View receipt' })).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Book in Fresha' }));
     await waitFor(() => expect(router.getPathname()).toBe('/book/fresha'));
+  });
+
+  it('F5: PAY-05 "View receipt" pushes PAY-09; its back returns to PAY-05', async () => {
+    await signIn();
+    scriptApi({
+      [`GET /v1/payments/attempts/${ATTEMPT_ID}`]: () => ({ status: 200, body: attempt('succeeded') }),
+      [`GET /v1/receipts/${ORDER_ID}`]: () => ({
+        status: 200,
+        body: { orderId: ORDER_ID, reference: 'R-10482', orderReference: 'NB-O-1A2B3C', status: 'paid', lines: [{ label: 'Booking deposit · 12D HIFU', amountCents: 5000 }], taxIncludedCents: 238, totalCents: 5000, methodLabel: 'Visa •••• 4242', paidAt: '2026-09-10T21:14:00.000Z', refunds: [], sample: true, deposit: { status: 'unused' } },
+      }),
+    });
+    const router = renderRouter(APP_DIR, { initialUrl: statusUrl });
+    fireEvent.press(await screen.findByRole('button', { name: 'View receipt' }));
+    expect(await screen.findByText('Booking deposit · 12D HIFU')).toBeTruthy();
+    // S5: PAY-09 shows the receipt number as "#R-10482".
+    expect(screen.getByLabelText('Reference, #R-10482')).toBeTruthy();
+    expect(router.getPathname()).toBe(`/pay/receipt/${ORDER_ID}`);
+    expect(payRoutes(router.getRouterState())).toEqual(['status', 'receipt/[id]']);
+    // F10: the drawn TopBar back, labelled with the screen it returns to.
+    fireEvent.press(screen.getByRole('button', { name: 'Payment' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/pay/status'));
+    expect(screen.getByText('Deposit paid')).toBeTruthy();
   });
 
   it('PAY-05: Book later → Home', async () => {
@@ -416,23 +455,25 @@ describe('NANO-16 PAY-09 ctx=deposit', () => {
     taxIncludedCents: 238,
     totalCents: 5000,
     methodLabel: 'Visa •••• 4242',
-    paidAt: '2026-12-10T22:14:00.000Z',
+    paidAt: '2026-09-10T21:14:00.000Z',
     refunds: [],
     sample: true,
     deposit,
   });
 
   it.each([
-    [{ status: 'unused' as const }, 'Unused', true],
-    [{ status: 'applied' as const, appliedAt: '2026-12-18T19:00:00.000Z' }, 'Applied Fri 18 Dec', false],
-    [{ status: 'refunded' as const, refundedAt: '2026-12-19T19:00:00.000Z' }, 'Refunded', false],
-  ])('status %j reads %s', async (deposit, label, note) => {
+    [{ status: 'unused' as const }, 'Unused', true, themes.light.onTint],
+    [{ status: 'applied' as const, appliedAt: '2026-12-18T19:00:00.000Z' }, 'Applied Fri 18 Dec', false, themes.light.success],
+    [{ status: 'refunded' as const, refundedAt: '2026-12-19T19:00:00.000Z' }, 'Refunded', false, themes.light.ink],
+  ])('status %j reads %s', async (deposit, label, note, badgeInk) => {
     await signIn();
     scriptApi({ [`GET /v1/receipts/${ORDER_ID}`]: () => ({ status: 200, body: receipt(deposit) }) });
     renderRouter(APP_DIR, { initialUrl: `/pay/receipt/${ORDER_ID}` });
     expect(await screen.findByText('Booking deposit · 12D HIFU')).toBeTruthy();
     expect(screen.getByLabelText(`Status, ${label}`)).toBeTruthy();
-    expect(screen.getByText('Thu 10 Dec, 2:14 pm')).toBeTruthy();
+    // F6: Unused is `primary` (as WAL-14); Refunded neutral everywhere, the header badge too (D-QA-55).
+    for (const b of screen.getAllByText(label)) expect(StyleSheet.flatten(b.props.style).color).toBe(badgeInk);
+    expect(screen.getByText('Thu 10 Sep, 2:14 pm')).toBeTruthy();
     expect(screen.queryByText('Taken off your bill at your visit.') !== null).toBe(note);
     // Deposit receipts have no order row (board); other receipts keep it.
     expect(screen.queryByText('NB-O-1A2B3C')).toBeNull();
@@ -442,13 +483,13 @@ describe('NANO-16 PAY-09 ctx=deposit', () => {
 
 // ---------- Phase 4b ----------
 const EMAIL = 'payments@nanobeauty.ca';
-const et = (over: Partial<EtransferAttempt> = {}): EtransferAttempt => ({ reference: 'NB-7K4Q', amountCAD: 50, email: EMAIL, status: 'sent', sentAt: '2026-12-10T22:20:00.000Z', ...over });
+const et = (over: Partial<EtransferAttempt> = {}): EtransferAttempt => ({ reference: 'NB-7K4Q', amountCAD: 50, email: EMAIL, status: 'sent', sentAt: '2026-09-10T21:20:00.000Z', ...over });
 const dep = (over: Partial<DepositInstrument> = {}): DepositInstrument => ({
   id: 'dep-1',
   amountCAD: 50,
   status: 'unused',
   serviceLabel: '12D HIFU',
-  paidAt: '2026-12-10T22:14:00.000Z',
+  paidAt: '2026-09-10T21:14:00.000Z',
   method: 'card',
   reference: 'R-10482',
   ...over,
@@ -482,9 +523,13 @@ describe('NANO-16 PAY-10 Pay by e-Transfer', () => {
     expect(screen.getByText('Put this code in the message so we can match your payment')).toBeTruthy();
     expect(screen.getByText('No security question needed. The money goes straight to the clinic.')).toBeTruthy();
     expect(screen.getByText('Send $50.00 to this email')).toBeTruthy();
+    fireEvent(screen.getByTestId('et-actions'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 108 } } });
     fireEvent.press(screen.getByRole('button', { name: 'Copy email' }));
     await waitFor(() => expect(Clipboard.setStringAsync).toHaveBeenCalledWith(EMAIL));
     expect(await screen.findByText('Copied')).toBeTruthy();
+    // S2: the toast sits above the two-button footer (108 + 12 + 12 padding + 16 gap), never over "I’ve sent it".
+    const toastStyle = StyleSheet.flatten(screen.UNSAFE_getByProps({ accessibilityLiveRegion: 'polite' }).props.style) as { bottom: number };
+    expect(toastStyle.bottom).toBeGreaterThanOrEqual(148);
     fireEvent.press(screen.getByRole('button', { name: 'Copy code' }));
     await waitFor(() => expect(Clipboard.setStringAsync).toHaveBeenCalledWith('NB-7K4Q'));
     // "Sent" is never payment: nothing on this screen claims it is.
@@ -524,7 +569,7 @@ describe('NANO-16 PAY-11 e-Transfer status', () => {
     expect(await screen.findByText('Waiting for the clinic')).toBeTruthy();
     expect(screen.getByText('The clinic confirms it, usually within 2 business hours. We’ll notify you when it’s confirmed.')).toBeTruthy();
     expect(screen.getByText('To payments@nanobeauty.ca')).toBeTruthy();
-    expect(screen.getByText('Thu 10 Dec, 2:20 pm')).toBeTruthy();
+    expect(screen.getByText('Thu 10 Sep, 2:20 pm')).toBeTruthy();
     expect(screen.getByText('Booking opens when your deposit is confirmed')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Book in Fresha' }).props.accessibilityState).toMatchObject({ disabled: true });
     expect(screen.queryByText('You can book now')).toBeNull();
@@ -749,7 +794,8 @@ describe('NANO-16 WAL-14 Booking deposit', () => {
     expect(screen.getByLabelText('Treatment, 12D HIFU')).toBeTruthy();
     expect(screen.getByLabelText('Paid with, Visa •••• 4242')).toBeTruthy();
     expect(screen.getByLabelText('Paid on, Thu 10 Sep, 2:14 pm')).toBeTruthy();
-    expect(screen.getByLabelText('Reference, R-10482')).toBeTruthy();
+    // S5: a receipt number reads "#R-10482" (NTF-05, manifest); SUP-03 still gets the bare reference.
+    expect(screen.getByLabelText('Reference, #R-10482')).toBeTruthy();
     expect(screen.getByText('The front desk takes it off your bill at the visit.')).toBeTruthy();
     expect(screen.getByText('Saved in your Wallet. Pick your time in Fresha whenever you’re ready.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'View receipt' })).toBeTruthy();
@@ -796,6 +842,24 @@ describe('NANO-16 WAL-14 Booking deposit', () => {
     expect(screen.getByRole('button', { name: 'View receipt' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Ask for a refund' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Book in Fresha' })).toBeNull();
+    // D-QA-55: the Refunded badge is neutral (ink on surfaceMuted).
+    if (badge === 'Refunded') expect(StyleSheet.flatten(screen.getByText(badge).props.style).color).toBe(themes.light.ink);
+  });
+
+  it('F5: "View receipt" opens PAY-09; its Wallet back returns to WAL-14', async () => {
+    await signIn();
+    scriptApi({
+      ...depositsApi([deposit5b()]),
+      [`GET /v1/receipts/${ORDER_ID}`]: () => ({
+        status: 200,
+        body: { orderId: ORDER_ID, reference: 'R-10482', orderReference: 'NB-O-1A2B3C', status: 'paid', lines: [{ label: 'Booking deposit · 12D HIFU', amountCents: 5000 }], taxIncludedCents: 238, totalCents: 5000, methodLabel: 'Visa •••• 4242', paidAt: PAID_AT, refunds: [], sample: true, deposit: { status: 'unused' } },
+      }),
+    });
+    const router = renderRouter(APP_DIR, { initialUrl: '/wallet/deposits/dep-5b' });
+    fireEvent.press(await screen.findByRole('button', { name: 'View receipt' }));
+    expect(await screen.findByText('Booking deposit · 12D HIFU')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Wallet' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/wallet/deposits/dep-5b'));
   });
 });
 
@@ -821,5 +885,20 @@ describe('NANO-16 WAL-06 deposit rows', () => {
     expect(screen.getByText('10 Sep · Visa •••• 4242')).toBeTruthy();
     fireEvent.press(screen.getByText('e-Transfer deposit'));
     await waitFor(() => expect(router.getPathname()).toBe('/pay/etransfer/status'));
+  });
+
+  it('F4: "Deposit applied" has a chevron and opens WAL-14 with that deposit', async () => {
+    await signIn();
+    scriptApi({
+      ...depositsApi([deposit5b({ status: 'applied', appliedAt: '2026-09-18T19:00:00.000Z' })]),
+      'GET /v1/wallet/history': () => ({
+        status: 200,
+        body: [{ id: 'ledger:9', title: 'Deposit applied', subtitle: 'at your visit', amountCents: -5000, sessions: null, reference: null, orderId: null, itemKind: 'deposit', instrumentId: 'dep-5b', createdAt: '2026-09-18T19:00:00.000Z' }],
+      }),
+    });
+    const router = renderRouter(APP_DIR, { initialUrl: '/wallet/history' });
+    fireEvent.press(await screen.findByText('Deposit applied'));
+    await waitFor(() => expect(router.getPathname()).toBe('/wallet/deposits/dep-5b'));
+    expect(await screen.findByText('Applied Fri 18 Sep by the front desk')).toBeTruthy();
   });
 });

@@ -210,6 +210,8 @@ export const historyItemSchema = z.object({
   orderId: z.string().nullable(),
   /** NG-WP-10: what the line is about, for its WAL-06 icon (gift card, package…); null for refunds. Optional for older servers. */
   itemKind: z.enum(['gift_card', 'package', 'credit', 'membership', 'deposit']).nullable().optional(),
+  /** WAL-06 "Deposit applied" (F4): the deposit instrument, so the row opens WAL-14. Optional for older servers. */
+  instrumentId: z.string().optional(),
   createdAt: isoTime,
 });
 export const historyResponseSchema = z.array(historyItemSchema);

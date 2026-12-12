@@ -11,6 +11,13 @@ export function money(amount: number): string {
   return (whole ? WHOLE : CAD).format(amount).replace(/^CA\$/, '$');
 }
 
+/** R5-X-1 per-unit price, "From $50 per area": the stored unit already reads "per area"; a bare unit gets "per ". */
+export function perUnitPrice(amount: number, unit: string | undefined): string {
+  const u = unit?.trim();
+  const from = `${t('price.from')} ${money(amount)}`;
+  return u ? `${from} ${/^per\s/i.test(u) ? u : `per ${u}`}` : from;
+}
+
 /**
  * Always two decimals ("$50.00"): only where the board shows cents for money that moves — Pay buttons, order totals,
  * receipts and ledger lines (PAY-01/02/03/05/09, WAL-06, WAL-10; D-QA-11 exception, D-N13-12).
@@ -18,6 +25,9 @@ export function money(amount: number): string {
 export function moneyExact(amount: number): string {
   return CAD.format(amount).replace(/^CA\$/, '$');
 }
+
+/** S5: a receipt number reads "#R-10482" (as in NTF-05 and the manifest); other references (NB-, DEP-, RED-) stay as they are. */
+export const receiptRef = (ref: string): string => (/^R-/.test(ref) ? `#${ref}` : ref);
 
 /** A professional's known name: "Nazanin (Naz)" → "Naz", "Maria Lopez" → "Maria" (TRT-03 chips, TRT-05, TRT-06; N-TRT-3). */
 export const knownName = (name: string): string => /\(([^)]+)\)/.exec(name)?.[1]?.trim() || name.trim().split(/\s+/)[0] || name;

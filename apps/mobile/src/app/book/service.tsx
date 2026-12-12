@@ -98,7 +98,7 @@ export default function BookService() {
         footer={
           <>
             {credit ? (
-              <PrepayNote icon="wallet" sample={prepay.sample}>
+              <PrepayNote icon="wallet" sample={prepay.sample} credit={cents(prepay.creditCents)}>
                 {t('bkg.prepay.credit', { credit: cents(prepay.creditCents) })}
               </PrepayNote>
             ) : toPay ? (

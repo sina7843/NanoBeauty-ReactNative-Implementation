@@ -1,9 +1,9 @@
 import type { StaffEtransfer } from '@nano/contracts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { join } from 'node:path';
-import { Linking } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
 
 jest.mock('expo-application', () => ({ nativeApplicationVersion: '1.0.0', applicationId: 'com.nanobeauty.app.dev' }));
 jest.mock('../config/env', () => ({ getEnv: () => ({ appVariant: 'development', apiUrl: 'http://api.test' }) }));
@@ -203,6 +203,11 @@ describe('STF-44 e-Transfer detail', () => {
     expect(screen.getByText('12D HIFU deposit')).toBeTruthy();
     fireEvent.press(screen.getByRole('link', { name: 'Call (604) 555-0123' }));
     expect(open).toHaveBeenCalledWith('tel:+16045550123');
+    // F8: the footer is a column (buttons full width, stacked), primary "Mark as received" above "Not received".
+    const bar = screen.getByTestId('staff-footer');
+    expect(StyleSheet.flatten(bar.props.style)).toMatchObject({ flexDirection: 'column' });
+    expect(StyleSheet.flatten(bar.props.style).flexWrap).toBeUndefined();
+    expect(within(bar).getAllByRole('button').map((b) => b.props.accessibilityLabel ?? '')).toEqual(['Mark as received', 'Not received']);
     const footer = screen.getByRole('button', { name: 'Mark as received' });
     fireEvent.press(footer);
     expect(await screen.findByText('Mark as received?')).toBeTruthy();
@@ -267,6 +272,9 @@ describe('STF-32 Pay before booking row and STF-46', () => {
     scriptApi({ 'PUT /v1/staff/settings/prepay': () => reply });
     renderRouter(APP_DIR, { initialUrl: '/staff/settings/prepay' });
     fireEvent.press(await screen.findByRole('button', { name: 'Increase Unbooked reminder' }));
+    // F9: the money fields read as on the board ("$50.00", "$200.00"); the payload stays in dollars.
+    expect(screen.getByLabelText('Deposit amount').props.value).toBe('$50.00');
+    expect(screen.getByLabelText('Klarna and Affirm from').props.value).toBe('$200.00');
     expect(await screen.findByText('1 unsaved change')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
@@ -433,8 +441,24 @@ describe('STF-27 Deposits and STF-25 kind=deposit', () => {
     expect(sent(REFUND)).toHaveLength(0);
     fireEvent.changeText(note, 'Sent back from the clinic account');
     fireEvent.press(screen.getByRole('button', { name: 'Refund' }));
-    expect(await screen.findByText('Deposit refunded.')).toBeTruthy();
+    expect(await screen.findByText('Deposit refunded')).toBeTruthy();
     expect(sent(REFUND)[0]!.body).toMatchObject({ note: 'Sent back from the clinic account', idempotencyKey: expect.any(String) });
+  });
+
+  it('S4: a card refund closes the dialog and shows the "Deposit refunded" toast, even as the section hides on refetch', async () => {
+    me = { roles: ['Front desk'], permissions: [...DESK, 'prepay.deposit.apply', 'prepay.deposit.refund'] };
+    let refunded = false;
+    scriptApi({
+      [PROFILE]: () => ({ status: 200, body: profile(refunded ? { deposits: [], pendingEtransfers: [] } : { pendingEtransfers: [] }) }),
+      [REFUND]: () => ((refunded = true), { status: 200, body: { deposit: { ...deposit, status: 'refunded' }, refund: 'provider_succeeded' } }),
+    });
+    renderRouter(APP_DIR, { initialUrl: `/staff/customers/${CUSTOMER_ID}` });
+    fireEvent.press(await screen.findByRole('button', { name: 'Refund deposit' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Refund' }));
+    expect(await screen.findByText('Deposit refunded')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Refund' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Refund deposit' })).toBeNull());
+    expect(screen.getByText('Deposit refunded')).toBeTruthy();
   });
 
   it('refund: hidden without prepay.deposit.refund', async () => {

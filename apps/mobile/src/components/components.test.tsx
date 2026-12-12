@@ -22,7 +22,7 @@ import { Button, IconButton, TextLink } from './Button';
 import { OfferCard, SupportContext, timeLeft } from './Discovery';
 import { Chip, Switch, TextField } from './Field';
 import { GiftDesignPicker } from './Gift';
-import { ICONS } from './Icon';
+import { Icon, ICONS } from './Icon';
 import { ConfirmDialog, Dialog } from './Overlay';
 import { useFocusRing } from './press';
 import { revealTiming } from './Reveal';
@@ -52,7 +52,15 @@ describe('R4-PAY-13 HeaderBack', () => {
     renderThemed(<HeaderBack label="Review" onPress={onPress} />);
     expect(screen.queryByText('Review')).toBeNull();
     expect(screen.getByRole('button', { name: 'Review' })).toBeTruthy();
+    // F10 (D-QA-58): the caret is in ink on Android too, never primary.
+    expect(screen.UNSAFE_getByType(Icon).props).toMatchObject({ name: 'caret-left', size: 24, color: themes.light.ink });
     Object.defineProperty(Platform, 'OS', { get: () => os, configurable: true });
+  });
+
+  it('F10: the iOS caret is in ink as well; the label stays primary', () => {
+    renderThemed(<HeaderBack label="Review" onPress={jest.fn()} />);
+    expect(screen.UNSAFE_getByType(Icon).props).toMatchObject({ name: 'caret-left', size: 24, color: themes.light.ink });
+    expect(StyleSheet.flatten(screen.getByText('Review').props.style).color).toBe(themes.light.primary);
   });
 });
 
@@ -249,6 +257,15 @@ describe('prices', () => {
   it('"from" prices can never read as fixed', () => {
     renderThemed(<PriceTag kind="from" amount={120} />);
     expect(screen.getByLabelText('From $120')).toBeTruthy();
+  });
+
+  it('F7: per-unit prices read "From $50 per area" (R5-X-1), never "$50 / per area"', () => {
+    const first = renderThemed(<PriceTag kind="perUnit" amount={50} unit="per area" />);
+    expect(screen.getByLabelText('From $50 per area')).toBeTruthy();
+    expect(screen.queryByText(/\//)).toBeNull();
+    first.unmount();
+    renderThemed(<PriceTag kind="perUnit" amount={12} unit="unit" />);
+    expect(screen.getByLabelText('From $12 per unit')).toBeTruthy();
   });
 
   it('promo prices announce the regular price', () => {

@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { SignInGate } from '../../../auth/SignInGate';
 import { Badge, Banner, Button, Card, EmptyState, Screen, Skeleton, Text, type IconName, type Tone } from '../../../components';
 import { t } from '../../../i18n';
-import { clinicDay, clinicDayTimeShort, moneyExact } from '../../../i18n/format';
+import { clinicDay, clinicDayTimeShort, moneyExact, receiptRef } from '../../../i18n/format';
 import { useDeposits } from '../../../payments/queries';
 import { useSettings } from '../../../settings/useSettings';
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -15,7 +15,8 @@ const BADGE: Record<Status, { tone: Tone; icon: IconName }> = {
   unused: { tone: 'primary', icon: 'wallet' },
   pending: { tone: 'warning', icon: 'hourglass-medium' },
   applied: { tone: 'success', icon: 'check' },
-  refunded: { tone: 'info', icon: 'arrow-clockwise' },
+  // D-QA-55: Refunded is neutral everywhere.
+  refunded: { tone: 'neutral', icon: 'arrow-clockwise' },
 };
 
 /**
@@ -124,7 +125,7 @@ function Paid({ d }: { d: DepositInstrument }) {
           [t('dep.treatment'), d.serviceLabel],
           [t('dep.paidWith'), method],
           [t('dep.paidOn'), clinicDayTimeShort(d.paidAt, zone)],
-          [t('dep.reference'), d.reference],
+          [t('dep.reference'), receiptRef(d.reference)],
         ]}
       />
       {d.status === 'unused' ? (

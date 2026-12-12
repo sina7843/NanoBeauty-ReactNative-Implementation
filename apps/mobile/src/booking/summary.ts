@@ -1,6 +1,6 @@
 import type { Catalog, Price, Service } from '@nano/contracts';
 import { t } from '../i18n';
-import { money } from '../i18n/format';
+import { money, perUnitPrice } from '../i18n/format';
 import type { BasketItem } from './basket';
 
 /** The clinic's visit limit (BOOK 17); Fresha has the final say on what fits. */
@@ -15,12 +15,9 @@ export function priceLabel(price: Price, consultationCAD: number | null): string
       return `${t('price.from')} ${money(price.amount ?? 0)}`;
     case 'range':
       return `${money(price.min ?? 0)}–${money(price.max ?? 0)}`;
-    case 'perUnit': {
-      // TRT-05 "From $50 per area": the stored unit already reads "per area"; a legacy bare unit gets "per ".
-      const unit = price.unit?.trim();
-      const from = `${t('price.from')} ${money(price.amount ?? 0)}`;
-      return unit ? `${from} ${/^per\s/i.test(unit) ? unit : `per ${unit}`}` : from;
-    }
+    case 'perUnit':
+      // TRT-05 "From $50 per area" (R5-X-1).
+      return perUnitPrice(price.amount ?? 0, price.unit);
     case 'consultation':
       return consultationCAD === null ? t('price.consultation') : t('trt.consultation', { price: money(consultationCAD) });
     case 'promo':

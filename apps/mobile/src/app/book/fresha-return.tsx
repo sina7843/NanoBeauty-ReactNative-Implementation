@@ -32,7 +32,7 @@ export default function FreshaReturn() {
   const { status } = useAuth();
   return (
     <>
-      <Stack.Screen options={{ title: '', headerBackVisible: false, gestureEnabled: false }} />
+      <Stack.Screen options={{ title: '', headerBackVisible: false, headerLeft: () => null, gestureEnabled: false }} />
       {status !== 'signedIn' ? (
         <Screen topInset={false}>
           <SignInGate>{null}</SignInGate>

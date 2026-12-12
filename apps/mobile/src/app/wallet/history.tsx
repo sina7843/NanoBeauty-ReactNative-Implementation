@@ -22,6 +22,8 @@ export default function History() {
   );
 }
 
+/** F4 (D-QA-56): WAL-06 "Deposit applied" opens WAL-14 with that deposit. */
+const depositId = (h: HistoryItem) => (h.itemKind === 'deposit' ? h.instrumentId : undefined);
 const value = (h: HistoryItem) =>
   // WAL-06 "Deposit applied · $50.00": no money moves at the visit, so the row has no sign (NANO-16).
   h.itemKind === 'deposit' && h.id.startsWith('ledger:') && h.amountCents !== null
@@ -78,13 +80,15 @@ function List() {
               // WAL-06: "12 Oct · Visa •••• 4242" — year only outside this year; the reference is on PAY-09 (R4-PAY-7).
               subtitle={[clinicDate(h.createdAt, zone), h.subtitle].filter(Boolean).join(' · ')}
               value={value(h)}
-              chevron={!!h.orderId || h.id.startsWith('etransfer:')}
+              chevron={!!h.orderId || h.id.startsWith('etransfer:') || !!depositId(h)}
               onPress={
                 h.orderId
                   ? () => router.push({ pathname: '/pay/receipt/[id]', params: { id: h.orderId! } })
                   : h.id.startsWith('etransfer:')
                     ? () => router.push('/pay/etransfer/status')
-                    : undefined
+                    : depositId(h)
+                      ? () => router.push({ pathname: '/wallet/deposits/[id]', params: { id: depositId(h)! } })
+                      : undefined
               }
             />
           ))}

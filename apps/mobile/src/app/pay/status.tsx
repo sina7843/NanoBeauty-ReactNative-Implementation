@@ -108,6 +108,8 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
       {t('pay.help')}
     </Button>
   );
+  // F5: PAY-09 is pushed over PAY-05, so its back returns here (not to whatever opened the pay modal).
+  const openReceipt = () => router.push({ pathname: '/pay/receipt/[id]', params: { id: orderId } });
   // R4-PAY-1: back to the PAY-01 already in the stack, never a second one on top.
   const chooseMethod = () => router.dismissTo({ pathname: '/pay/method', params: { order: orderId } });
   // NANO-16 ctx=deposit (PAY-05/06/07): deposit copy and CTAs; every other order keeps today's screens.
@@ -134,10 +136,7 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
               variant="tertiary"
               icon="receipt"
               fullWidth
-              onPress={() => {
-                router.dismissAll();
-                router.replace({ pathname: '/pay/receipt/[id]', params: { id: orderId } });
-              }}
+              onPress={openReceipt}
             >
               {t('pay.paid.receipt')}
             </Button>
@@ -161,15 +160,11 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
             <Button size="lg" fullWidth onPress={() => router.dismissTo('/wallet')}>
               {t('pay.continue')}
             </Button>
-            {/* R4-PAY-1: the receipt becomes the pay modal's only screen, so its back reads "Wallet". */}
             <Button
               variant="tertiary"
               icon="receipt"
               fullWidth
-              onPress={() => {
-                router.dismissAll();
-                router.replace({ pathname: '/pay/receipt/[id]', params: { id: orderId } });
-              }}
+              onPress={openReceipt}
             >
               {t('pay.paid.receipt')}
             </Button>

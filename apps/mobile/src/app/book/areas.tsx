@@ -78,7 +78,7 @@ function Areas({ service }: { service: Service }) {
       footer={
         <>
           {names.length > 0 && credit ? (
-            <PrepayNote icon="wallet" sample={prepay.sample}>
+            <PrepayNote icon="wallet" sample={prepay.sample} credit={cents(prepay.creditCents)}>
               {t('bkg.prepay.credit', { credit: cents(prepay.creditCents) })}
             </PrepayNote>
           ) : names.length > 0 && toPay ? (

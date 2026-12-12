@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Image, Platform, Text as RNText, StyleSheet, View, type ImageSourcePropType } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { t } from '../i18n';
-import { money } from '../i18n/format';
+import { money, perUnitPrice } from '../i18n/format';
 import { Text } from '../theme/Text';
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon, type IconName } from './Icon';
@@ -146,14 +146,14 @@ export interface PriceTagProps {
 }
 
 /** What a PriceTag says to a screen reader ("From $350", "$320, was $400", "Consultation"); R4-TRT-3. */
-export function priceTagLabel({ kind = 'fixed', amount = 0, min = 0, max = 0, unit = 'unit', was }: Pick<PriceTagProps, 'kind' | 'amount' | 'min' | 'max' | 'unit' | 'was'>): string {
+export function priceTagLabel({ kind = 'fixed', amount = 0, min = 0, max = 0, unit, was }: Pick<PriceTagProps, 'kind' | 'amount' | 'min' | 'max' | 'unit' | 'was'>): string {
   switch (kind) {
     case 'from':
       return `${t('price.from')} ${money(amount)}`;
     case 'range':
       return `${money(min)} – ${money(max)}`;
     case 'perUnit':
-      return `${money(amount)} / ${unit}`;
+      return perUnitPrice(amount, unit);
     case 'consultation':
       return t('price.consultation');
     case 'promo':
@@ -164,7 +164,7 @@ export function priceTagLabel({ kind = 'fixed', amount = 0, min = 0, max = 0, un
 }
 
 /** Each price kind reads differently so "From" or "Consultation required" can't pass as a fixed price. */
-export function PriceTag({ kind = 'fixed', amount = 0, min = 0, max = 0, unit = 'unit', was, endsAt, size = 'md' }: PriceTagProps) {
+export function PriceTag({ kind = 'fixed', amount = 0, min = 0, max = 0, unit, was, endsAt, size = 'md' }: PriceTagProps) {
   const variant = size === 'lg' ? 'amount' : 'headline';
   // Secondary text inherits the headline size at the regular face (DS-17); never a fixed body size.
   const muted = { color: useTheme().colors.inkMuted, fontFamily: 'Sora-Regular' };
@@ -184,14 +184,18 @@ export function PriceTag({ kind = 'fixed', amount = 0, min = 0, max = 0, unit = 
       main = `${money(min)}–${money(max)}`;
       note = t('price.rangeNote');
       break;
-    case 'perUnit':
+    case 'perUnit': {
+      // F7 (R5-X-1): "From $50 per area", as `priceLabel`; "From" and the unit in the muted face like the "from" kind.
+      const per = perUnitPrice(amount, unit).slice(`${t('price.from')} ${money(amount)}`.length);
       main = (
         <>
+          <RNText style={muted}>{`${t('price.from')} `}</RNText>
           {money(amount)}
-          <RNText style={muted}>{` / ${unit}`}</RNText>
+          {per ? <RNText style={muted}>{per}</RNText> : null}
         </>
       );
       break;
+    }
     case 'consultation':
       return (
         <View style={styles.price}>

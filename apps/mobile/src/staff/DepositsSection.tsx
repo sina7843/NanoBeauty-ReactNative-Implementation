@@ -49,11 +49,12 @@ export function DepositsSection({ profile, tz, onChanged }: { profile: CustomerP
       const r = depositRefundResultSchema.parse(
         (await session.authed(`/v1/staff/deposits/${refunding.id}/refund`, { method: 'POST', body: { idempotencyKey: key, ...(text.length >= 3 ? { note: text } : {}) } })).body,
       );
-      // Only what the server reports: a provider refund still pending or failed is said as such.
+      // S4: close the dialog first so the toast is never drawn under its scrim. Only what the server reports: a
+      // provider refund still pending or failed is said as such; recorded, to credit or succeeded is "Deposit refunded".
+      setRefunding(null);
       if (r.refund === 'provider_failed') toast({ tone: 'danger', message: t('sdep.refundFailed') });
       else if (r.refund === 'provider_pending') toast({ tone: 'info', message: t('sdep.refundPending') });
       else toast({ tone: 'success', message: t('sdep.refunded') });
-      setRefunding(null);
       onChanged();
     } catch (e) {
       if (e instanceof ApiError && e.code === 'validation_failed') setNoteError(e.info.serverMessage ?? t('sdep.refundNoteRequired'));

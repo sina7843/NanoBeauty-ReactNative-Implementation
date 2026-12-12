@@ -179,7 +179,7 @@ describe('sign-in flow on the real screens (AUT-01 → AUT-05)', () => {
     let verify = 0;
     scriptApi({
       'POST /v1/auth/otp/start': (body) =>
-        body.phone === '6045550199'
+        body.phone === '+16045550199'
           ? { status: 500, body: envelope('internal_error') }
           : { status: 200, body: { challengeId: '7b0a1f2e-3c4d-4e5f-8a9b-0c1d2e3f4a5b', sentTo: '(604) •••-••23', expiresAt: '2026-10-06T17:05:00.000Z', resendAvailableAt: '2026-10-06T17:00:30.000Z' } },
       'POST /v1/auth/otp/verify': () => (verify++, { status: 503, body: envelope('internal_error') }),
@@ -195,6 +195,19 @@ describe('sign-in flow on the real screens (AUT-01 → AUT-05)', () => {
     expect(await screen.findByText('Something went wrong')).toBeTruthy();
     expect(screen.queryByText('No connection')).toBeNull();
     expect(verify).toBe(1);
+  });
+
+  it('S1: Persian or Arabic-Indic digits are accepted and sent as ASCII E.164', async () => {
+    const sent: unknown[] = [];
+    scriptApi({
+      'POST /v1/auth/otp/start': (body) => (sent.push(body.phone), { status: 429, body: envelope('rate_limited') }),
+    });
+    renderRouter(APP_DIR, { initialUrl: '/auth/phone' });
+    fireEvent.changeText(await screen.findByLabelText('Mobile number'), '(۶۰۴) ۵۵۵-۰۱۲۳');
+    fireEvent.press(screen.getByRole('button', { name: 'Send code' }));
+    expect(await screen.findByText('Too many code attempts')).toBeTruthy();
+    expect(screen.queryByText(/valid/i)).toBeNull();
+    expect(sent).toEqual(['+16045550123']);
   });
 
   it('429 without a wait shows the pause, never "try again in 0 seconds"', async () => {

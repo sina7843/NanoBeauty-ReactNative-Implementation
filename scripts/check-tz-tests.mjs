@@ -5,6 +5,9 @@ import { join } from 'node:path';
 
 const winter = /\b20\d{2}-(11|12|01|02|03)-\d{2}T/;
 const zoned = /America\/Vancouver| PT['"`]/;
+// NANO-16.1 F1: an expectation of a rendered winter wall time ("Thu 10 Dec, 2:14 pm") slipped past the line rule above
+// because the instant and the zone sat elsewhere in the file. Hard-coded input strings (not expectations) are fine.
+const winterWallText = /(By(?:Text|LabelText|DisplayValue|Role)|toBe|toContain|toEqual|toMatch)\(\s*['"`][^'"`]*\b(Nov|Dec|Jan|Feb|Mar)\b[^'"`]*\b\d{1,2}:\d{2}\s?(am|pm)\b/;
 const bad = [];
 const walk = (dir) => {
   for (const name of readdirSync(dir)) {
@@ -12,7 +15,9 @@ const walk = (dir) => {
     const p = join(dir, name);
     if (statSync(p).isDirectory()) walk(p);
     else if (/\.test\.tsx?$/.test(name))
-      readFileSync(p, 'utf8').split('\n').forEach((line, i) => winter.test(line) && zoned.test(line) && bad.push(`${p}:${i + 1}`));
+      readFileSync(p, 'utf8')
+        .split('\n')
+        .forEach((line, i) => ((winter.test(line) && zoned.test(line)) || winterWallText.test(line)) && bad.push(`${p}:${i + 1}`));
   }
 };
 walk('apps');

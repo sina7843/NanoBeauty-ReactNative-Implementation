@@ -115,12 +115,14 @@ function Details({ info }: { info: EtransferStart }) {
   const other = useChooseAnother();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<'closed' | 'failed' | null>(null);
+  // S2: the two-button footer is taller than the tab bar the toast clears by default; keep "I've sent it" visible.
+  const [footerHeight, setFooterHeight] = useState(0);
   const amount = moneyExact(info.amountCAD);
 
   const copy = async (value: string) => {
     await Clipboard.setStringAsync(value).catch(() => false);
-    // The toast announces itself to screen readers (ToastProvider).
-    toast({ tone: 'success', message: t('pay.et.copied') });
+    // The toast announces itself to screen readers (ToastProvider). Footer bar = its content + 12 dp padding top and bottom.
+    toast({ tone: 'success', message: t('pay.et.copied'), ...(footerHeight ? { bottomOffset: footerHeight + space['3'] * 2 } : {}) });
   };
 
   async function sent() {
@@ -144,7 +146,7 @@ function Details({ info }: { info: EtransferStart }) {
     <Screen
       topInset={false}
       footer={
-        <View style={styles.actions}>
+        <View testID="et-actions" style={styles.actions} onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}>
           <Button size="lg" fullWidth loading={busy} disabled={online === false || problem === 'closed'} onPress={sent}>
             {t('pay.et.sent')}
           </Button>

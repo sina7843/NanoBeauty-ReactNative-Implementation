@@ -77,6 +77,16 @@ describe('guest access (AUTH 01)', () => {
   });
 });
 
+describe('S1: Persian and Arabic-Indic digits (AUT-01)', () => {
+  it('a number typed with non-ASCII digits gets a code at the ASCII E.164 number', async () => {
+    const t = await setup();
+    const res = await t.start('(۶۰۴) ۵۵۵-٠١٢٣');
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ sentTo: '(604) •••-••23' });
+    expect(t.dev.otpSink.get(MARIA.e164)).toBeTruthy();
+  });
+});
+
 describe('OTP sign-in end to end (AUTH 02, 03, 09, 11)', () => {
   it('phone → code → consents → profile → match → done, with separate versioned consents', async () => {
     const t = await setup();

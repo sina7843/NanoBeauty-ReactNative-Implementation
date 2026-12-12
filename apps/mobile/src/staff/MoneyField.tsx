@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { TextField, type TextFieldProps } from '../components';
+import { moneyExact } from '../i18n/format';
 import { centsOf, typeMoney } from './money';
 
 /** Whether the parent's value is just what this field reported (a parent that can't store "empty" keeps 0). */
@@ -9,15 +10,22 @@ export const echoes = (value: number | null | undefined, reported: number | null
 /**
  * Dollars as typed text (ST-13): "25." and "49.9" stay as typed, at most two decimals, and a cleared field stays empty.
  * The number is reported on every change (null when empty); the text follows the value only when it is replaced from
- * outside (Load the latest, a merged server draft).
+ * outside (Load the latest, a merged server draft). `exact` shows a value from outside as "$50.00" (STF-46 board, F9);
+ * typing keeps working on that text (the "$" is dropped as the person edits; no thousands separator to trip on).
  */
-export function MoneyField({ dollars, onDollars, ...field }: { dollars: number | null | undefined; onDollars: (value: number | null) => void } & Omit<TextFieldProps, 'value' | 'onChangeText' | 'keyboardType'>) {
-  const [raw, setRaw] = useState(dollars === null || dollars === undefined ? '' : String(dollars));
+export function MoneyField({
+  dollars,
+  onDollars,
+  exact,
+  ...field
+}: { dollars: number | null | undefined; onDollars: (value: number | null) => void; exact?: boolean } & Omit<TextFieldProps, 'value' | 'onChangeText' | 'keyboardType'>) {
+  const text = (d: number | null | undefined) => (d === null || d === undefined ? '' : exact ? moneyExact(d).replace(/,/g, '') : String(d));
+  const [raw, setRaw] = useState(text(dollars));
   /** The last value seen from the parent or reported to it. */
   const [last, setLast] = useState(dollars);
   if (!echoes(dollars, last)) {
     setLast(dollars);
-    setRaw(dollars === null || dollars === undefined ? '' : String(dollars));
+    setRaw(text(dollars));
   }
   return (
     <TextField

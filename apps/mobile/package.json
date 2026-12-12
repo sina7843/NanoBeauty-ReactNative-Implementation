@@ -3,6 +3,22 @@
   "version": "1.0.0",
   "private": true,
   "main": "expo-router/entry",
+  "expo": {
+    "install": {
+      "exclude": [
+        "expo",
+        "expo-calendar",
+        "expo-constants",
+        "expo-dev-client",
+        "expo-image-picker",
+        "expo-linking",
+        "expo-notifications",
+        "expo-router",
+        "expo-splash-screen",
+        "jest-expo"
+      ]
+    }
+  },
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",

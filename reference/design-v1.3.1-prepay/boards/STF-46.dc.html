@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>STF-46 Pay before booking</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/nanobeauty/tokens.css">
+<link rel="stylesheet" href="ds/nanobeauty/components/bundle.css">
+<script src="ds/nanobeauty/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Fraunces';src:url(/_blob/66320a732188fd08e77930d924fae833) format('woff2');font-weight:100 900;font-style:normal}
+@font-face{font-family:'Fraunces';src:url(/_blob/4191116b9ed58101af093c49f006556e) format('woff2');font-weight:100 900;font-style:italic}
+@font-face{font-family:'Sora';src:url(/_blob/26fc0113a21cf26799443472fe40a045) format('woff2');font-weight:100 800;font-style:normal}
+body{margin:0}
+a[href]{color:inherit}
+a[href] *{pointer-events:none}
+</style>
+</helmet>
+<div data-theme="{{theme}}" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font-family: var(--font-sans);">
+<div style="height: 54px; flex-shrink: 0; background: var(--staff);"></div>
+<x-import component-from-global-scope="NanoBeauty.StaffBar" title="Pay before booking" role="{{roleLabel}}" env="Production"></x-import>
+<div style="flex-grow: 1; overflow-y: auto; overflow-x: hidden; padding: 12px 20px 20px;">
+<div style="display: flex; flex-direction: column; gap: 12px;">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 32px;">
+<a href="STF-32.dc.html" class="caption" style="color: var(--primary); font-weight: 600; text-decoration: none; white-space: nowrap;">‹ Rules</a>
+<x-import component-from-global-scope="NanoBeauty.PublishState" state="live" detail="Owner only"></x-import>
+</div>
+<sc-if value="{{state_changed}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.Banner" tone="info" title="1 unsaved change">Changes apply to new deposits only. Deposits already paid keep the rules they were paid under.</x-import>
+</sc-if>
+<x-import component-from-global-scope="NanoBeauty.Card" tone="surface"><x-import component-from-global-scope="NanoBeauty.Switch" label="Ask for a deposit before Fresha" detail="Customers pay in the app, then pick their time in Fresha" checked="{{isOn}}"></x-import></x-import>
+<sc-if value="{{state_off}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.Banner" tone="info" title="Pay before booking is off">Customers go straight to Fresha.</x-import>
+</sc-if>
+<div style="display: flex; align-self: flex-start;"><x-import component-from-global-scope="NanoBeauty.Badge" tone="sample">Sample values until the clinic confirms</x-import></div>
+<x-import component-from-global-scope="NanoBeauty.FormSection" title="Deposit" open="{{yes}}"><x-import component-from-global-scope="NanoBeauty.TextField" label="Deposit amount" value="$50.00" helper="The same amount for every booking" input-mode="decimal" disabled="{{off}}"></x-import></x-import>
+<x-import component-from-global-scope="NanoBeauty.FormSection" title="Deposits can be paid with" open="{{yes}}"><x-import component-from-global-scope="NanoBeauty.Switch" label="Card" checked="{{yes}}" disabled="{{off}}"></x-import><x-import component-from-global-scope="NanoBeauty.Switch" label="Apple Pay and Google Pay" detail="{{walletDetail}}" checked="{{walletChecked}}" disabled="{{walletDisabled}}"></x-import><x-import component-from-global-scope="NanoBeauty.Switch" label="Klarna" checked="{{yes}}" disabled="{{off}}"></x-import><x-import component-from-global-scope="NanoBeauty.Switch" label="Affirm" checked="{{yes}}" disabled="{{off}}"></x-import><x-import component-from-global-scope="NanoBeauty.Switch" label="Interac e-Transfer" detail="Confirmed by the front desk by hand" checked="{{yes}}" disabled="{{off}}"></x-import><x-import component-from-global-scope="NanoBeauty.TextField" label="Klarna and Affirm from" value="$200.00" helper="Klarna and Affirm are available for payments over $200" input-mode="decimal" disabled="{{off}}"></x-import></x-import>
+<x-import component-from-global-scope="NanoBeauty.FormSection" title="e-Transfers" open="{{yes}}"><x-import component-from-global-scope="NanoBeauty.TextField" label="e-Transfer email" value="payments@nanobeauty.ca" type="email" disabled="{{off}}"></x-import><div style="display: flex; align-self: flex-start;"><x-import component-from-global-scope="NanoBeauty.Badge" tone="sample">Sample: clinic to confirm</x-import></div>
+<sc-if value="{{isOn}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-direction: column; gap: 8px;"><p class="label" style="margin: 0; color: var(--ink);">Before Fresha, e-Transfers need</p><x-import component-from-global-scope="NanoBeauty.SegmentedControl" label="Before Fresha, e-Transfers need" options="{{gateOpts}}" value="Clinic confirmation"></x-import></div>
+</sc-if>
+<sc-if value="{{off}}" hint-placeholder-val="{{true}}">
+<div aria-disabled="true" style="display: flex; flex-direction: column; gap: 8px; opacity: var(--opacity-disabled); pointer-events: none;"><p class="label" style="margin: 0; color: var(--ink);">Before Fresha, e-Transfers need</p><x-import component-from-global-scope="NanoBeauty.SegmentedControl" label="Before Fresha, e-Transfers need" options="{{gateOpts}}" value="Clinic confirmation"></x-import></div>
+</sc-if>
+</x-import>
+<sc-if value="{{isOn}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.FormSection" title="Reminders and limits" open="{{yes}}"><x-import component-from-global-scope="NanoBeauty.SettingRow" label="Unbooked reminder" detail="Days after the deposit is paid" kind="stepper" value="{{remindDays}}" unit="days" changed="{{chg}}"></x-import><x-import component-from-global-scope="NanoBeauty.SettingRow" label="e-Transfer expiry" detail="Days before an unconfirmed one is cancelled" kind="stepper" value="{{three}}" unit="days"></x-import></x-import>
+</sc-if>
+<sc-if value="{{off}}" hint-placeholder-val="{{true}}">
+<div aria-disabled="true" style="opacity: var(--opacity-disabled); pointer-events: none;"><x-import component-from-global-scope="NanoBeauty.FormSection" title="Reminders and limits" open="{{yes}}"><x-import component-from-global-scope="NanoBeauty.SettingRow" label="Unbooked reminder" detail="Days after the deposit is paid" kind="stepper" value="{{remindDays}}" unit="days"></x-import><x-import component-from-global-scope="NanoBeauty.SettingRow" label="e-Transfer expiry" detail="Days before an unconfirmed one is cancelled" kind="stepper" value="{{three}}" unit="days"></x-import></x-import></div>
+</sc-if>
+</div>
+</div>
+<div style="flex-shrink: 0; padding: 12px 20px 0; background: var(--surface); border-top: 1px solid var(--line);">
+<div style="display: flex; flex-direction: column; gap: 8px;">
+<x-import component-from-global-scope="NanoBeauty.Button" full-width="{{yes}}">Save</x-import>
+</div>
+<div style="height: 34px;"></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme": {"editor": "enum", "options": ["light", "dark"], "default": "light"}, "state": {"editor": "enum", "options": ["ready", "changed", "off"], "default": "ready"}, "role": {"editor": "enum", "options": ["Owner"], "default": "Owner"}, "globaloff": {"editor": "enum", "options": ["none", "wallets"], "default": "none"}, "$preview": {"width": 390, "height": 844}}'>
+class Component extends DCLogic {
+renderVals() {
+const state = this.props.state ?? 'ready';
+const role = this.props.role ?? 'Owner';
+const off = state === 'off';
+const walletsOff = (this.props.globaloff ?? 'none') === 'wallets';
+return { walletChecked: !walletsOff, walletDisabled: off || walletsOff, walletDetail: walletsOff ? 'Off in Rules › Payment methods' : '', theme: this.props.theme ?? 'light', yes: true, no: false, state, state_ready: state === 'ready', state_changed: state === 'changed', state_off: off, off, isOn: !off, chg: state === 'changed', remindDays: state === 'changed' ? 3 : 2, three: 3, gateOpts: ['Clinic confirmation', 'Nothing'], role, role_owner: role === 'Owner', roleLabel: ({Owner: 'Owner', Editor: 'Editor', 'Front desk': 'Front desk'})[role] || 'Owner' };
+}
+}
+</script>
+</body>
+</html>

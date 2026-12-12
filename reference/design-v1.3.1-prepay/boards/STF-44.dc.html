@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>STF-44 e-Transfer: Maria Chen</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/nanobeauty/tokens.css">
+<link rel="stylesheet" href="ds/nanobeauty/components/bundle.css">
+<script src="ds/nanobeauty/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Fraunces';src:url(/_blob/66320a732188fd08e77930d924fae833) format('woff2');font-weight:100 900;font-style:normal}
+@font-face{font-family:'Fraunces';src:url(/_blob/4191116b9ed58101af093c49f006556e) format('woff2');font-weight:100 900;font-style:italic}
+@font-face{font-family:'Sora';src:url(/_blob/26fc0113a21cf26799443472fe40a045) format('woff2');font-weight:100 800;font-style:normal}
+body{margin:0}
+a[href]{color:inherit}
+a[href] *{pointer-events:none}
+</style>
+</helmet>
+<div data-theme="{{theme}}" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font-family: var(--font-sans);">
+<div style="height: 54px; flex-shrink: 0; background: var(--staff);"></div>
+<x-import component-from-global-scope="NanoBeauty.StaffBar" title="e-Transfer: Maria Chen" role="{{roleLabel}}" env="Production"></x-import>
+<div style="flex-grow: 1; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 16px;">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+<a href="STF-43.dc.html" class="caption" style="color: var(--primary); font-weight: 600; text-decoration: none; white-space: nowrap;">‹ e-Transfers</a><x-import component-from-global-scope="NanoBeauty.Badge" tone="sample">Sample</x-import>
+</div>
+<sc-if value="{{state_pending}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.Card" tone="tint"><div style="display: flex; gap: 12px; align-items: flex-start;"><span style="display: flex; color: var(--on-tint);"><x-import component-from-global-scope="NanoBeauty.Icon" name="magnifying-glass" size="{{s20}}"></x-import></span><p class="body" style="margin: 0; color: var(--ink);">Look for an e-Transfer of $50.00 with the message NB-7K4Q</p></div></x-import>
+</sc-if>
+<sc-if value="{{state_confirmed}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.Banner" tone="success" title="Confirmed by Farah · 2:41 pm">Maria was notified.</x-import>
+</sc-if>
+<sc-if value="{{state_notreceived}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.Banner" tone="warning" title="Marked not received">Maria was asked to pay another way.</x-import>
+</sc-if>
+<x-import component-from-global-scope="NanoBeauty.BookingSummary" rows="{{rows}}"></x-import>
+<sc-if value="{{state_mismatch}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.TextField" label="Amount received" value="$40.00" input-mode="decimal"></x-import>
+<x-import component-from-global-scope="NanoBeauty.Banner" tone="warning">Less than the $50.00 deposit. The deposit stays unpaid until the rest arrives.</x-import>
+</sc-if>
+</div>
+<div style="flex-shrink: 0; padding: 12px 20px 0; background: var(--surface); border-top: 1px solid var(--line);">
+<div style="display: flex; flex-direction: column; gap: 8px;">
+<sc-if value="{{state_pending}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.Button" icon="check" full-width="{{yes}}">Mark as received</x-import>
+<x-import component-from-global-scope="NanoBeauty.Button" variant="secondary" full-width="{{yes}}">Not received</x-import>
+</sc-if>
+<sc-if value="{{state_mismatch}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.Button" full-width="{{yes}}">Save amount received</x-import>
+<x-import component-from-global-scope="NanoBeauty.Button" variant="secondary" full-width="{{yes}}">Not received</x-import>
+</sc-if>
+<sc-if value="{{state_done}}" hint-placeholder-val="{{true}}">
+<a href="STF-43.dc.html" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.Button" variant="secondary" full-width="{{yes}}">Back to e-Transfers</x-import></a>
+</sc-if>
+</div>
+<div style="height: 34px;"></div>
+</div>
+<sc-if value="{{state_amount}}" hint-placeholder-val="{{true}}">
+<div style="position: absolute; inset: 0; background: var(--scrim); display: flex; align-items: center; justify-content: center; padding: 20px;">
+<div style="width: 100%;"><x-import component-from-global-scope="NanoBeauty.Dialog" title="Mark as received?" confirm-label="Mark as received" cancel-label="Cancel"><div style="display: flex; flex-direction: column; gap: 12px;"><span>Enter the amount that arrived in the clinic’s bank.</span><x-import component-from-global-scope="NanoBeauty.TextField" label="Amount received" value="50.00" input-mode="decimal"></x-import></div></x-import></div>
+</div>
+</sc-if>
+<sc-if value="{{state_nrconfirm}}" hint-placeholder-val="{{true}}">
+<div style="position: absolute; inset: 0; background: var(--scrim); display: flex; align-items: center; justify-content: center; padding: 20px;">
+<div style="width: 100%;"><x-import component-from-global-scope="NanoBeauty.Dialog" title="Mark as not received?" confirm-label="Not received" cancel-label="Cancel" destructive="{{yes}}">Maria will be asked to pay another way.</x-import></div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme": {"editor": "enum", "options": ["light", "dark"], "default": "light"}, "state": {"editor": "enum", "options": ["pending", "confirmed", "notreceived", "mismatch", "amount", "notreceivedconfirm"], "default": "pending"}, "role": {"editor": "enum", "options": ["Front desk", "Owner"], "default": "Front desk"}, "$preview": {"width": 390, "height": 844}}'>
+class Component extends DCLogic {
+renderVals() {
+const state = this.props.state ?? 'pending';
+const role = this.props.role ?? 'Front desk';
+return { theme: this.props.theme ?? 'light', yes: true, no: false, s20: 20, state, state_pending: state === 'pending' || state === 'amount' || state === 'notreceivedconfirm', state_amount: state === 'amount', state_nrconfirm: state === 'notreceivedconfirm', state_confirmed: state === 'confirmed', state_notreceived: state === 'notreceived', state_mismatch: state === 'mismatch', state_done: state === 'confirmed' || state === 'notreceived', role, role_front_desk: role === 'Front desk', role_owner: role === 'Owner', roleLabel: ({Owner: 'Owner', Editor: 'Editor', 'Front desk': 'Front desk'})[role] || 'Front desk', rows: [{label: 'Customer', value: 'Maria Chen'}, {label: 'Phone', value: '(604) 555-0123'}, {label: 'Amount', value: '$50.00'}, {label: 'Message code', value: 'NB-7K4Q'}, {label: 'Sent', value: 'Thu 10 Dec, 2:20 pm'}, {label: 'For', value: '12D HIFU deposit'}] };
+}
+}
+</script>
+</body>
+</html>

@@ -254,7 +254,7 @@ export function registerContentRoutes(app: FastifyInstance, { now }: { now: () =
   app.get('/v1/policies/:id', async (request, reply) => {
     const { id } = z.object({ id: z.string().min(1).max(40) }).parse(request.params);
     const [p] = await db.query<{ id: string; title: string; version: string; updated_on: Date | string; sections: unknown; sample: boolean }>(
-      'SELECT id, title, version_label AS version, updated_on, sections, sample FROM policies WHERE id = $1',
+      'SELECT id, title, version_label AS version, updated_on::text AS updated_on, sections, sample FROM policies WHERE id = $1',
       [id],
     );
     if (!p) throw new HttpError(404, 'not_found', 'Policy not found.');

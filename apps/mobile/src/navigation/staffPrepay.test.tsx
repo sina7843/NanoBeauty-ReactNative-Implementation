@@ -173,6 +173,17 @@ describe('STF-43 e-Transfers queue', () => {
     await waitFor(() => expect(view.getPathname()).toBe('/staff/etransfers/NB-7K4Q'));
   });
 
+  it('Q2 (v1.3 STF-43 view=notreceived): day header, row with the Not received badge and the expiry note', async () => {
+    scriptApi({
+      'GET /v1/staff/etransfers?view=notreceived': () => ({ status: 200, body: { view: 'notreceived', rows: [et({ state: 'notreceived', status: 'not_received' })], counts } }),
+    });
+    renderRouter(APP_DIR, { initialUrl: '/staff/etransfers' });
+    fireEvent.press(await screen.findByRole('tab', { name: 'Not received' }));
+    expect(await screen.findByRole('button', { name: /^Maria Chen, NB-7K4Q · .*, \$50\.00, Not received$/ })).toBeTruthy();
+    expect(screen.getByText('Today')).toBeTruthy();
+    expect(screen.getByText('The customer was asked to pay another way. Unconfirmed e-Transfers are cancelled after 3 days.')).toBeTruthy();
+  });
+
   it('no pending e-Transfers shows the empty state', async () => {
     scriptApi({ 'GET /v1/staff/etransfers?view=pending': () => ({ status: 200, body: { view: 'pending', rows: [], counts: { pending: 0, confirmed: 0, notreceived: 0, overdue: 0 } } }) });
     renderRouter(APP_DIR, { initialUrl: '/staff/etransfers' });

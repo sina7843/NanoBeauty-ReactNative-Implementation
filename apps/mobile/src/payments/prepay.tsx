@@ -10,6 +10,7 @@ import { basket } from '../booking/basket';
 import { newIdempotencyKey } from '../booking/visits';
 import { Badge, Icon, Text, type IconName } from '../components';
 import { t } from '../i18n';
+import { money } from '../i18n/format';
 import { PRIVATE_PREFIX } from '../lib/private-cache';
 import { useSettings } from '../settings/useSettings';
 import { useWallet } from './queries';
@@ -97,9 +98,57 @@ export function usePrepay() {
         .reduce((sum, i) => sum + (i.balanceCents ?? 0), 0)
     : 0;
   const plan = prepayPlan(on, status.data, creditCents, amountCAD);
+  const gate = settings?.prepay?.etransfer.gate ?? 'confirm';
   // A guest has no status yet (they sign in on PAY-01); a signed-in customer waits for status and Wallet.
   const ready = !on || auth !== 'signedIn' || ((!!status.data || status.isError) && (!!wallet.data || wallet.isError));
-  return { on, plan, ready, amountCAD, creditCents, gate: settings?.prepay?.etransfer.gate ?? 'confirm', sample: settings?.sample !== false, status };
+  return {
+    on,
+    plan,
+    ready,
+    amountCAD,
+    creditCents,
+    gate,
+    sample: settings?.sample !== false,
+    status,
+    // F12 (BKG-12 `prepay=credit`): the deposit was moved from clinic credit ("Use credit and continue").
+    paidFromCredit: plan === 'paid' && status.data?.deposit?.method === 'credit',
+    pending: plan === 'pending' ? pendingStep(gate, money(status.data?.etransfer?.amountCAD ?? amountCAD)) : null,
+  };
+}
+
+/**
+ * F13, BKG-01 / BKG-10 `prepay=pending`: an e-Transfer the clinic hasn't confirmed yet. Gate `none` (board `continue`)
+ * books now → BKG-08; gate `confirm` (board `wait`) waits for the clinic → PAY-11.
+ */
+export function pendingStep(gate: 'confirm' | 'none', amount: string): { note: string; label: string; href: Href; fresha: boolean } {
+  return gate === 'none'
+    ? { note: t('bkg.prepay.pendingContinue', { amount }), label: t('bkg.continueFresha'), href: '/book/fresha', fresha: true }
+    : { note: t('bkg.prepay.pendingWait', { amount }), label: t('bkg.prepay.seeStatus'), href: '/pay/etransfer/status', fresha: false };
+}
+
+/**
+ * F16 (D-QA-57): the ways to pay a deposit that BKG-12 step 1 names, from settings: global switch (STF-32) ∧ deposit
+ * switch (STF-46), Klarna/Affirm only from `financingMinCAD`, e-Transfer only with an email. Mirrors the API's
+ * `depositMethods`; provider capability can't be known before an order exists (PAY-01 then lists the API's methods).
+ */
+export function depositMethodNames(s: Pick<Settings, 'paymentMethods' | 'prepay'>, amountCAD: number): string[] {
+  const g = s.paymentMethods;
+  const p = s.prepay;
+  const bnpl = amountCAD >= p.financingMinCAD;
+  const names: [boolean, string][] = [
+    [g.card && p.methods.card, t('how.deposit.card')],
+    [g.applePay && p.methods.wallets, t('pay.method.apple_pay')],
+    [g.googlePay && p.methods.wallets, t('pay.method.google_pay')],
+    [g.klarna && p.methods.klarna && bnpl, t('pay.method.klarna')],
+    [g.affirm && p.methods.affirm && bnpl, t('pay.method.affirm')],
+    [p.etransfer.enabled && !!p.etransfer.email?.trim(), t('pay.method.etransfer')],
+  ];
+  return names.filter(([on]) => on).map(([, name]) => name);
+}
+
+/** "card, Apple Pay or Interac e-Transfer". */
+export function orList(items: string[]): string {
+  return items.length < 2 ? (items[0] ?? '') : t('how.deposit.or', { list: items.slice(0, -1).join(', '), last: items[items.length - 1]! });
 }
 
 /**

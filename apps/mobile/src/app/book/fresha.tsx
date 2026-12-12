@@ -231,7 +231,7 @@ function Handoff() {
           </ListGroup>
           <ListGroup header={t('fresha.expect')}>
             <ListRow icon="arrow-square-out" title={t('fresha.expect.opens')} subtitle={t('fresha.expect.opensSub')} chevron={false} />
-            {pay !== 'notpaid' ? <ListRow icon="shield-check" title={t('fresha.pay.skip')} subtitle={t('fresha.pay.skipSub')} chevron={false} /> : null}
+            {pay !== 'notpaid' ? <ListRow icon="shield-check" title={t('fresha.pay.skip')} subtitle={pay === 'pending' ? t('fresha.pay.skipPending') : t('fresha.pay.skipSub')} chevron={false} /> : null}
             <ListRow icon="calendar-check" title={t('fresha.expect.back')} subtitle={t('fresha.expect.backSub')} chevron={false} />
           </ListGroup>
           <Badge tone="sample">{pay === 'notpaid' ? t('fresha.assumption') : t('fresha.pay.depends')}</Badge>

@@ -51,17 +51,23 @@ export default function BookService() {
   const credit = toPay && prepay.plan === 'credit';
   const spendNow = credit && !summary?.needsAreas;
   const amount = money(prepay.amountCAD);
+  // F13 (BKG-01 `prepay=pending`): an e-Transfer the clinic hasn't confirmed; the gate decides the note and button.
+  const pending = mode === 'handoff' && !summary?.needsAreas ? prepay.pending : null;
   const next = (): Href =>
     summary?.needsAreas
       ? { pathname: '/book/areas', params: { service: summary.needsAreas.id } }
-      : mode === 'handoff'
+      : pending
+        ? pending.href
+        : mode === 'handoff'
         ? '/book/how-it-works'
         : '/book/professional';
   const label = summary?.needsAreas
     ? t('bkg.chooseLaserAreas')
     : spendNow
       ? t('bkg.prepay.useCredit')
-      : mode === 'handoff' && !toPay
+      : pending
+        ? pending.label
+        : mode === 'handoff' && !toPay
         ? t('bkg.continueFresha')
         : t('bkg.continue');
   const onContinue = async () => {
@@ -101,13 +107,15 @@ export default function BookService() {
               <PrepayNote icon="wallet" sample={prepay.sample} credit={cents(prepay.creditCents)}>
                 {t('bkg.prepay.credit', { credit: cents(prepay.creditCents) })}
               </PrepayNote>
+            ) : pending ? (
+              <PrepayNote icon="hourglass-medium">{pending.note}</PrepayNote>
             ) : toPay ? (
               <PrepayNote icon="lock">{several ? t('bkg.prepay.several', { amount }) : t('bkg.prepay.deposit', { amount })}</PrepayNote>
             ) : null}
             <Button
               size="lg"
               fullWidth
-              iconAfter={mode === 'handoff' && !summary?.needsAreas && (!toPay || spendNow) ? 'arrow-square-out' : undefined}
+              iconAfter={mode === 'handoff' && !summary?.needsAreas && (!toPay || spendNow) && (!pending || pending.fresha) ? 'arrow-square-out' : undefined}
               disabled={!summary?.lines.length || summary.tooLong || !prepay.ready}
               loading={busy}
               onPress={onContinue}

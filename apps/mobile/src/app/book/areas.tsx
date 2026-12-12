@@ -52,6 +52,8 @@ function Areas({ service }: { service: Service }) {
   const toPay = mode === 'handoff' && (prepay.plan === 'deposit' || prepay.plan === 'credit');
   const credit = toPay && prepay.plan === 'credit';
   const amount = money(prepay.amountCAD);
+  // F13 (BKG-10 shares BKG-01's bottom bar): a waiting e-Transfer → BKG-08 (gate none) or PAY-11 (gate confirm).
+  const pending = mode === 'handoff' ? prepay.pending : null;
 
   const done = async () => {
     basket.setAreas(service.id, { set, names });
@@ -69,7 +71,7 @@ function Areas({ service }: { service: Service }) {
       }
     }
     // Hand-off: straight on to Fresha (BKG-12 first time); in-app: the basket (BKG-11, NANO-09).
-    router.push(mode === 'handoff' ? '/book/how-it-works' : '/book/basket');
+    router.push(pending ? pending.href : mode === 'handoff' ? '/book/how-it-works' : '/book/basket');
   };
 
   return (
@@ -81,6 +83,8 @@ function Areas({ service }: { service: Service }) {
             <PrepayNote icon="wallet" sample={prepay.sample} credit={cents(prepay.creditCents)}>
               {t('bkg.prepay.credit', { credit: cents(prepay.creditCents) })}
             </PrepayNote>
+          ) : names.length > 0 && pending ? (
+            <PrepayNote icon="hourglass-medium">{pending.note}</PrepayNote>
           ) : names.length > 0 && toPay ? (
             <PrepayNote icon="lock">{basket.get().length > 1 ? t('bkg.prepay.several', { amount }) : t('bkg.prepay.deposit', { amount })}</PrepayNote>
           ) : null}
@@ -89,10 +93,10 @@ function Areas({ service }: { service: Service }) {
             fullWidth
             disabled={names.length === 0 || !prepay.ready}
             loading={busy}
-            iconAfter={mode === 'handoff' && names.length > 0 && (!toPay || credit) ? 'arrow-square-out' : undefined}
+            iconAfter={mode === 'handoff' && names.length > 0 && (!toPay || credit) && (!pending || pending.fresha) ? 'arrow-square-out' : undefined}
             onPress={done}
           >
-            {names.length === 0 ? t('areas.chooseOne') : credit ? t('bkg.prepay.useCredit') : mode === 'handoff' && !toPay ? t('bkg.continueFresha') : t('bkg.continue')}
+            {names.length === 0 ? t('areas.chooseOne') : credit ? t('bkg.prepay.useCredit') : pending ? pending.label : mode === 'handoff' && !toPay ? t('bkg.continueFresha') : t('bkg.continue')}
           </Button>
         </>
       }

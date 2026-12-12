@@ -48,7 +48,7 @@ export default function FreshaReturn() {
 
 /**
  * NG-BV-9: BKG-09 is a full-screen status with no top bar; its one button sits in the fixed bottom bar. "Not yet"
- * keeps its header Close (D-N12-E2, docs/deviations.md).
+ * keeps a header Back to BKG-08 (board v1.3.1, D-N12-E2).
  */
 function StatusScreen({ footer, header = false, children }: { footer?: ReactNode; header?: boolean; children: ReactNode }) {
   return (
@@ -116,7 +116,7 @@ function Check({ id }: { id: string }) {
 
   if (status.error instanceof ApiError && status.error.code === 'not_found') return <Stale />;
 
-  const leave = (to: '/home' | '/visits') => {
+  const leave = (to: '/visits' | '/book/fresha') => {
     clearPendingHandoff();
     queryClient.invalidateQueries({ queryKey: ['visits'] });
     router.dismissTo(to);
@@ -199,10 +199,10 @@ function Check({ id }: { id: string }) {
           </View>
         }
       >
-        {/* The only way out besides "Check again" (BKG-09 has one button): a header Close, as on the booking modal. */}
+        {/* v1.3.1 BKG-09 notyet: the TopBar back (caret) returns to BKG-08; swipe/hardware back stay off on the check. */}
         <Stack.Screen
           options={{
-            headerLeft: () => <HeaderBack label={t('common.close')} onPress={() => leave('/home')} />,
+            headerLeft: () => <HeaderBack label={t('common.back')} onPress={() => leave('/book/fresha')} />,
           }}
         />
         <AsyncStatus state="timeout" title={t('ret.notyet.title')}>

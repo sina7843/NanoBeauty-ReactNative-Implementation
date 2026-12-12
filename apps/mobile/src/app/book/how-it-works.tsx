@@ -5,13 +5,14 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Badge, Banner, Button, ConsentRow, Icon, Screen, Text, type IconName } from '../../components';
 import { money } from '../../i18n/format';
-import { PrepayNote, usePrepay, useSpendCredit } from '../../payments/prepay';
+import { PrepayNote, depositMethodNames, orList, usePrepay, useSpendCredit } from '../../payments/prepay';
 import { cents } from '../../payments/queries';
 import { basket, useBasket } from '../../booking/basket';
 import { bookableService, summarize } from '../../booking/summary';
 import { useCatalog } from '../../content/queries';
 import { t } from '../../i18n';
 import { useModalClose } from '../../navigation/modalClose';
+import { useSettings } from '../../settings/useSettings';
 import { useTheme } from '../../theme/ThemeProvider';
 
 const DISMISSED_KEY = 'nano.booking.howItWorksDismissed';
@@ -31,6 +32,7 @@ export default function HowItWorks() {
   const items = useBasket();
   const close = useModalClose();
   const prepay = usePrepay();
+  const settings = useSettings().data?.data.settings;
   const spendCredit = useSpendCredit();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -67,8 +69,9 @@ export default function HowItWorks() {
   if (toPay && !first) return <Redirect href="/book/service" />;
   const payHref: Href = { pathname: '/pay/method', params: { service: first! } };
   const dest: Href = plan === 'deposit' ? payHref : plan === 'pending' && prepay.gate === 'confirm' ? '/pay/etransfer/status' : '/book/fresha';
-  // Spending clinic credit always takes a tap, so the credit step shows even when "don't show again" is set.
-  if (dismissed && plan !== 'credit') return <Redirect href={dest} />;
+  // Spending clinic credit always takes a tap, so the credit step shows even when "don't show again" is set. A waiting
+  // e-Transfer has nothing left to explain here (F13: BKG-01 already says what happens next).
+  if ((dismissed && plan !== 'credit') || plan === 'pending') return <Redirect href={dest} />;
 
   const next = async () => {
     if (dontShow) await AsyncStorage.setItem(DISMISSED_KEY, '1').catch(() => undefined);
@@ -100,6 +103,13 @@ export default function HowItWorks() {
         ['how.step3', 'calendar-check'],
       ];
   const amount = money(prepay.amountCAD);
+  // Step 1: F12 credit (board BKG-12 `prepay=credit`; before the tap it says what the tap does), else the deposit with
+  // only the ways to pay that are switched on (F16, D-QA-57).
+  const methods = settings?.prepay ? depositMethodNames(settings, prepay.amountCAD) : [];
+  const step1 =
+    plan === 'credit' || prepay.paidFromCredit
+      ? { title: t('how.credit.step1.title', { amount }), body: t(plan === 'credit' ? 'how.credit.step1.bodyBefore' : 'how.credit.step1.body', { amount }) }
+      : { title: t('how.deposit.step1.title', { amount }), body: methods.length ? t('how.deposit.step1.body', { methods: orList(methods) }) : t('how.deposit.step1.bodyNone') };
 
   return (
     <>
@@ -138,9 +148,9 @@ export default function HowItWorks() {
                 <Icon name={icon} size={20} tone="onTint" />
               </View>
               <View style={styles.stepText}>
-                <Text variant="headline">{t(`${key}.title`, { amount })}</Text>
+                <Text variant="headline">{key === 'how.deposit.step1' ? step1.title : t(`${key}.title`, { amount })}</Text>
                 <Text variant="body" tone="inkMuted">
-                  {t(`${key}.body`)}
+                  {key === 'how.deposit.step1' ? step1.body : t(`${key}.body`)}
                 </Text>
               </View>
             </View>

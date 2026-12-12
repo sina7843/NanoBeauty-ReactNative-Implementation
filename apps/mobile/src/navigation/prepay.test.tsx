@@ -18,6 +18,9 @@ jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }
 jest.mock('../config/env', () => ({ getEnv: () => ({ appVariant: 'development', apiUrl: 'http://api.test' }) }));
 let mockPrepayOn = true;
 let mockGate: 'confirm' | 'none' = 'confirm';
+// D-QA-57: global switches as shipped (card on, the rest off).
+const METHODS_OFF = { card: true, applePay: false, googlePay: false, klarna: false, affirm: false };
+let mockPaymentMethods = { ...METHODS_OFF };
 jest.mock('../settings/useSettings', () => ({
   useSettings: () => ({
     data: {
@@ -29,6 +32,7 @@ jest.mock('../settings/useSettings', () => ({
           clinicHours: null,
           ratingLine: { on: false, source: 'Fresha' },
           sample: true,
+          paymentMethods: mockPaymentMethods,
           prepay: {
             enabled: mockPrepayOn,
             amountCAD: 50,
@@ -175,6 +179,7 @@ async function pressWhenReady(name: string) {
 beforeEach(async () => {
   mockPrepayOn = true;
   mockGate = 'confirm';
+  mockPaymentMethods = { ...METHODS_OFF };
   jest.mocked(WebBrowser.openBrowserAsync).mockClear();
   jest.mocked(Clipboard.setStringAsync).mockClear();
   await AsyncStorage.clear();
@@ -208,6 +213,9 @@ describe('NANO-16 booking route with pay before booking', () => {
     await pressWhenReady('Continue');
     await waitFor(() => expect(router.getPathname()).toBe('/book/how-it-works'));
     expect(screen.getByText('1. Pay a $50 deposit in the app')).toBeTruthy();
+    // F16: only the methods switched on (global ∧ deposit switch; e-Transfer with an email) are named.
+    expect(screen.getByText('By card or Interac e-Transfer. It’s saved in your Wallet.')).toBeTruthy();
+    expect(screen.queryByText(/Apple Pay|Google Pay/)).toBeNull();
     expect(screen.getByText('2. Pick your time in Fresha')).toBeTruthy();
     expect(screen.getByText('3. We take it off your bill at the visit')).toBeTruthy();
     expect(screen.getByText('Sample: deposit amount set by the clinic')).toBeTruthy();
@@ -230,7 +238,8 @@ describe('NANO-16 booking route with pay before booking', () => {
     expect(screen.getByText('Free to cancel up to 24 h before. Later cancellations keep the deposit.')).toBeTruthy();
     // No published clinic policy (404 here): the policy line keeps its Sample badge.
     expect(within(screen.getByTestId('pay-policy')).getByText('Sample')).toBeTruthy();
-    expect(screen.getByText('Paid securely through [payment provider].')).toBeTruthy();
+    // F15: the provider is named.
+    expect(screen.getByText('Paid securely through Stripe.')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Interac e-Transfer, Confirmed by the clinic, usually within 2 business hours' }));
     await waitFor(() => expect(router.getPathname()).toBe('/pay/etransfer'));
     expect(router.getSearchParams()).toMatchObject({ order: ORDER_ID });
@@ -270,7 +279,7 @@ describe('NANO-16 booking route with pay before booking', () => {
       {
         'GET /v1/prepay/status': () => ({ status: 200, body: prepay }),
         'POST /v1/prepay/use-credit': () => {
-          prepay = status({ state: 'paid' });
+          prepay = status({ state: 'paid', deposit: dep({ method: 'credit', reference: 'DEP-0E4EB2', methodLabel: 'Clinic credit' }) });
           return { status: 200, body: prepay };
         },
       },
@@ -286,11 +295,59 @@ describe('NANO-16 booking route with pay before booking', () => {
     await pressWhenReady('Use credit and continue');
     await waitFor(() => expect(router.getPathname()).toBe('/book/how-it-works'));
     expect(calls.filter((c) => c.key === 'POST /v1/prepay/use-credit').map((c) => c.body.serviceId)).toEqual(['svc_hifu']);
-    // Step 1 still reads correctly: the deposit is saved in the Wallet.
-    expect(screen.getByText(/It’s saved in your Wallet/)).toBeTruthy();
+    // F12 (BKG-12 `prepay=credit`): step 1 says the deposit was paid from credit; no deposit to pay, plain Continue.
+    expect(await screen.findByText('1. Your $50 deposit is paid from your credit')).toBeTruthy();
+    expect(screen.getByText('We moved $50 of your clinic credit into a deposit. It’s in your Wallet.')).toBeTruthy();
+    expect(screen.queryByText('1. Pay a $50 deposit in the app')).toBeNull();
+    expect(screen.queryByText(/credit covers/)).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(router.getPathname()).toBe('/book/fresha'));
     expect(calls.some((c) => c.key === 'POST /v1/prepay/orders')).toBe(false);
+  });
+
+  it('F12: BKG-12 reached with credit not yet spent: the credit title, the pre-tap body and "Use credit and continue"', async () => {
+    await signIn();
+    scriptApi({}, { wallet: [credit(9500)] });
+    renderRouter(APP_DIR, { initialUrl: '/book/how-it-works?service=svc_hifu' });
+    expect(await screen.findByText('1. Your $50 deposit is paid from your credit')).toBeTruthy();
+    expect(screen.getByText('Tap below to move $50 of your clinic credit into a deposit. It’s saved in your Wallet.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Use credit and continue' })).toBeTruthy();
+  });
+
+  it('F16: BKG-12 step 1 follows the switches (wallets on globally and for deposits; Klarna/Affirm under the minimum)', async () => {
+    mockPaymentMethods = { card: true, applePay: true, googlePay: true, klarna: true, affirm: true };
+    await signIn();
+    scriptApi();
+    renderRouter(APP_DIR, { initialUrl: '/book/how-it-works?service=svc_hifu' });
+    expect(await screen.findByText('By card, Apple Pay, Google Pay or Interac e-Transfer. It’s saved in your Wallet.')).toBeTruthy();
+    expect(screen.queryByText(/Klarna|Affirm/)).toBeNull();
+  });
+
+  it.each([
+    ['none', 'Your $50 e-Transfer is on its way. You can book in Fresha now.', 'Continue in Fresha', '/book/fresha'],
+    ['confirm', 'The clinic is confirming your $50 e-Transfer. You can book once it’s confirmed.', 'See e-Transfer status', '/pay/etransfer/status'],
+  ] as const)('F13 BKG-01 prepay=pending, gate %s: hourglass note and its button, straight past BKG-12', async (gate, note, button, to) => {
+    mockGate = gate;
+    await signIn();
+    scriptApi({}, { prepay: pending() });
+    const router = renderRouter(APP_DIR, { initialUrl: '/book/service?service=svc_hifu' });
+    expect(await screen.findByText(note)).toBeTruthy();
+    expect(screen.queryByText(/deposit now/)).toBeNull();
+    await pressWhenReady(button);
+    await waitFor(() => expect(router.getPathname()).toBe(to));
+    expect(screen.queryByText('How booking works')).toBeNull();
+  });
+
+  it('F13 BKG-10 shares the pending bottom bar (gate confirm → PAY-11)', async () => {
+    await signIn();
+    scriptApi({}, { prepay: pending() });
+    const router = renderRouter(APP_DIR, { initialUrl: '/book/service?service=svc_laser' });
+    await pressWhenReady('Choose laser areas');
+    await waitFor(() => expect(router.getPathname()).toBe('/book/areas'));
+    fireEvent.press(screen.getByLabelText('Upper lip, $50'));
+    expect(screen.getByText('The clinic is confirming your $50 e-Transfer. You can book once it’s confirmed.')).toBeTruthy();
+    await pressWhenReady('See e-Transfer status');
+    await waitFor(() => expect(router.getPathname()).toBe('/pay/etransfer/status'));
   });
 
   it('credit under the deposit is not offered: deposit line instead', async () => {
@@ -650,6 +707,16 @@ describe('NANO-16 BKG-08 pay states', () => {
     expect(called('POST /v1/bookings/handoffs')).toBe(0);
   });
 
+  it('F14 pending (gate none): the skip row says the e-Transfer covers it, never "already paid"', async () => {
+    mockGate = 'none';
+    await signIn();
+    scriptApi({}, { prepay: pending() });
+    renderRouter(APP_DIR, { initialUrl: '/book/fresha' });
+    expect(await screen.findByText('Skip it. Your e-Transfer covers it.')).toBeTruthy();
+    expect(screen.queryByText(/already paid/)).toBeNull();
+    expect(screen.getByText('Depends on Fresha settings')).toBeTruthy();
+  });
+
   it('pending with gate confirm can’t open Fresha: goes to PAY-11', async () => {
     await signIn();
     scriptApi({}, { prepay: pending() });
@@ -690,8 +757,18 @@ describe('NANO-16 BKG-09 deposit lines', () => {
     await signIn();
     scriptApi(handoff('notyet'), { prepay: paid() });
     renderRouter(APP_DIR, { initialUrl: `/book/fresha-return?handoff=${HANDOFF}` });
-    expect(await screen.findByText('Your $50 deposit stays in Wallet. Book whenever you’re ready.')).toBeTruthy();
+    expect(await screen.findByText('Your $50 deposit stays in your Wallet.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open Fresha again' })).toBeTruthy();
+  });
+
+  it('F17 (v1.3.1 BKG-09 notyet): the header Back (caret) returns to BKG-08', async () => {
+    await signIn();
+    scriptApi(handoff('notyet'), { prepay: paid() });
+    const router = renderRouter(APP_DIR, { initialUrl: `/book/fresha-return?handoff=${HANDOFF}` });
+    await screen.findByText('We couldn’t confirm yet');
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/book/fresha'));
   });
 
   it('notyet without a deposit (prepay off): today’s copy only', async () => {
@@ -700,7 +777,7 @@ describe('NANO-16 BKG-09 deposit lines', () => {
     scriptApi(handoff('notyet'));
     renderRouter(APP_DIR, { initialUrl: `/book/fresha-return?handoff=${HANDOFF}` });
     expect(await screen.findByText('We couldn’t confirm yet')).toBeTruthy();
-    expect(screen.queryByText(/deposit stays in Wallet/)).toBeNull();
+    expect(screen.queryByText(/deposit stays in your Wallet/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Open Fresha again' })).toBeNull();
   });
 

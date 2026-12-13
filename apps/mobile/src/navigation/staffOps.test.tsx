@@ -659,14 +659,14 @@ describe('settings change behaviour without a rebuild (STF-32)', () => {
     expect(screen.getByLabelText('Changed, not saved')).toBeTruthy();
     // One "Late cancel or no-show" row sets both outcomes.
     fireEvent.press(screen.getByRole('button', { name: /^Late cancel or no-show/ }));
-    fireEvent.press(await screen.findByRole('button', { name: 'Keep deposit' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Nothing' }));
     // The sheet's action runs once it has closed (R4-STF-2).
-    expect(await screen.findByText('2 unsaved changes')).toBeTruthy();
+    expect(await screen.findByText('3 unsaved changes')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Save rules' }));
     await waitFor(() =>
       expect(calls.find((c) => c.key === 'PUT /v1/staff/settings/rules')?.body).toMatchObject({
         version: 7,
-        settings: { freeChangeHours: before - 1, bookingMode: 'handoff', lateCancelOutcome: 'keepDeposit', noShowOutcome: 'keepDeposit' },
+        settings: { freeChangeHours: before - 1, bookingMode: 'handoff', lateCancelOutcome: 'none', noShowOutcome: 'none' },
       }),
     );
     expect(await screen.findByText('Someone else saved this while you were editing')).toBeTruthy();

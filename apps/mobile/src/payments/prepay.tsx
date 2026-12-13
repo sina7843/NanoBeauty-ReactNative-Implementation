@@ -1,4 +1,4 @@
-import { orderSchema, prepayStatusSchema, type Order, type PrepayStatus, type Settings } from '@nano/contracts';
+import { orderSchema, prepayChoicesSchema, prepayStatusSchema, type BasketItem, type Order, type PrepayPlan as Plan, type PrepayStatus, type Settings } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -6,7 +6,6 @@ import type { Href } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
-import { basket } from '../booking/basket';
 import { newIdempotencyKey } from '../booking/visits';
 import { Badge, Icon, Text, type IconName } from '../components';
 import { t } from '../i18n';
@@ -43,10 +42,9 @@ export function usePrepayStatus(pollMs?: number) {
   });
 }
 
-/** BKG-08 notpaid / PAY-11 notreceived "Pay $50 deposit" → PAY-01 for the first treatment in the visit, else BKG-01. */
+/** BKG-08 notpaid / PAY-11 notreceived "Pay the deposit" and PAY-10 "Choose another way to pay" → PAY-12 (NANO-17). */
 export function payDepositHref(): Href {
-  const service = basket.get()[0]?.serviceId;
-  return service ? { pathname: '/pay/method', params: { service } } : '/book/service';
+  return '/pay/choose';
 }
 
 /**
@@ -126,26 +124,6 @@ export function pendingStep(gate: 'confirm' | 'none', amount: string): { note: s
     : { note: t('bkg.prepay.pendingWait', { amount }), label: t('bkg.prepay.seeStatus'), href: '/pay/etransfer/status', fresha: false };
 }
 
-/**
- * F16 (D-QA-57): the ways to pay a deposit that BKG-12 step 1 names, from settings: global switch (STF-32) ∧ deposit
- * switch (STF-46), Klarna/Affirm only from `financingMinCAD`, e-Transfer only with an email. Mirrors the API's
- * `depositMethods`; provider capability can't be known before an order exists (PAY-01 then lists the API's methods).
- */
-export function depositMethodNames(s: Pick<Settings, 'paymentMethods' | 'prepay'>, amountCAD: number): string[] {
-  const g = s.paymentMethods;
-  const p = s.prepay;
-  const bnpl = amountCAD >= p.financingMinCAD;
-  const names: [boolean, string][] = [
-    [g.card && p.methods.card, t('how.deposit.card')],
-    [g.applePay && p.methods.wallets, t('pay.method.apple_pay')],
-    [g.googlePay && p.methods.wallets, t('pay.method.google_pay')],
-    [g.klarna && p.methods.klarna && bnpl, t('pay.method.klarna')],
-    [g.affirm && p.methods.affirm && bnpl, t('pay.method.affirm')],
-    [p.etransfer.enabled && !!p.etransfer.email?.trim(), t('pay.method.etransfer')],
-  ];
-  return names.filter(([on]) => on).map(([, name]) => name);
-}
-
 /** "card, Apple Pay or Interac e-Transfer". */
 export function orList(items: string[]): string {
   return items.length < 2 ? (items[0] ?? '') : t('how.deposit.or', { list: items.slice(0, -1).join(', '), last: items[items.length - 1]! });
@@ -158,9 +136,9 @@ export function orList(items: string[]): string {
 export function useSpendCredit() {
   const { session } = useAuth();
   const queryClient = useQueryClient();
-  return async (serviceId: string): Promise<PrepayStatus | null> => {
+  return async (items: BasketItem[]): Promise<PrepayStatus | null> => {
     try {
-      const res = await session.authed('/v1/prepay/use-credit', { method: 'POST', body: { serviceId, idempotencyKey: newIdempotencyKey() } });
+      const res = await session.authed('/v1/prepay/use-credit', { method: 'POST', body: { items, idempotencyKey: newIdempotencyKey() } });
       const status = prepayStatusSchema.parse(res.body);
       queryClient.setQueryData(PREPAY_STATUS_KEY, status);
       return status;
@@ -174,9 +152,21 @@ export function useSpendCredit() {
   };
 }
 
-/** POST /v1/prepay/orders: the pending deposit order PAY-01 pays (idempotent per key). */
-export async function createDepositOrder(authed: ReturnType<typeof useAuth>['session']['authed'], serviceId: string, idempotencyKey: string): Promise<Order> {
-  return orderSchema.parse((await authed('/v1/prepay/orders', { method: 'POST', body: { serviceId, idempotencyKey } })).body);
+/** PAY-12 (NANO-17): POST /v1/prepay/choices for the basket; the API decides which plans exist and every amount. */
+export function usePrepayChoices(items: BasketItem[], enabled: boolean) {
+  const { session } = useAuth();
+  return useQuery({
+    queryKey: ['prepay', 'choices', JSON.stringify(items)],
+    queryFn: async () => prepayChoicesSchema.parse((await session.authed('/v1/prepay/choices', { method: 'POST', body: { items } })).body),
+    enabled,
+    retry: (count, error) => !(error instanceof ApiError && ['PREPAY_OFF', 'validation_failed', 'bad_request'].includes(error.code)) && count < 2,
+    staleTime: 0,
+  });
+}
+
+/** POST /v1/prepay/orders: the pending prepayment order for the PAY-12 choice (idempotent per key). */
+export async function createPrepayOrder(authed: ReturnType<typeof useAuth>['session']['authed'], items: BasketItem[], plan: Plan, idempotencyKey: string): Promise<Order> {
+  return orderSchema.parse((await authed('/v1/prepay/orders', { method: 'POST', body: { items, plan, idempotencyKey } })).body);
 }
 
 /**

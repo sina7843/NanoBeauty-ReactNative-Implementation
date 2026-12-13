@@ -50,6 +50,13 @@ describe('booking mode gating (D33)', () => {
     expect(isReachable('/results', 'inapp')).toBe(true);
   });
 
+  it('NANO-17: PAY-12 /pay/choose is a hand-off, sign-in route traced in the v1.4 additions', () => {
+    expect(routeMeta('/pay/choose')?.screens).toBe('PAY-12');
+    expect(routeMeta('/pay/choose')?.signIn).toBe(true);
+    expect(isReachable('/pay/choose', 'handoff')).toBe(true);
+    expect(isReachable('/pay/choose', 'inapp')).toBe(false);
+  });
+
   it('treats unknown paths as unreachable', () => {
     expect(isReachable('/book/does-not-exist', 'handoff')).toBe(false);
   });

@@ -9,7 +9,7 @@ import { Banner, Button, ListGroup, ListRow, Sheet, Text } from '../../component
 import { t } from '../../i18n';
 import { clearPendingPayment, savePendingPayment } from '../../payments/pendingPayment';
 import { openAndWaitForReturn } from '../../platform/browser';
-import { centsExact, useOrder } from '../../payments/queries';
+import { centsExact, useMethods, useOrder } from '../../payments/queries';
 import { useTheme } from '../../theme/ThemeProvider';
 
 /**
@@ -29,10 +29,12 @@ export default function PayProvider() {
   );
 }
 
-function Leave({ attempt, order: orderId, name }: { attempt: string; order: string; name: string }) {
+function Leave({ attempt, order: orderId, name, method }: { attempt: string; order: string; name: string; method?: string }) {
   const router = useRouter();
   const { session } = useAuth();
   const order = useOrder(orderId).data;
+  // What the provider charges for this order (the processing fee included), from the methods PAY-01 already read.
+  const charged = useMethods(orderId).data?.methods.find((m) => m.method === method)?.amountCents ?? order?.chargedCents ?? order?.amountCents;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const status = { pathname: '/pay/status', params: { attempt, order: orderId } } as const;
@@ -80,7 +82,7 @@ function Leave({ attempt, order: orderId, name }: { attempt: string; order: stri
         {t('pay.provider.body', { provider: name })}
       </Text>
       <ListGroup>
-        {order ? <ListRow icon="package" title={order.title} value={centsExact(order.amountCents)} chevron={false} /> : null}
+        {order ? <ListRow icon="package" title={order.title} value={centsExact(charged ?? order.amountCents)} chevron={false} /> : null}
         <ListRow icon="clock" title={t('pay.provider.nothing', { provider: name })} chevron={false} />
       </ListGroup>
       <Text variant="caption" tone="inkMuted">

@@ -35,6 +35,10 @@ export const errorCodeSchema = z.enum([
   'ETRANSFER_PENDING',
   /** POST /v1/staff/deposits/:id/undo: the 10 minutes to undo "Apply deposit" have passed (STF-25 hides Undo). */
   'UNDO_EXPIRED',
+  /** NANO-17 Undo of a settlement: part of the clinic credit it issued is already spent ("Ask the Owner", D-QA-61). */
+  'CREDIT_USED',
+  /** NANO-17 POST /v1/prepay/orders: the PAY-12 choice (deposit / full / financed) isn't offered for this basket. */
+  'CHOICE_NOT_OFFERED',
   'internal_error',
   'service_unavailable',
 ]);

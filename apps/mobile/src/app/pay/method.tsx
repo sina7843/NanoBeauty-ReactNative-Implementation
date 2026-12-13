@@ -2,14 +2,12 @@ import { attemptSchema, prepayStatusSchema, type Attempt, type MethodOption, typ
 import { space } from '@nano/design-tokens';
 import { useQuery } from '@tanstack/react-query';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { SignInGate } from '../../auth/SignInGate';
 import { Badge, Banner, Button, Icon, ListRow, OrderSummary, PaymentMethodRow, Screen, Skeleton, Text, WalletPayButton } from '../../components';
-import { money } from '../../i18n/format';
-import { createDepositOrder } from '../../payments/prepay';
 import { newIdempotencyKey } from '../../booking/visits';
 import { t } from '../../i18n';
 import { HeaderBack } from '../../navigation/HeaderBack';
@@ -21,15 +19,15 @@ import { presentWalletPay } from '../../payments/provider';
 import { payWithCardSheet, payWithPlatform, platformPaySupported } from '../../payments/stripe';
 import { orderCaption, orderKindLabel, useMethods } from '../../payments/queries';
 import { useSettings } from '../../settings/useSettings';
-import { usePolicy } from '../../content/queries';
 
 /**
- * `/pay/method?order=` — PAY-01 (package, gift, deposit; none). Methods come from settings AND the provider (PAY 12–14).
- * `/pay/method?service=` (NANO-16, from BKG-12): creates the pending deposit order for that treatment first, here
- * after sign-in, so nobody who backs out of BKG-01/BKG-12 leaves an order behind; then it reads `?order=` as usual.
+ * `/pay/method?order=` — PAY-01 (package, gift, and NANO-17 prepayments by `order.plan`: deposit, full, financed; none).
+ * Methods come from settings AND the provider (PAY 12–14); the API lists them per plan and prices each one
+ * (`amountCents`, the Klarna / Affirm processing fee included), so the total here follows the selected method.
+ * Orders for a prepayment are created on PAY-12 (`/pay/choose`).
  */
 export default function PayMethod() {
-  const { order, service } = useLocalSearchParams<{ order?: string; service?: string }>();
+  const { order } = useLocalSearchParams<{ order?: string }>();
   const router = useRouter();
   // N-PAY-1: PAY-01 opens the payment modal, where iOS draws no back button; the board's is "Review".
   const root = useIsStackRoot();
@@ -41,42 +39,10 @@ export default function PayMethod() {
           ...(root ? { headerLeft: () => <HeaderBack label={t('gift.review')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/wallet'))} /> } : {}),
         }}
       />
-      <SignInGate>{!order && service ? <NewDeposit serviceId={service} /> : <Choose orderId={order} />}</SignInGate>
+      <SignInGate>
+        <Choose orderId={order} />
+      </SignInGate>
     </>
-  );
-}
-
-/**
- * POST /v1/prepay/orders, once per visit to this screen (one idempotency key). Prepay switched off meanwhile, or a
- * deposit already paid (409) → BKG-08, today's hand-off and the gate decide; a treatment that's gone → BKG-01.
- */
-function NewDeposit({ serviceId }: { serviceId: string }) {
-  const router = useRouter();
-  const { session } = useAuth();
-  const [key] = useState(newIdempotencyKey);
-  const created = useQuery({
-    queryKey: ['prepay', 'order', serviceId, key],
-    queryFn: () => createDepositOrder((path, init) => session.authed(path, init), serviceId, key),
-    retry: false,
-    staleTime: Infinity,
-  });
-  const id = created.data?.id;
-  const code = created.error instanceof ApiError ? created.error.code : null;
-  const away = code === 'PREPAY_OFF' || code === 'conflict' ? '/book/fresha' : code === 'not_found' ? '/book/service' : null;
-  useEffect(() => {
-    if (id) router.setParams({ order: id });
-    else if (away) router.replace(away);
-  }, [id, away, router]);
-  return (
-    <Screen topInset={false}>
-      {created.isError ? (
-        <Banner tone="danger" title={t('error.title')} action={<Button variant="secondary" size="sm" onPress={() => created.refetch()}>{t('error.retry')}</Button>}>
-          {t('error.body')}
-        </Banner>
-      ) : (
-        <Skeleton lines={4} media={false} />
-      )}
-    </Screen>
   );
 }
 
@@ -101,8 +67,6 @@ function Choose({ orderId }: { orderId: string | undefined }) {
   const [chosen, setChosen] = useState<PaymentMethod | null>(null);
   const [busy, setBusy] = useState<PaymentMethod | null>(null);
   const [failed, setFailed] = useState(false);
-  // D-QA-54: the policy line's Sample badge goes once the clinic's booking policy is published (not sample).
-  const bookingPolicy = usePolicy(methods.data?.order.kind === 'deposit' ? 'booking' : undefined);
   // A fresh key per tap: `busy` stops double taps, and the server settles or cancels any earlier open attempt
   // before starting a new one, so a retry after a cancelled sheet or hosted page can never charge twice.
 
@@ -120,7 +84,12 @@ function Choose({ orderId }: { orderId: string | undefined }) {
     );
   }
   const { order } = methods.data;
-  const deposit = order.kind === 'deposit';
+  // NANO-17: a `deposit` order is a prepayment; `plan` says which (absent = the NANO-16 deposit).
+  const prepaid = order.kind === 'deposit';
+  const plan = prepaid ? (order.plan ?? 'deposit') : null;
+  const financed = plan === 'financed';
+  // What the selected method charges (Klarna / Affirm fee included); a financed order's header is what is charged.
+  const amountFor = (m: PaymentMethod | null) => methods.data!.methods.find((o) => o.method === m)?.amountCents ?? (financed ? order.chargedCents : undefined) ?? order.amountCents;
   // WP-18: Apple Pay only on iOS, Google Pay only on Android; both show as the wallet button, not a radio row.
   const walletHidden = !!stripeKey && platformPay.data !== true;
   const list = methods.data.methods.filter(
@@ -129,21 +98,14 @@ function Choose({ orderId }: { orderId: string | undefined }) {
       !(m.method === 'apple_pay' && (Platform.OS !== 'ios' || walletHidden)) &&
       !(m.method === 'google_pay' && (Platform.OS !== 'android' || walletHidden)),
   );
-  // NANO-16 PAY-01 ctx=deposit: Interac e-Transfer (manual, D-QA-47) is a ListRow in the same list (leader decision:
-  // PaymentMethodRow has no e-Transfer kind); it opens PAY-10 instead of being selected.
-  const etransfer = deposit && methods.data.methods.some((m) => m.method === 'etransfer' && m.available);
+  // NANO-16 PAY-01: Interac e-Transfer (manual, D-QA-47) is a ListRow in the same list (PaymentMethodRow has no
+  // e-Transfer kind); it opens PAY-10 instead of being selected. Only a prepayment order can list it.
+  const etransfer = prepaid && methods.data.methods.some((m) => m.method === 'etransfer' && m.available);
   const wallet = list.find((m) => m.method === 'apple_pay' || m.method === 'google_pay');
   const rows = list.filter((m) => m !== wallet);
   const available = list.filter((m) => m.available);
   const selected = chosen ?? rows.find((m) => m.available)?.method ?? null;
-  const prepay = settings?.prepay;
-  // D-QA-52 board wording for a deposit under the Klarna/Affirm minimum: "Only for payments over $200".
-  const detail = (m: MethodOption & { method: PaymentMethod }) =>
-    m.method === 'card'
-      ? t('pay.method.cardSub')
-      : deposit && !m.available && (m.method === 'klarna' || m.method === 'affirm') && prepay && order.amountCents < Math.round(prepay.financingMinCAD * 100)
-        ? t('pay.deposit.bnplMin', { amount: money(prepay.financingMinCAD) })
-        : m.note;
+  const detail = (m: MethodOption & { method: PaymentMethod }) => (m.method === 'card' ? t('pay.method.cardSub') : m.note);
 
   if (order.status !== 'pending') {
     return (
@@ -172,7 +134,7 @@ function Choose({ orderId }: { orderId: string | undefined }) {
       } else if (stripeKey && method !== 'klarna' && method !== 'affirm') {
         // Stripe card / Apple Pay / Google Pay: confirmed on the device with the SDK, then the API reports the result.
         if (!attempt.clientSecret) throw new Error('Stripe attempt without a client secret');
-        const result = method === 'card' ? await payWithCardSheet(stripeKey, attempt.clientSecret) : await payWithPlatform(stripeKey, attempt.clientSecret, order.amountCents);
+        const result = method === 'card' ? await payWithCardSheet(stripeKey, attempt.clientSecret) : await payWithPlatform(stripeKey, attempt.clientSecret, amountFor(method));
         if (result !== 'submitted') {
           // Sheet closed (or couldn't open): nothing was taken; the provider confirms when the attempt is cancelled.
           await session.authed(`/v1/payments/attempts/${attempt.id}/cancel`, { method: 'POST', body: {} }).catch(() => undefined);
@@ -198,8 +160,8 @@ function Choose({ orderId }: { orderId: string | undefined }) {
       // NANO-16: an e-Transfer already marked sent for this order → its status (PAY-11); prepay switched off → today's
       // hand-off; a deposit paid meanwhile (another device, credit) → BKG-08.
       if (code === 'ETRANSFER_PENDING') return router.replace('/pay/etransfer/status');
-      if (deposit && code === 'PREPAY_OFF') return router.replace('/book/fresha');
-      if (deposit && code === 'conflict') {
+      if (prepaid && code === 'PREPAY_OFF') return router.replace('/book/fresha');
+      if (prepaid && code === 'conflict') {
         const status = await session.authed('/v1/prepay/status').then((r) => prepayStatusSchema.parse(r.body), () => null);
         if (status?.state === 'paid') return router.replace('/book/fresha');
       }
@@ -212,13 +174,12 @@ function Choose({ orderId }: { orderId: string | undefined }) {
 
   const digits = phone?.replace(/[^\d+]/g, '');
   const offline = online === false;
-  // PAY-01 ctx=deposit: the cancellation policy line (Sample until the clinic's policy is published) sits above the button.
-  const policySample = bookingPolicy.data ? bookingPolicy.data.data.sample : settings?.sample !== false;
-  const policy = deposit ? (
+  // PAY-01 ctx deposit / full / financed: the no-fees line (shield-check, no Sample badge) sits above the button.
+  const policy = prepaid ? (
     <View style={styles.secure} testID="pay-policy">
-      {policySample ? <Badge tone="sample">{t('badge.sample')}</Badge> : null}
+      <Icon name="shield-check" size={16} tone="success" />
       <Text variant="caption" tone="inkMuted" style={styles.flex}>
-        {t('pay.deposit.policy', { hours: settings?.freeChangeHours ?? 24 })}
+        {t('pay.deposit.policy')}
       </Text>
     </View>
   ) : null;
@@ -227,12 +188,13 @@ function Choose({ orderId }: { orderId: string | undefined }) {
       key="etransfer"
       icon="paper-plane-tilt"
       title={t('pay.method.etransfer')}
-      subtitle={t('pay.method.etransferSub')}
+      subtitle={t('pay.method.etransferSub', { count: settings?.prepay?.etransfer.expireDays ?? 1 })}
       disabled={offline || busy !== null}
       onPress={() => router.push({ pathname: '/pay/etransfer', params: { order: order.id } })}
     />
   ) : null;
   const anyAvailable = available.length > 0 || etransfer;
+  const heading = financed ? t('pay.financed.choose') : wallet ? t('pay.orPayWith') : t('pay.payWith');
   return (
     <Screen
       topInset={false}
@@ -267,9 +229,15 @@ function Choose({ orderId }: { orderId: string | undefined }) {
     >
       <OrderSummary
         kind={orderKindLabel(order)}
-        amountCents={order.amountCents}
+        amountCents={amountFor(financed ? null : selected)}
         caption={orderCaption(order)}
       />
+      {/* Board annotation (Sample tone): this context exists only when card deposits are on. Gone with the sample values. */}
+      {plan === 'deposit' && settings?.sample !== false ? (
+        <View style={styles.badge}>
+          <Badge tone="sample">{t('pay.deposit.badge')}</Badge>
+        </View>
+      ) : null}
       {!anyAvailable ? (
         <>
           <Banner tone="warning" title={t('pay.noneTitle')}>
@@ -287,9 +255,9 @@ function Choose({ orderId }: { orderId: string | undefined }) {
             />
           ) : null}
           {rows.length || etransferRow ? (
-            <View style={styles.list} accessibilityRole="radiogroup" accessibilityLabel={wallet ? t('pay.orPayWith') : t('pay.payWith')}>
+            <View style={styles.list} accessibilityRole="radiogroup" accessibilityLabel={heading}>
               <Text variant="overline" tone="inkMuted">
-                {wallet ? t('pay.orPayWith') : t('pay.payWith')}
+                {heading}
               </Text>
               {rows.flatMap((m) => [
                 <PaymentMethodRow
@@ -324,7 +292,7 @@ function Choose({ orderId }: { orderId: string | undefined }) {
         <View style={styles.secure}>
           <Icon name="lock" size={16} tone="inkMuted" />
           <Text variant="caption" tone="inkMuted" style={styles.flex}>
-            {deposit ? t('pay.deposit.secure') : t('pay.secure')}
+            {financed ? t('pay.financed.secure') : plan === 'deposit' ? t('pay.deposit.secure') : t('pay.secure')}
           </Text>
         </View>
       ) : null}
@@ -336,4 +304,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   list: { gap: space['2'] },
   secure: { flexDirection: 'row', gap: space['2'], alignItems: 'flex-start' },
+  badge: { alignSelf: 'flex-start' },
 });

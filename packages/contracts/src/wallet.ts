@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { prepayPlanSchema } from './settings';
+import { handoffItemSchema } from './visits';
 
 // NANO-06 payments (PAY 01–14) and wallet (WALT 01–15). Money is integer cents end to end; balances are computed
 // by the server from an append-only ledger and the app shows only what the server confirmed.
@@ -56,9 +58,17 @@ export const orderSchema = z.object({
   kind: z.enum(['package', 'gift', 'deposit']),
   title: z.string(),
   detail: z.string().nullable(),
+  /** The value: the price paid ahead (never the Klarna / Affirm processing fee, D-QA-60). */
   amountCents: cents,
   status: orderStatusSchema,
   createdAt: isoTime,
+  /** NANO-17: a `deposit` order is a prepayment with a plan (PAY-01 ctx deposit / full / financed). Absent = deposit. */
+  plan: prepayPlanSchema.optional(),
+  /**
+   * NANO-17 `plan=financed`: what Klarna / Affirm charge, processing fee included, from the API's `orderTotal()`
+   * (PAY-01 ctx=financed header, PAY-05). Absent = the amount.
+   */
+  chargedCents: cents.optional(),
 });
 export type Order = z.infer<typeof orderSchema>;
 
@@ -75,6 +85,12 @@ export const methodOptionSchema = z.object({
   /** Neutral wording when financing can't be offered for this amount; never implies approval (PAY 04, PAY 12). */
   available: z.boolean(),
   note: z.string().nullable(),
+  /**
+   * NANO-17: what this method charges for the order, from the API's `orderTotal()`. Klarna / Affirm include the
+   * processing fee; every other method is the amount. PAY-01 ctx=package shows the total and the pay button for the
+   * selected method from this. Absent (older server) = the order amount.
+   */
+  amountCents: cents.optional(),
 });
 export const methodsResponseSchema = z.object({
   order: orderSchema,
@@ -118,10 +134,21 @@ export const receiptSchema = z.object({
   /** Order reference (NB-O-…), the one purchase history shows. */
   orderReference: z.string(),
   status: z.enum(['paid', 'refunded', 'partially_refunded']),
-  lines: z.array(z.object({ label: z.string(), amountCents: cents })),
+  /**
+   * Price rows, then for a Klarna / Affirm payment with a fee a "Processing fee" row (`kind: 'fee'`), so the receipt
+   * adds up to `totalCents` (PAY-09 ctx=financed, D-QA-60). `kind` absent = an item.
+   */
+  lines: z.array(z.object({ label: z.string(), amountCents: cents, kind: z.enum(['item', 'fee']).optional() })),
   /** GST included in the total (Sample until the clinic's accountant confirms). */
   taxIncludedCents: cents,
+  /** "Total paid": what was charged, fee included. */
   totalCents: cents,
+  /** NANO-17: the prepayment plan (PAY-09 ctx deposit / full / financed); absent for other orders and older servers. */
+  plan: prepayPlanSchema.optional(),
+  /** NANO-17: the value that comes off the bill ("$1,000.00 comes off your bill at your visit"); the price, no fee. */
+  valueCents: cents.optional(),
+  /** NANO-17: the processing fee in `totalCents` (0 or absent = no fee row). */
+  feeCents: cents.optional(),
   methodLabel: z.string().nullable(),
   paidAt: isoTime,
   refunds: z.array(z.object({ reference: z.string(), amountCents: cents, status: z.enum(['pending', 'succeeded', 'failed']), createdAt: isoTime })),
@@ -240,6 +267,13 @@ export const depositInstrumentSchema = z.object({
   methodLabel: z.string().optional(),
   /** The paid order, for "View receipt" (PAY-09); absent for a deposit moved from clinic credit. */
   orderId: z.string().optional(),
+  /** NANO-17: deposit, full or financed (WAL-14 titles, HOM-02 paid card, STF-25). Absent (older server) = deposit. */
+  plan: prepayPlanSchema.optional(),
+  /** NANO-17 financed: the processing fee and what Klarna / Affirm charged. `amountCAD` stays the value (D-QA-60). */
+  feeCAD: z.number().nonnegative().optional(),
+  chargedCAD: z.number().nonnegative().optional(),
+  /** NANO-17 `status=refunded`: what went back ("Refunded to Klarna · $1,382.24"; a full refund includes the fee). */
+  refundedCAD: z.number().nonnegative().optional(),
 });
 export type DepositInstrument = z.infer<typeof depositInstrumentSchema>;
 
@@ -247,26 +281,71 @@ export type DepositInstrument = z.infer<typeof depositInstrumentSchema>;
 export const walletDepositsSchema = z.object({
   deposits: z.array(depositInstrumentSchema),
   pending: z
-    .object({ reference: z.string(), amountCAD: z.number().positive(), serviceLabel: z.string().nullable(), sentAt: isoTime.nullable() })
+    .object({
+      reference: z.string(),
+      amountCAD: z.number().positive(),
+      serviceLabel: z.string().nullable(),
+      sentAt: isoTime.nullable(),
+      /** NANO-17: deposit or full (PAY-11 / WAL-14 pending). Absent = deposit. */
+      plan: prepayPlanSchema.optional(),
+    })
     .nullable(),
 });
 export type WalletDeposits = z.infer<typeof walletDepositsSchema>;
 
-/** STF-25 kind=deposit "Apply deposit" and "Undo" (`prepay.deposit.apply`). */
-export const depositApplySchema = z.object({ idempotencyKey: z.string().min(8).max(64) });
+/**
+ * STF-25 kind=deposit / kind=full "Apply" and "Undo" (`prepay.deposit.apply`). `billCAD` = "Bill today" (D-QA-61);
+ * absent (older app) = the value paid, so the whole prepayment is applied as before.
+ */
+export const depositApplySchema = z.object({ idempotencyKey: z.string().min(8).max(64), billCAD: z.number().nonnegative().max(100_000).optional() });
+/**
+ * What `settlePrepayment` did (PAYMENT-RULES §3), all in CAD and all the value (never the processing fee):
+ * `appliedCAD` = redeemed for today's bill; `creditCAD` = the rest of the payment put into clinic credit (NTF-17);
+ * `collectCAD` = "Collect $X at the POS" when the bill is more than what was paid.
+ */
+export const settlementSchema = z.object({
+  paidCAD: z.number().nonnegative(),
+  billCAD: z.number().nonnegative(),
+  appliedCAD: z.number().nonnegative(),
+  creditCAD: z.number().nonnegative(),
+  collectCAD: z.number().nonnegative(),
+});
+export type Settlement = z.infer<typeof settlementSchema>;
 /**
  * Apply result. `reference` is the redemption's RED-… (not the payment's receipt). `notified` = a customer notification
  * was queued. Undo is open until `undoUntil`; `asOf` is the server's clock, so the app counts down without trusting its own.
+ * Undo reverses every line (the credit too) and is refused with 409 `CREDIT_USED` once part of that credit is spent.
  */
-export const depositApplyResultSchema = z.object({ deposit: depositInstrumentSchema, reference: z.string(), notified: z.boolean(), undoUntil: isoTime, asOf: isoTime });
+export const depositApplyResultSchema = z.object({
+  deposit: depositInstrumentSchema,
+  reference: z.string(),
+  notified: z.boolean(),
+  undoUntil: isoTime,
+  asOf: isoTime,
+  /** NANO-17. Optional only so an older server's answer still parses. */
+  settlement: settlementSchema.optional(),
+});
 export type DepositApplyResult = z.infer<typeof depositApplyResultSchema>;
 /**
  * `POST /v1/staff/deposits/:id/refund` (`prepay.deposit.refund`: Owner, Front desk, D-QA-53). Card / wallet / Klarna /
  * Affirm go back through the provider; an e-Transfer is returned by hand from the clinic's bank, so `note` is required
  * there ("Refunded by e-Transfer, done by hand"); a deposit paid with clinic credit goes back to that credit.
+ * NANO-17: without `amountCAD` it is a full refund of an unused prepayment: everything charged goes back, the Klarna /
+ * Affirm processing fee included (D-QA-62). With `amountCAD` it is a partial refund of the difference that
+ * `settlePrepayment` put into clinic credit: only that price difference goes back (the fee stays), and the credit
+ * goes down by it (PAYMENT-RULES §2, §3).
  */
-export const depositRefundSchema = z.object({ note: z.string().trim().min(3).max(200).optional(), idempotencyKey: z.string().min(8).max(64) });
-export const depositRefundResultSchema = z.object({ deposit: depositInstrumentSchema, refund: z.enum(['provider_pending', 'provider_succeeded', 'provider_failed', 'recorded', 'to_credit']) });
+export const depositRefundSchema = z.object({
+  note: z.string().trim().min(3).max(200).optional(),
+  amountCAD: z.number().positive().max(100_000).optional(),
+  idempotencyKey: z.string().min(8).max(64),
+});
+export const depositRefundResultSchema = z.object({
+  deposit: depositInstrumentSchema,
+  refund: z.enum(['provider_pending', 'provider_succeeded', 'provider_failed', 'recorded', 'to_credit']),
+  /** NANO-17: what went back (the dialog and the refund notice say this amount). Optional for older servers. */
+  amountCAD: z.number().nonnegative().optional(),
+});
 export type DepositRefundResult = z.infer<typeof depositRefundResultSchema>;
 
 /** e-Transfer reference: NB- + 4 chars without 0/O/1/I/L (matches the 0018 CHECK). */
@@ -280,6 +359,8 @@ export const etransferAttemptSchema = z.object({
   status: z.enum(['awaiting', 'sent', 'received', 'not_received', 'expired']),
   sentAt: isoTime.optional(),
   confirmedAt: isoTime.optional(),
+  /** NANO-17 (PAY-10 / PAY-11 `plan`): deposit or full. Absent = deposit. */
+  plan: prepayPlanSchema.optional(),
 });
 export type EtransferAttempt = z.infer<typeof etransferAttemptSchema>;
 
@@ -290,6 +371,8 @@ export const etransferStartSchema = z.object({
   email: z.email(),
   /** Q2c: the clinic's account takes Autodeposit (no security question). Always true until a setting exists. */
   autodeposit: z.boolean(),
+  /** NANO-17 (PAY-10 `plan`): the overline and amount follow it. Absent = deposit. */
+  plan: prepayPlanSchema.optional(),
 });
 export type EtransferStart = z.infer<typeof etransferStartSchema>;
 
@@ -314,6 +397,8 @@ export const staffEtransferSchema = z.object({
   confirmedAt: isoTime.nullable(),
   /** First name of the staff member who confirmed ("Confirmed by Farah"). */
   confirmedBy: z.string().nullable(),
+  /** NANO-17 (STF-43 "Paid in full", STF-44 `plan`): deposit or full. Absent = deposit. */
+  plan: prepayPlanSchema.optional(),
 });
 export type StaffEtransfer = z.infer<typeof staffEtransferSchema>;
 export const staffEtransferViewSchema = z.enum(['pending', 'confirmed', 'notreceived']);
@@ -336,8 +421,57 @@ export const prepayStatusSchema = z.object({
 });
 export type PrepayStatus = z.infer<typeof prepayStatusSchema>;
 
-/** POST /v1/prepay/orders (pending deposit order, idempotent per key) and POST /v1/prepay/use-credit (D-QA-51). */
-export const prepayRequestSchema = z.object({ serviceId: z.string().min(1).max(80), idempotencyKey: z.string().min(8).max(64) });
+/** A basket line for PAY-12 and the prepay order: the treatment and, for a per-area one, the chosen areas or option. */
+export const basketItemSchema = handoffItemSchema;
+export type BasketItem = z.infer<typeof basketItemSchema>;
+
+/**
+ * POST /v1/prepay/orders (pending prepayment order, idempotent per key) and POST /v1/prepay/use-credit (D-QA-51).
+ * NANO-17: `items` is the visit's basket (empty = "Not sure yet", a deposit only) and `plan` the PAY-12 choice; the
+ * server re-runs `prepayChoices` and refuses a choice it doesn't offer (409 `CHOICE_NOT_OFFERED`). An older app sends
+ * only `serviceId`: a deposit for that treatment, as in NANO-16.
+ */
+export const prepayRequestSchema = z
+  .object({
+    serviceId: z.string().min(1).max(80).optional(),
+    items: z.array(basketItemSchema).max(6).optional(),
+    plan: prepayPlanSchema.default('deposit'),
+    idempotencyKey: z.string().min(8).max(64),
+  })
+  .refine((v) => v.serviceId !== undefined || v.items !== undefined, { message: 'Give the basket items' });
+export type PrepayRequest = z.input<typeof prepayRequestSchema>;
+
+/** POST /v1/prepay/choices (PAY-12, signed in like PAY-01): the basket to price. No customer data in or out. */
+export const prepayChoicesRequestSchema = z.object({ items: z.array(basketItemSchema).max(6) });
+
+/** A method a PAY-12 choice offers (PAY-01 then lists the order's methods from the API). */
+export const choiceMethodSchema = z.enum([...paymentMethodSchema.options, 'etransfer']);
+/**
+ * One PAY-12 radio card. `amountCAD` = what is paid now (deposit; the exact total; financed = the charged amount,
+ * processing fee included, from `orderTotal()`, with no fee wording). `valueCAD` = what comes off the bill.
+ * `highlighted` = financed at or above `highlightFromCAD`: first, tinted, eyebrow "Spread the cost".
+ */
+export const prepayChoiceSchema = z.object({
+  plan: prepayPlanSchema,
+  amountCAD: z.number().nonnegative(),
+  valueCAD: z.number().nonnegative(),
+  highlighted: z.boolean(),
+  methods: z.array(choiceMethodSchema),
+});
+export type PrepayChoice = z.infer<typeof prepayChoiceSchema>;
+/**
+ * PAY-12 (PAYMENT-RULES §1). `choices` are in the order drawn. `exactCAD` = the exact total, null when any line isn't
+ * exact. `skipPayment` = an exact total of $0 (a free service set back to Fresha): no payment step, BKG-12 → BKG-08.
+ * `reason`: `notsure` (no treatment chosen) and `notexact` (prices set at the consultation) get the deposit only.
+ */
+export const prepayChoicesSchema = z.object({
+  lines: z.array(z.object({ serviceId: z.string(), label: z.string(), priceCAD: z.number().nonnegative().nullable(), exact: z.boolean() })),
+  exactCAD: z.number().nonnegative().nullable(),
+  skipPayment: z.boolean(),
+  reason: z.enum(['notsure', 'notexact']).nullable(),
+  choices: z.array(prepayChoiceSchema),
+});
+export type PrepayChoices = z.infer<typeof prepayChoicesSchema>;
 
 // ---------- Gifts ----------
 

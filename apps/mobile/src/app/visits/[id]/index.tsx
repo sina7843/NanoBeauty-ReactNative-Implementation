@@ -9,6 +9,7 @@ import { addVisitToCalendar, careBeforeCount, isLate, lateBannerText, passStatus
 import { useCatalog } from '../../../content/queries';
 import { t } from '../../../i18n';
 import { clinicDay, clinicTime, money } from '../../../i18n/format';
+import { usePrepayStatus } from '../../../payments/prepay';
 import { useSettings } from '../../../settings/useSettings';
 
 /** `/visits/[id]` — VIS-02 (early, late, requested) and VIS-07 (completed, missed), hand-off mode (BOOK 18, 19). */
@@ -80,6 +81,9 @@ function Detail({ visit, data, offline }: { visit: Visit; data: VisitsResponse; 
   const zone = bootstrap?.clinic.timezone ?? 'America/Vancouver';
   const careBefore = service ? careBeforeCount(service.care) : 0;
   const request = visit.openRequest;
+  // PAYMENT-RULES §5: an unused full or financed prepayment becomes clinic credit ("Your {amount} payment…").
+  const prepaid = usePrepayStatus().data?.deposit;
+  const paidAhead = !!prepaid && prepaid.status === 'unused' && (prepaid.plan === 'full' || prepaid.plan === 'financed');
 
   const calendar = async () => {
     const result = await addVisitToCalendar(visit, bootstrap?.clinic.address ?? t('pass.location'));
@@ -111,7 +115,7 @@ function Detail({ visit, data, offline }: { visit: Visit; data: VisitsResponse; 
         </Banner>
       ) : late && settings ? (
         <Banner tone="warning" title={t('visit.late.title', { hours })}>
-          {lateBannerText(settings, visit.depositCAD)}
+          {lateBannerText(settings, paidAhead ? prepaid!.amountCAD : visit.depositCAD, paidAhead)}
         </Banner>
       ) : upcoming && visit.source === 'fresha_sync' ? (
         <Banner tone="info" title={t('visit.handoff.title')}>

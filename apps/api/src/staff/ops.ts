@@ -8,6 +8,7 @@ import {
   formatPhone,
   normalizePhone,
   GIFT_DESIGN_KEYS,
+  FEE_LIMITS,
   pushCreateSchema,
   prepayUpdateSchema,
   pushUpdateSchema,
@@ -29,7 +30,7 @@ import { z } from 'zod';
 import type { Queryable } from '../db';
 import { HttpError } from '../errors';
 import { notify } from '../visits/routes';
-import { depositsOf } from '../wallet/prepay';
+import { depositsOf, prepayOf } from '../wallet/prepay';
 import { walletFor } from '../wallet/routes';
 import { effectiveBookingMode } from '../bookingGate';
 import { hasRealPaymentMethod } from '../prepay';
@@ -159,13 +160,31 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
     const invalid = (field: string, message: string) => new HttpError(422, 'validation_failed', message, { field: `prepay.${field}` });
     const email = input.etransfer.email?.trim() || null;
     if (!(input.amountCAD > 0) || input.amountCAD > 10_000) throw invalid('amountCAD', 'Enter a deposit between $0.01 and $10,000.');
-    if (!(input.financingMinCAD >= 0) || input.financingMinCAD > 10_000) throw invalid('financingMinCAD', 'Enter $0 or more.');
+    // NANO-17 (PAYMENT-RULES §6): Pay in full and Pay over time; missing (an older STF-46) keeps what is stored.
+    const stored = prepayOf((await db.query<{ settings: { prepay?: unknown } }>('SELECT settings FROM app_settings WHERE id = 1'))[0]?.settings);
+    const financing = input.financing ?? stored.financing;
+    const payInFull = input.payInFull ?? stored.payInFull;
+    const twoDp = (n: number) => Math.abs(Math.round(n * 100) - n * 100) < 1e-6;
+    for (const k of ['offerFromCAD', 'highlightFromCAD'] as const)
+      if (!(financing[k] >= 0) || financing[k] > 10_000 || !twoDp(financing[k])) throw invalid(`financing.${k}`, 'Enter an amount from $0 to $10,000.');
+    if (!(financing.fee.percent >= 0) || financing.fee.percent > FEE_LIMITS.percentMax || !twoDp(financing.fee.percent))
+      throw invalid('financing.fee.percent', 'Between 0% and 15%, up to 2 decimals.');
+    if (!(financing.fee.fixedCAD >= 0) || financing.fee.fixedCAD > FEE_LIMITS.fixedMaxCAD || !twoDp(financing.fee.fixedCAD)) throw invalid('financing.fee.fixedCAD', 'Between $0 and $10.');
     if (input.etransfer.expireDays < 1 || input.etransfer.expireDays > 30) throw invalid('etransfer.expireDays', 'Between 1 and 30 days.');
     if (input.remindUnbookedDays < 1 || input.remindUnbookedDays > 30) throw invalid('remindUnbookedDays', 'Between 1 and 30 days.');
     if (email && !z.email().safeParse(email).success) throw invalid('etransfer.email', 'Enter a valid email.');
     if (input.etransfer.enabled && !email) throw invalid('etransfer.email', 'Add the email customers send e-Transfers to.');
-    const prepay = { ...input, amountCAD: Math.round(input.amountCAD * 100) / 100, financingMinCAD: Math.round(input.financingMinCAD * 100) / 100, etransfer: { ...input.etransfer, email } };
-    // Safety: never turn on a gate customers can't pay through (dev-provider methods don't count).
+    // `financingMinCAD` is still sent for one release (older apps read it): it follows `offerFromCAD`.
+    const prepay = {
+      ...input,
+      amountCAD: Math.round(input.amountCAD * 100) / 100,
+      payInFull,
+      financing,
+      financingMinCAD: financing.offerFromCAD,
+      etransfer: { ...input.etransfer, email },
+    };
+    // Safety: never turn on a gate customers can't pay through (dev-provider methods don't count). Pay in full and
+    // Pay over time count too (NANO-17): their card / wallet / Klarna / Affirm need the live provider, e-Transfer an email.
     if (prepay.enabled && !hasRealPaymentMethod(prepay, { live: integrations.payments.live === true }))
       throw new HttpError(422, 'NO_PAYMENT_METHOD', 'Can’t turn this on yet. Add the e-Transfer email or connect Stripe first.', { field: 'prepay.enabled' });
     return db.transaction(async (tx) => {
@@ -469,12 +488,12 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
     const deposits = perms.includes('prepay.deposit.apply') || perms.includes('prepay.deposit.refund') ? (await depositsOf(db, id)).filter((d) => d.status === 'unused') : null;
     const pendingEtransfers = perms.includes('prepay.etransfer.confirm')
       ? (
-          await db.query<{ provider_ref: string; amount_cents: number; service_label: string | null }>(
-            `SELECT a.provider_ref, a.amount_cents, o.service_label FROM payment_attempts a JOIN orders o ON o.id = a.order_id
+          await db.query<{ provider_ref: string; amount_cents: number; service_label: string | null; plan: 'deposit' | 'full' | 'financed' | null }>(
+            `SELECT a.provider_ref, a.amount_cents, o.service_label, o.plan FROM payment_attempts a JOIN orders o ON o.id = a.order_id
               WHERE o.customer_id = $1 AND o.kind = 'deposit' AND o.status = 'pending' AND a.method = 'etransfer' AND a.status = 'processing' ORDER BY a.created_at`,
             [id],
           )
-        ).map((r) => ({ reference: r.provider_ref, amountCAD: r.amount_cents / 100, serviceLabel: r.service_label }))
+        ).map((r) => ({ reference: r.provider_ref, amountCAD: r.amount_cents / 100, serviceLabel: r.service_label, plan: r.plan ?? 'deposit' }))
       : null;
     const [match] = await db.query<{ id: string; reference: string; state: string; decision: string }>(
       `SELECT id, reference, state, decision FROM legacy_match_cases WHERE customer_id = $1 AND status = 'awaiting_clinic' LIMIT 1`,

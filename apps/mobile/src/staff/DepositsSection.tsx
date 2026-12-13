@@ -17,6 +17,8 @@ import { problemText } from './api';
  * The server sends each list only to roles that act on it (null otherwise), so the section follows the role.
  * Addition (D-QA-53): "Refund deposit" for Owner and Front desk, a confirm dialog with a note (required for e-Transfer).
  */
+const planLabel = (d: DepositInstrument) => t(d.plan === 'full' ? 'dep.title.full' : d.plan === 'financed' ? 'dep.title.financed' : 'dep.title');
+
 export function DepositsSection({ profile, tz, onChanged }: { profile: CustomerProfile; tz: string; onChanged: () => void }) {
   const { me, session } = useAuth();
   const toast = useToast();
@@ -54,7 +56,7 @@ export function DepositsSection({ profile, tz, onChanged }: { profile: CustomerP
       setRefunding(null);
       if (r.refund === 'provider_failed') toast({ tone: 'danger', message: t('sdep.refundFailed') });
       else if (r.refund === 'provider_pending') toast({ tone: 'info', message: t('sdep.refundPending') });
-      else toast({ tone: 'success', message: t('sdep.refunded') });
+      else toast({ tone: 'success', message: r.amountCAD !== undefined ? t('sdep.refundedAmount', { amount: moneyExact(r.amountCAD) }) : t('sdep.refunded') });
       onChanged();
     } catch (e) {
       if (e instanceof ApiError && e.code === 'validation_failed') setNoteError(e.info.serverMessage ?? t('sdep.refundNoteRequired'));
@@ -79,7 +81,7 @@ export function DepositsSection({ profile, tz, onChanged }: { profile: CustomerP
                   {t('sdep.row', { amount: moneyExact(d.amountCAD), treatment: d.serviceLabel ?? '' }).replace(/ · $/, '')}
                 </Text>
                 <Text variant="caption" tone="inkMuted">
-                  {t('sdep.rowSub', { date: clinicDay(d.paidAt, tz) })}
+                  {t('sdep.rowSub', { label: planLabel(d), date: clinicDay(d.paidAt, tz) })}
                 </Text>
               </View>
               <Badge tone="primary" icon="wallet">
@@ -98,7 +100,7 @@ export function DepositsSection({ profile, tz, onChanged }: { profile: CustomerP
             ) : null}
             {can('prepay.deposit.refund') ? (
               <Button variant="tertiary" size="sm" fullWidth onPress={() => openRefund(d)}>
-                {t('sdep.refund')}
+                {d.plan && d.plan !== 'deposit' ? t('sdep.refundPaid') : t('sdep.refund')}
               </Button>
             ) : null}
           </View>
@@ -114,7 +116,8 @@ export function DepositsSection({ profile, tz, onChanged }: { profile: CustomerP
       </ListGroup>
       <Dialog
         visible={!!refunding}
-        title={t('sdep.refundTitle', { amount: refunding ? moneyExact(refunding.amountCAD) : '' })}
+        // A full refund returns everything charged, the Klarna / Affirm processing fee included (D-QA-60, D-QA-62).
+        title={t(refunding?.plan && refunding.plan !== 'deposit' ? 'sdep.refundTitlePaid' : 'sdep.refundTitle', { amount: refunding ? moneyExact(refunding.chargedCAD ?? refunding.amountCAD) : '' })}
         confirmLabel={t('sdep.refundConfirm')}
         cancelLabel={t('common.cancel')}
         destructive

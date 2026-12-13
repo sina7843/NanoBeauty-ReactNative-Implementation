@@ -47,7 +47,7 @@ export default function EtransferDetail() {
   const queryClient = useQueryClient();
   const settings = useSettings().data?.data;
   const tz = settings?.clinic.timezone ?? 'America/Vancouver';
-  const expireDays = settings?.settings.prepay?.etransfer.expireDays ?? 3;
+  const expireDays = settings?.settings.prepay?.etransfer.expireDays ?? 1;
   const detail = useStaffQuery(['etransfer', reference], `/v1/staff/etransfers/${reference}`, staffEtransferSchema, !!reference);
   const [busy, setBusy] = useState<'confirm' | 'notreceived' | null>(null);
   const [dialog, setDialog] = useState<'confirm' | 'notreceived' | null>(null);
@@ -149,7 +149,7 @@ export default function EtransferDetail() {
           ) : state === 'notreceived' ? (
             e.status === 'expired' ? (
               <Banner tone="warning" title={t('et.expired')}>
-                {t('et.expiredBody', { days: expireDays, name: first })}
+                {t('et.expiredBody', { count: expireDays, name: first })}
               </Banner>
             ) : (
               <Banner tone="warning" title={t('et.markedNotReceived')}>
@@ -164,12 +164,12 @@ export default function EtransferDetail() {
             <Row label={t('et.row.amount')} value={moneyExact(e.amountCAD)} />
             <Row label={t('et.row.code')} value={e.reference} />
             <Row label={t('et.row.sent')} value={e.sentAt ? clinicDayTimeShort(e.sentAt, tz) : t('et.notSent')} />
-            <Row label={t('et.row.for')} value={e.serviceLabel ? t('et.for', { service: e.serviceLabel }) : t('et.forNone')} />
+            <Row label={t('et.row.for')} value={e.plan === 'full' ? (e.serviceLabel ? t('et.forFull', { service: e.serviceLabel }) : t('et.forNoneFull')) : e.serviceLabel ? t('et.for', { service: e.serviceLabel }) : t('et.forNone')} />
           </Card>
           {state === 'mismatch' ? (
             <>
               {amountField}
-              <Banner tone="warning">{t('et.short', { amount: moneyExact(e.amountCAD) })}</Banner>
+              <Banner tone="warning">{t(e.plan === 'full' ? 'et.shortFull' : 'et.short', { amount: moneyExact(e.amountCAD) })}</Banner>
             </>
           ) : null}
           <Dialog

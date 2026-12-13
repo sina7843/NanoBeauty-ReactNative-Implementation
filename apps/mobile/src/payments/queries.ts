@@ -58,11 +58,15 @@ export type HistoryFilter = 'all' | 'payments' | 'refunds';
 export function historyKind(h: Pick<HistoryItem, 'id'>): 'payment' | 'refund' | 'move' {
   return h.id.startsWith('order:') ? 'payment' : h.id.startsWith('refund:') ? 'refund' : 'move';
 }
-/** PAY-01/02/03 summary caption: the gift's "For Sara · sent by text", a deposit's service line, else the package name (NG-WP-other c). */
-export const orderCaption = (o: Pick<Order, 'kind' | 'title' | 'detail'>) =>
-  o.kind === 'deposit' ? t('pay.deposit.caption', { treatment: o.detail ?? o.title }) : o.kind === 'gift' && o.detail ? o.detail : o.title;
-/** PAY-01/02 summary label (F2): "Deposit", "Package" or "Gift card". */
-export const orderKindLabel = (o: Pick<Order, 'kind'>) => (o.kind === 'deposit' ? t('pay.deposit.kind') : o.kind === 'package' ? t('pkg.title') : t('gc.title'));
+/** PAY-01/02/03 summary caption: the gift's "For Sara · sent by text", a prepayment's treatment line, else the package name (NG-WP-other c). */
+export const orderCaption = (o: Pick<Order, 'kind' | 'title' | 'detail' | 'plan'>) => {
+  if (o.kind !== 'deposit') return o.kind === 'gift' && o.detail ? o.detail : o.title;
+  const treatment = o.detail ?? o.title;
+  return o.plan === 'full' ? t('pay.full.caption', { treatment }) : o.plan === 'financed' ? treatment : t('pay.deposit.caption', { treatment });
+};
+/** PAY-01/02 summary label (F2): "Deposit", "Pay in full", "Pay over time", "Package" or "Gift card". */
+export const orderKindLabel = (o: Pick<Order, 'kind' | 'plan'>) =>
+  o.kind === 'deposit' ? (o.plan === 'full' ? t('pay.full.kind') : o.plan === 'financed' ? t('pay.over.kind') : t('pay.deposit.kind')) : o.kind === 'package' ? t('pkg.title') : t('gc.title');
 
 /** WAL-06 (NG-WP-10): gift card → gift, package → package, refund → arrow-clockwise, anything else → receipt. */
 export function historyIcon(h: Pick<HistoryItem, 'id' | 'itemKind'>): 'gift' | 'package' | 'arrow-clockwise' | 'receipt' | 'hourglass-medium' | 'check-circle' {

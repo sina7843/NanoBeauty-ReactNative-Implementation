@@ -94,12 +94,13 @@ describe('orders and methods (PAY 05, PAY 12–14)', () => {
     const big = await t.order(token, PACKAGE);
     const m = methodsResponseSchema.parse((await t.req('GET', `/v1/orders/${big.id}/methods`, token)).json()).methods;
     expect(m.map((x) => x.method)).toEqual(['apple_pay', 'card', 'klarna', 'affirm']);
-    // NG-WP-other l: the PAY-01 board notes.
-    expect(m.find((x) => x.method === 'klarna')).toMatchObject({ available: true, note: '4 interest-free payments of $300' });
-    expect(m.find((x) => x.method === 'affirm')).toMatchObject({ available: true, note: 'Monthly payments, subject to approval' });
+    // NANO-17 (PAYMENT-RULES §1): no instalment notes; the app never works out instalments. Each row says what it
+    // charges (0% fee by default after 0023, so the price).
+    expect(m.find((x) => x.method === 'klarna')).toEqual({ method: 'klarna', available: true, note: null, amountCents: big.amountCents });
+    // Below offerFromCAD ($500) Klarna and Affirm aren't listed at all (one gate for packages and gift cards too).
     const small = await t.order(token, gift({ amountCents: 3000 }), 'small-gift');
     const sm = methodsResponseSchema.parse((await t.req('GET', `/v1/orders/${small.id}/methods`, token)).json()).methods;
-    expect(sm.find((x) => x.method === 'affirm')).toMatchObject({ available: false, note: 'Available for purchases over $50' });
+    expect(sm.map((x) => x.method)).toEqual(['apple_pay', 'card']);
     expect((await t.req('POST', `/v1/orders/${small.id}/attempts`, token, { method: 'klarna', idempotencyKey: 'klarna-small' })).statusCode).toBe(409);
     expect((await t.req('POST', `/v1/orders/${small.id}/attempts`, token, { method: 'google_pay', idempotencyKey: 'gpay-off' })).statusCode).toBe(409);
   });

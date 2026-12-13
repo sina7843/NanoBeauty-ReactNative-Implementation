@@ -54,17 +54,21 @@ export function isLate(visit: Pick<Visit, 'startsAt'>, freeChangeHours: number, 
   return start > now && start - now < freeChangeHours * 3600_000;
 }
 
-/** What happens to the deposit, from settings and the visit's own deposit, never a hard-coded rule. */
-export function outcomeText(outcome: LateOutcome, deposit: number | null): string {
+/**
+ * What happens to the prepayment, from settings and the visit's own amount, never a hard-coded rule. D-QA-62: there are no
+ * late-cancel or no-show charges, so a legacy `keepDeposit` value reads as credit. `paid` = a full or financed payment
+ * (more than the deposit): "Your {amount} payment becomes clinic credit".
+ */
+export function outcomeText(outcome: LateOutcome, deposit: number | null, paid = false): string {
   if (outcome === 'none' || deposit === 0) return t('late.outcome.none');
-  if (outcome === 'keepDeposit') return t('late.outcome.keep');
+  if (paid && deposit) return t('late.outcome.creditPaid', { amount: money(deposit) });
   return deposit ? t('late.outcome.credit', { deposit: money(deposit) }) : t('late.outcome.creditNoAmount');
 }
 
-export function lateBannerText(settings: Pick<Settings, 'lateCancelOutcome'>, deposit: number | null): string {
+export function lateBannerText(settings: Pick<Settings, 'lateCancelOutcome'>, deposit: number | null, paid = false): string {
   const o = settings.lateCancelOutcome;
   if (o === 'none' || deposit === 0) return t('visit.late.none');
-  if (o === 'keepDeposit') return t('visit.late.keep');
+  if (paid && deposit) return t('visit.late.creditPaid', { amount: money(deposit) });
   return deposit ? t('visit.late.credit', { deposit: money(deposit) }) : t('visit.late.creditNoAmount');
 }
 

@@ -1,4 +1,4 @@
-import type { Attempt, Catalog, DepositInstrument, EtransferAttempt, Instrument, MethodOption, Order, PrepayStatus, Receipt } from '@nano/contracts';
+import type { Attempt, Catalog, DepositInstrument, EtransferAttempt, Instrument, MethodOption, Order, PrepayChoices, PrepayStatus, Receipt } from '@nano/contracts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
 import * as WebBrowser from 'expo-web-browser';
@@ -36,9 +36,10 @@ jest.mock('../settings/useSettings', () => ({
           prepay: {
             enabled: mockPrepayOn,
             amountCAD: 50,
-            methods: { card: true, wallets: true, klarna: true, affirm: true },
+            methods: { card: false, wallets: false, klarna: false, affirm: false },
+            payInFull: { enabled: true, card: true, wallets: true, etransfer: true },
+            financing: { enabled: true, klarna: true, affirm: true, offerFromCAD: 500, highlightFromCAD: 500, fee: { enabled: true, percent: 6, fixedCAD: 0.3 } },
             etransfer: { enabled: true, email: 'payments@nanobeauty.ca', gate: mockGate, expireDays: 3 },
-            financingMinCAD: 200,
             remindUnbookedDays: 2,
           },
         },
@@ -112,12 +113,19 @@ const credit = (cents: number): Instrument => ({
   role: 'owner',
   gift: null,
 });
+/** PAY-12: the API's answer for a basket. Default = the clinic's deposit (e-Transfer only) for a not-exact HIFU. */
+const choicesFor = (over: Partial<PrepayChoices> = {}): PrepayChoices => ({
+  lines: [{ serviceId: 'svc_hifu', label: '12D HIFU', priceCAD: 250, exact: false }],
+  exactCAD: null,
+  skipPayment: false,
+  reason: 'notexact',
+  choices: [{ plan: 'deposit', amountCAD: 50, valueCAD: 50, highlighted: false, methods: ['etransfer'] }],
+  ...over,
+});
 const METHODS = `GET /v1/orders/${ORDER_ID}/methods?platform=ios`;
 const depositMethods: MethodOption[] = [
   { method: 'apple_pay', available: true, note: null },
   { method: 'card', available: true, note: null },
-  { method: 'klarna', available: false, note: 'Klarna and Affirm are available for payments over $200' },
-  { method: 'affirm', available: false, note: 'Klarna and Affirm are available for payments over $200' },
   { method: 'etransfer', available: true, note: null },
 ];
 
@@ -136,6 +144,7 @@ function scriptApi(extra: Record<string, Route> = {}, { prepay = status(), walle
     }),
     'GET /v1/content/home': () => ({ status: 404, body: envelope('not_found') }),
     'GET /v1/prepay/status': () => ({ status: 200, body: prepay }),
+    'POST /v1/prepay/choices': () => ({ status: 200, body: choicesFor() }),
     'GET /v1/wallet': () => ({ status: 200, body: { instruments: wallet, asOf: '2026-12-10T22:00:00.000Z' } }),
     [`GET /v1/orders/${ORDER_ID}`]: () => ({ status: 200, body: depositOrder() }),
     ...extra,
@@ -202,65 +211,53 @@ describe('NANO-16 booking route with pay before booking', () => {
     expect(screen.queryByText(/deposit now/)).toBeNull();
   });
 
-  it('deposit: BKG-01 line → BKG-12 three steps → PAY-01 deposit header, e-Transfer row, Klarna/Affirm under the minimum, policy line', async () => {
+  it('deposit: BKG-01 line → BKG-12 three new steps → PAY-12 → PAY-10 straight (e-Transfer is the only deposit method)', async () => {
+    mockPaymentMethods = { card: true, applePay: true, googlePay: true, klarna: true, affirm: true };
     await signIn();
-    scriptApi({
-      'POST /v1/prepay/orders': () => ({ status: 200, body: depositOrder() }),
-      [METHODS]: () => ({ status: 200, body: { order: depositOrder(), methods: depositMethods } }),
-    });
+    scriptApi({ 'POST /v1/prepay/orders': () => ({ status: 200, body: depositOrder() }) });
     const router = renderRouter(APP_DIR, { initialUrl: '/book/service?service=svc_hifu' });
-    expect(await screen.findByText('Pay a $50 deposit now, then pick your time in Fresha.')).toBeTruthy();
+    expect(await screen.findByText('Next, choose how you’d like to pay.')).toBeTruthy();
+    // NANO-17: BKG-01 no longer carries the "Sample prices" badge.
+    expect(screen.queryByText('Sample prices')).toBeNull();
     await pressWhenReady('Continue');
     await waitFor(() => expect(router.getPathname()).toBe('/book/how-it-works'));
-    expect(screen.getByText('1. Pay a $50 deposit in the app')).toBeTruthy();
-    // F16: only the methods switched on (global ∧ deposit switch; e-Transfer with an email) are named.
-    expect(screen.getByText('By card or Interac e-Transfer. It’s saved in your Wallet.')).toBeTruthy();
-    expect(screen.queryByText(/Apple Pay|Google Pay/)).toBeNull();
+    expect(screen.getByText('1. Choose how to pay')).toBeTruthy();
+    expect(screen.getByText('A $50 deposit by Interac e-Transfer, the full amount, or over time with Klarna or Affirm. It’s saved in your Wallet.')).toBeTruthy();
     expect(screen.getByText('2. Pick your time in Fresha')).toBeTruthy();
-    expect(screen.getByText('3. We take it off your bill at the visit')).toBeTruthy();
-    expect(screen.getByText('Sample: deposit amount set by the clinic')).toBeTruthy();
+    expect(screen.getByText('It opens inside this app. You don’t pay again there.')).toBeTruthy();
+    expect(screen.getByText('3. We settle it at your visit')).toBeTruthy();
+    expect(screen.queryByText(/Sample: deposit amount/)).toBeNull();
     expect(screen.getByText('Don’t show this again')).toBeTruthy();
-    // No order is created until the customer reaches PAY-01 (backing out of BKG-01/12 leaves nothing behind).
+    // No order is created until PAY-12's Continue (backing out leaves nothing behind).
     expect(calls.some((c) => c.key === 'POST /v1/prepay/orders')).toBe(false);
     fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
-    await waitFor(() => expect(router.getPathname()).toBe('/pay/method'));
+    await waitFor(() => expect(router.getPathname()).toBe('/pay/choose'));
+    fireEvent.press(await screen.findByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/pay/etransfer'));
+    expect(router.getSearchParams()).toMatchObject({ order: ORDER_ID });
+    const posts = calls.filter((c) => c.key === 'POST /v1/prepay/orders');
+    expect(posts).toHaveLength(1);
+    expect(posts[0]!.body).toMatchObject({ items: [{ serviceId: 'svc_hifu' }], plan: 'deposit' });
+  });
+
+  it('PAY-01 ctx=deposit (card deposits on): header, e-Transfer row with the days from settings, no Klarna/Affirm, no-fees line', async () => {
+    await signIn();
+    scriptApi({ [METHODS]: () => ({ status: 200, body: { order: depositOrder(), methods: [{ method: 'card', available: true, note: null }, { method: 'etransfer', available: true, note: null }] } }) });
+    const router = renderRouter(APP_DIR, { initialUrl: `/pay/method?order=${ORDER_ID}` });
     expect(await screen.findByText('$50.00')).toBeTruthy();
     expect(screen.getByText('Deposit')).toBeTruthy();
     expect(screen.getByText('12D HIFU · you pick the time in Fresha next')).toBeTruthy();
-    const posts = calls.filter((c) => c.key === 'POST /v1/prepay/orders');
-    expect(posts).toHaveLength(1);
-    expect(posts[0]!.body).toMatchObject({ serviceId: 'svc_hifu' });
-    expect(router.getSearchParams()).toMatchObject({ order: ORDER_ID });
-    // Methods per API; Klarna/Affirm disabled with the board's note; e-Transfer as its own row.
-    expect(screen.getByRole('radio', { name: 'Klarna, Only for payments over $200' }).props.accessibilityState).toMatchObject({ disabled: true });
-    expect(screen.getByRole('radio', { name: 'Affirm, Only for payments over $200' })).toBeTruthy();
-    expect(screen.getByText('Confirmed by the clinic, usually within 2 business hours')).toBeTruthy();
-    expect(screen.getByText('Free to cancel up to 24 h before. Later cancellations keep the deposit.')).toBeTruthy();
-    // No published clinic policy (404 here): the policy line keeps its Sample badge.
-    expect(within(screen.getByTestId('pay-policy')).getByText('Sample')).toBeTruthy();
-    // F15: the provider is named.
+    expect(screen.getByText('Only if card deposits are turned on')).toBeTruthy();
+    expect(screen.queryByText(/Klarna|Affirm|over \$200/)).toBeNull();
+    expect(screen.getByText('No cancellation fees. If you change or cancel, your payment stays in your Wallet as clinic credit.')).toBeTruthy();
+    expect(within(screen.getByTestId('pay-policy')).queryByText('Sample')).toBeNull();
     expect(screen.getByText('Paid securely through Stripe.')).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Interac e-Transfer, Confirmed by the clinic, usually within 2 business hours' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Interac e-Transfer, Send it within 3 days. The clinic checks e-Transfers daily.' }));
     await waitFor(() => expect(router.getPathname()).toBe('/pay/etransfer'));
     expect(router.getSearchParams()).toMatchObject({ order: ORDER_ID });
   });
 
-  it('PAY-01 policy line: no Sample badge once the clinic’s booking policy is published (D-QA-54)', async () => {
-    await signIn();
-    scriptApi({
-      [METHODS]: () => ({ status: 200, body: { order: depositOrder(), methods: depositMethods } }),
-      'GET /v1/policies/booking': () => ({
-        status: 200,
-        body: { id: 'booking', title: 'Booking policy', version: 'v2', updatedOn: '2026-12-10', sections: [{ heading: '', body: 'Clinic text.' }], sample: false },
-      }),
-    });
-    renderRouter(APP_DIR, { initialUrl: `/pay/method?order=${ORDER_ID}` });
-    expect(await screen.findByText('Free to cancel up to 24 h before. Later cancellations keep the deposit.')).toBeTruthy();
-    await waitFor(() => expect(calls.some((c) => c.key === 'GET /v1/policies/booking')).toBe(true));
-    await waitFor(() => expect(within(screen.getByTestId('pay-policy')).queryByText('Sample')).toBeNull());
-  });
-
-  it('BKG-12 dismissed: the deposit step still comes before Fresha (straight to PAY-01)', async () => {
+  it('BKG-12 dismissed: the payment choice still comes before Fresha (straight to PAY-12)', async () => {
     await signIn();
     await AsyncStorage.setItem('nano.booking.howItWorksDismissed', '1');
     scriptApi({
@@ -268,8 +265,8 @@ describe('NANO-16 booking route with pay before booking', () => {
       [METHODS]: () => ({ status: 200, body: { order: depositOrder(), methods: depositMethods } }),
     });
     const router = renderRouter(APP_DIR, { initialUrl: '/book/how-it-works?service=svc_hifu' });
-    await waitFor(() => expect(router.getPathname()).toBe('/pay/method'));
-    expect(await screen.findByText('12D HIFU · you pick the time in Fresha next')).toBeTruthy();
+    await waitFor(() => expect(router.getPathname()).toBe('/pay/choose'));
+    expect(await screen.findByText('How would you like to pay?')).toBeTruthy();
   });
 
   it('credit ≥ deposit: "Use credit and continue" spends it, then BKG-12 → BKG-08 without PAY-01', async () => {
@@ -294,11 +291,11 @@ describe('NANO-16 booking route with pay before booking', () => {
     expect(StyleSheet.flatten(amount.props.style)).toMatchObject({ fontFamily: 'Sora-SemiBold', color: themes.light.ink });
     await pressWhenReady('Use credit and continue');
     await waitFor(() => expect(router.getPathname()).toBe('/book/how-it-works'));
-    expect(calls.filter((c) => c.key === 'POST /v1/prepay/use-credit').map((c) => c.body.serviceId)).toEqual(['svc_hifu']);
+    expect(calls.filter((c) => c.key === 'POST /v1/prepay/use-credit').map((c) => c.body.items)).toEqual([[{ serviceId: 'svc_hifu' }]]);
     // F12 (BKG-12 `prepay=credit`): step 1 says the deposit was paid from credit; no deposit to pay, plain Continue.
     expect(await screen.findByText('1. Your $50 deposit is paid from your credit')).toBeTruthy();
     expect(screen.getByText('We moved $50 of your clinic credit into a deposit. It’s in your Wallet.')).toBeTruthy();
-    expect(screen.queryByText('1. Pay a $50 deposit in the app')).toBeNull();
+    expect(screen.queryByText('1. Choose how to pay')).toBeNull();
     expect(screen.queryByText(/credit covers/)).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(router.getPathname()).toBe('/book/fresha'));
@@ -314,12 +311,12 @@ describe('NANO-16 booking route with pay before booking', () => {
     expect(screen.getByRole('button', { name: 'Use credit and continue' })).toBeTruthy();
   });
 
-  it('F16: BKG-12 step 1 follows the switches (wallets on globally and for deposits; Klarna/Affirm under the minimum)', async () => {
-    mockPaymentMethods = { card: true, applePay: true, googlePay: true, klarna: true, affirm: true };
+  it('F16: BKG-12 step 1 follows the switches (Klarna/Affirm off globally)', async () => {
+    mockPaymentMethods = { card: true, applePay: true, googlePay: true, klarna: false, affirm: false };
     await signIn();
     scriptApi();
     renderRouter(APP_DIR, { initialUrl: '/book/how-it-works?service=svc_hifu' });
-    expect(await screen.findByText('By card, Apple Pay, Google Pay or Interac e-Transfer. It’s saved in your Wallet.')).toBeTruthy();
+    expect(await screen.findByText('A $50 deposit by Interac e-Transfer or the full amount. It’s saved in your Wallet.')).toBeTruthy();
     expect(screen.queryByText(/Klarna|Affirm/)).toBeNull();
   });
 
@@ -354,7 +351,7 @@ describe('NANO-16 booking route with pay before booking', () => {
     await signIn();
     scriptApi({}, { wallet: [credit(4000)] });
     renderRouter(APP_DIR, { initialUrl: '/book/service?service=svc_hifu' });
-    expect(await screen.findByText('Pay a $50 deposit now, then pick your time in Fresha.')).toBeTruthy();
+    expect(await screen.findByText('Next, choose how you’d like to pay.')).toBeTruthy();
     expect(screen.queryByText(/credit covers/)).toBeNull();
   });
 
@@ -363,7 +360,7 @@ describe('NANO-16 booking route with pay before booking', () => {
     scriptApi();
     basket.ensure('svc_sqt');
     renderRouter(APP_DIR, { initialUrl: '/book/service?service=svc_hifu' });
-    expect(await screen.findByText('One $50 deposit covers this visit.')).toBeTruthy();
+    expect(await screen.findByText('Next, choose how you’d like to pay.')).toBeTruthy();
   });
 
   it('laser path (BKG-10) reaches the same deposit step before Fresha', async () => {
@@ -374,10 +371,10 @@ describe('NANO-16 booking route with pay before booking', () => {
     await pressWhenReady('Choose laser areas');
     await waitFor(() => expect(router.getPathname()).toBe('/book/areas'));
     fireEvent.press(screen.getByLabelText('Upper lip, $50'));
-    expect(screen.getByText('Pay a $50 deposit now, then pick your time in Fresha.')).toBeTruthy();
+    expect(screen.getByText('Next, choose how you’d like to pay.')).toBeTruthy();
     await pressWhenReady('Continue');
     await waitFor(() => expect(router.getPathname()).toBe('/book/how-it-works'));
-    expect(screen.getByText('1. Pay a $50 deposit in the app')).toBeTruthy();
+    expect(screen.getByText('1. Choose how to pay')).toBeTruthy();
   });
 
   it('deposit already paid: BKG-01 is today’s button and BKG-12 continues to BKG-08', async () => {
@@ -391,27 +388,32 @@ describe('NANO-16 booking route with pay before booking', () => {
     await waitFor(() => expect(router.getPathname()).toBe('/book/fresha'));
   });
 
-  it.each(['PREPAY_OFF', 'conflict'])('creating the deposit order answers 409 %s → BKG-08 (today’s hand-off / already paid)', async (code) => {
+  it.each(['PREPAY_OFF', 'conflict'])('creating the order answers 409 %s → BKG-08 (today’s hand-off / already paid)', async (code) => {
     await signIn();
+    basket.ensure('svc_hifu');
     scriptApi({ 'POST /v1/prepay/orders': () => ({ status: 409, body: envelope(code) }) });
-    const router = renderRouter(APP_DIR, { initialUrl: '/pay/method?service=svc_hifu' });
+    const router = renderRouter(APP_DIR, { initialUrl: '/pay/choose' });
+    fireEvent.press(await screen.findByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(router.getPathname()).toBe('/book/fresha'));
   });
 
-  it('PAY-06 "Try another method" returns to the PAY-01 that created the deposit order, never a second one', async () => {
+  it('PAY-06 "Try another method" returns to the PAY-01 that holds the order, never a second one', async () => {
     await signIn();
+    basket.ensure('svc_hifu');
     scriptApi({
+      'POST /v1/prepay/choices': () => ({ status: 200, body: choicesFor({ choices: [{ plan: 'deposit', amountCAD: 50, valueCAD: 50, highlighted: false, methods: ['card', 'etransfer'] }] }) }),
       'POST /v1/prepay/orders': () => ({ status: 200, body: depositOrder() }),
       [METHODS]: () => ({ status: 200, body: { order: depositOrder(), methods: depositMethods } }),
       [`POST /v1/orders/${ORDER_ID}/attempts`]: () => ({ status: 200, body: attempt('processing') }),
       [`GET /v1/payments/attempts/${ATTEMPT_ID}`]: () => ({ status: 200, body: attempt('declined') }),
     });
-    const router = renderRouter(APP_DIR, { initialUrl: '/pay/method?service=svc_hifu' });
-    await waitFor(() => expect(router.getSearchParams()).toMatchObject({ order: ORDER_ID }));
+    const router = renderRouter(APP_DIR, { initialUrl: '/pay/choose' });
+    fireEvent.press(await screen.findByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/pay/method'));
     fireEvent.press(await screen.findByRole('button', { name: 'Continue' }));
     fireEvent.press(await screen.findByRole('button', { name: 'Try another method' }));
     await waitFor(() => expect(router.getPathname()).toBe('/pay/method'));
-    expect(payRoutes(router.getRouterState())).toEqual(['method']);
+    expect(payRoutes(router.getRouterState())).toEqual(['choose', 'method']);
     expect(calls.filter((c) => c.key === 'POST /v1/prepay/orders')).toHaveLength(1);
   });
 
@@ -597,7 +599,7 @@ describe('NANO-16 PAY-10 Pay by e-Transfer', () => {
     expect(await screen.findByText('Waiting for the clinic')).toBeTruthy();
   });
 
-  it('409 ETRANSFER_OFF: says so, and "Choose another way to pay" → PAY-01', async () => {
+  it('409 ETRANSFER_OFF: says so, and "Choose another way to pay" → PAY-12', async () => {
     await signIn();
     basket.ensure('svc_hifu');
     scriptApi({ [ET_START]: () => ({ status: 409, body: envelope('ETRANSFER_OFF') }), ...depositRoutes });
@@ -605,7 +607,7 @@ describe('NANO-16 PAY-10 Pay by e-Transfer', () => {
     expect(await screen.findByText('Interac e-Transfer isn’t available right now')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'I’ve sent it' })).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Choose another way to pay' }));
-    await waitFor(() => expect(router.getPathname()).toBe('/pay/method'));
+    await waitFor(() => expect(router.getPathname()).toBe('/pay/choose'));
   });
 
   it('409 on "I’ve sent it" (code closed): pay another way, button off', async () => {
@@ -624,10 +626,10 @@ describe('NANO-16 PAY-11 e-Transfer status', () => {
     scriptApi({}, { prepay: pending() });
     renderRouter(APP_DIR, { initialUrl: '/pay/etransfer/status' });
     expect(await screen.findByText('Waiting for the clinic')).toBeTruthy();
-    expect(screen.getByText('The clinic confirms it, usually within 2 business hours. We’ll notify you when it’s confirmed.')).toBeTruthy();
+    expect(screen.getByText('The clinic checks e-Transfers every day. We’ll let you know when it arrives.')).toBeTruthy();
     expect(screen.getByText('To payments@nanobeauty.ca')).toBeTruthy();
     expect(screen.getByText('Thu 10 Sep, 2:20 pm')).toBeTruthy();
-    expect(screen.getByText('Booking opens when your deposit is confirmed')).toBeTruthy();
+    expect(screen.getByText('Booking opens when your payment is confirmed')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Book in Fresha' }).props.accessibilityState).toMatchObject({ disabled: true });
     expect(screen.queryByText('You can book now')).toBeNull();
     expect(screen.getByRole('button', { name: 'View e-Transfer details' })).toBeTruthy();
@@ -657,7 +659,7 @@ describe('NANO-16 PAY-11 e-Transfer status', () => {
     expect(screen.getByRole('button', { name: 'Book later' })).toBeTruthy();
   });
 
-  it('not received (expired): explains, "Pay another way" → PAY-01', async () => {
+  it('not received (expired): explains, "Pay another way" → PAY-12', async () => {
     await signIn();
     basket.ensure('svc_hifu');
     scriptApi(depositRoutes, { prepay: status({ state: 'etransfer_not_received', etransfer: et({ status: 'expired' }) }) });
@@ -666,7 +668,7 @@ describe('NANO-16 PAY-11 e-Transfer status', () => {
     expect(screen.getByText('It didn’t arrive within 3 days, so the request was cancelled. Check your bank app, or pay another way.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Contact the clinic' })).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Pay another way' }));
-    await waitFor(() => expect(router.getPathname()).toBe('/pay/method'));
+    await waitFor(() => expect(router.getPathname()).toBe('/pay/choose'));
   });
 
   it('a code shown but not sent yet goes back to its details (PAY-10)', async () => {
@@ -692,7 +694,7 @@ describe('NANO-16 BKG-08 pay states', () => {
     expect(screen.getByRole('button', { name: 'Continue to Fresha' })).toBeTruthy();
   });
 
-  it('notpaid: warning banner and "Pay $50 deposit" → PAY-01; Fresha is never offered', async () => {
+  it('notpaid: warning banner and "Pay $50 deposit" → PAY-12; Fresha is never offered', async () => {
     await signIn();
     basket.ensure('svc_hifu');
     scriptApi(depositRoutes);
@@ -703,7 +705,7 @@ describe('NANO-16 BKG-08 pay states', () => {
     expect(screen.getByText('Assumption: depends on what Fresha allows')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Continue to Fresha' })).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Pay $50 deposit' }));
-    await waitFor(() => expect(router.getPathname()).toBe('/pay/method'));
+    await waitFor(() => expect(router.getPathname()).toBe('/pay/choose'));
     expect(called('POST /v1/bookings/handoffs')).toBe(0);
   });
 

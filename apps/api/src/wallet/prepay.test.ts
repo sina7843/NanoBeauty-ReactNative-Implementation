@@ -116,22 +116,25 @@ describe('deposit order (POST /v1/prepay/orders)', () => {
     expect((await t.depositOrder(token, 'deposit-key-3', 'svc_laser')).statusCode).toBe(409);
   });
 
-  it('PAY-01 for a deposit: Klarna/Affirm disabled with the note below financingMinCAD, enabled at or above it (D-QA-52)', async () => {
+  it('PAY-01 for a deposit: never Klarna / Affirm (D-QA-68), whatever the old switches or financingMinCAD say; the deposit switch narrows card / wallets', async () => {
     const t = await setup();
     const token = await t.signIn(...MARIA);
     await t.setPrepay();
     const o = orderSchema.parse((await t.depositOrder(token)).json());
     const m = methodsResponseSchema.parse((await t.req('GET', `/v1/orders/${o.id}/methods?platform=ios`, token)).json()).methods;
-    expect(m.map((x) => x.method)).toEqual(['apple_pay', 'card', 'klarna', 'affirm', 'etransfer']);
-    expect(m.find((x) => x.method === 'klarna')).toEqual({ method: 'klarna', available: false, note: 'Klarna and Affirm are available for payments over $200' });
+    expect(m).toEqual([
+      { method: 'apple_pay', available: true, note: null, amountCents: 5000 },
+      { method: 'card', available: true, note: null, amountCents: 5000 },
+      { method: 'etransfer', available: true, note: null, amountCents: 5000 },
+    ]);
     expect((await t.req('POST', `/v1/orders/${o.id}/attempts`, token, { method: 'affirm', idempotencyKey: 'affirm-small' })).statusCode).toBe(409);
-    await t.setPrepay({ financingMinCAD: 50 });
+    await t.setPrepay({ financingMinCAD: 1 });
     const m2 = methodsResponseSchema.parse((await t.req('GET', `/v1/orders/${o.id}/methods`, token)).json()).methods;
-    expect(m2.find((x) => x.method === 'affirm')).toMatchObject({ available: true });
+    expect(m2.map((x) => x.method)).not.toContain('affirm');
     // The STF-46 deposit switch narrows the list for deposits only.
     await t.db.exec(`UPDATE app_settings SET settings = jsonb_set(settings, '{prepay,methods,wallets}', 'false') WHERE id = 1;`);
     const m3 = methodsResponseSchema.parse((await t.req('GET', `/v1/orders/${o.id}/methods`, token)).json()).methods;
-    expect(m3.map((x) => x.method)).toEqual(['card', 'klarna', 'affirm', 'etransfer']);
+    expect(m3.map((x) => x.method)).toEqual(['card', 'etransfer']);
     expect((await t.req('POST', `/v1/orders/${o.id}/attempts`, token, { method: 'apple_pay', idempotencyKey: 'apple-off' })).statusCode).toBe(409);
   });
 });

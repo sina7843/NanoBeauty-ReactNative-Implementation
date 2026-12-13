@@ -6,6 +6,7 @@ import {
   staffEtransferViewSchema,
   type EtransferAttempt,
   type EtransferStart,
+  type PrepayPlan,
   type PrepayStatus,
   type StaffEtransfer,
   type StaffEtransferList,
@@ -53,9 +54,10 @@ type EtRow = {
   first_name: string | null;
   last_name: string | null;
   phone_e164: string;
+  plan: PrepayPlan | null;
 };
 const ROW_SQL = `SELECT a.provider_ref, a.order_id, a.status, a.amount_cents, a.amount_received_cents, a.created_at, a.customer_sent_at, a.confirmed_at,
-       NULLIF(TRIM(s.first_name), '') AS confirmed_by_name, o.service_label, c.id AS customer_id, c.first_name, c.last_name, c.phone_e164
+       NULLIF(TRIM(s.first_name), '') AS confirmed_by_name, o.service_label, c.id AS customer_id, c.first_name, c.last_name, c.phone_e164, o.plan
   FROM payment_attempts a JOIN orders o ON o.id = a.order_id JOIN customers c ON c.id = o.customer_id LEFT JOIN customers s ON s.id = a.confirmed_by
  WHERE a.method = 'etransfer'`;
 
@@ -84,6 +86,7 @@ export function toStaffEtransfer(r: EtRow, now: number): StaffEtransfer {
     overdue: waiting && !!r.customer_sent_at && now - r.customer_sent_at.getTime() > OVERDUE_MS,
     confirmedAt: r.confirmed_at?.toISOString() ?? null,
     confirmedBy: r.status === 'succeeded' ? r.confirmed_by_name : null,
+    plan: r.plan ?? 'deposit',
   };
 }
 
@@ -123,7 +126,9 @@ export async function expireEtransfers(db: Db, now: number): Promise<string[]> {
         RETURNING a.provider_ref, o.customer_id`,
       [cutoff, iso(now)],
     );
-    for (const r of rows) await notify(tx, { audience: 'customer', customerId: r.customer_id, template: 'NTF-14.etransfer_not_received', data: { reference: r.provider_ref }, now });
+    // PAYMENT-RULES §4: sent by the expiry job, NTF-14 says "We haven’t matched your e-Transfer yet" (Autodeposit is on,
+    // so the money may already be in the bank): a customer who sent it does nothing, so nobody pays twice.
+    for (const r of rows) await notify(tx, { audience: 'customer', customerId: r.customer_id, template: 'NTF-14.etransfer_not_received', data: { reference: r.provider_ref, expired: '1' }, now });
     return rows.map((r) => r.provider_ref);
   });
 }
@@ -164,12 +169,16 @@ export function registerEtransferRoutes(
     const email = prepay.etransfer.email!.trim();
     const [o] = await db.query<OrderRow>(`SELECT * FROM orders WHERE id = $1 AND customer_id = $2 AND kind = 'deposit'`, [id, customerId]);
     if (!o) throw new HttpError(404, 'not_found', 'Order not found.');
-    const answer = (a: { provider_ref: string; amount_cents: number }): EtransferStart => ({ reference: a.provider_ref, amountCAD: cad(a.amount_cents), email, autodeposit: true });
+    const plan = o.plan ?? 'deposit';
+    // NANO-17: e-Transfer pays a deposit or the full exact total (D-QA-63); Pay over time is Klarna / Affirm only.
+    if (plan === 'financed' || (plan === 'full' && !(prepay.payInFull.enabled && prepay.payInFull.etransfer)))
+      throw new HttpError(409, 'ETRANSFER_OFF', 'Interac e-Transfer isn’t available for this payment. Choose another way to pay.');
+    const answer = (a: { provider_ref: string; amount_cents: number }): EtransferStart => ({ reference: a.provider_ref, amountCAD: cad(a.amount_cents), email, autodeposit: true, plan });
     const openOne = async () =>
       (await db.query<{ provider_ref: string; amount_cents: number }>(`SELECT provider_ref, amount_cents FROM payment_attempts WHERE order_id = $1 AND method = 'etransfer' AND status IN ('requires_action', 'processing')`, [o.id]))[0];
     const open = await openOne();
     if (open) return answer(open);
-    const alreadyPaid = new HttpError(409, 'conflict', 'Your deposit is already paid. You can book in Fresha now.');
+    const alreadyPaid = new HttpError(409, 'conflict', 'Your payment is already made. You can book in Fresha now.');
     if (o.status !== 'pending' || (await depositsOf(db, customerId)).some((d) => d.status === 'unused')) throw alreadyPaid;
     // A card / wallet / Klarna attempt left open is settled or cancelled first (one open attempt per order).
     if (await closeOpen(o)) throw alreadyPaid;
@@ -239,7 +248,7 @@ export function registerEtransferRoutes(
       if (a.status === 'succeeded') return staffView(tx, reference); // a repeat: no second deposit or notification
       const [o] = await tx.query<OrderRow>('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [a.order_id]);
       // Paid another way meanwhile: this money goes back by hand (D-QA-49), it never becomes a second deposit.
-      if (o!.status !== 'pending') throw new HttpError(409, 'conflict', 'This deposit was already paid another way. Return this e-Transfer from the clinic’s bank.');
+      if (o!.status !== 'pending') throw new HttpError(409, 'conflict', 'This payment was already made another way. Return this e-Transfer from the clinic’s bank.');
       const was = a.amount_received_cents === null ? null : moneyExact(a.amount_received_cents);
       if (cents < a.amount_cents) {
         // D-QA-48: recorded, but the deposit stays unpaid and the gate closed until the rest arrives.
@@ -256,7 +265,7 @@ export function registerEtransferRoutes(
       await tx.query(`UPDATE payment_attempts SET status = 'cancelled', updated_at = $3 WHERE order_id = $1 AND id <> $2 AND method = 'etransfer' AND status IN ('requires_action', 'processing')`, [o!.id, a.id, iso(t)]);
       await tx.query(`UPDATE orders SET status = 'paid', paid_attempt_id = $2, paid_at = $3 WHERE id = $1`, [o!.id, a.id, iso(t)]);
       await fulfil(tx, o!, t);
-      await notify(tx, { audience: 'customer', customerId: o!.customer_id, template: 'NTF-13.etransfer_received', data: { amount: money(a.amount_cents), reference, orderId: o!.id }, now: t });
+      await notify(tx, { audience: 'customer', customerId: o!.customer_id, template: 'NTF-13.etransfer_received', data: { amount: money(a.amount_cents), reference, orderId: o!.id, plan: o!.plan ?? 'deposit' }, now: t });
       await audit(tx, request, `etransfer:${reference}`, 'status', a.status, 'succeeded', `Received ${moneyExact(cents)} for the ${moneyExact(a.amount_cents)} deposit`);
       return staffView(tx, reference);
     });

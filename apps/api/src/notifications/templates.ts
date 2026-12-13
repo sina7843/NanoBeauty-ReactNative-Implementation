@@ -115,16 +115,19 @@ export const INBOX: Record<string, (d: Record<string, string>) => Omit<InboxItem
     hrefLabel: 'Contact the clinic',
   }),
   payment_receipt: (d) => ({
-    title: d.ctx === 'deposit' ? 'Deposit paid' : 'Payment received',
+    title: d.ctx === 'deposit' ? 'Deposit paid' : d.ctx === 'full' || d.ctx === 'financed' ? 'Payment made' : 'Payment received',
     // NTF-05: "Receipt: $50.00 deposit for 12D HIFU. Reference PAY-88213." (the item is a product or person name).
     // NTF-05 ctx=deposit (NANO-16 manifest): "Deposit paid: $50 for 12D HIFU. Next, pick your time in Fresha."
+    // NANO-17 full / financed (PAYMENT-RULES §7): the same layout, "payment" where it said "deposit", the value.
     body:
       d.ctx === 'deposit'
         ? `Deposit paid: ${d.amount}${d.item ? ` for ${d.item}` : ''}. Next, pick your time in Fresha.`
-        : `Receipt: ${[d.amount, d.kind, d.item ? `for ${d.item}` : ''].filter(Boolean).join(' ')}${d.amount || d.item ? '. ' : ''}Reference ${d.reference}.`,
+        : d.ctx === 'full' || d.ctx === 'financed'
+          ? `Payment made: ${d.amount}${d.item ? ` for ${d.item}` : ''}. Next, pick your time in Fresha.`
+          : `Receipt: ${[d.amount, d.kind, d.item ? `for ${d.item}` : ''].filter(Boolean).join(' ')}${d.amount || d.item ? '. ' : ''}Reference ${d.reference}.`,
     // NTF-05 deposit board: the push opens WAL-14 (the deposit); the email button still opens PAY-09 (CHANNELS).
-    ...(d.ctx === 'deposit' && d.instrumentId
-      ? { href: `/wallet/deposits/${d.instrumentId}`, hrefLabel: 'See your deposit' }
+    ...((d.ctx === 'deposit' || d.ctx === 'full' || d.ctx === 'financed') && d.instrumentId
+      ? { href: `/wallet/deposits/${d.instrumentId}`, hrefLabel: d.ctx === 'deposit' ? 'See your deposit' : 'See your payment' }
       : { href: d.orderId ? `/pay/receipt/${d.orderId}` : null, hrefLabel: d.orderId ? 'View receipt' : null }),
   }),
   refund_status: (d) => ({
@@ -167,10 +170,18 @@ export const INBOX: Record<string, (d: Record<string, string>) => Omit<InboxItem
   },
   // NTF-09 style for STF-25 kind=deposit (NANO-16 phase 5): the front desk applied the deposit at the visit.
   'NTF-09.deposit_applied': (d) => ({
-    title: 'Deposit applied',
-    body: `Your ${d.amount ? `${d.amount} ` : ''}deposit${d.label ? ` for ${d.label}` : ''} was taken off your bill at the visit${d.reference ? ` · ${d.reference}` : ''}.`,
+    title: d.plan === 'full' || d.plan === 'financed' ? 'Payment applied' : 'Deposit applied',
+    body: `Your ${d.amount ? `${d.amount} ` : ''}${d.plan === 'full' || d.plan === 'financed' ? 'payment' : 'deposit'}${d.label ? ` for ${d.label}` : ''} was taken off your bill at the visit${d.reference ? ` · ${d.reference}` : ''}.`,
     href: d.instrumentId ? `/wallet/deposits/${d.instrumentId}` : '/wallet',
-    hrefLabel: 'See your deposit',
+    hrefLabel: d.plan === 'full' || d.plan === 'financed' ? 'See your payment' : 'See your deposit',
+  }),
+  // NTF-17 (NANO-17, PAYMENT-RULES §3/§7; NTF-13 layout and channels): the bill was less than the prepayment, so the
+  // rest went to clinic credit → WAL-01. "$100.00 added to your clinic credit" / "From your 12D HIFU payment. …"
+  'NTF-17.credit_from_prepayment': (d) => ({
+    title: `${d.amount} added to your clinic credit`,
+    body: `From your ${d.label ? `${d.label} ` : ''}${d.plan === 'deposit' ? 'deposit' : 'payment'}. It’s in your Wallet for next time.`,
+    href: '/wallet',
+    hrefLabel: 'Open Wallet',
   }),
   value_used: (d) => ({
     title: 'Balance used at your visit',
@@ -208,16 +219,21 @@ export const INBOX: Record<string, (d: Record<string, string>) => Omit<InboxItem
     hrefLabel: 'Book in Fresha',
   }),
   // NTF-14: marked not received (STF-44) or expired after `expireDays` → PAY-11 not received.
+  // PAYMENT-RULES §4: from the expiry job (`expired`), Autodeposit may already have the money in the bank, so it says
+  // "not matched yet" and tells a customer who sent it to do nothing (nobody pays twice). Staff "Not received" keeps
+  // today's text.
   'NTF-14.etransfer_not_received': (d) => ({
-    title: 'e-Transfer not received',
-    body: `We haven’t received your e-Transfer${d.reference ? ` for ${d.reference}` : ''}. Check your bank app, or pay another way in the app.`,
+    title: d.expired ? 'We haven’t matched your e-Transfer yet' : 'e-Transfer not received',
+    body: d.expired
+      ? `If you’ve sent ${d.reference || 'it'}, you don’t need to do anything. The clinic checks e-Transfers every day and will confirm it. If you haven’t, pay another way in the app.`
+      : `We haven’t received your e-Transfer${d.reference ? ` for ${d.reference}` : ''}. Check your bank app, or pay another way in the app.`,
     href: '/pay/etransfer/status',
     hrefLabel: 'Pay another way',
   }),
   // NTF-15 (D-QA-50, PREPAY 10): one reminder `prepay.remindUnbookedDays` after an unused deposit was paid → WAL-14.
   'NTF-15.deposit_unbooked': (d) => ({
-    title: 'Your deposit is waiting',
-    body: `Your ${d.amount ? `${d.amount} ` : ''}deposit is waiting. Pick your time in Fresha whenever you’re ready.`,
+    title: d.plan === 'full' || d.plan === 'financed' ? 'Your payment is waiting' : 'Your deposit is waiting',
+    body: `Your ${d.amount ? `${d.amount} ` : ''}${d.plan === 'full' || d.plan === 'financed' ? 'payment' : 'deposit'} is waiting. Pick your time in Fresha whenever you’re ready.`,
     href: d.instrumentId ? `/wallet/deposits/${d.instrumentId}` : '/wallet',
     hrefLabel: 'Book in Fresha',
   }),
@@ -261,6 +277,9 @@ Object.assign(INBOX, {
   }),
 });
 
+/** NTF-05 email receipt rows for a Klarna / Affirm payment with a processing fee (PAY-09 ctx=financed). */
+const feeRows = (d: Record<string, string>) => (d.fee ? ` Price ${d.price}. Processing fee ${d.fee}. Total paid ${d.total}.` : '');
+
 type Copy = { title: string; body: string };
 /** What each channel carries (N-ACC-1): push title/body, the text, the email subject/body/button. */
 export type ChannelCopy = { href: string | null; push: Copy; sms: string; email: { subject: string; body: string; cta: string | null }; emailHref?: string };
@@ -294,8 +313,19 @@ const CHANNELS: Record<string, (d: Record<string, string>, link: string) => Over
   visit_request_cancel_done: () => ({ email: { subject: 'Your visit is cancelled' } }),
   'NTF-04.visit_cancelled': () => ({ email: { subject: 'Your visit is cancelled' } }),
   // NTF-05 deposit email: "Deposit paid: $50.00 · receipt #R-10482", the push text plus where the deposit is kept.
+  // NANO-17 full / financed: "Payment made", and the receipt rows (price, processing fee, total paid) when a fee was
+  // charged, like PAY-09 ctx=financed (D-QA-60).
   payment_receipt: (d) =>
-    d.ctx === 'deposit'
+    d.ctx === 'full' || d.ctx === 'financed'
+      ? {
+          email: {
+            subject: `Payment made: ${d.total || d.exact || d.amount}${d.reference ? ` · receipt #${d.reference}` : ''}`,
+            body: `Payment made: ${d.amount}${d.item ? ` for ${d.item}` : ''}. Next, pick your time in Fresha.${feeRows(d)} Your payment is saved in Wallet and taken off your bill at the visit.${d.reference ? ` Receipt #${d.reference}.` : ''}`,
+            cta: 'View receipt',
+          },
+          ...(d.orderId ? { emailHref: `/pay/receipt/${d.orderId}` } : {}),
+        }
+      : d.ctx === 'deposit'
       ? {
           email: {
             subject: `Deposit paid: ${d.exact || d.amount}${d.reference ? ` · receipt #${d.reference}` : ''}`,
@@ -304,14 +334,18 @@ const CHANNELS: Record<string, (d: Record<string, string>, link: string) => Over
           },
           ...(d.orderId ? { emailHref: `/pay/receipt/${d.orderId}` } : {}),
         }
-      : { email: { subject: `Receipt ${d.reference}${d.amount ? `: ${d.amount}${d.kind ? ` ${d.kind}` : ''}` : ''}` } },
+      : { email: { subject: `Receipt ${d.reference}${d.amount ? `: ${d.amount}${d.kind ? ` ${d.kind}` : ''}` : ''}`, ...(d.fee ? { body: `Receipt: ${[d.amount, d.kind, d.item ? `for ${d.item}` : ''].filter(Boolean).join(' ')}.${feeRows(d)} Reference ${d.reference}.` } : {}) } },
   refund_status: (d) => ({ email: { subject: d.status === 'succeeded' ? `Your ${d.amount ? `${d.amount} ` : ''}refund is on its way` : 'Your refund didn’t go through' } }),
   gift_scheduled: (d) => ({ email: { subject: `Your gift for ${d.name} is scheduled`, cta: 'View gift' } }),
   gift_sent: (d) => ({ email: { subject: `Your gift for ${d.name} was sent`, cta: 'View gift' } }),
   gift_voided: (d) => (d.name ? { email: { subject: `Your gift card for ${d.name} was cancelled` } } : {}),
   'NTF-13.etransfer_received': (d) => ({ email: { subject: `We’ve received your ${d.amount ? `${d.amount} ` : ''}e-Transfer` } }),
-  'NTF-14.etransfer_not_received': () => ({ email: { subject: 'We haven’t received your e-Transfer' } }),
-  'NTF-15.deposit_unbooked': (d) => ({ email: { subject: `Your ${d.amount ? `${d.amount} ` : ''}deposit is waiting` } }),
+  'NTF-14.etransfer_not_received': (d) => ({ email: { subject: d.expired ? 'We haven’t matched your e-Transfer yet' : 'We haven’t received your e-Transfer' } }),
+  'NTF-15.deposit_unbooked': (d) => ({
+    email: { subject: `Your ${d.amount ? `${d.amount} ` : ''}${d.plan === 'full' || d.plan === 'financed' ? 'payment' : 'deposit'} is waiting` },
+  }),
+  // NTF-17: email subject the same as the push title (PAYMENT-RULES §7).
+  'NTF-17.credit_from_prepayment': (d) => ({ email: { subject: `${d.amount} added to your clinic credit`, cta: 'Open Wallet' } }),
   'NTF-10.support_reply': (d, link) => {
     const about = d.topic ? ` about ${d.topic.toLowerCase()}` : '';
     const body = `Nano Beauty replied to your question${about}. Tap to read.`;
@@ -410,6 +444,8 @@ export const DELIVERY: Record<string, DeliverySpec> = {
   'NTF-14.etransfer_not_received': { ntf: 'NTF-14', kind: 'transactional', channels: ['push', 'email'] },
   'NTF-15.deposit_unbooked': { ntf: 'NTF-15', kind: 'transactional', channels: ['push', 'email'], preference: 'reminders' },
   'NTF-16.etransfer_to_confirm': { ntf: 'NTF-16', kind: 'staff', channels: ['push'], urgent: true },
+  // NTF-17 (NANO-17): same channels as NTF-13; it answers the visit just settled at the desk.
+  'NTF-17.credit_from_prepayment': { ntf: 'NTF-17', kind: 'transactional', channels: ['push', 'email'], urgent: true },
 };
 
 /** Every channel's copy for one notification, or null for a template nobody is sent. */

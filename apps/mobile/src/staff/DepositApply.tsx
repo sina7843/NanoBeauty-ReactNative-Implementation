@@ -1,4 +1,4 @@
-import { customerProfileSchema, depositApplyResultSchema, depositInstrumentSchema, type DepositInstrument } from '@nano/contracts';
+import { customerProfileSchema, depositApplyResultSchema, depositInstrumentSchema, type DepositInstrument, type Settlement } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, type Href } from 'expo-router';
@@ -8,19 +8,23 @@ import { z } from 'zod';
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { newIdempotencyKey } from '../booking/visits';
-import { AsyncStatus, Banner, Button, Card, Icon, ListGroup, ListRow, SearchField, Skeleton, Text, useToast } from '../components';
+import { AsyncStatus, Banner, Button, Card, ListGroup, ListRow, SearchField, Skeleton, Text, useToast } from '../components';
 import { t } from '../i18n';
 import { clinicDay, moneyExact } from '../i18n/format';
 import { useSettings } from '../settings/useSettings';
 import { problemText, useStaffQuery } from './api';
+import { MoneyField } from './MoneyField';
 import { StaffScreen } from './StaffScreen';
 
-type Done = { reference: string; notified: boolean; amountCAD: number; undoUntil: number };
+type Done = { reference: string; notified: boolean; amountCAD: number; undoUntil: number; settlement: Settlement | null };
 
 /**
- * STF-25 `kind=deposit` (NANO-16, D-QA-49): found → "Apply deposit" → done with the redemption reference and a
- * 10-minute "Undo". The server writes the ledger and says whether the customer was notified; Undo disappears when
- * the server's window closes (counted from the server's clock, not the phone's).
+ * STF-25 `kind=deposit` / `kind=full` (NANO-16, D-QA-49; NANO-17, D-QA-61): found → "Bill today" and the summary →
+ * "Apply" → done with the redemption reference and a 10-minute "Undo". The server settles the payment against the bill
+ * (`settlePrepayment`: redeem the bill, the rest to clinic credit, or "Collect $X at the POS") and says whether the
+ * customer was notified; Undo disappears when the server's window closes (counted from the server's clock, not the
+ * phone's) and is refused with the server's message once part of that credit is spent. An e-Transfer the clinic hasn't
+ * marked received (`paid=pending`) can't be applied: the warning and "Open e-Transfers" take its place.
  */
 export function DepositApply({ customerId, depositId }: { customerId: string; depositId: string }) {
   const { session } = useAuth();
@@ -31,6 +35,14 @@ export function DepositApply({ customerId, depositId }: { customerId: string; de
   // Kept once found: after applying, the profile (unused deposits only) no longer lists it.
   const [snap, setSnap] = useState<DepositInstrument | null>(null);
   const deposit = snap ?? profile.data?.deposits?.find((d) => d.id === depositId) ?? null;
+  // `paid=pending`: the id is the e-Transfer's code, still waiting for the clinic (never value until it is received).
+  const waiting = !deposit ? (profile.data?.pendingEtransfers ?? []).find((e) => e.reference === depositId) ?? null : null;
+  // "Bill today": starts at what was paid ahead; staff type the POS total (D-QA-61).
+  const [bill, setBill] = useState<number | null | undefined>(undefined);
+  const paidCAD = deposit?.amountCAD ?? 0;
+  const billCAD = bill === undefined ? paidCAD : bill;
+  const billC = billCAD === null ? null : Math.round(billCAD * 100);
+  const paidC = Math.round(paidCAD * 100);
   const [key, setKey] = useState(newIdempotencyKey);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
@@ -55,15 +67,16 @@ export function DepositApply({ customerId, depositId }: { customerId: string; de
     if (!deposit) return;
     setBusy(true);
     try {
-      const r = depositApplyResultSchema.parse((await session.authed(`/v1/staff/deposits/${deposit.id}/apply`, { method: 'POST', body: { idempotencyKey: key } })).body);
+      const r = depositApplyResultSchema.parse((await session.authed(`/v1/staff/deposits/${deposit.id}/apply`, { method: 'POST', body: { idempotencyKey: key, billCAD } })).body);
       setSnap(deposit);
       const left = Date.parse(r.undoUntil) - Date.parse(r.asOf);
       setNow(Date.now());
-      setDone({ reference: r.reference, notified: r.notified, amountCAD: r.deposit.amountCAD, undoUntil: Date.now() + left });
+      setDone({ reference: r.reference, notified: r.notified, amountCAD: r.settlement?.appliedCAD ?? r.deposit.amountCAD, undoUntil: Date.now() + left, settlement: r.settlement ?? null });
       refresh();
     } catch (e) {
       // Same key on retry: a lost response can't apply twice.
-      toast({ tone: 'danger', message: e instanceof ApiError && e.code === 'conflict' ? (e.info.serverMessage ?? t('sdep.gone')) : problemText(e) });
+      // 409: no longer unused, or ETRANSFER_PENDING (not marked received yet): the server's own sentence.
+      toast({ tone: 'danger', message: e instanceof ApiError && e.status === 409 ? (e.info.serverMessage ?? t('sdep.gone')) : problemText(e) });
     } finally {
       setBusy(false);
     }
@@ -83,13 +96,25 @@ export function DepositApply({ customerId, depositId }: { customerId: string; de
       if (e instanceof ApiError && e.code === 'UNDO_EXPIRED') {
         setDone((d) => (d ? { ...d, undoUntil: 0 } : d));
         toast({ tone: 'warning', message: t('sdep.undoExpired') });
+      } else if (e instanceof ApiError && e.status === 409) {
+        // CREDIT_USED: "Some of this credit is already used. Ask the Owner." The server's words, shown as sent.
+        toast({ tone: 'warning', message: e.info.serverMessage ?? problemText(e) });
       } else toast({ tone: 'danger', message: problemText(e) });
     } finally {
       setBusy(false);
     }
   }
 
-  const footer = done ? (
+  const footer = waiting ? (
+    <>
+      <Button variant="secondary" fullWidth onPress={() => router.push('/staff/etransfers')}>
+        {t('sdep.openEt')}
+      </Button>
+      <Button fullWidth disabled>
+        {t('sdep.applyPayment')}
+      </Button>
+    </>
+  ) : done ? (
     <>
       <Button variant="secondary" fullWidth onPress={() => router.replace('/staff/redeem')}>
         {t('redeem.next')}
@@ -101,17 +126,28 @@ export function DepositApply({ customerId, depositId }: { customerId: string; de
       ) : null}
     </>
   ) : deposit && deposit.status === 'unused' ? (
-    <Button fullWidth loading={busy} onPress={apply}>
-      {t('sdep.applyButton')}
+    // More than paid: only what was paid is applied, the rest is collected at the POS (D-QA-61).
+    <Button fullWidth loading={busy} disabled={billC === null} onPress={apply}>
+      {t('sdep.applyAmount', { amount: moneyExact(billC !== null && billC > paidC ? paidCAD : (billCAD ?? paidCAD)) })}
     </Button>
   ) : undefined;
 
   const name = first ?? t('sdep.client');
-  const body = done
-    ? done.notified
-      ? t(canUndo ? 'sdep.doneNotified' : 'sdep.doneNotifiedNoUndo', { name })
-      : t(canUndo ? 'sdep.doneQuiet' : 'sdep.doneQuietNoUndo')
-    : '';
+  const plan = deposit?.plan ?? 'deposit';
+  const sd = done?.settlement;
+  // credit added / collect at the POS first, then who was told, then the Undo window.
+  const special = sd && sd.creditCAD > 0 ? t('sdep.doneCredit', { credit: moneyExact(sd.creditCAD), name }) : sd && sd.collectCAD > 0 ? t('sdep.doneCollect', { extra: moneyExact(sd.collectCAD) }) : null;
+  const body = done ? [special, done.notified ? t('sdep.doneNotified', { name }) : special ? null : t('sdep.doneQuiet'), canUndo ? t('sdep.undoNote') : null].filter(Boolean).join(' ') : '';
+  const diff = billC === null ? 0 : billC - paidC;
+  const rows: [string, string][] =
+    billC === null
+      ? []
+      : [
+          [t('sdep.row.paidAhead'), moneyExact(paidCAD)],
+          [t('sdep.billLabel'), moneyExact(billC / 100)],
+          diff < 0 ? [t('sdep.row.toCredit'), moneyExact(-diff / 100)] : diff === 0 ? [t('sdep.row.left'), moneyExact(0)] : [t('sdep.row.collect'), moneyExact(diff / 100)],
+        ];
+  const policy = billC === null ? undefined : diff < 0 ? t('sdep.pol.less', { diff: moneyExact(-diff / 100), name }) : diff === 0 ? t('sdep.pol.same') : t('sdep.pol.more', { paid: moneyExact(paidCAD), extra: moneyExact(diff / 100) });
 
   return (
     <StaffScreen title={t('redeem.titleDesk')} back={{ to: `/staff/customers/${customerId}` as Href, label: p?.name ?? t('cust.title') }} footer={footer}>
@@ -131,6 +167,15 @@ export function DepositApply({ customerId, depositId }: { customerId: string; de
         ) : (
           <Skeleton lines={4} media={false} />
         )
+      ) : waiting ? (
+        <>
+          <ListGroup header={t('redeem.choose')}>
+            <ListRow icon="hand-coins" title={t('sdep.chooseFull')} subtitle={waiting.serviceLabel ? t('sdep.chooseSub', { treatment: waiting.serviceLabel }) : t('sdep.unused')} value={moneyExact(waiting.amountCAD)} chevron={false} />
+          </ListGroup>
+          <Banner tone="warning" title={t('sdep.pendingTitle')}>
+            {t('sdep.pendingBody')}
+          </Banner>
+        </>
       ) : !deposit ? (
         <Banner tone="warning" title={t('sdep.gone')} />
       ) : (
@@ -138,25 +183,49 @@ export function DepositApply({ customerId, depositId }: { customerId: string; de
           <ListGroup header={t('redeem.choose')}>
             <ListRow
               icon="hand-coins"
-              title={t('sdep.choose')}
+              title={plan === 'deposit' ? t('sdep.choose') : plan === 'financed' ? t('dep.title.financed') : t('sdep.chooseFull')}
               subtitle={deposit.serviceLabel ? t('sdep.chooseSub', { treatment: deposit.serviceLabel }) : t('sdep.unused')}
               value={moneyExact(deposit.amountCAD)}
               chevron={false}
             />
           </ListGroup>
           {done ? (
-            <AsyncStatus state="success" title={t('sdep.doneTitle', { amount: moneyExact(done.amountCAD) })} reference={done.reference}>
+            <AsyncStatus state="success" title={t(plan === 'deposit' ? 'sdep.doneTitle' : 'sdep.doneFull', { amount: moneyExact(done.amountCAD) })} reference={done.reference}>
               {body}
             </AsyncStatus>
           ) : deposit.status === 'unused' ? (
             <>
               <Text variant="titleMd" accessibilityRole="header">
-                {first ? t('sdep.question', { name: first, amount: moneyExact(deposit.amountCAD) }) : t('sdep.questionNoName', { amount: moneyExact(deposit.amountCAD) })}
+                {plan === 'deposit'
+                  ? first
+                    ? t('sdep.question', { name: first, amount: moneyExact(deposit.amountCAD) })
+                    : t('sdep.questionNoName', { amount: moneyExact(deposit.amountCAD) })
+                  : first
+                    ? t('sdep.questionFull', { name: first })
+                    : t('sdep.questionFullNoName')}
               </Text>
+              <MoneyField
+                exact
+                label={t('sdep.billLabel')}
+                dollars={billCAD}
+                onDollars={(v) => {
+                  setBill(v);
+                  setKey(newIdempotencyKey());
+                }}
+                helper={t('sdep.billHelp')}
+                error={billC === null ? t('sdep.billInvalid') : undefined}
+                disabled={busy}
+              />
+              {rows.length ? (
+                <ListGroup footer={policy}>
+                  {rows.map(([label, value]) => (
+                    <ListRow key={label} title={label} value={value} chevron={false} />
+                  ))}
+                </ListGroup>
+              ) : null}
               <Card>
                 {(
                   [
-                    [t('sdep.deposit'), moneyExact(deposit.amountCAD)],
                     [t('sdep.for'), deposit.serviceLabel],
                     [t('sdep.paidWith'), deposit.methodLabel ?? null],
                     [t('sdep.paidOn'), clinicDay(deposit.paidAt, tz)],
@@ -173,12 +242,6 @@ export function DepositApply({ customerId, depositId }: { customerId: string; de
                       </Text>
                     </View>
                   ))}
-                <View style={styles.note}>
-                  <Icon name="info" size={14} tone="inkMuted" />
-                  <Text variant="caption" tone="inkMuted" style={styles.flex}>
-                    {t('sdep.note')}
-                  </Text>
-                </View>
               </Card>
             </>
           ) : (

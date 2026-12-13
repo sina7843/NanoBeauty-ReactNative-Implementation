@@ -20,13 +20,15 @@ function EtransferRow({ row, view, tz, onPress }: { row: StaffEtransfer; view: V
   const { colors } = useTheme();
   const name = row.customer.name ?? row.customer.phone;
   const when = row.sentAt ?? row.createdAt;
+  // NANO-17: a full payment says so next to its code ("NB-3P9X · Paid in full · 3 h ago").
+  const ref = row.plan === 'full' ? `${row.reference} · ${t('et.paidInFull')}` : row.reference;
   const detail =
     view === 'pending'
-      ? `${row.reference} · ${t('et.ago', { since: ageLabel(when) })}`
+      ? `${ref} · ${t('et.ago', { since: ageLabel(when) })}`
       : view === 'confirmed' && row.confirmedAt
-        ? [row.reference, row.confirmedBy ? t('et.by', { name: row.confirmedBy }) : null, clinicTime(row.confirmedAt, tz)].filter(Boolean).join(' · ')
+        ? [ref, row.confirmedBy ? t('et.by', { name: row.confirmedBy }) : null, clinicTime(row.confirmedAt, tz)].filter(Boolean).join(' · ')
         : // The API keeps no "marked by / at" for not received: the row says when it was sent.
-          `${row.reference} · ${clinicTime(when, tz)}`;
+          `${ref} · ${clinicTime(when, tz)}`;
   const badge = view === 'pending' ? (row.overdue ? ['warning', t('et.overdue')] : null) : view === 'confirmed' ? ['success', t('et.confirmed')] : ['danger', t('et.notReceived')];
   return (
     <FocusPressable
@@ -62,7 +64,7 @@ export default function Etransfers() {
   const router = useRouter();
   const settings = useSettings().data?.data;
   const tz = settings?.clinic.timezone ?? 'America/Vancouver';
-  const expireDays = settings?.settings.prepay?.etransfer.expireDays ?? 3;
+  const expireDays = settings?.settings.prepay?.etransfer.expireDays ?? 1;
   const [view, setView] = useState<View_>('pending');
   const list = useStaffQuery(['etransfers', view], `/v1/staff/etransfers?view=${view}`, staffEtransferListSchema);
   const counts = list.data?.counts;
@@ -109,7 +111,7 @@ export default function Etransfers() {
               </ListGroup>
             ))}
             <Text variant="caption" tone="inkMuted">
-              {view === 'confirmed' ? t('et.confirmedNote') : t('et.notReceivedNote', { days: expireDays })}
+              {view === 'confirmed' ? t('et.confirmedNote') : t('et.notReceivedNote', { count: expireDays })}
             </Text>
           </>
         )

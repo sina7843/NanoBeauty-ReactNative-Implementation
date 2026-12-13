@@ -4,7 +4,6 @@ import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AreaPicker, Badge, Banner, BookingStepper, Button, Screen, Skeleton, Text } from '../../components';
-import { money } from '../../i18n/format';
 import { PrepayNote, usePrepay, useSpendCredit } from '../../payments/prepay';
 import { cents } from '../../payments/queries';
 import { basket } from '../../booking/basket';
@@ -52,18 +51,16 @@ function Areas({ service }: { service: Service }) {
   const [failed, setFailed] = useState(false);
   const toPay = mode === 'handoff' && (prepay.plan === 'deposit' || prepay.plan === 'credit');
   const credit = toPay && prepay.plan === 'credit';
-  const amount = money(prepay.amountCAD);
   // F13 (BKG-10 shares BKG-01's bottom bar): a waiting e-Transfer → BKG-08 (gate none) or PAY-11 (gate confirm).
   const pending = mode === 'handoff' ? prepay.pending : null;
 
   const done = async () => {
     basket.setAreas(service.id, { set, names });
     if (credit) {
-      const first = basket.get()[0]?.serviceId ?? service.id;
       setBusy(true);
       setFailed(false);
       try {
-        await spendCredit(first);
+        await spendCredit(basket.get());
       } catch {
         setFailed(true);
         return;
@@ -87,7 +84,7 @@ function Areas({ service }: { service: Service }) {
           ) : names.length > 0 && pending ? (
             <PrepayNote icon="hourglass-medium">{pending.note}</PrepayNote>
           ) : names.length > 0 && toPay ? (
-            <PrepayNote icon="lock">{basket.get().length > 1 ? t('bkg.prepay.several', { amount }) : t('bkg.prepay.deposit', { amount })}</PrepayNote>
+            <PrepayNote icon="lock">{t('bkg.prepay.next')}</PrepayNote>
           ) : null}
           <Button
             size="lg"

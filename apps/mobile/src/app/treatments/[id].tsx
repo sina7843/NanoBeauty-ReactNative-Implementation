@@ -28,6 +28,7 @@ import { hoursLabel } from '../../content/clinic';
 import { t } from '../../i18n';
 import { clinicDate, knownName, money } from '../../i18n/format';
 import { priceLabel } from '../../booking/summary';
+import { orList } from '../../payments/prepay';
 import { OLD_LINK_HREF } from '../../navigation/routes';
 import { useSettings } from '../../settings/useSettings';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -74,15 +75,26 @@ function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
   const mode = settings?.bookingMode ?? 'handoff';
   const consultPrice = settings ? money(settings.consultation.priceCAD) : null;
 
-  // DISC 14: settings-driven, never implying approval; names only the providers that are switched on.
-  const amount = service.price.amount ?? service.price.min ?? 0;
-  const providers = [settings?.paymentMethods.klarna && 'Klarna', settings?.paymentMethods.affirm && 'Affirm'].filter(Boolean) as string[];
+  // NANO-17 (D-QA-70): the ways-to-pay line is built from settings (STF-32 switch, STF-46 prepay) and never implies
+  // approval. Pay over time is named only from `financing.offerFromCAD`, checked on the highest exact price: a fixed
+  // price or a fixed area price (12D HIFU, up to $750: yes; Hydrafacial $175: no). Call-or-text services have no line.
+  const pp = settings?.prepay;
+  const g = settings?.paymentMethods;
+  const providers = [pp?.financing?.klarna && g?.klarna && t('pay.method.klarna'), pp?.financing?.affirm && g?.affirm && t('pay.method.affirm')].filter(Boolean) as string[];
+  const exactPrices = [
+    ...(service.price.kind === 'fixed' && service.price.amount !== undefined ? [service.price.amount] : []),
+    ...[...(service.areas?.women ?? []), ...(service.areas?.men ?? [])].filter((a) => a.kind === 'fixed').map((a) => a.price),
+  ];
+  const highest = exactPrices.length ? Math.max(...exactPrices) : 0;
+  const deposit = pp ? money(pp.amountCAD) : '';
   const financing =
-    settings?.financingLine.on && !consult && amount >= settings.financingLine.minCAD && providers.length
-      ? providers.length === 2
-        ? t('trt.financingBoth')
-        : t('trt.financingOne', { provider: providers[0]! })
-      : null;
+    !settings?.financingLine.on || !pp?.enabled || mode !== 'handoff' || service.bookVia === 'contact'
+      ? null
+      : consult
+        ? t('trt.pay.consult', { amount: money(settings.consultation.priceCAD) })
+        : pp.financing?.enabled && providers.length && highest > 0 && highest >= pp.financing.offerFromCAD
+          ? t('trt.pay.over', { deposit, providers: orList(providers) })
+          : t('trt.pay.plain', { deposit });
 
   const book = (): Href =>
     mode === 'handoff'

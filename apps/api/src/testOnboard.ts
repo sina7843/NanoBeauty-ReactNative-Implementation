@@ -1,4 +1,4 @@
-import { PREPAY_DEFAULTS } from '@nano/contracts';
+import { FINANCING_DEFAULTS, PAY_IN_FULL_DEFAULTS, type Prepay } from '@nano/contracts';
 import type { Queryable } from './db';
 
 /**
@@ -15,9 +15,22 @@ export async function onboard(db: Queryable, e164: string): Promise<void> {
 }
 
 /**
- * Test helper: puts `prepay` back to the pack defaults the boards draw (MANIFEST: $50, gate confirm, 3 days...), which
- * migration 0021 replaced with the clinic's values on a fresh database (D-QA-54; tested in prepay.test.ts).
+ * The NANO-16 pack defaults the v1.3 boards draw (migration 0018: $50, every deposit method on, gate confirm, 3 days),
+ * with the NANO-17 `payInFull` / `financing` defaults (0023). 0021 and 0023 replaced these with the clinic's values on
+ * a fresh database (D-QA-54, D-QA-68; tested in prepay.test.ts); the NANO-16 tests still run on these.
  */
+export const PACK_PREPAY: Prepay = {
+  enabled: false,
+  amountCAD: 50,
+  methods: { card: true, wallets: true, klarna: true, affirm: true },
+  payInFull: PAY_IN_FULL_DEFAULTS,
+  financing: FINANCING_DEFAULTS,
+  etransfer: { enabled: true, email: null, gate: 'confirm', expireDays: 3 },
+  financingMinCAD: 200,
+  remindUnbookedDays: 2,
+};
+
+/** Test helper: puts `prepay` back to `PACK_PREPAY`. */
 export async function packPrepayDefaults(db: Queryable): Promise<void> {
-  await db.query(`UPDATE app_settings SET settings = jsonb_set(settings, '{prepay}', $1::jsonb) WHERE id = 1`, [JSON.stringify(PREPAY_DEFAULTS)]);
+  await db.query(`UPDATE app_settings SET settings = jsonb_set(settings, '{prepay}', $1::jsonb) WHERE id = 1`, [JSON.stringify(PACK_PREPAY)]);
 }

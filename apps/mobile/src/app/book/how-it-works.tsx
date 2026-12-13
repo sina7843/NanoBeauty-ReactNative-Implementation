@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Badge, Banner, Button, ConsentRow, Icon, Screen, Text, type IconName } from '../../components';
 import { money } from '../../i18n/format';
-import { PrepayNote, depositMethodNames, orList, usePrepay, useSpendCredit } from '../../payments/prepay';
+import { PrepayNote, orList, usePrepay, useSpendCredit } from '../../payments/prepay';
 import { cents } from '../../payments/queries';
 import { basket, useBasket } from '../../booking/basket';
 import { bookableService, inVisit, summarize } from '../../booking/summary';
@@ -24,7 +24,7 @@ const DISMISSED_KEY = 'nano.booking.howItWorksDismissed';
 export default function HowItWorks() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { service } = useLocalSearchParams<{ service?: string }>();
+  const { service, notsure } = useLocalSearchParams<{ service?: string; notsure?: string }>();
   const [dismissed, setDismissed] = useState<boolean | null>(null);
   const [dontShow, setDontShow] = useState(false);
   const catalogQuery = useCatalog();
@@ -63,11 +63,11 @@ export default function HowItWorks() {
   // or prepay is off; PAY-11 while an e-Transfer waits for the clinic (BKG-08 itself when the gate is `none`).
   const { plan } = prepay;
   const toPay = plan === 'deposit' || plan === 'credit';
-  // One deposit covers the visit; it is recorded against the first treatment.
+  // NANO-17: PAY-12 prices the basket (an empty one is "Not sure yet", reached only from BKG-01's link). An empty basket
+  // from anywhere else (Open Fresha, a professional's page) picks a treatment first.
   const first = summary?.lines[0]?.key ?? items[0]?.serviceId;
-  // A deposit is for a treatment: an empty basket (Open Fresha, a professional's page) picks one first.
-  if (toPay && !first) return <Redirect href="/book/service" />;
-  const payHref: Href = { pathname: '/pay/method', params: { service: first! } };
+  if (toPay && !first && notsure !== '1') return <Redirect href="/book/service" />;
+  const payHref: Href = notsure === '1' ? { pathname: '/pay/choose', params: { notsure: '1' } } : '/pay/choose';
   const dest: Href = plan === 'deposit' ? payHref : plan === 'pending' && prepay.gate === 'confirm' ? '/pay/etransfer/status' : '/book/fresha';
   // Spending clinic credit always takes a tap, so the credit step shows even when "don't show again" is set. A waiting
   // e-Transfer has nothing left to explain here (F13: BKG-01 already says what happens next).
@@ -81,7 +81,7 @@ export default function HowItWorks() {
     try {
       // Covered → BKG-08. Refused (not enough credit, prepay off, already paid) → PAY-01, which re-checks with the
       // server and sends prepay-off / already-paid on to BKG-08.
-      router.push((await spendCredit(first!)) ? '/book/fresha' : payHref);
+      router.push((await spendCredit(items)) ? '/book/fresha' : payHref);
     } catch {
       setFailed(true);
     } finally {
@@ -89,27 +89,44 @@ export default function HowItWorks() {
     }
   };
 
-  type StepKey = 'how.step1' | 'how.step2' | 'how.step3' | 'how.deposit.step1' | 'how.deposit.step2' | 'how.deposit.step3';
-  const deposit = plan !== 'off';
-  const steps: readonly (readonly [StepKey, IconName])[] = deposit
-    ? [
-        ['how.deposit.step1', 'wallet'],
-        ['how.deposit.step2', 'arrow-square-out'],
-        ['how.deposit.step3', 'receipt'],
-      ]
-    : [
-        ['how.step1', 'compass'],
-        ['how.step2', 'arrow-square-out'],
-        ['how.step3', 'calendar-check'],
-      ];
+  const ps = settings?.prepay;
   const amount = money(prepay.amountCAD);
-  // Step 1: F12 credit (board BKG-12 `prepay=credit`; before the tap it says what the tap does), else the deposit with
-  // only the ways to pay that are switched on (F16, D-QA-57).
-  const methods = settings?.prepay ? depositMethodNames(settings, prepay.amountCAD) : [];
-  const step1 =
-    plan === 'credit' || prepay.paidFromCredit
-      ? { title: t('how.credit.step1.title', { amount }), body: t(plan === 'credit' ? 'how.credit.step1.bodyBefore' : 'how.credit.step1.body', { amount }) }
-      : { title: t('how.deposit.step1.title', { amount }), body: methods.length ? t('how.deposit.step1.body', { methods: orList(methods) }) : t('how.deposit.step1.bodyNone') };
+  const credit = plan === 'credit' || prepay.paidFromCredit;
+  // Step 1 with something to pay (NANO-17): the ways to pay that are switched on, from settings (the API re-checks).
+  const payList = (): string => {
+    const g = settings?.paymentMethods;
+    const depositBy = [
+      ...(ps?.etransfer.enabled && ps.etransfer.email?.trim() ? [t('pay.method.etransfer')] : []),
+      ...(g?.card && ps?.methods.card ? [t('how.deposit.card')] : []),
+      ...(ps?.methods.wallets && (g?.applePay || g?.googlePay) ? [t('pay.method.apple_pay'), t('pay.method.google_pay')] : []),
+    ];
+    const providers = [...(ps?.financing?.klarna && g?.klarna ? [t('pay.method.klarna')] : []), ...(ps?.financing?.affirm && g?.affirm ? [t('pay.method.affirm')] : [])];
+    const parts = [
+      depositBy.length ? t('how.pay.deposit', { amount, methods: orList(depositBy) }) : t('how.pay.depositPlain', { amount }),
+      ...(ps?.payInFull?.enabled ? [t('how.pay.full')] : []),
+      ...(ps?.financing?.enabled && providers.length ? [t('how.pay.over', { providers: orList(providers) })] : []),
+    ];
+    return parts.length > 2 ? t('how.pay.or', { list: parts.slice(0, -1).join(', '), last: parts[parts.length - 1]! }) : orList(parts);
+  };
+  const steps: { icon: IconName; title: string; body: string }[] =
+    plan === 'off'
+      ? [
+          { icon: 'compass', title: t('how.step1.title'), body: t('how.step1.body') },
+          { icon: 'arrow-square-out', title: t('how.step2.title'), body: t('how.step2.body') },
+          { icon: 'calendar-check', title: t('how.step3.title'), body: t('how.step3.body') },
+        ]
+      : credit
+        ? [
+            // F12 (BKG-12 `prepay=credit`; before the tap it says what the tap does).
+            { icon: 'wallet', title: t('how.credit.step1.title', { amount }), body: t(plan === 'credit' ? 'how.credit.step1.bodyBefore' : 'how.credit.step1.body', { amount }) },
+            { icon: 'arrow-square-out', title: t('how.deposit.step2.title'), body: t('how.deposit.step2.body') },
+            { icon: 'receipt', title: t('how.deposit.step3.title'), body: t('how.deposit.step3.body') },
+          ]
+        : [
+            { icon: 'wallet', title: t('how.pay.step1.title'), body: t('how.pay.step1.body', { list: payList() }) },
+            { icon: 'arrow-square-out', title: t('how.deposit.step2.title'), body: t('how.pay.step2.body') },
+            { icon: 'receipt', title: t('how.pay.step3.title'), body: t('how.pay.step3.body') },
+          ];
 
   return (
     <>
@@ -142,21 +159,21 @@ export default function HowItWorks() {
           {t('how.body')}
         </Text>
         <View style={styles.steps}>
-          {steps.map(([key, icon]) => (
-            <View key={key} style={styles.step} accessible>
+          {steps.map(({ icon, title, body }) => (
+            <View key={title} style={styles.step} accessible>
               <View style={[styles.stepIcon, { backgroundColor: colors.surfaceTint }]}>
                 <Icon name={icon} size={20} tone="onTint" />
               </View>
               <View style={styles.stepText}>
-                <Text variant="headline">{key === 'how.deposit.step1' ? step1.title : t(`${key}.title`, { amount })}</Text>
+                <Text variant="headline">{title}</Text>
                 <Text variant="body" tone="inkMuted">
-                  {key === 'how.deposit.step1' ? step1.body : t(`${key}.body`)}
+                  {body}
                 </Text>
               </View>
             </View>
           ))}
         </View>
-        <Badge tone="sample">{deposit ? t('how.deposit.sample') : t('how.assumption')}</Badge>
+        {plan === 'off' ? <Badge tone="sample">{t('how.assumption')}</Badge> : null}
         {/* BKG-12: the ConsentRow checkbox, with no Optional tag. */}
         <ConsentRow label={t('how.dontShow')} checked={dontShow} onChange={setDontShow} tag={false} />
       </Screen>

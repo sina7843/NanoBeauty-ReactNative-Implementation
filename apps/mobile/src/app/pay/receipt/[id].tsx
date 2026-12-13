@@ -115,7 +115,8 @@ function Receipt({ orderId }: { orderId: string | undefined }) {
           </Text>
         ) : null}
         <Divider />
-        {r.lines.map((l) => row(l.label, centsExact(l.amountCents)))}
+        {/* PAY-09 ctx=financed: the price rows, then "Processing fee" on its own row so the receipt adds up (D-QA-60). */}
+        {r.lines.map((l) => row(l.kind === 'fee' ? t('rcpt.fee') : l.label, centsExact(l.amountCents)))}
         {row(t('rcpt.gst'), centsExact(r.taxIncludedCents))}
         <Divider />
         {row(t('rcpt.total'), centsExact(r.totalCents), true)}
@@ -138,7 +139,7 @@ function Receipt({ orderId }: { orderId: string | undefined }) {
             </View>
             {dep.status === 'unused' ? (
               <Text variant="caption" tone="inkMuted" style={styles.end}>
-                {t('rcpt.deposit.note')}
+                {r.plan && r.plan !== 'deposit' && r.valueCents ? t('rcpt.comesOff', { amount: centsExact(r.valueCents) }) : t('rcpt.deposit.note')}
               </Text>
             ) : null}
           </>

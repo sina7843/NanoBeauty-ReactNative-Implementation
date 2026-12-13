@@ -2,8 +2,8 @@ import { z } from 'zod';
 
 // NANO-09 notifications (spec 3, NOTIF 01–07), devices, analytics consent and telemetry redaction.
 
-/** NTF-01–12 (spec 3), NTF-13–16 (NANO-16). Channels are the approved set per template; delivery honours preferences and quiet hours. */
-export const NTF_IDS = ['NTF-01', 'NTF-02', 'NTF-03', 'NTF-04', 'NTF-05', 'NTF-06', 'NTF-07', 'NTF-08', 'NTF-09', 'NTF-10', 'NTF-11', 'NTF-12', 'NTF-13', 'NTF-14', 'NTF-15', 'NTF-16'] as const;
+/** NTF-01–12 (spec 3), NTF-13–16 (NANO-16), NTF-17 (NANO-17: prepayment difference to clinic credit). Channels are the approved set per template; delivery honours preferences and quiet hours. */
+export const NTF_IDS = ['NTF-01', 'NTF-02', 'NTF-03', 'NTF-04', 'NTF-05', 'NTF-06', 'NTF-07', 'NTF-08', 'NTF-09', 'NTF-10', 'NTF-11', 'NTF-12', 'NTF-13', 'NTF-14', 'NTF-15', 'NTF-16', 'NTF-17'] as const;
 export type NtfId = (typeof NTF_IDS)[number];
 export const channelSchema = z.enum(['push', 'sms', 'email']);
 export type Channel = z.infer<typeof channelSchema>;

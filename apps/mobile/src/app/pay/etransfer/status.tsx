@@ -90,13 +90,13 @@ function Status() {
           </>
         }
       >
-        <AsyncStatus state="success" title={t('pay.ets.received.title')} reference={d?.reference}>
+        <AsyncStatus state="success" title={t(d?.plan && d.plan !== 'deposit' ? 'pay.ets.received.titleFull' : 'pay.ets.received.title')} reference={d?.reference}>
           {d ? (
             <Text variant="body" strong>
               {d.method === 'etransfer' ? t('pay.deposit.paid.line', { amount: moneyExact(d.amountCAD), method: t('pay.method.etransfer') }) : moneyExact(d.amountCAD)}
             </Text>
           ) : null}
-          {`${d ? '\n' : ''}${t('pay.deposit.paid.body')}`}
+          {`${d ? '\n' : ''}${t(d?.plan && d.plan !== 'deposit' ? 'pay.full.paid.body' : 'pay.deposit.paid.body')}`}
         </AsyncStatus>
       </Result>
     );
@@ -123,7 +123,7 @@ function Status() {
       >
         <AsyncStatus state="failed" title={t('pay.ets.notreceived.title')} reference={et?.reference}>
           {/* Expired after `expireDays` (board copy); marked not received by staff: no "3 days" claim. */}
-          {et?.status === 'expired' ? t('pay.ets.expired.body', { days: settings?.settings.prepay?.etransfer.expireDays ?? 3 }) : t('pay.ets.notreceived.body')}
+          {et?.status === 'expired' ? t('pay.ets.expired.body', { count: settings?.settings.prepay?.etransfer.expireDays ?? 1 }) : t('pay.ets.notreceived.body')}
         </AsyncStatus>
       </Result>
     );

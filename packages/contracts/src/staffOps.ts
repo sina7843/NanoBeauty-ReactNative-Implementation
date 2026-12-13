@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { clinicHoursSchema, featuresSchema, prepaySchema, settingsSchema } from './settings';
+import { clinicHoursSchema, featuresSchema, payInFullSchema, prepayPlanSchema, prepaySchema, settingsSchema } from './settings';
 import { publishStateSchema } from './staff';
 import { depositInstrumentSchema } from './wallet';
 
-// NANO-08 staff selling, operations, settings and reports (STF-05–07, 11, 15–35, 37). Draftable items share the
+// NANO-08 staff selling, operations, settings and reports (STF-05â€“07, 11, 15â€“35, 37). Draftable items share the
 // NANO-07 model: versioned drafts, publish-with-confirm, approvals (D35), archive rules (D36), audit.
 
 const isoTime = z.iso.datetime({ offset: true });
@@ -52,7 +52,7 @@ export type CampaignDraft = z.infer<typeof campaignDraftSchema>;
 export const promoDraftSchema = z.object({
   code: z.string().trim().regex(/^[A-Z0-9]{3,20}$/, 'Letters and numbers, no spaces'),
   description: z.string().trim().min(2).max(120),
-  /** percent: whole percent 1–100; amount: integer cents (money is always cents). */
+  /** percent: whole percent 1â€“100; amount: integer cents (money is always cents). */
   discount: z.object({ type: z.enum(['percent', 'amount']), value: z.number().int().positive().max(1_000_000) }),
   /** `kind:value` as checkout matches it, e.g. `category:facials`, `package:any`, `visit:first`. */
   appliesTo: z.string().trim().regex(/^[a-z]+:[a-z0-9_-]+$/, 'Use kind:value, e.g. category:facials'),
@@ -129,7 +129,7 @@ export const entitySchema = z.object({
   draft: z.record(z.string(), z.unknown()),
   live: z.record(z.string(), z.unknown()).nullable(),
   highRiskChanges: z.array(z.string()),
-  /** The live → draft change in words ("Price: $900 → $800"), listed in the publish confirm (STF-09, R4-STF-12). */
+  /** The live â†’ draft change in words ("Price: $900 â†’ $800"), listed in the publish confirm (STF-09, R4-STF-12). */
   changeLines: z.array(z.string()).optional(),
   missing: z.array(z.string()),
   /** The draft field each `missing` line is about (same order), so the form can mark it (N-STF-6). */
@@ -156,7 +156,7 @@ export const entityPublishResultSchema = z.object({ outcome: z.enum(['published'
 /** STF-31 overlap check before saving (NG-ST-24 c): booked visits on the closure days, and the sentence about them. */
 export const closureCheckSchema = z.object({ count: z.number().int(), days: z.array(z.string()), label: z.string().nullable() });
 export type ClosureCheck = z.infer<typeof closureCheckSchema>;
-/** STF-32: upcoming booked visits, for "The {count} visits already booked keep the rules…". */
+/** STF-32: upcoming booked visits, for "The {count} visits already booked keep the rulesâ€¦". */
 export const bookedCountSchema = z.object({ count: z.number().int() });
 export const clinicUpdateSchema = z.object({
   version,
@@ -205,7 +205,20 @@ export const prepayUpdateSchema = z.object({
       gate: z.enum(['confirm', 'none']),
       expireDays: z.number().int(),
     }),
-    financingMinCAD: z.number().finite(),
+    /** NANO-17. Optional so an older STF-46 still saves; missing keeps what is stored. */
+    payInFull: payInFullSchema.optional(),
+    financing: z
+      .object({
+        enabled: z.boolean(),
+        klarna: z.boolean(),
+        affirm: z.boolean(),
+        offerFromCAD: z.number().finite(),
+        highlightFromCAD: z.number().finite(),
+        fee: z.object({ enabled: z.boolean(), percent: z.number().finite(), fixedCAD: z.number().finite() }),
+      })
+      .optional(),
+    /** @deprecated NANO-17: `financing.offerFromCAD`. Accepted and ignored from older apps. */
+    financingMinCAD: z.number().finite().optional(),
     remindUnbookedDays: z.number().int(),
   }),
 });
@@ -234,7 +247,7 @@ export type HomeLayoutView = z.infer<typeof homeLayoutViewSchema>;
 /** `warning`: something staff must act on (STF-31 "Closure overlaps bookings"), shown apart from the saved notice (NG-ST-24 c). */
 export const settingsResultSchema = z.object({ version, notice: z.string().nullable(), warning: z.string().nullable().optional() });
 
-// ---------- Operations (STF-23–30) ----------
+// ---------- Operations (STF-23â€“30) ----------
 
 export const todaySchema = z.object({
   bookingMode: z.enum(['handoff', 'inapp']),
@@ -283,8 +296,11 @@ export const customerProfileSchema = z.object({
   lastMessageId: z.string().nullable(),
   /** STF-27 "Deposits" (NANO-16): unused deposits; null without `prepay.deposit.apply` / `prepay.deposit.refund`. */
   deposits: z.array(depositInstrumentSchema).nullable().optional(),
-  /** STF-27 pending e-Transfer rows (→ STF-44); null without `prepay.etransfer.confirm`. */
-  pendingEtransfers: z.array(z.object({ reference: z.string(), amountCAD: z.number().positive(), serviceLabel: z.string().nullable() })).nullable().optional(),
+  /** STF-27 pending e-Transfer rows (â†’ STF-44); null without `prepay.etransfer.confirm`. */
+  pendingEtransfers: z
+    .array(z.object({ reference: z.string(), amountCAD: z.number().positive(), serviceLabel: z.string().nullable(), plan: prepayPlanSchema.optional() }))
+    .nullable()
+    .optional(),
 });
 export type CustomerProfile = z.infer<typeof customerProfileSchema>;
 

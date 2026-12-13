@@ -10,9 +10,10 @@ jest.mock('../config/env', () => ({ getEnv: () => ({ appVariant: 'development', 
 const PREPAY = {
   enabled: true,
   amountCAD: 50,
-  methods: { card: true, wallets: true, klarna: true, affirm: true },
+  methods: { card: true, wallets: true, klarna: false, affirm: false },
+  payInFull: { enabled: true, card: true, wallets: true, etransfer: true },
+  financing: { enabled: true, klarna: true, affirm: true, offerFromCAD: 500, highlightFromCAD: 500, fee: { enabled: true, percent: 6, fixedCAD: 0.3 } },
   etransfer: { enabled: true, email: 'payments@nanobeauty.ca', gate: 'confirm', expireDays: 3 },
-  financingMinCAD: 200,
   remindUnbookedDays: 2,
 };
 const mockSettings = {
@@ -163,7 +164,7 @@ describe('STF-43 e-Transfers queue', () => {
     fireEvent.press(screen.getByRole('tab', { name: 'Confirmed' }));
     expect(await screen.findByText(/NB-7K4Q · by Farah · /)).toBeTruthy();
     expect(screen.getByText('Today')).toBeTruthy();
-    expect(screen.getByText('The customer is notified when you confirm. Their deposit shows in their Wallet as Unused.')).toBeTruthy();
+    expect(screen.getByText('The customer is notified when you confirm. Their payment shows in their Wallet as Unused.')).toBeTruthy();
 
     fireEvent.press(screen.getByRole('tab', { name: 'Not received' }));
     expect(await screen.findByText('Nothing here yet.')).toBeTruthy();
@@ -270,10 +271,10 @@ describe('STF-32 Pay before booking row and STF-46', () => {
   it('STF-32 row summarises prepay (Affirm off globally) and opens STF-46', async () => {
     scriptApi();
     const view = renderRouter(APP_DIR, { initialUrl: '/staff/settings/rules' });
-    const row = await screen.findByRole('button', { name: 'Pay before booking, On · $50 deposit · 4 methods' });
+    const row = await screen.findByRole('button', { name: 'Pay before booking, On · $50 deposit · 3 methods' });
     fireEvent.press(row);
     await waitFor(() => expect(view.getPathname()).toBe('/staff/settings/prepay'));
-    expect(await screen.findByText('Ask for a deposit before Fresha')).toBeTruthy();
+    expect(await screen.findByText('Ask for payment before Fresha')).toBeTruthy();
     // Affirm is off in STF-32 Payment methods: off and disabled here, with the reason.
     expect(screen.getByText('Off in Rules › Payment methods')).toBeTruthy();
   });
@@ -285,7 +286,11 @@ describe('STF-32 Pay before booking row and STF-46', () => {
     fireEvent.press(await screen.findByRole('button', { name: 'Increase Unbooked reminder' }));
     // F9: the money fields read as on the board ("$50.00", "$200.00"); the payload stays in dollars.
     expect(screen.getByLabelText('Deposit amount').props.value).toBe('$50.00');
-    expect(screen.getByLabelText('Klarna and Affirm from').props.value).toBe('$200.00');
+    expect(screen.getByLabelText('Offer from').props.value).toBe('$500.00');
+    expect(screen.getByLabelText('Show it first from').props.value).toBe('$500.00');
+    expect(screen.getByLabelText('Fixed fee').props.value).toBe('$0.30');
+    // The note previews the formula on the typed rate: $1,000.00 at 6% + $0.30 → $1,064.15.
+    expect(screen.getByText('Example: a $1,000.00 visit costs $1,064.15 with Klarna or Affirm. The receipt shows the fee on its own line.')).toBeTruthy();
     expect(await screen.findByText('1 unsaved change')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
@@ -312,7 +317,7 @@ describe('STF-32 Pay before booking row and STF-46', () => {
   it('switched off: the form below the master switch is disabled', async () => {
     scriptApi();
     renderRouter(APP_DIR, { initialUrl: '/staff/settings/prepay' });
-    fireEvent.press(await screen.findByRole('switch', { name: 'Ask for a deposit before Fresha' }));
+    fireEvent.press(await screen.findByRole('switch', { name: 'Ask for payment before Fresha' }));
     expect(await screen.findByText('Pay before booking is off')).toBeTruthy();
     expect(screen.getByText('Customers go straight to Fresha.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Increase Unbooked reminder' }).props.accessibilityState?.disabled).toBe(true);
@@ -395,18 +400,20 @@ describe('STF-27 Deposits and STF-25 kind=deposit', () => {
     scriptApi({ [PROFILE]: () => ({ status: 200, body: profile() }), [APPLY]: () => applied(10 * 60_000), [UNDO]: () => ({ status: 200, body: { deposit } }) });
     renderRouter(APP_DIR, { initialUrl: `/staff/redeem?kind=deposit&customer=${CUSTOMER_ID}&deposit=${DEP_ID}` });
     expect(await screen.findByText('Apply Maria’s $50.00 deposit to today’s visit?')).toBeTruthy();
-    expect(screen.getByText('Charge the rest in Fresha as usual.')).toBeTruthy();
+    // D-QA-61: "Bill today" starts at what was paid; the summary and the Apply button follow it.
+    expect(screen.getByLabelText('Bill today').props.value).toBe('$50.00');
+    expect(screen.getByText('Nothing more to collect.')).toBeTruthy();
     expect(screen.getByLabelText('Paid with, Visa •••• 4242')).toBeTruthy();
     expect(screen.getByLabelText('Paid on, Thu 10 Sep')).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Apply deposit' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Apply $50.00' }));
     expect(await screen.findByText('Deposit applied · $50.00')).toBeTruthy();
     expect(screen.getByText('Maria was notified. You can undo this for 10 minutes.')).toBeTruthy();
     expect(screen.getByText(/RED-2042/)).toBeTruthy();
-    expect(sent(APPLY)[0]!.body).toMatchObject({ idempotencyKey: expect.any(String) });
+    expect(sent(APPLY)[0]!.body).toMatchObject({ idempotencyKey: expect.any(String), billCAD: 50 });
     expect(screen.getByRole('button', { name: 'Next client' })).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
-    expect(await screen.findByText('Undone. The deposit is unused again.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Apply deposit' })).toBeTruthy();
+    expect(await screen.findByText('Undone. The payment is unused again.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Apply $50.00' })).toBeTruthy();
     expect(sent(UNDO)).toHaveLength(1);
   });
 
@@ -414,7 +421,7 @@ describe('STF-27 Deposits and STF-25 kind=deposit', () => {
     me = { roles: ['Front desk'], permissions: [...DESK, 'prepay.deposit.apply'] };
     scriptApi({ [PROFILE]: () => ({ status: 200, body: profile() }), [APPLY]: () => applied(300, false) });
     renderRouter(APP_DIR, { initialUrl: `/staff/redeem?kind=deposit&customer=${CUSTOMER_ID}&deposit=${DEP_ID}` });
-    fireEvent.press(await screen.findByRole('button', { name: 'Apply deposit' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Apply $50.00' }));
     expect(await screen.findByText('They’ll see it in Wallet. You can undo this for 10 minutes.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull(), { timeout: 3000 });
@@ -429,7 +436,7 @@ describe('STF-27 Deposits and STF-25 kind=deposit', () => {
       [UNDO]: () => ({ status: 409, body: envelope('UNDO_EXPIRED') }),
     });
     renderRouter(APP_DIR, { initialUrl: `/staff/redeem?kind=deposit&customer=${CUSTOMER_ID}&deposit=${DEP_ID}` });
-    fireEvent.press(await screen.findByRole('button', { name: 'Apply deposit' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Apply $50.00' }));
     fireEvent.press(await screen.findByRole('button', { name: 'Undo' }));
     expect(await screen.findByText('The 10 minutes to undo this have passed.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
@@ -478,5 +485,159 @@ describe('STF-27 Deposits and STF-25 kind=deposit', () => {
     renderRouter(APP_DIR, { initialUrl: `/staff/customers/${CUSTOMER_ID}` });
     expect(await screen.findByRole('button', { name: 'Apply to today’s visit' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Refund deposit' })).toBeNull();
+  });
+});
+
+// ---------- NANO-17: STF-25 kind=full / Bill today / paid=pending, STF-43 plan, STF-46 rebuilt ----------
+describe('NANO-17 STF-25 Bill today (D-QA-61), kind=full', () => {
+  const CUSTOMER_ID = '5b5c3e1a-4d2f-4a6b-9c8d-7e6f5a4b3c2d';
+  const DEP_ID = '7b5c3e1a-4d2f-4a6b-9c8d-7e6f5a4b3c2d';
+  const full = { id: DEP_ID, amountCAD: 550, status: 'unused' as const, serviceLabel: '12D HIFU · Full face', paidAt: '2026-09-10T21:14:00.000Z', method: 'apple_pay' as const, reference: 'R-10600', methodLabel: 'Apple Pay', plan: 'full' as const };
+  const profile = (over: object = {}) => ({
+    id: CUSTOMER_ID,
+    name: 'Maria Chen',
+    phone: '(604) 555-0123',
+    phoneE164: '+16045550123',
+    email: null,
+    since: '2023-05-01T17:00:00.000Z',
+    offers: false,
+    visits: [],
+    value: [],
+    pastVisitCount: 0,
+    openMatchCase: null,
+    lastMessage: null,
+    lastMessageId: null,
+    deposits: [full],
+    pendingEtransfers: [],
+    ...over,
+  });
+  const PROFILE = `GET /v1/staff/customers/${CUSTOMER_ID}`;
+  const APPLY = `POST /v1/staff/deposits/${DEP_ID}/apply`;
+  const UNDO = `POST /v1/staff/deposits/${DEP_ID}/undo`;
+  const REDEEM = `/staff/redeem?kind=deposit&customer=${CUSTOMER_ID}&deposit=${DEP_ID}`;
+  const result = (settlement: object, notified = true) => {
+    const asOf = Date.now();
+    return { status: 200, body: { deposit: { ...full, status: 'applied', appliedAt: new Date(asOf).toISOString() }, reference: 'RED-2043', notified, undoUntil: new Date(asOf + 600_000).toISOString(), asOf: new Date(asOf).toISOString(), settlement } };
+  };
+
+  it('bill less than paid: the difference goes to clinic credit; Apply sends the bill; done says how much was added and who was told', async () => {
+    scriptApi({ [PROFILE]: () => ({ status: 200, body: profile() }), [APPLY]: () => result({ paidCAD: 550, billCAD: 450, appliedCAD: 450, creditCAD: 100, collectCAD: 0 }) });
+    renderRouter(APP_DIR, { initialUrl: REDEEM });
+    expect(await screen.findByText('Apply Maria’s payment to today’s visit')).toBeTruthy();
+    expect(screen.getByLabelText('Bill today').props.value).toBe('$550.00');
+    fireEvent.changeText(screen.getByLabelText('Bill today'), '450');
+    expect(await screen.findByText('To clinic credit')).toBeTruthy();
+    expect(screen.getByText('Paid ahead')).toBeTruthy();
+    expect(screen.getAllByText('$550.00').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('$450.00').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('$100.00').length).toBeGreaterThan(0);
+    expect(screen.getByText('The $100.00 difference goes to Maria’s Wallet as clinic credit.')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Apply $450.00' }));
+    expect(await screen.findByText('Payment applied · $450.00')).toBeTruthy();
+    expect(screen.getByText('$100.00 added to Maria’s clinic credit. Maria was notified. You can undo this for 10 minutes.')).toBeTruthy();
+    expect(calls.find((c) => c.key === APPLY)!.body).toMatchObject({ billCAD: 450, idempotencyKey: expect.any(String) });
+  });
+
+  it('bill the same as paid: nothing left to pay, nothing to collect', async () => {
+    scriptApi({ [PROFILE]: () => ({ status: 200, body: profile() }), [APPLY]: () => result({ paidCAD: 550, billCAD: 550, appliedCAD: 550, creditCAD: 0, collectCAD: 0 }) });
+    renderRouter(APP_DIR, { initialUrl: REDEEM });
+    expect(await screen.findByText('Left to pay')).toBeTruthy();
+    expect(screen.getAllByText('$0.00').length).toBeGreaterThan(0);
+    expect(screen.getByText('Nothing more to collect.')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Apply $550.00' }));
+    expect(await screen.findByText('Payment applied · $550.00')).toBeTruthy();
+    expect(screen.getByText('Maria was notified. You can undo this for 10 minutes.')).toBeTruthy();
+  });
+
+  it('bill more than paid: only what was paid is applied, then "Collect $150.00 at the POS"', async () => {
+    scriptApi({ [PROFILE]: () => ({ status: 200, body: profile() }), [APPLY]: () => result({ paidCAD: 550, billCAD: 700, appliedCAD: 550, creditCAD: 0, collectCAD: 150 }, false) });
+    renderRouter(APP_DIR, { initialUrl: REDEEM });
+    fireEvent.changeText(await screen.findByLabelText('Bill today'), '700');
+    expect(await screen.findByText('Collect at the POS')).toBeTruthy();
+    expect(screen.getAllByText('$150.00').length).toBeGreaterThan(0);
+    expect(screen.getByText('Apply the $550.00, then collect $150.00 at the POS.')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Apply $550.00' }));
+    expect(await screen.findByText('Payment applied · $550.00')).toBeTruthy();
+    expect(screen.getByText('Collect $150.00 at the POS. You can undo this for 10 minutes.')).toBeTruthy();
+    expect(calls.find((c) => c.key === APPLY)!.body).toMatchObject({ billCAD: 700 });
+  });
+
+  it('Undo refused once part of the credit is spent: the server’s sentence is shown (409 CREDIT_USED)', async () => {
+    scriptApi({
+      [PROFILE]: () => ({ status: 200, body: profile() }),
+      [APPLY]: () => result({ paidCAD: 550, billCAD: 450, appliedCAD: 450, creditCAD: 100, collectCAD: 0 }),
+      [UNDO]: () => ({ status: 409, body: envelope('CREDIT_USED', { message: 'Some of this credit is already used. Ask the Owner.' }) }),
+    });
+    renderRouter(APP_DIR, { initialUrl: REDEEM });
+    fireEvent.changeText(await screen.findByLabelText('Bill today'), '450');
+    fireEvent.press(await screen.findByRole('button', { name: 'Apply $450.00' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText('Some of this credit is already used. Ask the Owner.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+  });
+
+  it('paid=pending: the warning, "Open e-Transfers" (→ STF-43) and Apply disabled; nothing is sent', async () => {
+    scriptApi({
+      [PROFILE]: () => ({ status: 200, body: profile({ deposits: [], pendingEtransfers: [{ reference: 'NB-3P9X', amountCAD: 550, serviceLabel: '12D HIFU · Full face', plan: 'full' }] }) }),
+      'GET /v1/staff/etransfers?view=confirmed': () => ({ status: 200, body: { view: 'confirmed', rows: [], counts } }),
+    });
+    const view = renderRouter(APP_DIR, { initialUrl: `/staff/redeem?kind=deposit&customer=${CUSTOMER_ID}&deposit=NB-3P9X` });
+    expect(await screen.findByText('e-Transfer not received yet')).toBeTruthy();
+    expect(screen.getByText('Check the bank, then mark it received in e-Transfers. You can apply it after that.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Apply payment' }).props.accessibilityState).toMatchObject({ disabled: true });
+    fireEvent.press(screen.getByRole('button', { name: 'Open e-Transfers' }));
+    await waitFor(() => expect(view.getPathname()).toBe('/staff/etransfers'));
+    expect(calls.some((c) => c.key.includes('/apply'))).toBe(false);
+  });
+});
+
+describe('NANO-17 STF-43 plan and STF-46 Pay before booking', () => {
+  beforeEach(() => {
+    me = { roles: ['Owner'], permissions: OWNER };
+  });
+
+  it('STF-43: a full e-Transfer row reads "NB-3P9X · Paid in full · 3 h ago" with its amount', async () => {
+    const rows = [et({ reference: 'NB-3P9X', amountCAD: 550, plan: 'full', sentAt: ago(3 * 60), customer: { id: 'c2', name: 'Leila Karimi', phone: '(604) 555-0160', phoneE164: '+16045550160' } })];
+    scriptApi({ 'GET /v1/staff/etransfers?view=pending': () => ({ status: 200, body: { view: 'pending', rows, counts } }) });
+    renderRouter(APP_DIR, { initialUrl: '/staff/etransfers' });
+    expect(await screen.findByText('NB-3P9X · Paid in full · 3 h ago')).toBeTruthy();
+    expect(screen.getByText('$550.00')).toBeTruthy();
+  });
+
+  it('STF-46: the fee switch off hides Fee rate and Fixed fee; Save sends payInFull and financing and never financingMinCAD', async () => {
+    let reply: Reply = { status: 200, body: { version: 8, notice: null } };
+    scriptApi({ 'PUT /v1/staff/settings/prepay': () => reply });
+    renderRouter(APP_DIR, { initialUrl: '/staff/settings/prepay' });
+    expect(await screen.findByLabelText('Fee rate (%)')).toBeTruthy();
+    expect(screen.getByLabelText('Fixed fee')).toBeTruthy();
+    // Deposit has no Klarna / Affirm any more; they sit under Pay over time.
+    expect(screen.getAllByText('Klarna')).toHaveLength(1);
+    fireEvent(screen.getByRole('switch', { name: /Add the processing fee/ }), 'valueChange', false);
+    await waitFor(() => expect(screen.queryByLabelText('Fee rate (%)')).toBeNull());
+    expect(screen.queryByLabelText('Fixed fee')).toBeNull();
+    expect(screen.getByText('Klarna and Affirm cost the customer the same as the other ways to pay.')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.some((c) => c.key === 'PUT /v1/staff/settings/prepay')).toBe(true));
+    const body = calls.find((c) => c.key === 'PUT /v1/staff/settings/prepay')!.body as { prepay: Record<string, unknown> };
+    expect(body.prepay).toMatchObject({ payInFull: PREPAY.payInFull, financing: { ...PREPAY.financing, fee: { ...PREPAY.financing.fee, enabled: false } } });
+    expect(body.prepay).not.toHaveProperty('financingMinCAD');
+  });
+
+  it('STF-46: a refused fee rate (422 prepay.financing.fee.percent) is marked on its field', async () => {
+    const reply: Reply = { status: 422, body: envelope('validation_failed', { message: 'Between 0% and 15%, up to 2 decimals.', field: 'prepay.financing.fee.percent' }) };
+    scriptApi({ 'PUT /v1/staff/settings/prepay': () => reply });
+    renderRouter(APP_DIR, { initialUrl: '/staff/settings/prepay' });
+    fireEvent.changeText(await screen.findByLabelText('Fee rate (%)'), '20');
+    fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect((await screen.findAllByText('Between 0% and 15%, up to 2 decimals.')).length).toBeGreaterThan(0);
+  });
+
+  it('STF-32: the rules screen reads "Ways to pay on treatments" and no longer has a From amount; "Keep deposit" is gone from the outcomes', async () => {
+    scriptApi();
+    renderRouter(APP_DIR, { initialUrl: '/staff/settings/rules' });
+    expect(await screen.findByText('Ways to pay on treatments')).toBeTruthy();
+    expect(screen.getByText('A line on each treatment: deposit, pay in full, pay over time')).toBeTruthy();
+    expect(screen.queryByText('From (CAD)')).toBeNull();
+    expect(screen.queryByText('Keep deposit')).toBeNull();
   });
 });

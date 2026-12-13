@@ -1,5 +1,12 @@
 [
   {
+    "route": "/pay/choose",
+    "screens": "PAY-12",
+    "signIn": true,
+    "staffRole": false,
+    "bookingMode": "handoff"
+  },
+  {
     "route": "/pay/etransfer",
     "screens": "PAY-10",
     "signIn": true,

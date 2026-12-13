@@ -373,8 +373,8 @@ describe('Visits (BOOK 08, 18, 19) on the real screens', () => {
     expect(screen.getByText('Changes now go through the clinic. Cancelling keeps your $50 deposit as clinic credit.')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Contact the clinic' }));
     await waitFor(() => expect(router.getPathname()).toBe(`/visits/${soon.id}/late-change`));
-    expect(await screen.findByText('Your $50 deposit becomes clinic credit')).toBeTruthy();
-    expect(screen.getByText('The deposit is kept')).toBeTruthy();
+    expect((await screen.findAllByText('Your $50 deposit becomes clinic credit')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Your $50 deposit becomes clinic credit')).toHaveLength(2);
     fireEvent.press(screen.getByRole('button', { name: 'Send to the clinic' }));
     expect(await screen.findByText('Add a short message so the clinic can help')).toBeTruthy();
     fireEvent.press(screen.getByRole('tab', { name: 'Ask to cancel' }));
@@ -766,14 +766,14 @@ describe('NANO-13 phase 3b: booking, visits and Ask us', () => {
     await waitFor(() => expect(router.getPathname()).toBe('/home'));
   });
 
-  it('NG-BV-other a: BKG-01 legend is screen-reader only; the Sample prices badge sits with the browse link in state one', async () => {
+  it('NG-BV-other a: BKG-01 legend is screen-reader only; there is no Sample prices badge (NANO-17)', async () => {
     await signIn();
     scriptApi({});
     renderRouter(APP_DIR, { initialUrl: '/book/service?service=svc_hifu' });
     expect(await screen.findByRole('link', { name: 'Browse all treatments' })).toBeTruthy();
     expect(screen.queryByText('Treatments for this visit')).toBeNull();
     expect(screen.getByLabelText('Treatments for this visit')).toBeTruthy();
-    expect(screen.getByText('Sample prices')).toBeTruthy();
+    expect(screen.queryByText('Sample prices')).toBeNull();
     fireEvent.press(screen.getByRole('checkbox', { name: /^Laser Hair Removal/ }));
     expect(await screen.findByTestId('basket-total')).toBeTruthy();
     expect(screen.queryByText('Sample prices')).toBeNull();

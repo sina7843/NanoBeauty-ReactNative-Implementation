@@ -11,6 +11,7 @@ import { isLate, newIdempotencyKey, outcomeText } from '../../../booking/visits'
 import { hoursLabel } from '../../../content/clinic';
 import { t } from '../../../i18n';
 import { useIsOnline } from '../../../lib/network';
+import { usePrepayStatus } from '../../../payments/prepay';
 import { useSettings } from '../../../settings/useSettings';
 
 /**
@@ -41,6 +42,11 @@ function Late({ visit, data, offline }: { visit: Visit; data: VisitsResponse; of
   // NG-BV-3: only a visit inside the free-change window is told it is late and what it would lose. An early visit
   // (VIS-02 "Within 48 hours? Ask the clinic") can still change in Fresha at no charge, or ask here.
   const late = isLate(visit, hours, now);
+  // PAYMENT-RULES §5: a full or financed prepayment still unused (the customer's paid-ahead visit) becomes clinic
+  // credit: "Your {amount} payment becomes clinic credit". The server's prepay status says which plan it is.
+  const prepaid = usePrepayStatus().data?.deposit;
+  const paidAhead = !!prepaid && prepaid.status === 'unused' && (prepaid.plan === 'full' || prepaid.plan === 'financed');
+  const amount = paidAhead ? prepaid!.amountCAD : visit.depositCAD;
   return (
     <>
       <Text variant="titleLg" accessibilityRole="header">
@@ -63,8 +69,8 @@ function Late({ visit, data, offline }: { visit: Visit; data: VisitsResponse; of
       ) : null}
       {late && settings ? (
         <ListGroup>
-          <ListRow icon="calendar-x" title={t('late.ifCancel')} subtitle={outcomeText(settings.lateCancelOutcome, visit.depositCAD)} chevron={false} />
-          <ListRow icon="prohibit" title={t('late.ifMiss')} subtitle={outcomeText(settings.noShowOutcome, visit.depositCAD)} chevron={false} />
+          <ListRow icon="calendar-x" title={t('late.ifCancel')} subtitle={outcomeText(settings.lateCancelOutcome, amount, paidAhead)} chevron={false} />
+          <ListRow icon="prohibit" title={t('late.ifMiss')} subtitle={outcomeText(settings.noShowOutcome, amount, paidAhead)} chevron={false} />
         </ListGroup>
       ) : null}
       <SupportContext

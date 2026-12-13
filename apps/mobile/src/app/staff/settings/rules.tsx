@@ -15,7 +15,9 @@ import { SettingsBanners } from '../../../staff/SettingsChrome';
 import { StaffScreen, useTwoColumns } from '../../../staff/StaffScreen';
 import { useSettingsSave } from '../../../staff/useSettingsSave';
 
-const OUTCOMES = ['keepDeposit', 'credit', 'none'] as const;
+// D-QA-62: nothing is charged for a late change or a no-show, so the old keep option is not offered; an old stored value reads as credit.
+const OUTCOMES = ['credit', 'none'] as const;
+const norm = (o: string): 'credit' | 'none' => (o === 'none' ? 'none' : 'credit');
 const SENDERS = ['fresha', 'app'] as const;
 const METHODS = [
   ['card', 'Card'],
@@ -37,7 +39,8 @@ export function prepaySummary(settings: Settings): string {
   const p = settings.prepay ?? PREPAY_DEFAULTS;
   if (!p.enabled) return t('rules.prepayOff');
   const g = settings.paymentMethods;
-  const count = [p.methods.card, p.methods.wallets && (g.applePay || g.googlePay), p.methods.klarna && g.klarna, p.methods.affirm && g.affirm, p.etransfer.enabled].filter(Boolean).length;
+  // D-QA-68: Klarna / Affirm are not deposit methods any more.
+  const count = [p.methods.card, p.methods.wallets && (g.applePay || g.googlePay), p.etransfer.enabled].filter(Boolean).length;
   return t('rules.prepayOn', { amount: moneyText(p.amountCAD), count });
 }
 
@@ -118,11 +121,11 @@ export default function Rules() {
   ) : null;
 
   const isChanged = (k: string) => changed.includes(k);
-  const outcomeLabel = f ? (f.settings.lateCancelOutcome === f.settings.noShowOutcome ? t(`rules.outcome.${f.settings.lateCancelOutcome}`) : `${t(`rules.outcome.${f.settings.lateCancelOutcome}`)} / ${t(`rules.outcome.${f.settings.noShowOutcome}`)}`) : '';
+  const outcomeLabel = f ? (f.settings.lateCancelOutcome === f.settings.noShowOutcome ? t(`rules.outcome.${norm(f.settings.lateCancelOutcome)}`) : `${t(`rules.outcome.${norm(f.settings.lateCancelOutcome)}`)} / ${t(`rules.outcome.${norm(f.settings.noShowOutcome)}`)}`) : '';
   const financing = f ? (
     <SettingRow
       label={t(twoCol ? 'rules.financingTab' : 'rules.financing')}
-      detail={t(twoCol ? 'rules.financingDetailTab' : 'rules.financingDetail', { min: moneyText(f.settings.financingLine.minCAD) })}
+      detail={t(twoCol ? 'rules.financingDetailTab' : 'rules.financingDetail')}
       checked={f.settings.financingLine.on}
       changed={isChanged('financingLine')}
       disabled={ro}
@@ -158,7 +161,6 @@ export default function Rules() {
         ),
       )}
       {financing}
-      {f.settings.financingLine.on ? money('financingMin', t('rules.financingMin'), f.settings.financingLine.minCAD, (n) => set({ financingLine: { ...f.settings.financingLine, minCAD: n } }), 'financingLine') : null}
     </FormSection>
   ) : null;
   const approvals = f ? (
@@ -177,7 +179,7 @@ export default function Rules() {
   const extras: ReactNode[] = f
     ? [
         <FormSection key="more" title={t('rules.moreBooking')} open={false}>
-          <SettingRow kind="value" label={t('rules.lateChange')} value={t(`rules.outcome.${f.settings.lateChangeOutcome}`)} changed={isChanged('lateChangeOutcome')} disabled={ro} onPress={() => setPicking('lateChange')} />
+          <SettingRow kind="value" label={t('rules.lateChange')} value={t(`rules.outcome.${norm(f.settings.lateChangeOutcome)}`)} changed={isChanged('lateChangeOutcome')} disabled={ro} onPress={() => setPicking('lateChange')} />
           <SettingRow kind="stepper" label={t('rules.holdWarning')} value={f.settings.slotHoldWarningMinutes} unit="min" min={0} max={119} changed={isChanged('slotHoldWarningMinutes')} disabled={ro} onStep={(n) => set({ slotHoldWarningMinutes: n })} />
           {money('consultation', t('rules.consultation'), f.settings.consultation.priceCAD, (n) => set({ consultation: { ...f.settings.consultation, priceCAD: n } }), 'consultation')}
           <SettingRow label={t('rules.consultationCredited')} checked={f.settings.consultation.credited} changed={isChanged('consultation')} disabled={ro} onToggle={(v) => set({ consultation: { ...f.settings.consultation, credited: v } })} />
@@ -224,7 +226,7 @@ export default function Rules() {
       ]
     : [];
   const pickOutcome = (keys: ('lateCancelOutcome' | 'noShowOutcome' | 'lateChangeOutcome')[]) =>
-    OUTCOMES.map((o) => ({ label: t(`rules.outcome.${o}`), onPress: () => (set(Object.fromEntries(keys.map((k) => [k, o])) as Partial<Settings>), setPicking(null)) }));
+    OUTCOMES.map((o) => ({ label: t(`rules.outcome.${norm(o)}`), onPress: () => (set(Object.fromEntries(keys.map((k) => [k, o])) as Partial<Settings>), setPicking(null)) }));
 
   return (
     <StaffScreen title={t('stf.rules')} aside={aside} footer={saveButton} headerRight={<EditorHeader state="live" detail={t('stf.ownerOnly')} />}>

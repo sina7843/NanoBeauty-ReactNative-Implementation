@@ -30,14 +30,48 @@ export const clinicHoursSchema = z.object({
   closures: z.array(isoDate),
 });
 
+/** STF-46 limits for the Klarna / Affirm processing fee (PAYMENT-RULES §2): percent 0–15 (2 decimals), fixed $0–$10. */
+export const FEE_LIMITS = { percentMax: 15, fixedMaxCAD: 10 } as const;
+
+/** NANO-17 "Pay in full" (PAYMENT-RULES §6): which methods take the whole exact total before Fresha. */
+export const payInFullSchema = z.object({ enabled: z.boolean(), card: z.boolean(), wallets: z.boolean(), etransfer: z.boolean() });
+export const PAY_IN_FULL_DEFAULTS: z.infer<typeof payInFullSchema> = { enabled: true, card: true, wallets: true, etransfer: true };
+
+/**
+ * NANO-17 "Pay over time" (PAYMENT-RULES §1, §2, D-QA-59/60). `offerFromCAD` gates every Klarna / Affirm offer in the
+ * app (prepayments, packages, gift cards), checked on the price; `highlightFromCAD` puts it first on PAY-12. `fee` is
+ * added on top of the price for Klarna and Affirm only, computed by the API's `orderTotal()` alone.
+ */
+export const financingSchema = z.object({
+  enabled: z.boolean(),
+  klarna: z.boolean(),
+  affirm: z.boolean(),
+  offerFromCAD: cad,
+  highlightFromCAD: cad,
+  fee: z.object({ enabled: z.boolean(), percent: z.number().min(0).max(FEE_LIMITS.percentMax), fixedCAD: z.number().min(0).max(FEE_LIMITS.fixedMaxCAD) }),
+});
+export type Financing = z.infer<typeof financingSchema>;
+/** Migration 0023 values: nothing is added until the Owner types the clinic's Stripe rate. */
+export const FINANCING_DEFAULTS: Financing = { enabled: true, klarna: true, affirm: true, offerFromCAD: 500, highlightFromCAD: 500, fee: { enabled: true, percent: 0, fixedCAD: 0 } };
+
+/** `plan` of a prepayment (NANO-17): one instrument kind, three ways to pay (PAYMENT-RULES §7). */
+export const prepayPlanSchema = z.enum(['deposit', 'full', 'financed']);
+export type PrepayPlan = z.infer<typeof prepayPlanSchema>;
+
 /** STF-46 "Pay before booking". Every clinic choice is a setting (D-QA-45); defaults in migration 0018. */
 export const prepaySchema = z.object({
   /** Master switch. Turning it on needs a real way to pay (API refuses with NO_PAYMENT_METHOD). */
   enabled: z.boolean(),
   /** One deposit for every booking (D-QA-45). */
   amountCAD: cad,
-  /** Deposit-only switches, ANDed with the global `paymentMethods` and provider capability. `wallets` = Apple Pay + Google Pay. */
+  /**
+   * Deposit-only switches, ANDed with the global `paymentMethods` and provider capability. `wallets` = Apple Pay +
+   * Google Pay. `klarna` / `affirm` are kept for older apps only: the API ignores them for deposits (D-QA-68).
+   */
   methods: z.object({ card: z.boolean(), wallets: z.boolean(), klarna: z.boolean(), affirm: z.boolean() }),
+  /** NANO-17 (0023). Optional with defaults so an older server or cached bootstrap still parses. */
+  payInFull: payInFullSchema.default(PAY_IN_FULL_DEFAULTS),
+  financing: financingSchema.default(FINANCING_DEFAULTS),
   /** D-QA-47 manual method. Can't be enabled without an email (checked on save). */
   etransfer: z.object({
     enabled: z.boolean(),
@@ -46,20 +80,28 @@ export const prepaySchema = z.object({
     gate: z.enum(['confirm', 'none']),
     expireDays: z.number().int().min(1),
   }),
-  /** D-QA-52: Klarna / Affirm only at or above this amount. */
-  financingMinCAD: cad,
+  /**
+   * @deprecated NANO-17: replaced by `financing.offerFromCAD` (0023 copies it there). Still sent for one release so
+   * older apps parse the bootstrap; nothing in NANO-17 reads it. Remove after that release.
+   */
+  financingMinCAD: cad.optional(),
   /** D-QA-50: one reminder this many days after an unbooked deposit is paid. */
   remindUnbookedDays: z.number().int().min(1),
 });
 export type Prepay = z.infer<typeof prepaySchema>;
-/** Migration 0018 defaults; also what an app reads from an older server or cache that has no `prepay` yet. */
+/**
+ * What an app or the API reads when a settings row or cache has no `prepay` at all: off, with the clinic values of
+ * 0021 + 0023 (D-QA-68: deposit by e-Transfer or credit only).
+ */
 export const PREPAY_DEFAULTS: Prepay = {
   enabled: false,
-  amountCAD: 50,
-  methods: { card: true, wallets: true, klarna: true, affirm: true },
-  etransfer: { enabled: true, email: null, gate: 'confirm', expireDays: 3 },
-  financingMinCAD: 200,
-  remindUnbookedDays: 2,
+  amountCAD: 25,
+  methods: { card: false, wallets: false, klarna: false, affirm: false },
+  payInFull: PAY_IN_FULL_DEFAULTS,
+  financing: FINANCING_DEFAULTS,
+  etransfer: { enabled: true, email: null, gate: 'none', expireDays: 1 },
+  financingMinCAD: 500,
+  remindUnbookedDays: 1,
 };
 
 export const settingsSchema = z.object({
@@ -81,7 +123,11 @@ export const settingsSchema = z.object({
   slotHoldWarningMinutes: z.number().int().nonnegative(),
   /** Visibility also requires real provider capability (IMPLEMENTATION_DECISIONS §6). */
   paymentMethods: paymentMethodsSchema,
-  financingLine: z.object({ on: z.boolean(), minCAD: cad }),
+  /**
+   * STF-32 "Ways to pay on treatments" (D-QA-70): the TRT-05 line under a price. It names pay over time only from
+   * `prepay.financing.offerFromCAD`. `minCAD` is retired (NANO-17), kept optional for one release.
+   */
+  financingLine: z.object({ on: z.boolean(), minCAD: cad.optional() }),
   gift: z.object({
     presetsCAD: z.array(cad).min(1),
     customRangeCAD: z.tuple([cad, cad]).refine(([min, max]) => min <= max, 'min must be <= max'),

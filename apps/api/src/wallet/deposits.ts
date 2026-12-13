@@ -1,11 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import {
+  ETRANSFER_REFERENCE,
   depositApplySchema,
   depositRefundSchema,
   type DepositApplyResult,
   type DepositInstrument,
   type DepositRefundResult,
   type LedgerLine,
+  type PrepayPlan,
   type WalletDeposits,
 } from '@nano/contracts';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -32,7 +34,54 @@ const red = (lineId: string) => `RED-${lineId.padStart(4, '0')}`;
 
 type Line = { id: string; kind: LedgerLine['kind']; amount_cents: number | null; idempotency_key: string; created_at: Date };
 type DepositRow = { id: string; customer_id: string; label: string; order_id: string | null };
-type RefundFn = (attemptId: string, amountCents: number, reason: string, actorId: string | null, key: string, hold: boolean) => Promise<{ id: string; reference: string; status: string }>;
+
+/** The clinic-credit line's key for one apply of one prepayment (found again by Undo and by a partial refund). */
+const settleKey = (depositId: string, applyKey: string) => `settle:${depositId}:${applyKey}`;
+/** "12D HIFU" from "12D HIFU · Full face" (NTF-17 "From your 12D HIFU payment"). */
+const shortLabel = (label: string) => (label === 'Booking deposit' ? '' : (label.split(' · ')[0] ?? label));
+const planOf = async (tx: Queryable, w: DepositRow): Promise<PrepayPlan> =>
+  w.order_id ? ((await tx.query<{ plan: PrepayPlan | null }>('SELECT plan FROM orders WHERE id = $1', [w.order_id]))[0]?.plan ?? 'deposit') : 'deposit';
+
+/**
+ * D-QA-61 (PAYMENT-RULES §3): THE rule for a price on the day that differs from what was paid ahead, for every plan
+ * (deposit, full, financed). "Paid" is always the value, never the Klarna / Affirm processing fee.
+ * - bill < paid: `redeem` the bill, then the rest leaves the prepayment (`redeem`, key `<apply>:credit`) and is issued
+ *   as clinic credit (`issue` on the customer's credit, referencing the prepayment); the caller sends NTF-17.
+ * - bill = paid: `redeem` it all.
+ * - bill > paid: `redeem` it all; the desk collects the rest at the POS (no extra notice).
+ * Klarna / Affirm differences go to clinic credit by default too (CLIENT-OPEN-ITEMS #7); a refund to the provider
+ * instead is the partial refund in the refund route. Returns the credit issued, or null.
+ */
+export async function settlePrepayment(
+  tx: Queryable,
+  { ledger, w, paidCents, billCents, actorId, key, t }: { ledger: typeof appendLedger; w: DepositRow; paidCents: number; billCents: number; actorId: string; key: string; t: number },
+): Promise<{ id: string; cents: number } | null> {
+  const applied = Math.min(paidCents, billCents);
+  const rest = paidCents - applied;
+  const label = (await planOf(tx, w)) === 'deposit' ? 'Deposit applied' : 'Payment applied';
+  if (applied > 0) await ledger(tx, w.id, 'redeem', { amount: -applied }, label, null, w.order_id, actorId, key, t);
+  if (rest <= 0) return null;
+  await ledger(tx, w.id, 'redeem', { amount: -rest }, 'Moved to clinic credit', null, w.order_id, actorId, `${key}:credit`, t);
+  await tx.query(
+    `INSERT INTO wallet_instruments (customer_id, kind, label, source, status, created_at) VALUES ($1, 'credit', 'Clinic credit', 'clinic', 'active', $2)
+     ON CONFLICT (customer_id) WHERE kind = 'credit' DO NOTHING`,
+    [w.customer_id, iso(t)],
+  );
+  const [credit] = await tx.query<{ id: string }>(`SELECT id FROM wallet_instruments WHERE customer_id = $1 AND kind = 'credit'`, [w.customer_id]);
+  const what = shortLabel(w.label);
+  const noun = label === 'Deposit applied' ? 'deposit' : 'payment';
+  await ledger(tx, credit!.id, 'issue', { amount: rest }, what ? `From your ${what} ${noun}` : `From your ${noun}`, null, null, actorId, settleKey(w.id, key), t);
+  return { id: credit!.id, cents: rest };
+}
+type RefundFn = (
+  attemptId: string,
+  amountCents: number,
+  reason: string,
+  actorId: string | null,
+  key: string,
+  hold: boolean,
+  holdFrom?: string,
+) => Promise<{ id: string; reference: string; status: string }>;
 
 const DAY = 24 * 3600_000;
 /** Visit statuses that show the deposit led to a booking (the Fresha read-back; cancelled / no-show don't count). */
@@ -49,8 +98,8 @@ export async function remindUnbookedDeposits(db: Queryable, now: number): Promis
   const [s] = await db.query<{ settings: { prepay?: unknown } }>('SELECT settings FROM app_settings WHERE id = 1');
   const prepay = prepayOf(s?.settings);
   if (!prepay.enabled) return [];
-  const due = await db.query<{ id: string; customer_id: string; label: string; amount_cents: number }>(
-    `SELECT w.id, w.customer_id, w.label, l.amount_cents FROM wallet_instruments w
+  const due = await db.query<{ id: string; customer_id: string; label: string; amount_cents: number; plan: PrepayPlan | null }>(
+    `SELECT w.id, w.customer_id, w.label, l.amount_cents, (SELECT o.plan FROM orders o WHERE o.id = w.order_id) AS plan FROM wallet_instruments w
        JOIN ledger_entries l ON l.instrument_id = w.id AND l.kind = 'purchase' JOIN customers c ON c.id = w.customer_id
       WHERE w.kind = 'deposit' AND w.status <> 'voided' AND c.deleted_at IS NULL AND l.created_at <= $1
         AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.dedupe_key = 'NTF-15:' || w.id::text)
@@ -64,7 +113,7 @@ export async function remindUnbookedDeposits(db: Queryable, now: number): Promis
     const rows = await db.query(
       `INSERT INTO notifications (audience, customer_id, template, data, created_at, dedupe_key) VALUES ('customer', $1, 'NTF-15.deposit_unbooked', $2, $3, $4)
        ON CONFLICT (dedupe_key) DO NOTHING RETURNING id`,
-      [d.customer_id, JSON.stringify({ instrumentId: d.id, amount: money(d.amount_cents), label: d.label }), iso(now), `NTF-15:${d.id}`],
+      [d.customer_id, JSON.stringify({ instrumentId: d.id, amount: money(d.amount_cents), label: d.label, plan: d.plan ?? 'deposit' }), iso(now), `NTF-15:${d.id}`],
     );
     if (rows.length) reminded.push(d.id);
   }
@@ -105,55 +154,94 @@ export function registerDepositRoutes(
   app.get('/v1/wallet/deposits', { preHandler: kit.requireAuth }, async (request): Promise<WalletDeposits> => {
     const customerId = auth(request).customerId;
     // "Waiting for the clinic": the customer said "I've sent it" on a deposit not paid yet (D-QA-47).
-    const [p] = await db.query<{ provider_ref: string; amount_cents: number; service_label: string | null; customer_sent_at: Date | null }>(
-      `SELECT a.provider_ref, a.amount_cents, o.service_label, a.customer_sent_at FROM payment_attempts a JOIN orders o ON o.id = a.order_id
+    const [p] = await db.query<{ provider_ref: string; amount_cents: number; service_label: string | null; customer_sent_at: Date | null; plan: PrepayPlan | null }>(
+      `SELECT a.provider_ref, a.amount_cents, o.service_label, a.customer_sent_at, o.plan FROM payment_attempts a JOIN orders o ON o.id = a.order_id
         WHERE a.method = 'etransfer' AND a.status = 'processing' AND o.customer_id = $1 AND o.kind = 'deposit' AND o.status = 'pending'
         ORDER BY a.created_at DESC LIMIT 1`,
       [customerId],
     );
     return {
       deposits: await depositsOf(db, customerId),
-      pending: p ? { reference: p.provider_ref, amountCAD: cad(p.amount_cents), serviceLabel: p.service_label, sentAt: p.customer_sent_at?.toISOString() ?? null } : null,
+      pending: p ? { reference: p.provider_ref, amountCAD: cad(p.amount_cents), serviceLabel: p.service_label, sentAt: p.customer_sent_at?.toISOString() ?? null, plan: p.plan ?? 'deposit' } : null,
     };
   });
 
-  // ---------- Staff: apply at the visit, undo (Front desk, Owner) ----------
+  // ---------- Staff: apply at the visit (Bill today), undo (Front desk, Owner) ----------
 
   const applier = { preHandler: staffOnly('prepay.deposit.apply') };
 
-  app.post('/v1/staff/deposits/:id/apply', applier, async (request): Promise<DepositApplyResult> => {
-    const { id } = idParam.parse(request.params);
+  /** STF-25 Apply: `settlePrepayment` with the desk's "Bill today" (absent = the value paid, the NANO-16 behaviour). */
+  async function apply(request: FastifyRequest, id: string): Promise<DepositApplyResult> {
     const body = depositApplySchema.parse(request.body);
     const t = now();
     const key = `apply:${body.idempotencyKey}`;
     return db.transaction(async (tx) => {
       const w = await lockDeposit(tx, id, request);
       const lines = await linesOf(tx, id);
-      let line = lines.find((l) => l.idempotency_key === key);
-      if (!line) {
+      const paid = lines.find((l) => l.kind === 'purchase')!.amount_cents!;
+      const billCents = body.billCAD === undefined ? paid : Math.round(body.billCAD * 100);
+      let written = lines.filter((l) => l.idempotency_key === key || l.idempotency_key === `${key}:credit`);
+      let credit: { id: string; cents: number } | null = null;
+      if (!written.length) {
         const status = statusOf(lines);
-        if (status !== 'unused') throw new HttpError(409, 'conflict', status === 'applied' ? 'This deposit is already applied.' : 'This deposit was refunded.');
-        const amount = lines.find((l) => l.kind === 'purchase')!.amount_cents!;
-        await ledger(tx, id, 'redeem', { amount: -amount }, 'Deposit applied', null, w.order_id, auth(request).customerId, key, t);
-        line = (await linesOf(tx, id)).find((l) => l.idempotency_key === key)!;
-        // NTF-09 style "Deposit applied"; delivery follows the customer's preferences like every outbox template.
-        await notify(tx, {
-          audience: 'customer',
-          customerId: w.customer_id,
-          template: 'NTF-09.deposit_applied',
-          data: { instrumentId: id, amount: moneyExact(amount), label: w.label, reference: red(line.id) },
-          now: t,
-        });
-        await audit(tx, request, `wallet_instrument:${id}`, 'deposit', 'unused', 'applied', `Applied at the visit (${red(line.id)})`);
+        if (status !== 'unused') throw new HttpError(409, 'conflict', status === 'applied' ? 'This payment is already applied.' : 'This payment was refunded.');
+        credit = await settlePrepayment(tx, { ledger, w, paidCents: paid, billCents, actorId: auth(request).customerId, key, t });
+        written = (await linesOf(tx, id)).filter((l) => l.idempotency_key === key || l.idempotency_key === `${key}:credit`);
+        const reference = red(written[0]!.id);
+        const plan = await planOf(tx, w);
+        const appliedCents = Math.min(paid, billCents);
+        // NTF-09 style "Deposit applied" / "Payment applied"; NTF-17 when the rest went to clinic credit.
+        if (appliedCents > 0)
+          await notify(tx, { audience: 'customer', customerId: w.customer_id, template: 'NTF-09.deposit_applied', data: { instrumentId: id, amount: moneyExact(appliedCents), label: w.label, reference, plan }, now: t });
+        if (credit)
+          await notify(tx, {
+            audience: 'customer',
+            customerId: w.customer_id,
+            template: 'NTF-17.credit_from_prepayment',
+            data: { instrumentId: credit.id, amount: moneyExact(credit.cents), label: shortLabel(w.label), plan, reference },
+            now: t,
+          });
+        await audit(tx, request, `wallet_instrument:${id}`, 'deposit', 'unused', 'applied', `Applied at the visit (${reference}): bill ${moneyExact(billCents)}, paid ${moneyExact(paid)}${credit ? `, ${moneyExact(credit.cents)} to clinic credit` : ''}`);
       }
-      const reference = red(line.id);
+      const first = written[0]!;
+      const reference = red(first.id);
+      const moved = written.find((l) => l.idempotency_key === `${key}:credit`);
+      const creditCents = moved ? -moved.amount_cents! : 0;
+      const appliedCents = written.filter((l) => l !== moved).reduce((sum, l) => sum - l.amount_cents!, 0);
       // "Maria was notified" only when the notification really is in the outbox (a replay finds the same row).
-      const [n] = await tx.query(`SELECT 1 FROM notifications WHERE template = 'NTF-09.deposit_applied' AND customer_id = $1 AND data->>'reference' = $2`, [w.customer_id, reference]);
-      return { deposit: await viewOf(tx, w), reference, notified: !!n, undoUntil: iso(line.created_at.getTime() + UNDO_MS), asOf: iso(t) };
+      const [n] = await tx.query(
+        `SELECT 1 FROM notifications WHERE template IN ('NTF-09.deposit_applied', 'NTF-17.credit_from_prepayment') AND customer_id = $1 AND data->>'reference' = $2`,
+        [w.customer_id, reference],
+      );
+      const bill = creditCents ? appliedCents : Math.max(billCents, appliedCents);
+      return {
+        deposit: await viewOf(tx, w),
+        reference,
+        notified: !!n,
+        undoUntil: iso(first.created_at.getTime() + UNDO_MS),
+        asOf: iso(t),
+        settlement: { paidCAD: cad(paid), billCAD: cad(bill), appliedCAD: cad(appliedCents), creditCAD: cad(creditCents), collectCAD: cad(Math.max(0, bill - paid)) },
+      };
     });
+  }
+
+  app.post('/v1/staff/deposits/:id/apply', applier, async (request): Promise<DepositApplyResult> => apply(request, idParam.parse(request.params).id));
+
+  // STF-25 paid=pending (D-QA-63): an e-Transfer becomes value only once staff mark it received (STF-44). Until then
+  // the API refuses to apply it, whatever the app shows.
+  app.post('/v1/staff/etransfers/:reference/apply', applier, async (request): Promise<DepositApplyResult> => {
+    const { reference } = z.object({ reference: z.string().trim().toUpperCase().regex(ETRANSFER_REFERENCE) }).parse(request.params);
+    const [a] = await db.query<{ status: string; order_id: string }>(`SELECT status, order_id FROM payment_attempts WHERE method = 'etransfer' AND provider_ref = $1`, [reference]);
+    if (!a) throw new HttpError(404, 'not_found', 'e-Transfer not found.');
+    if (a.status !== 'succeeded') throw new HttpError(409, 'ETRANSFER_PENDING', 'This e-Transfer isn’t marked received yet. Check the bank, then mark it received in e-Transfers.');
+    const [w] = await db.query<{ id: string }>(`SELECT w.id FROM wallet_instruments w JOIN orders o ON o.id = w.order_id WHERE o.id = $1 AND o.paid_attempt_id IS NOT NULL AND w.kind = 'deposit'`, [a.order_id]);
+    // Received, but it paid nothing (the order was paid another way): there is nothing of this e-Transfer to apply.
+    if (!w) throw new HttpError(409, 'conflict', 'This e-Transfer didn’t pay a prepayment. Check the customer’s Wallet.');
+    return apply(request, w.id);
   });
 
-  // STF-25 "Undo": a `reverse` line within 10 minutes of the apply; after that 409 UNDO_EXPIRED (the app hides Undo).
+  // STF-25 "Undo": within 10 minutes of the apply, every line it wrote is reversed (the clinic credit too); after that
+  // 409 UNDO_EXPIRED (the app hides Undo). Refused once part of that credit is spent (D-QA-61).
   app.post('/v1/staff/deposits/:id/undo', applier, async (request): Promise<{ deposit: DepositInstrument }> => {
     const { id } = idParam.parse(request.params);
     const t = now();
@@ -162,14 +250,35 @@ export function registerDepositRoutes(
       const lines = await linesOf(tx, id);
       const status = statusOf(lines);
       if (status === 'unused' && lines.some((l) => l.idempotency_key.startsWith('undo:'))) return { deposit: await viewOf(tx, w) }; // a repeat tap
-      if (status !== 'applied') throw new HttpError(409, 'conflict', status === 'refunded' ? 'This deposit was refunded.' : 'This deposit isn’t applied.');
-      const applied = lines.filter((l) => l.kind === 'redeem').at(-1)!;
-      if (t - applied.created_at.getTime() >= UNDO_MS) throw new HttpError(409, 'UNDO_EXPIRED', 'The 10 minutes to undo this have passed.');
-      await ledger(tx, id, 'reverse', { amount: -applied.amount_cents! }, 'Apply undone', null, w.order_id, auth(request).customerId, `undo:${applied.id}`, t);
-      await audit(tx, request, `wallet_instrument:${id}`, 'deposit', 'applied', 'unused', `Undo of ${red(applied.id)}`);
+      if (status !== 'applied') throw new HttpError(409, 'conflict', status === 'refunded' ? 'This payment was refunded.' : 'This payment isn’t applied.');
+      const last = lines.filter((l) => l.kind === 'redeem').at(-1)!;
+      const key = last.idempotency_key.replace(/:credit$/, '');
+      const applied = lines.filter((l) => l.kind === 'redeem' && (l.idempotency_key === key || l.idempotency_key === `${key}:credit`));
+      const first = applied[0]!;
+      if (t - first.created_at.getTime() >= UNDO_MS) throw new HttpError(409, 'UNDO_EXPIRED', 'The 10 minutes to undo this have passed.');
+      const credit = await creditLineOf(tx, w, key);
+      if (credit) {
+        // Spent since (a redemption, a refund of it, an adjustment): the money left, so Undo can't take it back.
+        const [spent] = await tx.query(`SELECT 1 FROM ledger_entries WHERE instrument_id = $1 AND id > $2 AND amount_cents < 0 AND kind <> 'reverse'`, [credit.instrument_id, credit.id]);
+        if (spent) throw new HttpError(409, 'CREDIT_USED', 'Some of this credit is already used. Ask the Owner.');
+        await ledger(tx, credit.instrument_id, 'reverse', { amount: -credit.amount_cents }, 'Apply undone', null, null, auth(request).customerId, `undo:${credit.id}`, t);
+      }
+      for (const l of applied.reverse()) await ledger(tx, id, 'reverse', { amount: -l.amount_cents! }, 'Apply undone', null, w.order_id, auth(request).customerId, `undo:${l.id}`, t);
+      await audit(tx, request, `wallet_instrument:${id}`, 'deposit', 'applied', 'unused', `Undo of ${red(first.id)}`);
       return { deposit: await viewOf(tx, w) };
     });
   });
+
+  /** The clinic-credit line `settlePrepayment` wrote for an apply, if any and not undone. */
+  async function creditLineOf(tx: Queryable, w: DepositRow, applyKey: string) {
+    const [c] = await tx.query<{ id: string; instrument_id: string; amount_cents: number }>(
+      `SELECT l.id::text AS id, l.instrument_id, l.amount_cents FROM ledger_entries l JOIN wallet_instruments c ON c.id = l.instrument_id
+        WHERE c.customer_id = $1 AND c.kind = 'credit' AND l.idempotency_key = $2
+          AND NOT EXISTS (SELECT 1 FROM ledger_entries u WHERE u.instrument_id = l.instrument_id AND u.idempotency_key = 'undo:' || l.id::text)`,
+      [w.customer_id, settleKey(w.id, applyKey)],
+    );
+    return c ?? null;
+  }
 
   // ---------- Staff: refund an unused deposit (Owner and Front desk, D-QA-53) ----------
 
@@ -179,14 +288,17 @@ export function registerDepositRoutes(
     const ctx = auth(request);
     const t = now();
     const key = `deposit:${id}:${body.idempotencyKey}`;
+    if (body.amountCAD !== undefined) return partialRefund(request, id, Math.round(body.amountCAD * 100), body.note, key);
     const plan = await db.transaction(async (tx) => {
       const w = await lockDeposit(tx, id, request);
       const lines = await linesOf(tx, id);
       const [a] = w.order_id
-        ? await tx.query<{ id: string; method: string }>('SELECT a.id, a.method FROM orders o JOIN payment_attempts a ON a.id = o.paid_attempt_id WHERE o.id = $1', [w.order_id])
+        ? await tx.query<{ id: string; method: string; amount_cents: number }>('SELECT a.id, a.method, a.amount_cents FROM orders o JOIN payment_attempts a ON a.id = o.paid_attempt_id WHERE o.id = $1', [w.order_id])
         : [];
       const method = a?.method ?? 'credit';
-      const amount = lines.find((l) => l.kind === 'purchase')!.amount_cents!;
+      // A full refund returns everything charged, the Klarna / Affirm processing fee included (D-QA-62); the value
+      // (the price) is what leaves the Wallet.
+      const amount = a && method !== 'credit' ? a.amount_cents : lines.find((l) => l.kind === 'purchase')!.amount_cents!;
       const [prior] = await tx.query('SELECT 1 FROM refunds WHERE idempotency_key = $1', [key]);
       const replay = !!prior || lines.some((l) => l.idempotency_key === key);
       if (method === 'etransfer' && !body.note) throw new HttpError(400, 'validation_failed', 'Add a note: an e-Transfer is refunded by hand from the clinic’s bank.', { field: 'note' });
@@ -223,12 +335,59 @@ export function registerDepositRoutes(
       }
       return { w, method, attemptId: a?.id ?? null, amount, replay };
     });
-    if (plan.method === 'etransfer' || plan.method === 'credit') return { deposit: await viewOf(db, plan.w), refund: plan.method === 'etransfer' ? 'recorded' : 'to_credit' };
+    if (plan.method === 'etransfer' || plan.method === 'credit')
+      return { deposit: await viewOf(db, plan.w), refund: plan.method === 'etransfer' ? 'recorded' : 'to_credit', amountCAD: cad(plan.amount) };
     // Card / Apple Pay / Google Pay / Klarna / Affirm: the existing refund path (holds the value first, provider call,
     // a failure puts it back with `reverse`). ponytail: an apply landing between the check above and this call is
     // refused inside `refund` (value no longer there) with its generic sentence; a shared lock would make it exact.
     const r = await refund(plan.attemptId!, plan.amount, body.note ?? 'Deposit refunded by the clinic', ctx.customerId, key, true);
     if (!plan.replay) await db.transaction((tx) => audit(tx, request, `wallet_instrument:${id}`, 'deposit', 'unused', `refund ${r.status}`, `${r.reference}${body.note ? `: ${body.note}` : ''}`));
-    return { deposit: await viewOf(db, plan.w), refund: r.status === 'succeeded' ? 'provider_succeeded' : r.status === 'failed' ? 'provider_failed' : 'provider_pending' };
+    return { deposit: await viewOf(db, plan.w), refund: r.status === 'succeeded' ? 'provider_succeeded' : r.status === 'failed' ? 'provider_failed' : 'provider_pending', amountCAD: cad(plan.amount) };
   });
+
+  /**
+   * Partial refund on request (D-QA-53, PAYMENT-RULES §2/§3): the price difference `settlePrepayment` put into clinic
+   * credit goes back to how it was paid instead (Klarna / Affirm adjust the plan; the processing fee stays). The credit
+   * goes down by the same amount first, so it can't also be spent. e-Transfer: returned by hand and recorded.
+   */
+  async function partialRefund(request: FastifyRequest, id: string, cents: number, note: string | undefined, key: string): Promise<DepositRefundResult> {
+    const ctx = auth(request);
+    const t = now();
+    const prep = await db.transaction(async (tx) => {
+      const w = await lockDeposit(tx, id, request);
+      const [a] = w.order_id
+        ? await tx.query<{ id: string; method: string }>('SELECT a.id, a.method FROM orders o JOIN payment_attempts a ON a.id = o.paid_attempt_id WHERE o.id = $1', [w.order_id])
+        : [];
+      if (!a) throw new HttpError(409, 'conflict', 'This was paid with clinic credit: the difference is already clinic credit.');
+      const [prior] = await tx.query<{ status: string }>('SELECT status FROM refunds WHERE idempotency_key = $1', [key]);
+      const lines = await linesOf(tx, id);
+      const last = lines.filter((l) => l.kind === 'redeem').at(-1);
+      const credit = last && statusOf(lines) === 'applied' ? await creditLineOf(tx, w, last.idempotency_key.replace(/:credit$/, '')) : null;
+      if (!credit) throw new HttpError(409, 'conflict', 'Only the difference that went to clinic credit at the visit can be refunded.');
+      if (!prior) {
+        const [done] = await tx.query<{ n: string }>(`SELECT COALESCE(SUM(amount_cents), 0)::text AS n FROM refunds WHERE attempt_id = $1 AND status <> 'failed' AND idempotency_key LIKE $2`, [a.id, `deposit:${id}:%`]);
+        if (Number(done!.n) + cents > credit.amount_cents) throw new HttpError(409, 'conflict', `Up to ${moneyExact(credit.amount_cents - Number(done!.n))} can be refunded: the difference that went to clinic credit.`);
+      }
+      if (a.method === 'etransfer' && !prior) {
+        if (!note) throw new HttpError(400, 'validation_failed', 'Add a note: an e-Transfer is refunded by hand from the clinic’s bank.', { field: 'note' });
+        const sums = await tx.query<{ n: string }>('SELECT COALESCE(SUM(amount_cents), 0)::text AS n FROM ledger_entries WHERE instrument_id = $1', [credit.instrument_id]);
+        if (Number(sums[0]!.n) < cents) throw new HttpError(409, 'conflict', 'Some of this credit is already used.');
+        const reference = `RF-${randomBytes(3).toString('hex').toUpperCase()}`;
+        const [r] = await tx.query<{ id: string }>(
+          `INSERT INTO refunds (reference, attempt_id, amount_cents, status, reason, requested_by, idempotency_key, created_at, updated_at)
+           VALUES ($1, $2, $3, 'succeeded', $4, $5, $6, $7, $7) RETURNING id`,
+          [reference, a.id, cents, note, ctx.customerId, key, iso(t)],
+        );
+        await ledger(tx, credit.instrument_id, 'refund', { amount: -cents }, 'Refunded by Interac e-Transfer', reference, null, ctx.customerId, `refund:${r!.id}`, t);
+        await notify(tx, { audience: 'customer', customerId: w.customer_id, template: 'refund_status', data: { reference, status: 'succeeded', orderId: w.order_id, amount: money(cents) }, now: t });
+        await audit(tx, request, `wallet_instrument:${id}`, 'refund', null, moneyExact(cents), `Difference refunded by e-Transfer, done by hand: ${note}`);
+      }
+      return { w, a, credit };
+    });
+    if (prep.a.method === 'etransfer') return { deposit: await viewOf(db, prep.w), refund: 'recorded', amountCAD: cad(cents) };
+    // Klarna / Affirm / card: the provider path, holding the value from the clinic credit (a failure puts it back).
+    const r = await refund(prep.a.id, cents, note ?? 'Difference refunded on request', ctx.customerId, key, true, prep.credit.instrument_id);
+    await db.transaction((tx) => audit(tx, request, `wallet_instrument:${id}`, 'refund', null, `refund ${r.status}`, `${r.reference}: difference ${moneyExact(cents)}${note ? `: ${note}` : ''}`));
+    return { deposit: await viewOf(db, prep.w), refund: r.status === 'succeeded' ? 'provider_succeeded' : r.status === 'failed' ? 'provider_failed' : 'provider_pending', amountCAD: cad(cents) };
+  }
 }

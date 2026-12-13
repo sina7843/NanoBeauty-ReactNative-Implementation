@@ -126,7 +126,7 @@ describe('customer: PAY-10 / PAY-11', () => {
     const t = await setup();
     await t.setPrepay();
     const { token, order, et } = await t.mariaCode();
-    expect(et).toEqual({ reference: et.reference, amountCAD: 50, email: 'payments@nanobeauty.ca', autodeposit: true });
+    expect(et).toEqual({ reference: et.reference, amountCAD: 50, email: 'payments@nanobeauty.ca', autodeposit: true, plan: 'deposit' });
     expect(etransferStartSchema.parse((await t.start(token, order.id)).json())).toEqual(et);
     expect(await t.count(`SELECT count(*)::text AS n FROM payment_attempts WHERE method = 'etransfer'`)).toBe(1);
     // A code only: still needs payment, and PAY-10 can be shown again from the status.

@@ -113,14 +113,17 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
   // R4-PAY-1: back to the PAY-01 already in the stack, never a second one on top.
   const chooseMethod = () => router.dismissTo({ pathname: '/pay/method', params: { order: orderId } });
   // NANO-16 ctx=deposit (PAY-05/06/07): deposit copy and CTAs; every other order keeps today's screens.
-  const deposit = order?.kind === 'deposit';
+  // NANO-17: a full or financed prepayment shares the paid screen (PAY-05 ctx full / financed) and the generic failures.
+  const prepaid = order?.kind === 'deposit';
+  const plan = prepaid ? (order.plan ?? 'deposit') : null;
+  const deposit = plan === 'deposit';
   const home = (
     <Button variant="tertiary" fullWidth onPress={() => router.dismissTo('/home')}>
       {t('pay.deposit.cancelled.home')}
     </Button>
   );
 
-  if (a?.status === 'succeeded' && deposit) {
+  if (a?.status === 'succeeded' && prepaid) {
     return (
       <Result
         actions={
@@ -143,11 +146,16 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
           </>
         }
       >
-        <AsyncStatus state="success" title={t('pay.deposit.paid.title')} reference={a.reference}>
+        <AsyncStatus
+          state="success"
+          title={plan === 'financed' ? t('pay.financed.paid.title', { provider: a.methodLabel ?? t(`pay.method.${a.method}`) }) : t(plan === 'full' ? 'pay.full.paid.title' : 'pay.deposit.paid.title')}
+          reference={a.reference}
+        >
           <Text variant="body" strong>
-            {t('pay.deposit.paid.line', { amount: centsExact(order.amountCents), method: a.methodLabel ?? t(`pay.method.${a.method}`) })}
+            {/* Financed: what Klarna / Affirm charged (fee included); every other plan: the value paid. */}
+            {t('pay.deposit.paid.line', { amount: centsExact(plan === 'financed' ? (order.chargedCents ?? order.amountCents) : order.amountCents), method: a.methodLabel ?? t(`pay.method.${a.method}`) })}
           </Text>
-          {`\n${t('pay.deposit.paid.body')}`}
+          {`\n${plan === 'financed' ? t('pay.financed.paid.body', { provider: a.methodLabel ?? t(`pay.method.${a.method}`) }) : t(plan === 'full' ? 'pay.full.paid.body' : 'pay.deposit.paid.body')}`}
         </AsyncStatus>
       </Result>
     );

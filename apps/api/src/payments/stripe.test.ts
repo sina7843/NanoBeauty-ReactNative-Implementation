@@ -1,4 +1,4 @@
-import { attemptSchema, methodsResponseSchema, orderSchema, otpVerifyResponseSchema, type Prepay, type Settings } from '@nano/contracts';
+import { PREPAY_DEFAULTS, attemptSchema, methodsResponseSchema, orderSchema, otpVerifyResponseSchema, type Prepay, type Settings } from '@nano/contracts';
 import Stripe from 'stripe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../app';
@@ -208,17 +208,17 @@ describe('financing (D-QA-52)', () => {
 
 describe('deposit methods with a live provider (production)', () => {
   const prepay: Prepay = {
+    ...PREPAY_DEFAULTS,
     enabled: true,
     amountCAD: 50,
     methods: { card: true, wallets: true, klarna: true, affirm: false },
     etransfer: { enabled: false, email: null, gate: 'confirm', expireDays: 3 },
-    financingMinCAD: 200,
     remindUnbookedDays: 2,
   };
   const paymentMethods: Settings['paymentMethods'] = { card: true, applePay: true, googlePay: true, klarna: true, affirm: true };
-  it('offers card, wallets and the switched-on financing; e-Transfer not needed to turn prepay on', () => {
+  it('offers card and wallets, never Klarna / Affirm for a deposit (D-QA-68); e-Transfer not needed to turn prepay on', () => {
     const { pay } = provider();
-    expect(depositMethods({ paymentMethods, prepay }, { methods: pay.capabilities(), live: pay.live === true }, 'production')).toEqual(['card', 'apple_pay', 'google_pay', 'klarna']);
+    expect(depositMethods({ paymentMethods, prepay }, { methods: pay.capabilities(), live: pay.live === true }, 'production')).toEqual(['card', 'apple_pay', 'google_pay']);
     expect(hasRealPaymentMethod(prepay, { live: pay.live === true })).toBe(true);
     // The dev provider in production offers nothing and can't turn prepay on.
     const dev = createDevIntegrations().integrations.payments;

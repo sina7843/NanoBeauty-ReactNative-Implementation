@@ -265,10 +265,15 @@ describe('selling items share the draft model (STF-05/07/15/16, D35/D36)', () =>
     // NG-ST-other c: published at 6:30 pm PT on 6 Oct (01:30 UTC on 7 Oct) → dated 6 Oct, the clinic's day.
     expect((await t.req('GET', '/v1/policies/booking')).json().updatedOn).toBe('2026-10-06');
     const after = await t.entity(owner, 'policies', 'booking');
-    // 0021 published the clinic's cancellation text as v2 (D-QA-54).
-    expect((after.history ?? []).map((h) => h.note)).toEqual(['Clearer change window', 'Clinic cancellation policy (clinic answers, 10 Dec 2026)', 'First version']);
+    // 0021 published the clinic's cancellation text as v2 (D-QA-54); 0023 the no-fees v2.0 as v3 (D-QA-62).
+    expect((after.history ?? []).map((h) => h.note)).toEqual([
+      'Clearer change window',
+      'Booking policy v2.0: no fees (13 Dec 2026)',
+      'Clinic cancellation policy (clinic answers, 10 Dec 2026)',
+      'First version',
+    ]);
     const customer = (await t.req('GET', '/v1/policies/booking')).json();
-    expect(customer.version).toBe('v3');
+    expect(customer.version).toBe('v4');
     expect(customer.sections[0].body).toBe('Change up to 48 hours before.');
   });
 });
@@ -349,7 +354,9 @@ describe('settings change app behaviour without a rebuild (STF-17/31/32/34)', ()
     await refused({ etransfer: { ...base.etransfer, email: 'not-an-email' } }, 'prepay.etransfer.email');
     await refused({ amountCAD: 0 }, 'prepay.amountCAD');
     await refused({ amountCAD: -5 }, 'prepay.amountCAD');
-    await refused({ financingMinCAD: -1 }, 'prepay.financingMinCAD');
+    // NANO-17: financingMinCAD is accepted and ignored (an older STF-46); the Pay over time amounts are checked.
+    await refused({ financing: { ...base.financing, offerFromCAD: -1 } }, 'prepay.financing.offerFromCAD');
+    await refused({ financing: { ...base.financing, highlightFromCAD: 10_001 } }, 'prepay.financing.highlightFromCAD');
     await refused({ etransfer: { ...base.etransfer, expireDays: 0 } }, 'prepay.etransfer.expireDays');
     await refused({ remindUnbookedDays: 0 }, 'prepay.remindUnbookedDays');
     // Dev provider only and no e-Transfer: nothing real to pay with.

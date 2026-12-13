@@ -16,7 +16,8 @@ jest.mock('../settings/useSettings', () => ({
         settings: {
           bookingMode: 'handoff',
           ratingLine: { on: false, source: 'Fresha' },
-          financingLine: { on: true, minCAD: 200 },
+          financingLine: { on: true },
+          prepay: { enabled: true, amountCAD: 25, methods: { card: false, wallets: false, klarna: false, affirm: false }, etransfer: { enabled: true, email: null, gate: 'none', expireDays: 1 }, financing: { enabled: true, klarna: true, affirm: true, offerFromCAD: 500, highlightFromCAD: 500, fee: { enabled: true, percent: 0, fixedCAD: 0 } } },
           paymentMethods: { card: true, applePay: false, googlePay: false, klarna: true, affirm: false },
           consultation: { priceCAD: 20, credited: true },
           clinicHours: mockHours,
@@ -146,7 +147,7 @@ describe('guest discovery on the real screens (NANO-03)', () => {
     expect(await screen.findByText('1 treatment')).toBeTruthy();
     fireEvent.press(await screen.findByLabelText(/^Skin tightening and resurfacing, 12D HIFU, 60 to 90 min, From \$250$/));
     await waitFor(() => expect(router.getPathname()).toBe('/treatments/svc_hifu'));
-    expect(await screen.findByText('Financing available: pay over time with Klarna')).toBeTruthy();
+    expect(await screen.findByText('Pay a $25 deposit or pay in full.')).toBeTruthy();
     expect(screen.getByLabelText('From $250')).toBeTruthy();
     expect(screen.getByText('Sample answers · clinic to approve')).toBeTruthy();
     // No profile consent → names only, no profile link; the known name, not "Nazanin (Naz)" (N-TRT-3).

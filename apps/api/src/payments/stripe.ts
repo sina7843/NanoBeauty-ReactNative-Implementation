@@ -22,10 +22,12 @@ export interface StripeClient {
 }
 
 /**
- * Stripe's CAD amount ranges for financing in Canada, in cents. MUST be re-checked with Stripe (and the clinic's
- * account) before going live: Stripe's limits change and these were not confirmed with a live account.
- * Affirm: $50 to $30,000 CAD (Stripe Affirm docs). Klarna (Canada): conservative $50 to $10,000 until Stripe confirms
- * the clinic's range. The STF-46 `prepay.financingMinCAD` (default $200) is ANDed on top for deposits (D-QA-52).
+ * Stripe's CAD amount ranges for financing in Canada, in cents, checked on the CHARGED amount (processing fee
+ * included). MUST be re-checked with Stripe (and the clinic's account) before going live: Stripe's limits change and
+ * these were not confirmed with a live account. Affirm: $50 to $30,000 CAD (Pay in 4 $50–500, monthly $100–30,000).
+ * Klarna (Canada): conservative $50 to $10,000 until Stripe confirms the clinic's range (Pay in 4 from $1, financing
+ * up to $10,000). NANO-17: the clinic's `prepay.financing.offerFromCAD` ($500) gates every Klarna / Affirm offer on
+ * the price, for prepayments, packages and gift cards alike (`bnplOffered` in ../prepay.ts, PAYMENT-RULES §1).
  */
 export const FINANCING_RANGES_CENTS: Record<'klarna' | 'affirm', { min: number; max: number }> = {
   affirm: { min: 5_000, max: 3_000_000 },

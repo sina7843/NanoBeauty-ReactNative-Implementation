@@ -256,7 +256,7 @@ describe('WAL-01 / WAL-14 data and STF-27 Deposits', () => {
     const { reference } = etransferStartSchema.parse((await t.req('POST', `/v1/prepay/orders/${o.id}/etransfer`, maria, {})).json());
     expect((await t.mine(maria)).pending).toBeNull(); // code shown, not sent yet
     await t.req('POST', `/v1/prepay/etransfer/${reference}/sent`, maria, {});
-    expect(await t.mine(maria)).toEqual({ deposits: [], pending: { reference, amountCAD: 50, serviceLabel: '12D HIFU', sentAt: expect.any(String) } });
+    expect(await t.mine(maria)).toEqual({ deposits: [], pending: { reference, amountCAD: 50, serviceLabel: '12D HIFU', sentAt: expect.any(String), plan: 'deposit' } });
     const history = historyResponseSchema.parse((await t.req('GET', '/v1/wallet/history', maria)).json());
     expect(history[0]).toMatchObject({ title: 'e-Transfer deposit', subtitle: `${reference} · Waiting for the clinic`, amountCents: -5000, itemKind: 'deposit' });
   });
@@ -274,7 +274,7 @@ describe('WAL-01 / WAL-14 data and STF-27 Deposits', () => {
     const m = await profile(MARIA[1]);
     expect(m.deposits).toEqual([expect.objectContaining({ id, status: 'unused', amountCAD: 50 })]);
     expect(m.value).toEqual([]); // the deposit isn't listed again under Value
-    expect((await profile(LEILA[1])).pendingEtransfers).toEqual([{ reference, amountCAD: 50, serviceLabel: '12D HIFU' }]);
+    expect((await profile(LEILA[1])).pendingEtransfers).toEqual([{ reference, amountCAD: 50, serviceLabel: '12D HIFU', plan: 'deposit' }]);
     await t.db.query(`DELETE FROM role_permissions WHERE role = 'Front desk' AND permission IN ('prepay.deposit.apply', 'prepay.deposit.refund', 'prepay.etransfer.confirm')`);
     try {
       expect(await profile(MARIA[1])).toMatchObject({ deposits: null, pendingEtransfers: null });
@@ -300,7 +300,7 @@ describe('NTF-15 reminder: deposit paid, not booked (PREPAY 10, D-QA-50)', () =>
     expect(await remindUnbookedDeposits(t.db, paidAt + 2 * DAY + 60_000)).toEqual([id]);
     expect(await remindUnbookedDeposits(t.db, paidAt + 3 * DAY)).toEqual([]);
     const n = await notes(t);
-    expect(n).toEqual([{ data: { instrumentId: id, amount: '$50', label: '12D HIFU' }, dedupe_key: `NTF-15:${id}` }]);
+    expect(n).toEqual([{ data: { instrumentId: id, amount: '$50', label: '12D HIFU', plan: 'deposit' }, dedupe_key: `NTF-15:${id}` }]);
     expect(render('NTF-15.deposit_unbooked', n[0]!.data)).toEqual({
       title: 'Your deposit is waiting',
       body: 'Your $50 deposit is waiting. Pick your time in Fresha whenever you’re ready.',

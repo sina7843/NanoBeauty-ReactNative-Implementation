@@ -13,6 +13,7 @@ import { t } from '../../../i18n';
 import { moneyExact } from '../../../i18n/format';
 import { useIsOnline } from '../../../lib/network';
 import { PREPAY_STATUS_KEY, payDepositHref, usePrepay } from '../../../payments/prepay';
+import { useSettings } from '../../../settings/useSettings';
 import { useTheme } from '../../../theme/ThemeProvider';
 
 /**
@@ -59,7 +60,7 @@ function FromStatus() {
   if (!status.data) return <Loading />;
   // Only an open code (not sent yet, or sent and waiting) has details to show; anything else is PAY-11's to explain.
   if (!et || (et.status !== 'awaiting' && et.status !== 'sent')) return <Redirect href="/pay/etransfer/status" />;
-  return <Details info={{ reference: et.reference, amountCAD: et.amountCAD, email: et.email, autodeposit: true }} />;
+  return <Details info={{ reference: et.reference, amountCAD: et.amountCAD, email: et.email, autodeposit: true, plan: et.plan }} />;
 }
 
 function Loading() {
@@ -112,6 +113,7 @@ function Details({ info }: { info: EtransferStart }) {
   const { session } = useAuth();
   const { colors } = useTheme();
   const { sample } = usePrepay();
+  const expireDays = useSettings().data?.data.settings.prepay?.etransfer.expireDays ?? 1;
   const other = useChooseAnother();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<'closed' | 'failed' | null>(null);
@@ -158,7 +160,7 @@ function Details({ info }: { info: EtransferStart }) {
     >
       <View style={styles.amount}>
         <Text variant="overline" tone="inkMuted">
-          {t('pay.deposit.kind')}
+          {t(info.plan === 'full' ? 'pay.full.kind' : 'pay.deposit.kind')}
         </Text>
         <Text variant="displayMd" accessibilityRole="header">
           {amount}
@@ -232,6 +234,10 @@ function Details({ info }: { info: EtransferStart }) {
           </View>
         ))}
       </View>
+      {/* D-QA-63: autodeposit is on and the bank is checked once a day, so the request lives `expireDays` days. */}
+      <Text variant="caption" tone="inkMuted">
+        {t('pay.et.expiry', { count: expireDays })}
+      </Text>
     </Screen>
   );
 }

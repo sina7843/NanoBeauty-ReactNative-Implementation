@@ -3,7 +3,7 @@ import { radius, space } from '@nano/design-tokens';
 import { Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Badge, Banner, BookingStepper, Button, Icon, Screen, SearchField, ServiceBasket, Skeleton, Text } from '../../components';
+import { Banner, BookingStepper, Button, Icon, Screen, SearchField, ServiceBasket, Skeleton, Text } from '../../components';
 import { FocusPressable } from '../../components/press';
 import { basket, useBasket } from '../../booking/basket';
 import { bookableService, bookingSteps, inVisit, MAX_VISIT_MINUTES, priceLabel, summarize } from '../../booking/summary';
@@ -73,13 +73,12 @@ export default function BookService() {
   const onContinue = async () => {
     analytics.track('booking_started', { entry_point: service ? 'treatment' : 'book', service_count: summary?.lines.length ?? 0, mode });
     analytics.track('booking_step_completed', { step: 'service', mode });
-    const first = summary?.lines[0];
-    if (spendNow && first) {
-      // One deposit covers the visit; the server records it against the first treatment.
+    if (spendNow && items.length) {
+      // One deposit covers the visit; the server records it against the basket.
       setBusy(true);
       setFailed(false);
       try {
-        await spendCredit(first.key);
+        await spendCredit(items);
       } catch {
         setFailed(true);
         return;
@@ -110,7 +109,7 @@ export default function BookService() {
             ) : pending ? (
               <PrepayNote icon="hourglass-medium">{pending.note}</PrepayNote>
             ) : toPay ? (
-              <PrepayNote icon="lock">{several ? t('bkg.prepay.several', { amount }) : t('bkg.prepay.deposit', { amount })}</PrepayNote>
+              <PrepayNote icon="lock">{t('bkg.prepay.next')}</PrepayNote>
             ) : null}
             <Button
               size="lg"
@@ -139,7 +138,7 @@ export default function BookService() {
           </Text>
         )}
         <ContentGate query={catalog} skeleton={<Skeleton lines={4} media={false} />}>
-          {(data) => <Picker catalog={data} consultation={consultation} credited={credited} query={query} browse={!several} />}
+          {(data) => <Picker catalog={data} consultation={consultation} credited={credited} query={query} browse={!several} notSure={mode === 'handoff' && prepay.plan === 'deposit' ? amount : null} />}
         </ContentGate>
         {several && summary ? (
           <ServiceBasket
@@ -154,7 +153,7 @@ export default function BookService() {
   );
 }
 
-function Picker({ catalog, consultation, credited, query, browse }: { catalog: Catalog; consultation: number | null; credited: boolean; query: string; browse: boolean }) {
+function Picker({ catalog, consultation, credited, query, browse, notSure }: { catalog: Catalog; consultation: number | null; credited: boolean; query: string; browse: boolean; notSure: string | null }) {
   const router = useRouter();
   const { colors } = useTheme();
   const items = useBasket();
@@ -212,7 +211,7 @@ function Picker({ catalog, consultation, credited, query, browse }: { catalog: C
         })}
       </View>
       )}
-      {/* BKG-01 one: a plain primary label link (no caret), then the Sample prices badge, below the list. */}
+      {/* BKG-01 one: a plain primary label link (no caret) below the list; NANO-17: no Sample prices badge. */}
       {browse ? (
         <View style={styles.legend}>
           <FocusPressable accessibilityRole="link" hitSlop={12} onPress={() => router.push('/treatments')} style={styles.browse}>
@@ -220,8 +219,15 @@ function Picker({ catalog, consultation, credited, query, browse }: { catalog: C
               {t('bkg.browseAll')}
             </Text>
           </FocusPressable>
-          {live.some((s) => s.sample) ? <Badge tone="sample">{t('bkg.samplePrices')}</Badge> : null}
         </View>
+      ) : null}
+      {/* "Not sure yet?": a deposit holds the visit with no treatment chosen (PAY-12 with an empty basket). */}
+      {browse && notSure ? (
+        <FocusPressable accessibilityRole="link" hitSlop={12} onPress={() => router.push({ pathname: '/book/how-it-works', params: { notsure: '1' } })} style={styles.browse}>
+          <Text variant="label" tone="primary">
+            {t('bkg.notSure', { amount: notSure })}
+          </Text>
+        </FocusPressable>
       ) : null}
     </View>
   );

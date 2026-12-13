@@ -1,0 +1,232 @@
+[
+ {
+  "id": "ba-melasma",
+  "service_id": "svc_pigmentation",
+  "caption": "Melasma",
+  "before": "media:ba-melasma-before",
+  "after": "media:ba-melasma-after",
+  "consent_confirmed": true,
+  "from_website_frame": false,
+  "sort": 1
+ },
+ {
+  "id": "ba-hifu-jaw",
+  "service_id": "svc_hifu",
+  "caption": "12D HIFU, jawline",
+  "before": "media:ba-hifu-jaw-before",
+  "after": "media:ba-hifu-jaw-after",
+  "consent_confirmed": true,
+  "from_website_frame": false,
+  "sort": 2
+ },
+ {
+  "id": "ba-brows",
+  "service_id": "svc_microblading",
+  "caption": "Microblading",
+  "before": "media:ba-brows-before",
+  "after": "media:ba-brows-after",
+  "consent_confirmed": true,
+  "from_website_frame": false,
+  "sort": 3
+ },
+ {
+  "id": "ba-hifu-neck",
+  "service_id": "svc_hifu",
+  "caption": "12D HIFU, neck",
+  "before": "media:ba-hifu-neck-before",
+  "after": "media:ba-hifu-neck-after",
+  "consent_confirmed": true,
+  "from_website_frame": false,
+  "sort": 4
+ },
+ {
+  "id": "ba-laser-legs",
+  "service_id": "svc_laser",
+  "caption": "Laser hair removal, legs",
+  "before": "media:ba-laser-legs-before",
+  "after": "media:ba-laser-legs-after",
+  "consent_confirmed": true,
+  "from_website_frame": false,
+  "sort": 5
+ },
+ {
+  "id": "ba-laser-2",
+  "service_id": "svc_laser",
+  "caption": "Laser hair removal",
+  "before": "media:ba-laser-2-before",
+  "after": "media:ba-laser-2-after",
+  "consent_confirmed": true,
+  "from_website_frame": false,
+  "sort": 6
+ },
+ {
+  "id": "ba-laser-site",
+  "service_id": "svc_laser",
+  "caption": "Laser hair removal",
+  "before": "media:ba-laser-site-before",
+  "after": "media:ba-laser-site-after",
+  "consent_confirmed": true,
+  "from_website_frame": true,
+  "sort": 7
+ },
+ {
+  "id": "ba-threading-site",
+  "service_id": "svc_threading",
+  "caption": "Threading",
+  "before": "media:ba-threading-site-before",
+  "after": "media:ba-threading-site-after",
+  "consent_confirmed": true,
+  "from_website_frame": true,
+  "sort": 8
+ },
+ {
+  "id": "ba-brow-lamination-site",
+  "service_id": "svc_brow_lamination",
+  "caption": "Brow lamination and tint",
+  "before": "media:ba-brow-lamination-site-before",
+  "after": "media:ba-brow-lamination-site-after",
+  "consent_confirmed": true,
+  "from_website_frame": true,
+  "sort": 9
+ },
+ {
+  "id": "ba-classic-facial-site",
+  "service_id": "svc_classic_facial",
+  "caption": "Facial",
+  "before": "media:ba-classic-facial-site-before",
+  "after": "media:ba-classic-facial-site-after",
+  "consent_confirmed": true,
+  "from_website_frame": true,
+  "sort": 10
+ },
+ {
+  "id": "ba-sqt-site",
+  "service_id": "svc_sqt",
+  "caption": "Biomicroneedling SQT",
+  "before": "media:ba-sqt-site-before",
+  "after": "media:ba-sqt-site-after",
+  "consent_confirmed": true,
+  "from_website_frame": true,
+  "sort": 11
+ },
+ {
+  "id": "ba-microblading-site",
+  "service_id": "svc_microblading",
+  "caption": "Microblading",
+  "before": "media:ba-microblading-site-before",
+  "after": "media:ba-microblading-site-after",
+  "consent_confirmed": true,
+  "from_website_frame": true,
+  "sort": 12
+ },
+ {
+  "id": "ba-oxygeneo-site",
+  "service_id": "svc_oxygeneo",
+  "caption": "OxyGeneo facial",
+  "before": "media:ba-oxygeneo-site-before",
+  "after": "media:ba-oxygeneo-site-after",
+  "consent_confirmed": true,
+  "from_website_frame": true,
+  "sort": 13
+ },
+ {
+  "id": "ba-teeth-whitening-site",
+  "service_id": "svc_teeth_whitening",
+  "caption": "Teeth whitening",
+  "before": "media:ba-teeth-whitening-site-before",
+  "after": "media:ba-teeth-whitening-site-after",
+  "consent_confirmed": true,
+  "from_website_frame": true,
+  "sort": 14
+ },
+ {
+  "id": "ba-prp-site",
+  "service_id": "svc_prp",
+  "caption": "PRP",
+  "before": "media:ba-prp-site-before",
+  "after": "media:ba-prp-site-after",
+  "consent_confirmed": true,
+  "from_website_frame": true,
+  "sort": 15
+ },
+ {
+  "id": "ba-cryotherapy-site",
+  "service_id": "svc_cryotherapy",
+  "caption": "Cryotherapy",
+  "before": "media:ba-cryotherapy-site-before",
+  "after": "media:ba-cryotherapy-site-after",
+  "consent_confirmed": true,
+  "from_website_frame": true,
+  "sort": 16
+ },
+ {
+  "id": "ba-sculptra-site",
+  "service_id": "svc_sculptra",
+  "caption": "Sculptra",
+  "before": "media:ba-sculptra-site-before",
+  "after": "media:ba-sculptra-site-after",
+  "consent_confirmed": true,
+  "from_website_frame": true,
+  "sort": 17
+ },
+ {
+  "id": "ba-prp-hair-site",
+  "service_id": "svc_prp_hair",
+  "caption": "PRP hair",
+  "before": "media:ba-prp-hair-site-before",
+  "after": "media:ba-prp-hair-site-after",
+  "consent_confirmed": true,
+  "from_website_frame": true,
+  "sort": 18
+ },
+ {
+  "id": "ba-jalupro-site",
+  "service_id": "svc_jalupro",
+  "caption": "Jalupro",
+  "before": "media:ba-jalupro-site-before",
+  "after": "media:ba-jalupro-site-after",
+  "consent_confirmed": true,
+  "from_website_frame": true,
+  "sort": 19
+ },
+ {
+  "id": "ba-antiwrinkle-site",
+  "service_id": "svc_antiwrinkle",
+  "caption": "Anti-wrinkle injections",
+  "before": "media:ba-antiwrinkle-site-before",
+  "after": "media:ba-antiwrinkle-site-after",
+  "consent_confirmed": true,
+  "from_website_frame": true,
+  "sort": 20
+ },
+ {
+  "id": "ba-rf-site",
+  "service_id": "svc_rf",
+  "caption": "RF microneedling",
+  "before": "media:ba-rf-site-before",
+  "after": "media:ba-rf-site-after",
+  "consent_confirmed": true,
+  "from_website_frame": true,
+  "sort": 21
+ },
+ {
+  "id": "ba-mesotherapy-site",
+  "service_id": "svc_mesotherapy",
+  "caption": "Mesotherapy",
+  "before": "media:ba-mesotherapy-site-before",
+  "after": "media:ba-mesotherapy-site-after",
+  "consent_confirmed": true,
+  "from_website_frame": true,
+  "sort": 22
+ },
+ {
+  "id": "ba-hifu-site",
+  "service_id": "svc_hifu",
+  "caption": "12D HIFU",
+  "before": "media:ba-hifu-site-before",
+  "after": "media:ba-hifu-site-after",
+  "consent_confirmed": true,
+  "from_website_frame": true,
+  "sort": 23
+ }
+]

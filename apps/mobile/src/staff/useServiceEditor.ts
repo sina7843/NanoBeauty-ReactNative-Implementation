@@ -27,6 +27,9 @@ const blankDraft = (): ServiceDraft => ({
   faq: [],
   care: [],
   visibility: 'live',
+  facts: null,
+  steps: [],
+  bookVia: 'fresha',
 });
 let pendingNew: ServiceDraft | null = null;
 export const startNewService = () => void (pendingNew = blankDraft());

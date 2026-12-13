@@ -1,0 +1,1749 @@
+{
+ "images": [
+  {
+   "key": "svc-hifu",
+   "kind": "cover",
+   "file": "cover/svc-hifu.webp",
+   "width": 800,
+   "height": 600,
+   "bytes": 17384,
+   "alt": "12D HIFU treatment on the face",
+   "source": "app bundle: apps/mobile/assets/imagery/treatment-hifu.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "small source (800px wide); kept native, replace when a larger photo arrives"
+   ]
+  },
+  {
+   "key": "svc-rf",
+   "kind": "cover",
+   "file": "cover/svc-rf.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 45986,
+   "alt": "Face after an RF microneedling treatment",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/secret-rf-facial-treatment-vancouver.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.10"
+   ]
+  },
+  {
+   "key": "svc-sqt",
+   "kind": "cover",
+   "file": "cover/svc-sqt.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 40386,
+   "alt": "Neck and décolleté skin",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/sqt-bio-microneedling-vancouver-neck-decolletage.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.10"
+   ]
+  },
+  {
+   "key": "svc-microneedling",
+   "kind": "cover",
+   "file": "cover/svc-microneedling.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 46130,
+   "alt": "Microneedling pen on the forehead",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/microdermabrasion-vancouver-treatment-process.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.26"
+   ]
+  },
+  {
+   "key": "svc-laser-skin",
+   "kind": "cover",
+   "file": "cover/svc-laser-skin.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 57234,
+   "alt": "Neck and jawline skin",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/09/quanta-system-chrome-skin-treatment-.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.10"
+   ]
+  },
+  {
+   "key": "svc-laser-scars",
+   "kind": "cover",
+   "file": "cover/svc-laser-scars.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 30148,
+   "alt": "Skin on the upper back",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/09/quanta-system-chrome-skin-treatment-body.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.10"
+   ]
+  },
+  {
+   "key": "svc-pigmentation",
+   "kind": "cover",
+   "file": "cover/svc-pigmentation.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 33934,
+   "alt": "Smiling woman touching her cheek",
+   "source": "https://app.nanobeautystar.com/static/uploads/catalogue/a951e9cb-89a1-4335-93b6-98911d198371.jpg",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.20"
+   ]
+  },
+  {
+   "key": "svc-veins",
+   "kind": "cover",
+   "file": "cover/svc-veins.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 24962,
+   "alt": "Legs",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/09/quanta-system-chrome-legs-vancouver.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.10"
+   ]
+  },
+  {
+   "key": "svc-tattoo",
+   "kind": "cover",
+   "file": "cover/svc-tattoo.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 52418,
+   "alt": "Tattoo on the upper arm",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/09/quanta-system-chrome-tattoo-removal-vancouver.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.10"
+   ]
+  },
+  {
+   "key": "svc-antiwrinkle",
+   "kind": "cover",
+   "file": "cover/svc-antiwrinkle.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 79270,
+   "alt": "Forehead and brow area",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/botox-doctor-vancouver-brow-lift.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.10"
+   ]
+  },
+  {
+   "key": "svc-lip-filler",
+   "kind": "cover",
+   "file": "cover/svc-lip-filler.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 36578,
+   "alt": "Lip filler injection",
+   "source": "https://app.nanobeautystar.com/static/uploads/catalogue/4ed2d9943f194725b46af97c7a434818.jpeg",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": []
+  },
+  {
+   "key": "svc-chin-filler",
+   "kind": "cover",
+   "file": "cover/svc-chin-filler.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 44742,
+   "alt": "Chin and jawline profile",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/sculptra-vancouver-bc-chin-contour.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.10"
+   ]
+  },
+  {
+   "key": "svc-lip-flip",
+   "kind": "cover",
+   "file": "cover/svc-lip-flip.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 39330,
+   "alt": "Lip flip injection",
+   "source": "https://app.nanobeautystar.com/static/uploads/catalogue/a58901d2367d42159b154084f854141a.jpg",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.25"
+   ]
+  },
+  {
+   "key": "svc-sculptra",
+   "kind": "cover",
+   "file": "cover/svc-sculptra.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 77956,
+   "alt": "Cheek and face profile",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/sculptra-vancouver-cheek-enhancement-.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.10"
+   ]
+  },
+  {
+   "key": "svc-jalupro",
+   "kind": "cover",
+   "file": "cover/svc-jalupro.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 44476,
+   "alt": "Face skin close view",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/jalupro-face-treatment-vancouver.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.10"
+   ]
+  },
+  {
+   "key": "svc-mesotherapy",
+   "kind": "cover",
+   "file": "cover/svc-mesotherapy.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 58950,
+   "alt": "Mesotherapy injection on the face",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/mesotherapy-hair-vancouver-skin.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.26"
+   ]
+  },
+  {
+   "key": "svc-fat-dissolving",
+   "kind": "cover",
+   "file": "cover/svc-fat-dissolving.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 55060,
+   "alt": "Abdomen",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/secret-rf-abdomen-treatment.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.10"
+   ]
+  },
+  {
+   "key": "svc-prp",
+   "kind": "cover",
+   "file": "cover/svc-prp.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 67788,
+   "alt": "Under-eye area",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/platelet-rich-plasma-vancouver-undereye.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.10"
+   ]
+  },
+  {
+   "key": "svc-prp-hair",
+   "kind": "cover",
+   "file": "cover/svc-prp-hair.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 48760,
+   "alt": "PRP injection on the scalp",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/prp-hair-growth-procedure-vancouver.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.26"
+   ]
+  },
+  {
+   "key": "svc-laser",
+   "kind": "cover",
+   "file": "cover/svc-laser.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 60164,
+   "alt": "Arms raised, smooth underarms",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/laser-hair-removal-underarms-vancouver.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.10"
+   ]
+  },
+  {
+   "key": "svc-facials",
+   "kind": "cover",
+   "file": "cover/svc-facials.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 30020,
+   "alt": "Facial cleanse with sponges",
+   "source": "app bundle: apps/mobile/assets/imagery/treatment-facial.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": []
+  },
+  {
+   "key": "svc-hydrafacial",
+   "kind": "cover",
+   "file": "cover/svc-hydrafacial.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 63224,
+   "alt": "Facial treatment room",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/facial-treatment-vancouver-natural-glow-1.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.26"
+   ]
+  },
+  {
+   "key": "svc-hydrate-facial",
+   "kind": "cover",
+   "file": "cover/svc-hydrate-facial.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 74168,
+   "alt": "Gold-tip facial treatment",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/facial-clinic-vancouver-personalized-facial-treatment-1.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.26"
+   ]
+  },
+  {
+   "key": "svc-antiaging-facial",
+   "kind": "cover",
+   "file": "cover/svc-antiaging-facial.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 76430,
+   "alt": "Cheek and face skin",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/cheeks-facial-treatment-vancouver-skin-rejuvenation.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.10"
+   ]
+  },
+  {
+   "key": "svc-glow-facial",
+   "kind": "cover",
+   "file": "cover/svc-glow-facial.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 45764,
+   "alt": "Facial treatment with a device",
+   "source": "https://app.nanobeautystar.com/static/uploads/catalogue/63eea511-5e8b-4975-b983-832d1a54466c.jpg",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.20"
+   ]
+  },
+  {
+   "key": "svc-oxygeneo",
+   "kind": "cover",
+   "file": "cover/svc-oxygeneo.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 39352,
+   "alt": "Facial device treatment on the cheek",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/microdermabrasion-vancouver-clinic-care.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.26"
+   ]
+  },
+  {
+   "key": "svc-microdermabrasion",
+   "kind": "cover",
+   "file": "cover/svc-microdermabrasion.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 37648,
+   "alt": "Microdermabrasion on the cheek",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/microdermabrasion-vancouver-brighter-skin.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.26"
+   ]
+  },
+  {
+   "key": "svc-dermaplaning",
+   "kind": "cover",
+   "file": "cover/svc-dermaplaning.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 40278,
+   "alt": "Dermaplaning blade on the cheek",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/dermaplaning-in-vancouver-bright-skin.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.26"
+   ]
+  },
+  {
+   "key": "svc-tripolar",
+   "kind": "cover",
+   "file": "cover/svc-tripolar.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 34894,
+   "alt": "Chin and jawline",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/chin-jawline-facial-treatment-vancouver-skin-care-.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.10"
+   ]
+  },
+  {
+   "key": "svc-facial-gym",
+   "kind": "cover",
+   "file": "cover/svc-facial-gym.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 37390,
+   "alt": "Facial massage",
+   "source": "https://app.nanobeautystar.com/static/uploads/catalogue/bca74911-b56b-4769-a77f-00277da2bd51.jpg",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.20"
+   ]
+  },
+  {
+   "key": "svc-liposonix",
+   "kind": "cover",
+   "file": "cover/svc-liposonix.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 38732,
+   "alt": "Body contour",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/secret-rf-body-skin-treatment.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.10"
+   ]
+  },
+  {
+   "key": "svc-microblading",
+   "kind": "cover",
+   "file": "cover/svc-microblading.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 61702,
+   "alt": "Close view of brows and lashes",
+   "source": "https://app.nanobeautystar.com/static/uploads/catalogue/54defb85-9a88-44b4-8ebf-384d2c0c5a41.jpg",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.20"
+   ]
+  },
+  {
+   "key": "svc-nano-brows",
+   "kind": "cover",
+   "file": "cover/svc-nano-brows.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 34636,
+   "alt": "Nano brow pen at the brow",
+   "source": "https://app.nanobeautystar.com/static/uploads/catalogue/91b9596f413d4821a1249f72f613f9ef.jpg",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.20"
+   ]
+  },
+  {
+   "key": "svc-powder-brows",
+   "kind": "cover",
+   "file": "cover/svc-powder-brows.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 71398,
+   "alt": "Powder brow shading",
+   "source": "https://app.nanobeautystar.com/static/uploads/catalogue/db6be551dd8e4159849431bc05746f1a.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": []
+  },
+  {
+   "key": "svc-ombre-brows",
+   "kind": "cover",
+   "file": "cover/svc-ombre-brows.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 146504,
+   "alt": "Defined, shaded brows",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/microblading-vancouver-nanobrow-expertise-1.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.26"
+   ]
+  },
+  {
+   "key": "svc-lip-blush",
+   "kind": "cover",
+   "file": "cover/svc-lip-blush.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 92134,
+   "alt": "Lips with soft colour",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/eyebrows-microblading-vancouver-soft-arch-1.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.10"
+   ]
+  },
+  {
+   "key": "svc-eyeliner",
+   "kind": "cover",
+   "file": "cover/svc-eyeliner.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 38028,
+   "alt": "Permanent eyeliner on the lash line",
+   "source": "https://app.nanobeautystar.com/static/uploads/catalogue/9c1d373d598c4753af043f535e54402b.jpg",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": []
+  },
+  {
+   "key": "svc-threading",
+   "kind": "cover",
+   "file": "cover/svc-threading.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 81832,
+   "alt": "Shaped brows",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/forehead-facial-treatment-vancouver-skin-care.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.10"
+   ]
+  },
+  {
+   "key": "svc-brow-lamination",
+   "kind": "cover",
+   "file": "cover/svc-brow-lamination.webp",
+   "width": 712,
+   "height": 534,
+   "bytes": 22168,
+   "alt": "Brow lamination brush on the brow",
+   "source": "https://app.nanobeautystar.com/static/uploads/catalogue/99598351146049ccba9ef16c9f5695e9.png",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "small source (712px wide); kept native, replace when a larger photo arrives"
+   ]
+  },
+  {
+   "key": "svc-brow-tint",
+   "kind": "cover",
+   "file": "cover/svc-brow-tint.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 67968,
+   "alt": "Brow tint being applied",
+   "source": "https://app.nanobeautystar.com/static/uploads/catalogue/d27e3d90-6d4b-4328-aeec-ec38f4ad47e5.jpg",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.20"
+   ]
+  },
+  {
+   "key": "svc-teeth",
+   "kind": "cover",
+   "file": "cover/svc-teeth.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 27792,
+   "alt": "Smile after whitening",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/vancouver-professional-teeth-whitening-2.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.26"
+   ]
+  },
+  {
+   "key": "svc-cryotherapy",
+   "kind": "cover",
+   "file": "cover/svc-cryotherapy.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 84116,
+   "alt": "Face with small sun spots",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/cryotherapy-vancouver-age-spots.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": [
+    "upscaled x1.10"
+   ]
+  },
+  {
+   "key": "clinic-consultation",
+   "kind": "cover",
+   "file": "cover/clinic-consultation.webp",
+   "width": 1200,
+   "height": 900,
+   "bytes": 56066,
+   "alt": "Naz with a client in the treatment room",
+   "source": "app bundle: apps/mobile/assets/imagery/clinic-treatment-room.webp",
+   "rights": "clinic site/app content, clinic asked to reuse (2026-12-13)",
+   "consent": null,
+   "flags": []
+  },
+  {
+   "key": "team-naz",
+   "kind": "team",
+   "file": "team/team-naz.webp",
+   "width": 960,
+   "height": 1200,
+   "bytes": 63474,
+   "alt": "Nazanin (Naz), founder",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/team-naz.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Profile shows only with written consent on file (C5)."
+   ]
+  },
+  {
+   "key": "team-maria",
+   "kind": "team",
+   "file": "team/team-maria.webp",
+   "width": 960,
+   "height": 1200,
+   "bytes": 48096,
+   "alt": "Maria, medical aesthetician",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/team-maria.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Profile shows only with written consent on file (C5)."
+   ]
+  },
+  {
+   "key": "team-anna",
+   "kind": "team",
+   "file": "team/team-anna.webp",
+   "width": 960,
+   "height": 1200,
+   "bytes": 46036,
+   "alt": "Anna, Registered Nurse",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/team-anna.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Profile shows only with written consent on file (C5)."
+   ]
+  },
+  {
+   "key": "team-ati",
+   "kind": "team",
+   "file": "team/team-ati.webp",
+   "width": 960,
+   "height": 1200,
+   "bytes": 53514,
+   "alt": "Ati, permanent makeup specialist",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/09/ati-permanent-makeup-specialist-nano-beauty-star.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Profile shows only with written consent on file (C5)."
+   ]
+  },
+  {
+   "key": "team-group",
+   "kind": "team",
+   "file": "team/team-group.webp",
+   "width": 960,
+   "height": 1200,
+   "bytes": 87606,
+   "alt": "The Nano Beauty team",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/team-members.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Profile shows only with written consent on file (C5)."
+   ]
+  },
+  {
+   "key": "clinic-treatment-room",
+   "kind": "clinic",
+   "file": "clinic/clinic-treatment-room.webp",
+   "width": 1513,
+   "height": 946,
+   "bytes": 71568,
+   "alt": "Naz with a client in the treatment room",
+   "source": "app bundle: apps/mobile/assets/imagery/clinic-treatment-room.webp",
+   "rights": "clinic site/app content",
+   "consent": null,
+   "flags": []
+  },
+  {
+   "key": "clinic-treatment-room-tall",
+   "kind": "clinic",
+   "file": "clinic/clinic-treatment-room-tall.webp",
+   "width": 831,
+   "height": 1039,
+   "bytes": 47128,
+   "alt": "Naz with a client in the treatment room",
+   "source": "app bundle: apps/mobile/assets/imagery/clinic-treatment-room.webp",
+   "rights": "clinic site/app content",
+   "consent": null,
+   "flags": []
+  },
+  {
+   "key": "clinic-interior",
+   "kind": "clinic",
+   "file": "clinic/clinic-interior.webp",
+   "width": 1152,
+   "height": 720,
+   "bytes": 50692,
+   "alt": "Treatment room at the clinic",
+   "source": "app bundle: apps/mobile/assets/imagery/clinic-interior.webp",
+   "rights": "clinic site/app content",
+   "consent": null,
+   "flags": []
+  },
+  {
+   "key": "clinic-facial",
+   "kind": "clinic",
+   "file": "clinic/clinic-facial.webp",
+   "width": 1080,
+   "height": 1350,
+   "bytes": 36456,
+   "alt": "Facial cleanse in the treatment room",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/Facials-Skin-Health.webp",
+   "rights": "clinic site/app content",
+   "consent": null,
+   "flags": []
+  },
+  {
+   "key": "clinic-device",
+   "kind": "clinic",
+   "file": "clinic/clinic-device.webp",
+   "width": 809,
+   "height": 1011,
+   "bytes": 38082,
+   "alt": "Device treatment at the clinic",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/cryotherapy-vancouver-warts-moles.webp",
+   "rights": "clinic site/app content",
+   "consent": null,
+   "flags": []
+  },
+  {
+   "key": "findus-1",
+   "kind": "findus",
+   "file": "findus/findus-1.webp",
+   "width": 364,
+   "height": 261,
+   "bytes": 19784,
+   "alt": "Plaza entrance near Planet Fitness",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/09/map-1.jpg",
+   "rights": "clinic site",
+   "consent": null,
+   "flags": [
+    "364x261 only: ask the clinic for the original photos"
+   ]
+  },
+  {
+   "key": "findus-2",
+   "kind": "findus",
+   "file": "findus/findus-2.webp",
+   "width": 364,
+   "height": 261,
+   "bytes": 18886,
+   "alt": "Inside the plaza",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/09/map-2.jpg",
+   "rights": "clinic site",
+   "consent": null,
+   "flags": [
+    "364x261 only: ask the clinic for the original photos"
+   ]
+  },
+  {
+   "key": "findus-3",
+   "kind": "findus",
+   "file": "findus/findus-3.webp",
+   "width": 364,
+   "height": 261,
+   "bytes": 12236,
+   "alt": "Hallway to the clinic",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/09/map-3.jpg",
+   "rights": "clinic site",
+   "consent": null,
+   "flags": [
+    "364x261 only: ask the clinic for the original photos"
+   ]
+  },
+  {
+   "key": "findus-4",
+   "kind": "findus",
+   "file": "findus/findus-4.webp",
+   "width": 364,
+   "height": 261,
+   "bytes": 14854,
+   "alt": "Clinic door",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/09/map-4.jpg",
+   "rights": "clinic site",
+   "consent": null,
+   "flags": [
+    "364x261 only: ask the clinic for the original photos"
+   ]
+  },
+  {
+   "key": "ba-melasma-before",
+   "kind": "result",
+   "file": "result/ba-melasma-before.webp",
+   "width": 810,
+   "height": 1012,
+   "bytes": 60836,
+   "alt": "Melasma, before",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/07/result-before.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed."
+   ]
+  },
+  {
+   "key": "ba-melasma-after",
+   "kind": "result",
+   "file": "result/ba-melasma-after.webp",
+   "width": 810,
+   "height": 1012,
+   "bytes": 42850,
+   "alt": "Melasma, after",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/07/result-after.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed."
+   ]
+  },
+  {
+   "key": "ba-hifu-jaw-before",
+   "kind": "result",
+   "file": "result/ba-hifu-jaw-before.webp",
+   "width": 810,
+   "height": 1012,
+   "bytes": 60628,
+   "alt": "12D HIFU, jawline, before",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/HIFU-result-before.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed."
+   ]
+  },
+  {
+   "key": "ba-hifu-jaw-after",
+   "kind": "result",
+   "file": "result/ba-hifu-jaw-after.webp",
+   "width": 810,
+   "height": 1012,
+   "bytes": 53632,
+   "alt": "12D HIFU, jawline, after",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/HIFU-result-after.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed."
+   ]
+  },
+  {
+   "key": "ba-brows-before",
+   "kind": "result",
+   "file": "result/ba-brows-before.webp",
+   "width": 810,
+   "height": 1012,
+   "bytes": 67788,
+   "alt": "Microblading, before",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/nbs-before.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed."
+   ]
+  },
+  {
+   "key": "ba-brows-after",
+   "kind": "result",
+   "file": "result/ba-brows-after.webp",
+   "width": 810,
+   "height": 1012,
+   "bytes": 74736,
+   "alt": "Microblading, after",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/NBS-after.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed."
+   ]
+  },
+  {
+   "key": "ba-hifu-neck-before",
+   "kind": "result",
+   "file": "result/ba-hifu-neck-before.webp",
+   "width": 1080,
+   "height": 1350,
+   "bytes": 133002,
+   "alt": "12D HIFU, neck, before",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/09/2.-Before-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed."
+   ]
+  },
+  {
+   "key": "ba-hifu-neck-after",
+   "kind": "result",
+   "file": "result/ba-hifu-neck-after.webp",
+   "width": 1080,
+   "height": 1350,
+   "bytes": 109588,
+   "alt": "12D HIFU, neck, after",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/09/2.-After-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed."
+   ]
+  },
+  {
+   "key": "ba-laser-legs-before",
+   "kind": "result",
+   "file": "result/ba-laser-legs-before.webp",
+   "width": 900,
+   "height": 1125,
+   "bytes": 69764,
+   "alt": "Laser hair removal, legs, before",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/09/1.-Before.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed."
+   ]
+  },
+  {
+   "key": "ba-laser-legs-after",
+   "kind": "result",
+   "file": "result/ba-laser-legs-after.webp",
+   "width": 900,
+   "height": 1125,
+   "bytes": 21476,
+   "alt": "Laser hair removal, legs, after",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/09/1.After-leg.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed."
+   ]
+  },
+  {
+   "key": "ba-laser-2-before",
+   "kind": "result",
+   "file": "result/ba-laser-2-before.webp",
+   "width": 900,
+   "height": 1125,
+   "bytes": 42678,
+   "alt": "Laser hair removal, before",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/09/2.-Before.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed."
+   ]
+  },
+  {
+   "key": "ba-laser-2-after",
+   "kind": "result",
+   "file": "result/ba-laser-2-after.webp",
+   "width": 900,
+   "height": 1125,
+   "bytes": 42612,
+   "alt": "Laser hair removal, after",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/09/2.-After.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed."
+   ]
+  },
+  {
+   "key": "ba-laser-site-before",
+   "kind": "result",
+   "file": "result/ba-laser-site-before.webp",
+   "width": 644,
+   "height": 805,
+   "bytes": 83230,
+   "alt": "Laser hair removal, before",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/laser-hair-removal-vancouver-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-laser-site-after",
+   "kind": "result",
+   "file": "result/ba-laser-site-after.webp",
+   "width": 648,
+   "height": 810,
+   "bytes": 45022,
+   "alt": "Laser hair removal, after",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/laser-hair-removal-vancouver-bc-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-threading-site-before",
+   "kind": "result",
+   "file": "result/ba-threading-site-before.webp",
+   "width": 644,
+   "height": 805,
+   "bytes": 38484,
+   "alt": "Threading, before",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/eyebrow-shaping-vancouver-brows-2.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-threading-site-after",
+   "kind": "result",
+   "file": "result/ba-threading-site-after.webp",
+   "width": 649,
+   "height": 811,
+   "bytes": 47654,
+   "alt": "Threading, after",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/brow-threading-vancouver-definition-2.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-brow-lamination-site-before",
+   "kind": "result",
+   "file": "result/ba-brow-lamination-site-before.webp",
+   "width": 642,
+   "height": 803,
+   "bytes": 43244,
+   "alt": "Brow lamination and tint, before",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/brow-lamination-and-tint-vancouver-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-brow-lamination-site-after",
+   "kind": "result",
+   "file": "result/ba-brow-lamination-site-after.webp",
+   "width": 649,
+   "height": 811,
+   "bytes": 57758,
+   "alt": "Brow lamination and tint, after",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/eyebrow-lamination-and-tint-vancouver-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-classic-facial-site-before",
+   "kind": "result",
+   "file": "result/ba-classic-facial-site-before.webp",
+   "width": 644,
+   "height": 805,
+   "bytes": 36198,
+   "alt": "Facial, before",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/facial-treatment-vancouver-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-classic-facial-site-after",
+   "kind": "result",
+   "file": "result/ba-classic-facial-site-after.webp",
+   "width": 649,
+   "height": 811,
+   "bytes": 27934,
+   "alt": "Facial, after",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/facial-treatments-vancouver-skin-rejuvenation-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-sqt-site-before",
+   "kind": "result",
+   "file": "result/ba-sqt-site-before.webp",
+   "width": 644,
+   "height": 805,
+   "bytes": 43490,
+   "alt": "Biomicroneedling SQT, before",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/sqt-bio-microneedling-vancouver-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-sqt-site-after",
+   "kind": "result",
+   "file": "result/ba-sqt-site-after.webp",
+   "width": 648,
+   "height": 810,
+   "bytes": 36954,
+   "alt": "Biomicroneedling SQT, after",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/spongilla-spicule-microneedling-vancouver-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-microblading-site-before",
+   "kind": "result",
+   "file": "result/ba-microblading-site-before.webp",
+   "width": 642,
+   "height": 803,
+   "bytes": 42772,
+   "alt": "Microblading, before",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/microblade-vancouver-brow-shaping-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-microblading-site-after",
+   "kind": "result",
+   "file": "result/ba-microblading-site-after.webp",
+   "width": 648,
+   "height": 810,
+   "bytes": 51270,
+   "alt": "Microblading, after",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/microblading-vancouver-canada-brows-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-oxygeneo-site-before",
+   "kind": "result",
+   "file": "result/ba-oxygeneo-site-before.webp",
+   "width": 644,
+   "height": 805,
+   "bytes": 44592,
+   "alt": "OxyGeneo facial, before",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/oxygeneo-super-facial-vancouver-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-oxygeneo-site-after",
+   "kind": "result",
+   "file": "result/ba-oxygeneo-site-after.webp",
+   "width": 649,
+   "height": 811,
+   "bytes": 24706,
+   "alt": "OxyGeneo facial, after",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/oxygeneo-3-in-1-facial-vancouver-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-teeth-whitening-site-before",
+   "kind": "result",
+   "file": "result/ba-teeth-whitening-site-before.webp",
+   "width": 644,
+   "height": 805,
+   "bytes": 41660,
+   "alt": "Teeth whitening, before",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/teeth-whitening-vancouver-clinic-2.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-teeth-whitening-site-after",
+   "kind": "result",
+   "file": "result/ba-teeth-whitening-site-after.webp",
+   "width": 649,
+   "height": 811,
+   "bytes": 40640,
+   "alt": "Teeth whitening, after",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/cosmetic-teeth-whitening-vancouver-2.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-prp-site-before",
+   "kind": "result",
+   "file": "result/ba-prp-site-before.webp",
+   "width": 644,
+   "height": 805,
+   "bytes": 22844,
+   "alt": "PRP, before",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/prp-clinic-vancouver-treatment-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-prp-site-after",
+   "kind": "result",
+   "file": "result/ba-prp-site-after.webp",
+   "width": 649,
+   "height": 811,
+   "bytes": 19222,
+   "alt": "PRP, after",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/vancouver-prp-therapy-skin-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-cryotherapy-site-before",
+   "kind": "result",
+   "file": "result/ba-cryotherapy-site-before.webp",
+   "width": 644,
+   "height": 805,
+   "bytes": 39508,
+   "alt": "Cryotherapy, before",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/vancouver-cryotherapy-skin-tags-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-cryotherapy-site-after",
+   "kind": "result",
+   "file": "result/ba-cryotherapy-site-after.webp",
+   "width": 648,
+   "height": 810,
+   "bytes": 30910,
+   "alt": "Cryotherapy, after",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/cryotherapy-vancouver-bc-mole-wart-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-sculptra-site-before",
+   "kind": "result",
+   "file": "result/ba-sculptra-site-before.webp",
+   "width": 644,
+   "height": 805,
+   "bytes": 32806,
+   "alt": "Sculptra, before",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/sculptra-vancouver-collagen-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-sculptra-site-after",
+   "kind": "result",
+   "file": "result/ba-sculptra-site-after.webp",
+   "width": 648,
+   "height": 810,
+   "bytes": 29960,
+   "alt": "Sculptra, after",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/vancouver-sculptra-injections-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-prp-hair-site-before",
+   "kind": "result",
+   "file": "result/ba-prp-hair-site-before.webp",
+   "width": 644,
+   "height": 805,
+   "bytes": 70574,
+   "alt": "PRP hair, before",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/prp-hair-treatment-vancouver-2.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-prp-hair-site-after",
+   "kind": "result",
+   "file": "result/ba-prp-hair-site-after.webp",
+   "width": 648,
+   "height": 810,
+   "bytes": 64382,
+   "alt": "PRP hair, after",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/prp-hair-restoration-vancouver-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-jalupro-site-before",
+   "kind": "result",
+   "file": "result/ba-jalupro-site-before.webp",
+   "width": 644,
+   "height": 805,
+   "bytes": 37108,
+   "alt": "Jalupro, before",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/jalupro-treatment-vancouver-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-jalupro-site-after",
+   "kind": "result",
+   "file": "result/ba-jalupro-site-after.webp",
+   "width": 649,
+   "height": 811,
+   "bytes": 25978,
+   "alt": "Jalupro, after",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/jalupro-skin-rejuvenation-vancouver-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-antiwrinkle-site-before",
+   "kind": "result",
+   "file": "result/ba-antiwrinkle-site-before.webp",
+   "width": 644,
+   "height": 805,
+   "bytes": 40112,
+   "alt": "Anti-wrinkle injections, before",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/botox-cosmetic-vancouver-results-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-antiwrinkle-site-after",
+   "kind": "result",
+   "file": "result/ba-antiwrinkle-site-after.webp",
+   "width": 639,
+   "height": 799,
+   "bytes": 28898,
+   "alt": "Anti-wrinkle injections, after",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/vancouver-medispa-botox-care-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-rf-site-before",
+   "kind": "result",
+   "file": "result/ba-rf-site-before.webp",
+   "width": 644,
+   "height": 805,
+   "bytes": 24732,
+   "alt": "RF microneedling, before",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/secret-rf-microneedling-vancouver-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-rf-site-after",
+   "kind": "result",
+   "file": "result/ba-rf-site-after.webp",
+   "width": 649,
+   "height": 811,
+   "bytes": 19964,
+   "alt": "RF microneedling, after",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/secret-rf-skin-treatment-vancouver-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-mesotherapy-site-before",
+   "kind": "result",
+   "file": "result/ba-mesotherapy-site-before.webp",
+   "width": 644,
+   "height": 805,
+   "bytes": 52242,
+   "alt": "Mesotherapy, before",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/mesotherapy-skin-hair-vancouver-2.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-mesotherapy-site-after",
+   "kind": "result",
+   "file": "result/ba-mesotherapy-site-after.webp",
+   "width": 643,
+   "height": 804,
+   "bytes": 42632,
+   "alt": "Mesotherapy, after",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/mesotherapy-vancouver-skin-hair-treatment-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-hifu-site-before",
+   "kind": "result",
+   "file": "result/ba-hifu-site-before.webp",
+   "width": 644,
+   "height": 805,
+   "bytes": 26164,
+   "alt": "12D HIFU, before",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/hifu-facial-treatment-vancouver-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  },
+  {
+   "key": "ba-hifu-site-after",
+   "kind": "result",
+   "file": "result/ba-hifu-site-after.webp",
+   "width": 648,
+   "height": 810,
+   "bytes": 44754,
+   "alt": "12D HIFU, after",
+   "source": "https://nanobeautystar.com/wp-content/uploads/2026/08/hifu-facial-treatment-vancouver-clinic-1.webp",
+   "rights": "clinic site",
+   "consent": false,
+   "flags": [
+    "Crop only. Consent for app use not confirmed.",
+    "straightened from a tilted frame"
+   ]
+  }
+ ],
+ "results": [
+  {
+   "key": "ba-melasma",
+   "serviceId": "svc_pigmentation",
+   "caption": "Melasma",
+   "before": "ba-melasma-before",
+   "after": "ba-melasma-after",
+   "fromWebsiteFrame": false
+  },
+  {
+   "key": "ba-hifu-jaw",
+   "serviceId": "svc_hifu",
+   "caption": "12D HIFU, jawline",
+   "before": "ba-hifu-jaw-before",
+   "after": "ba-hifu-jaw-after",
+   "fromWebsiteFrame": false
+  },
+  {
+   "key": "ba-brows",
+   "serviceId": "svc_microblading",
+   "caption": "Microblading",
+   "before": "ba-brows-before",
+   "after": "ba-brows-after",
+   "fromWebsiteFrame": false
+  },
+  {
+   "key": "ba-hifu-neck",
+   "serviceId": "svc_hifu",
+   "caption": "12D HIFU, neck",
+   "before": "ba-hifu-neck-before",
+   "after": "ba-hifu-neck-after",
+   "fromWebsiteFrame": false
+  },
+  {
+   "key": "ba-laser-legs",
+   "serviceId": "svc_laser",
+   "caption": "Laser hair removal, legs",
+   "before": "ba-laser-legs-before",
+   "after": "ba-laser-legs-after",
+   "fromWebsiteFrame": false
+  },
+  {
+   "key": "ba-laser-2",
+   "serviceId": "svc_laser",
+   "caption": "Laser hair removal",
+   "before": "ba-laser-2-before",
+   "after": "ba-laser-2-after",
+   "fromWebsiteFrame": false
+  },
+  {
+   "key": "ba-laser-site",
+   "serviceId": "svc_laser",
+   "caption": "Laser hair removal",
+   "before": "ba-laser-site-before",
+   "after": "ba-laser-site-after",
+   "fromWebsiteFrame": true
+  },
+  {
+   "key": "ba-threading-site",
+   "serviceId": "svc_threading",
+   "caption": "Threading",
+   "before": "ba-threading-site-before",
+   "after": "ba-threading-site-after",
+   "fromWebsiteFrame": true
+  },
+  {
+   "key": "ba-brow-lamination-site",
+   "serviceId": "svc_brow_lamination",
+   "caption": "Brow lamination and tint",
+   "before": "ba-brow-lamination-site-before",
+   "after": "ba-brow-lamination-site-after",
+   "fromWebsiteFrame": true
+  },
+  {
+   "key": "ba-classic-facial-site",
+   "serviceId": "svc_classic_facial",
+   "caption": "Facial",
+   "before": "ba-classic-facial-site-before",
+   "after": "ba-classic-facial-site-after",
+   "fromWebsiteFrame": true
+  },
+  {
+   "key": "ba-sqt-site",
+   "serviceId": "svc_sqt",
+   "caption": "Biomicroneedling SQT",
+   "before": "ba-sqt-site-before",
+   "after": "ba-sqt-site-after",
+   "fromWebsiteFrame": true
+  },
+  {
+   "key": "ba-microblading-site",
+   "serviceId": "svc_microblading",
+   "caption": "Microblading",
+   "before": "ba-microblading-site-before",
+   "after": "ba-microblading-site-after",
+   "fromWebsiteFrame": true
+  },
+  {
+   "key": "ba-oxygeneo-site",
+   "serviceId": "svc_oxygeneo",
+   "caption": "OxyGeneo facial",
+   "before": "ba-oxygeneo-site-before",
+   "after": "ba-oxygeneo-site-after",
+   "fromWebsiteFrame": true
+  },
+  {
+   "key": "ba-teeth-whitening-site",
+   "serviceId": "svc_teeth_whitening",
+   "caption": "Teeth whitening",
+   "before": "ba-teeth-whitening-site-before",
+   "after": "ba-teeth-whitening-site-after",
+   "fromWebsiteFrame": true
+  },
+  {
+   "key": "ba-prp-site",
+   "serviceId": "svc_prp",
+   "caption": "PRP",
+   "before": "ba-prp-site-before",
+   "after": "ba-prp-site-after",
+   "fromWebsiteFrame": true
+  },
+  {
+   "key": "ba-cryotherapy-site",
+   "serviceId": "svc_cryotherapy",
+   "caption": "Cryotherapy",
+   "before": "ba-cryotherapy-site-before",
+   "after": "ba-cryotherapy-site-after",
+   "fromWebsiteFrame": true
+  },
+  {
+   "key": "ba-sculptra-site",
+   "serviceId": "svc_sculptra",
+   "caption": "Sculptra",
+   "before": "ba-sculptra-site-before",
+   "after": "ba-sculptra-site-after",
+   "fromWebsiteFrame": true
+  },
+  {
+   "key": "ba-prp-hair-site",
+   "serviceId": "svc_prp_hair",
+   "caption": "PRP hair",
+   "before": "ba-prp-hair-site-before",
+   "after": "ba-prp-hair-site-after",
+   "fromWebsiteFrame": true
+  },
+  {
+   "key": "ba-jalupro-site",
+   "serviceId": "svc_jalupro",
+   "caption": "Jalupro",
+   "before": "ba-jalupro-site-before",
+   "after": "ba-jalupro-site-after",
+   "fromWebsiteFrame": true
+  },
+  {
+   "key": "ba-antiwrinkle-site",
+   "serviceId": "svc_antiwrinkle",
+   "caption": "Anti-wrinkle injections",
+   "before": "ba-antiwrinkle-site-before",
+   "after": "ba-antiwrinkle-site-after",
+   "fromWebsiteFrame": true
+  },
+  {
+   "key": "ba-rf-site",
+   "serviceId": "svc_rf",
+   "caption": "RF microneedling",
+   "before": "ba-rf-site-before",
+   "after": "ba-rf-site-after",
+   "fromWebsiteFrame": true
+  },
+  {
+   "key": "ba-mesotherapy-site",
+   "serviceId": "svc_mesotherapy",
+   "caption": "Mesotherapy",
+   "before": "ba-mesotherapy-site-before",
+   "after": "ba-mesotherapy-site-after",
+   "fromWebsiteFrame": true
+  },
+  {
+   "key": "ba-hifu-site",
+   "serviceId": "svc_hifu",
+   "caption": "12D HIFU",
+   "before": "ba-hifu-site-before",
+   "after": "ba-hifu-site-after",
+   "fromWebsiteFrame": true
+  }
+ ]
+}

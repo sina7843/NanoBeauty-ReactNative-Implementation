@@ -56,7 +56,8 @@ export const DELETION_PLAN = {
     { label: 'Bookings in Fresha are kept by the clinic in Fresha; ask the clinic about them.', tables: [] },
     {
       label: 'If you worked for the clinic: content edits, approvals, uploads, imports and invites you made, linked only to the removed record.',
-      tables: ['approvals', 'media', 'catalog_imports', 'staff_invites'],
+      // NANO-17: results (consent confirmed by) and content_flags (checked by) are content edits too.
+      tables: ['approvals', 'media', 'catalog_imports', 'staff_invites', 'results', 'content_flags'],
     },
   ],
 } as const;

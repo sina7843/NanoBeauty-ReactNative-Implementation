@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HOM-02 Signed-in home</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/nanobeauty/tokens.css">
+<link rel="stylesheet" href="ds/nanobeauty/components/bundle.css">
+<script src="ds/nanobeauty/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Fraunces';src:url(/_blob/66320a732188fd08e77930d924fae833) format('woff2');font-weight:100 900;font-style:normal}
+@font-face{font-family:'Fraunces';src:url(/_blob/4191116b9ed58101af093c49f006556e) format('woff2');font-weight:100 900;font-style:italic}
+@font-face{font-family:'Sora';src:url(/_blob/26fc0113a21cf26799443472fe40a045) format('woff2');font-weight:100 800;font-style:normal}
+body{margin:0}
+a[href]{color:inherit}
+a[href] *{pointer-events:none}
+.col>*{flex-shrink:0}
+.rail{display:flex;gap:12px;overflow-x:auto;margin:0 -20px;padding:0 20px 4px;scrollbar-width:none}
+.rail>*{flex-shrink:0}
+.sec{display:flex;flex-direction:column;gap:12px}
+.sechead{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.qa{display:flex;flex-direction:column;align-items:center;gap:6px;width:72px;text-align:center}
+.qa .ring{width:56px;height:56px;border-radius:9999px;background:var(--surface-tint);color:var(--on-tint);display:flex;align-items:center;justify-content:center}
+</style>
+</helmet>
+<div data-theme="{{theme}}" style="width: 390px; height: 2000px; box-sizing: border-box; position: relative; overflow: hidden; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font-family: var(--font-sans);">
+<div style="height: 54px; flex-shrink: 0;"></div>
+<div class="col" style="flex-grow: 1; overflow: hidden; display: flex; flex-direction: column; gap: 24px; padding: 0 20px 24px;">
+<div style="display: flex; flex-direction: column; gap: 16px;">
+<div style="display: flex; justify-content: space-between; align-items: center; min-height: 48px;">
+<x-import component-from-global-scope="NanoBeauty.Logo" height="{{logoH}}"></x-import>
+<div style="display: flex; gap: 4px;">
+<a href="ACC-04.dc.html" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.IconButton" icon="bell" label="Messages" badge="{{yes}}"></x-import></a>
+<a href="ACC-01.dc.html" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.IconButton" icon="user-circle" label="Account" variant="tonal"></x-import></a>
+</div>
+</div>
+<h1 class="display-md" style="margin: 0; color: var(--ink-display);">{{greeting}}</h1>
+<sc-if value="{{state_offline}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.Banner" tone="offline" title="You’re offline">Last updated today, 9:41 am. Changes need a connection.</x-import>
+</sc-if>
+
+<sc-if value="{{paidCard}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.Card" tone="brand"><div style="display: flex; flex-direction: column; gap: 14px;">
+<div style="display: flex; gap: 12px; align-items: flex-start;">
+<span style="display: flex; padding-top: 2px; color: var(--on-brand);"><x-import component-from-global-scope="NanoBeauty.Icon" name="{{paid.icon}}" size="{{i24}}"></x-import></span>
+<div style="display: flex; flex-direction: column; gap: 4px; flex-grow: 1;">
+<p class="overline" style="margin: 0; color: var(--on-brand);">{{paid.eyebrow}}</p>
+<p class="headline" style="margin: 0; color: var(--on-brand); font-variant-numeric: tabular-nums;">{{paid.title}}</p>
+<p class="body" style="margin: 0; color: var(--on-brand);">{{paid.sub}}</p>
+</div>
+</div>
+<a href="BKG-08.dc.html" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.Button" variant="secondary" icon-after="arrow-square-out" full-width="{{yes}}">Pick your time in Fresha</x-import></a>
+</div></x-import>
+</sc-if>
+<sc-if value="{{prepay_pending}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.ListGroup"><a href="PAY-11.dc.html" style="text-decoration: none; display: block;"><x-import component-from-global-scope="NanoBeauty.ListRow" icon="hourglass-medium" title="e-Transfer on its way" subtitle="NB-7K4Q · $25.00 deposit · you can book now"></x-import></a></x-import>
+</sc-if>
+
+<sc-if value="{{showPass}}" hint-placeholder-val="{{true}}">
+<a href="VIS-02.dc.html" style="text-decoration: none; display: block;"><x-import component-from-global-scope="NanoBeauty.AppointmentPass" compact="{{compactPass}}" sample="{{yes}}" eyebrow="{{passEyebrow}}" service="12D HIFU" date="Thu 16 Oct" time="2:30 pm" provider="Nazanin (Naz)" location="555 6th St #132, New Westminster"></x-import></a>
+</sc-if>
+<sc-if value="{{freshaCard}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line);"><p class="overline" style="margin: 0; color: var(--ink-muted);">Your bookings</p><p class="headline" style="margin: 0;">Your bookings are in Fresha</p><p class="body" style="margin: 0; color: var(--ink-muted);">We couldn’t load them here yet. Open Fresha to see or change a visit.</p><a href="BKG-08.dc.html" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.Button" variant="secondary" icon-after="arrow-square-out" full-width="{{yes}}">Open Fresha</x-import></a></div>
+</sc-if>
+<sc-if value="{{showLast}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line);">
+<p class="overline" style="margin: 0; color: var(--ink-muted);">Last visit</p>
+<p class="headline" style="margin: 0;">Laser hair removal, 28 Aug</p>
+<p class="body" style="margin: 0; color: var(--ink-muted);">Next session usually due in 4 to 6 weeks.</p>
+<a href="BKG-01.dc.html" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.Button" icon="calendar-plus" full-width="{{yes}}">Book again</x-import></a>
+</div>
+</sc-if>
+</div>
+
+<div style="display: flex; justify-content: space-between;">
+<sc-for list="{{quick}}" as="q" hint-placeholder-count="4">
+<a href="{{q.href}}" style="text-decoration: none;"><div class="qa"><div class="ring"><x-import component-from-global-scope="NanoBeauty.Icon" name="{{q.icon}}" size="{{i24}}"></x-import></div><span class="caption" style="color: var(--ink); font-weight: 600;">{{q.label}}</span></div></a>
+</sc-for>
+</div>
+
+<x-import component-from-global-scope="NanoBeauty.ListGroup" header="Your value">
+<a href="WAL-03.dc.html" style="text-decoration: none; display: block;"><x-import component-from-global-scope="NanoBeauty.ListRow" icon="package" title="Laser package" subtitle="Underarms, 6 sessions" value="3 left"></x-import></a>
+<a href="WAL-04.dc.html" style="text-decoration: none; display: block;"><x-import component-from-global-scope="NanoBeauty.ListRow" icon="gift" title="Gift card" value="$95"></x-import></a>
+<a href="WAL-01.dc.html" style="text-decoration: none; display: block;"><x-import component-from-global-scope="NanoBeauty.ListRow" icon="wallet" title="Clinic credit" value="$40"></x-import></a>
+</x-import>
+
+<sc-if value="{{offers_on}}" hint-placeholder-val="{{true}}">
+<a href="OFR-01.dc.html" style="text-decoration: none; display: block;"><x-import component-from-global-scope="NanoBeauty.OfferCard" photo="/_blob/f16ac472d172863c2c33b06628368532" eyebrow="Winter offer" title="Laser hair removal packages" summary="Sample offer, set in Selling" ends-at="31 Jan, 11:59 pm PT"></x-import></a>
+</sc-if>
+
+<div class="sec">
+<div class="sechead"><h2 class="title-md" style="margin: 0; color: var(--ink-display);">Popular treatments</h2><a href="TRT-01.dc.html" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.Button" variant="tertiary" size="sm">See all</x-import></a></div>
+<div class="rail">
+<sc-for list="{{featured}}" as="f" hint-placeholder-count="4">
+<a href="TRT-05.dc.html" style="text-decoration: none; display: block; width: 248px;"><x-import component-from-global-scope="NanoBeauty.ServiceCard" layout="stacked" photo-ratio="4 / 3" category="{{f.cat}}" name="{{f.name}}" duration="{{f.dur}}" price="{{f.price}}" photo="{{f.photo}}"></x-import></a>
+</sc-for>
+</div>
+</div>
+
+<x-import component-from-global-scope="NanoBeauty.ListGroup" header="Clinic">
+<x-import component-from-global-scope="NanoBeauty.ListRow" icon="storefront" title="555 6th St #132, New Westminster" subtitle="Free 2-hour parking in the plaza parkade" chevron="{{yes}}"></x-import>
+<x-import component-from-global-scope="NanoBeauty.ListRow" icon="phone" title="Call the clinic" subtitle="Mon to Fri 10 am to 6 pm · Sat 9 am to 4 pm" chevron="{{yes}}"></x-import>
+<a href="ACC-11.dc.html" style="text-decoration: none; display: block;"><x-import component-from-global-scope="NanoBeauty.ListRow" icon="shield-check" title="Booking policy" subtitle="No cancellation fees" chevron="{{yes}}"></x-import></a>
+</x-import>
+</div>
+<div style="position: absolute; right: 20px; bottom: 114px; border-radius: 9999px; box-shadow: var(--shadow-overlay);">
+<a href="BKG-01.dc.html" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.Button" icon="calendar-plus">Book</x-import></a>
+</div>
+<div style="flex-shrink: 0; background: var(--surface);">
+<x-import component-from-global-scope="NanoBeauty.TabBar" value="home"></x-import>
+<div style="height: 34px;"></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"platform":{"editor":"enum","options":["ios","android"],"default":"ios"},"state":{"editor":"enum","options":["ready","offline"],"default":"ready"},"visit":{"editor":"enum","options":["upcoming","none"],"default":"upcoming"},"mode":{"editor":"enum","options":["handoff","inapp"],"default":"handoff"},"sync":{"editor":"enum","options":["synced","notsynced"],"default":"synced"},"prepay":{"editor":"enum","options":["none","deposit","full","financed","pending"],"default":"none"},"offers":{"editor":"enum","options":["off","on"],"default":"off"},"consent":{"editor":"enum","options":["off","on"],"default":"on"},"$preview":{"width":390,"height":2000}}'>
+class Component extends DCLogic {
+renderVals() {
+const state = this.props.state ?? 'ready';
+const mode = this.props.mode ?? 'handoff';
+const sync = this.props.sync ?? 'synced';
+const prepay = this.props.prepay ?? 'none';
+const consent = this.props.consent ?? 'on';
+// A paid but unbooked prepayment means no upcoming visit yet: the home uses the HOM-03 base ("Welcome back" + Last visit).
+const visit = ['deposit', 'full', 'financed'].includes(prepay) ? 'none' : (this.props.visit ?? 'upcoming');
+const B = (id) => '/_blob/' + id;
+const PAID = {
+  deposit: { icon: 'check-circle', eyebrow: 'Deposit paid', title: 'You’ve paid a $25 deposit', sub: 'It comes off your bill on the day. Now pick your time.' },
+  full: { icon: 'seal-check', eyebrow: 'Paid in full', title: '12D HIFU · Full face · $550.00', sub: 'Nothing more to pay on the day unless your plan changes.' },
+  financed: { icon: 'calendar-check', eyebrow: 'Paying over time with Klarna', title: 'Biomicroneedling SQT · $1,299.00', sub: 'Klarna sends your payment plan. Now pick your time.' },
+};
+const quick = [
+  { href: 'BKG-01.dc.html', icon: 'calendar-plus', label: 'Book' },
+  { href: 'PRC-01.dc.html', icon: 'receipt', label: 'Prices' },
+  consent === 'on' ? { href: 'RES-01.dc.html', icon: 'eye', label: 'Results' } : { href: 'WAL-09.dc.html', icon: 'gift', label: 'Gift card' },
+  { href: 'SUP-01.dc.html', icon: 'chat-circle', label: 'Help' },
+];
+const featured = [
+  { cat: 'Skin tightening', name: '12D HIFU', dur: '30 to 90 min', price: { kind: 'from', amount: 150 }, photo: B('40fd607330ebbf197d22530b9aceb66e') },
+  { cat: 'Facials', name: 'Hydrafacial', dur: '60 min', price: { kind: 'fixed', amount: 175 }, photo: B('3c794869c6429e4103d21cd18a348b4d') },
+  { cat: 'Skin tightening', name: 'RF microneedling', dur: '60 min', price: { kind: 'fixed', amount: 450 }, photo: B('b6a25326e3788dae009308741e79938d') },
+  { cat: 'Permanent makeup', name: 'Lip blushing', dur: '2 h', price: { kind: 'fixed', amount: 450 }, photo: B('b8011aae7493de4f301dbf2112f85def') },
+];
+const upcoming = visit === 'upcoming';
+return { quick, featured, paid: PAID[prepay] ?? PAID.deposit, paidCard: ['deposit', 'full', 'financed'].includes(prepay), prepay_pending: prepay === 'pending',
+  greeting: upcoming ? 'Good morning, Maria' : 'Welcome back, Maria',
+  showPass: upcoming && (mode === 'inapp' || sync === 'synced'), freshaCard: upcoming && mode === 'handoff' && sync === 'notsynced',
+  showLast: !upcoming && !['deposit', 'full', 'financed'].includes(prepay), compactPass: state === 'offline' || prepay === 'pending', passEyebrow: mode === 'handoff' ? 'Booked in Fresha' : 'Next visit',
+  offers_on: (this.props.offers ?? 'off') === 'on', theme: this.props.theme ?? 'light', yes: true, logoH: 30, i24: 24, state_offline: state === 'offline' };
+}
+}
+</script>
+</body>
+</html>

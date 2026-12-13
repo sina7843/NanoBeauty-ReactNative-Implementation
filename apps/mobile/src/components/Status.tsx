@@ -239,7 +239,7 @@ export function PriceTag({ kind = 'fixed', amount = 0, min = 0, max = 0, unit, w
 }
 
 // OFR-01 by state (16/4.4 upcoming, 16/6 paused, 16/7 returning) and TRT-05 FAQ (16/5): NG-FE-other d, f.
-const RATIOS = { '4 / 3': 4 / 3, '16 / 10': 16 / 10, '16 / 9': 16 / 9, '16 / 11': 16 / 11, '16 / 7': 16 / 7, '16 / 6': 16 / 6, '16 / 5.6': 16 / 5.6, '16 / 5': 16 / 5, '16 / 4.4': 16 / 4.4, '5 / 2': 5 / 2, '1 / 1': 1 } as const;
+const RATIOS = { '4 / 3': 4 / 3, '16 / 10': 16 / 10, '16 / 9': 16 / 9, '16 / 11': 16 / 11, '16 / 7': 16 / 7, '16 / 6': 16 / 6, '16 / 5.6': 16 / 5.6, '16 / 5': 16 / 5, '16 / 4.4': 16 / 4.4, '5 / 2': 5 / 2, '1 / 1': 1, '4 / 5': 4 / 5 } as const;
 
 /** Fixed-ratio frame; a visible, labelled placeholder until licensed clinic photography arrives. */
 export function PhotoFrame({

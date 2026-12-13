@@ -188,8 +188,10 @@ export function registerPrepayRoutes(
   async function guard(serviceId: string) {
     const { prepay, required } = await readPrepay(db, integrations);
     if (!required) throw new HttpError(409, 'PREPAY_OFF', 'Paying a deposit in the app isn’t in use.');
-    const [s] = await db.query<{ name: string; status: string }>('SELECT name, status FROM services WHERE id = $1', [serviceId]);
+    const [s] = await db.query<{ name: string; status: string; book_via: string }>('SELECT name, status, book_via FROM services WHERE id = $1', [serviceId]);
     if (!s) throw new HttpError(404, 'not_found', 'Treatment not found.');
+    // D-QA-71: a Call-or-text service is never part of a visit, so it never takes a prepayment.
+    if (s.book_via === 'contact') throw new HttpError(400, 'bad_request', 'Call or text the clinic to arrange this one. It can’t be part of a visit.');
     if (s.status !== 'live') throw new HttpError(409, 'conflict', 'This treatment is not bookable right now.');
     return { amountCents: toCents(prepay.amountCAD), label: s.name };
   }

@@ -126,6 +126,8 @@ export const clinicInfoSchema = z.object({
   /** STF-31 "Text line": the number texts go to when it isn't the phone (N-SEL-11); null = the phone. */
   textLine: z.string().nullable().optional(),
   parking: z.string().nullable(),
+  /** NANO-17 import: "We're inside the plaza at 555 6th St, near Planet Fitness…" (TRT-05 price=free, HOM-01 Find us). */
+  directionsText: z.string().nullable().optional(),
   directionsUrl: z.url().nullable(),
   supportReplyTime: z.string().nullable(),
 });

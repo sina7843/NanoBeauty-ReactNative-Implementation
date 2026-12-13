@@ -1,0 +1,62 @@
+[
+ {
+  "id": "skin-tightening",
+  "name": "Skin tightening",
+  "photo": "media:svc-hifu",
+  "sort": 1
+ },
+ {
+  "id": "laser-skin",
+  "name": "Laser skin treatments",
+  "photo": "media:svc-laser-skin",
+  "sort": 2
+ },
+ {
+  "id": "injectables",
+  "name": "Injectables and PRP",
+  "photo": "media:svc-antiwrinkle",
+  "sort": 3
+ },
+ {
+  "id": "laser",
+  "name": "Laser hair removal",
+  "photo": "media:svc-laser",
+  "sort": 4
+ },
+ {
+  "id": "facials",
+  "name": "Facials",
+  "photo": "media:svc-facials",
+  "sort": 5
+ },
+ {
+  "id": "body",
+  "name": "Body contouring",
+  "photo": "media:svc-liposonix",
+  "sort": 6
+ },
+ {
+  "id": "pmu",
+  "name": "Permanent makeup",
+  "photo": "media:svc-microblading",
+  "sort": 7
+ },
+ {
+  "id": "beauty",
+  "name": "Brows, lashes and teeth",
+  "photo": "media:svc-lash-lift",
+  "sort": 8
+ },
+ {
+  "id": "spots",
+  "name": "Spot removal",
+  "photo": "media:svc-cryotherapy",
+  "sort": 9
+ },
+ {
+  "id": "consultation",
+  "name": "Consultations and tests",
+  "photo": "media:clinic-consultation",
+  "sort": 10
+ }
+]

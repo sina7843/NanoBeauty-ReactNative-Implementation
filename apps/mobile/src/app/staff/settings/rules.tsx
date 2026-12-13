@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { Badge, Banner, Button, Card, FormSection, ListGroup, ListRow, SegmentedControl, SettingRow, Skeleton, Text, TextField } from '../../../components';
 import { money as moneyText } from '../../../i18n/format';
 import { ActionSheet } from '../../../staff/ActionSheet';
+import { ClinicFlags } from '../../../staff/ClinicFlags';
 import { t } from '../../../i18n';
 import { EditorHeader } from '../../../staff/EntityEditScreen';
 import { centsOf, typeMoney } from '../../../staff/money';
@@ -264,6 +265,7 @@ export default function Rules() {
             </>
           )}
           {extras}
+          <ClinicFlags />
         </>
       ) : (
         <Skeleton lines={8} media={false} />

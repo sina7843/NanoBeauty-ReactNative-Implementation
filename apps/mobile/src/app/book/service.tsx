@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { Badge, Banner, BookingStepper, Button, Icon, Screen, SearchField, ServiceBasket, Skeleton, Text } from '../../components';
 import { FocusPressable } from '../../components/press';
 import { basket, useBasket } from '../../booking/basket';
-import { bookableService, bookingSteps, MAX_VISIT_MINUTES, priceLabel, summarize } from '../../booking/summary';
+import { bookableService, bookingSteps, inVisit, MAX_VISIT_MINUTES, priceLabel, summarize } from '../../booking/summary';
 import { ContentGate } from '../../content/ContentGate';
 import { useCatalog } from '../../content/queries';
 import { t } from '../../i18n';
@@ -159,9 +159,9 @@ function Picker({ catalog, consultation, credited, query, browse }: { catalog: C
   const { colors } = useTheme();
   const items = useBasket();
   const q = query.trim().toLowerCase();
-  // Picked treatments stay listed while searching so they can still be unticked.
+  // Picked treatments stay listed while searching so they can still be unticked. Call-or-text ones never (D-QA-71).
   const live = catalog.services.filter(
-    (s) => s.status === 'live' && (!q || items.some((it) => it.serviceId === s.id) || [s.name, ...s.aliases].some((n) => n.toLowerCase().includes(q))),
+    (s) => inVisit(s) && (!q || items.some((it) => it.serviceId === s.id) || [s.name, ...s.aliases].some((n) => n.toLowerCase().includes(q))),
   );
   return (
     // BKG-01: "Treatments for this visit" is the group's screen-reader legend only (fieldset legend .nb-sr).

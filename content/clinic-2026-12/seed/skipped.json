@@ -1,0 +1,140 @@
+[
+ {
+  "oldAppId": 11,
+  "title": "HealoDerm Advanced ScarGel",
+  "price": 56.0,
+  "why": "HealoDerm product: the new app has no shop. Sold at the desk."
+ },
+ {
+  "oldAppId": 12,
+  "title": "HealoDerm Advanced Brightening Gel",
+  "price": 54.0,
+  "why": "HealoDerm product: the new app has no shop. Sold at the desk."
+ },
+ {
+  "oldAppId": 13,
+  "title": "HealoDerm Advanced Skin Recovery Cream",
+  "price": 55.0,
+  "why": "HealoDerm product: the new app has no shop. Sold at the desk."
+ },
+ {
+  "oldAppId": 14,
+  "title": "HealoDerm 5-Minute Eye Gel",
+  "price": 70.0,
+  "why": "HealoDerm product: the new app has no shop. Sold at the desk."
+ },
+ {
+  "oldAppId": 15,
+  "title": "HealoDerm 10-Minute Anti-Wrinkle Serum",
+  "price": 66.0,
+  "why": "HealoDerm product: the new app has no shop. Sold at the desk."
+ },
+ {
+  "oldAppId": 16,
+  "title": "HealoDerm Moisturizing Facial Cleanser",
+  "price": 24.0,
+  "why": "HealoDerm product: the new app has no shop. Sold at the desk."
+ },
+ {
+  "oldAppId": 273,
+  "title": "Cancellation & No-Show Policy",
+  "price": 25.0,
+  "why": "Cancellation and no-show fee: dropped by the clinic (2026-12-13, no fees)."
+ },
+ {
+  "oldAppId": 290,
+  "title": "Full Leg + Brazilian Laser Hair Removal - Mother's Day",
+  "price": 250.0,
+  "why": "Seasonal offer (Mother's Day). Recreate as an offer if it returns."
+ },
+ {
+  "oldAppId": 330,
+  "title": "Full face promo till end of March",
+  "price": 350.0,
+  "why": "Offer \"till end of March\" has ended."
+ },
+ {
+  "oldAppId": 474,
+  "title": "Nano brow / Powdering / Ombre - October hot sale",
+  "price": 200.0,
+  "why": "October offer has ended."
+ },
+ {
+  "oldAppId": 475,
+  "title": "Eyeliner hot sale promotion for October",
+  "price": 200.0,
+  "why": "October offer has ended."
+ },
+ {
+  "oldAppId": 476,
+  "title": "Microblading promotion",
+  "price": 250.0,
+  "why": "Offer, no end date: recreate as an offer if still running."
+ },
+ {
+  "oldAppId": 477,
+  "title": "Lip Blushing hot sale promotion for October",
+  "price": 200.0,
+  "why": "October offer has ended."
+ },
+ {
+  "oldAppId": 480,
+  "title": "Bio Microneedling with aftercare promotion ( one free eyebrow threading)",
+  "price": 279.0,
+  "why": "Offer (free brow threading with Biomicroneedling): recreate as an offer if still running."
+ },
+ {
+  "oldAppId": 331,
+  "title": "Hifu for 3rd time double chin",
+  "price": 300.0,
+  "why": "Returning-client price (3rd HIFU double chin). Settled at the desk, not a public price."
+ },
+ {
+  "oldAppId": 332,
+  "title": "Hifu for second time of promotion for double chin",
+  "price": 250.0,
+  "why": "Returning-client offer price (2nd HIFU double chin). Settled at the desk."
+ },
+ {
+  "oldAppId": 324,
+  "title": "free call consultation",
+  "price": 0.0,
+  "why": "Duplicate of Phone consultation (#277)."
+ },
+ {
+  "oldAppId": 329,
+  "title": "Cryotherapy Skin tag each",
+  "price": 80.0,
+  "why": "Conflicts with skin tag $25 (#18): see the cryotherapy note."
+ },
+ {
+  "oldAppId": 321,
+  "title": "Fibroma",
+  "price": 25.0,
+  "why": "Duplicate of Fibroma per spot (#317)."
+ },
+ {
+  "oldAppId": 323,
+  "title": "Cryotherapy for Milia",
+  "price": 25.0,
+  "why": "Duplicate of Milia per spot (#320)."
+ },
+ {
+  "oldAppId": 327,
+  "title": "Cryotherapy for plant wart for each",
+  "price": 25.0,
+  "why": "Duplicate of warts per spot (#322)."
+ },
+ {
+  "oldAppId": 328,
+  "title": "Cryotherapy for age spots for each",
+  "price": 25.0,
+  "why": "Same as sun spot each (#318)."
+ },
+ {
+  "oldAppId": 481,
+  "title": "Bio-microneedling Aftercare",
+  "price": 70.0,
+  "why": "Biomicroneedling aftercare $70 (5 min): a product sale? Clinic to confirm before it is a service."
+ }
+]

@@ -106,7 +106,9 @@ describe('migration 0021_clinic_prepay_values (D-QA-54)', () => {
     try {
       await migrate(db, dir);
       const before = await settingsOf(db);
-      expect(await migrate(db)).toEqual(['0021_clinic_prepay_values.sql']);
+      // Only 0021 is added to the folder, so later migrations (0022+) don't run in this check.
+      await copyFile(join(MIGRATIONS, '0021_clinic_prepay_values.sql'), join(dir, '0021_clinic_prepay_values.sql'));
+      expect(await migrate(db, dir)).toEqual(['0021_clinic_prepay_values.sql']);
       const after = await settingsOf(db);
       expect(after.settings.prepay).toEqual(CLINIC_PREPAY);
       expect(after.version).toBeGreaterThan(before.version);

@@ -14,6 +14,7 @@ import {
   mediaUploadSchema,
   moveServiceSchema,
   normalizePhone,
+  resultConsentSchema,
   rolesUpdateSchema,
   saveDraftSchema,
   versionedSchema,
@@ -22,6 +23,8 @@ import {
   type EntityType,
   type AuditEntry,
   type CategoryRow,
+  type ContentFlag,
+  type StaffResult,
   type ImportField,
   type ImportJob,
   type ImportReview,
@@ -77,6 +80,9 @@ type ServiceRow = {
   professionals: string[];
   faq: { q: string; a: string }[];
   care: { when: string; title: string; text?: string }[];
+  facts: ServiceDraft['facts'] | null;
+  steps: NonNullable<ServiceDraft['steps']>;
+  book_via: NonNullable<ServiceDraft['bookVia']>;
   version: number;
   draft: ServiceDraft | null;
   draft_by: string | null;
@@ -101,7 +107,12 @@ const liveOf = (r: ServiceRow): ServiceDraft => ({
   faq: r.faq,
   care: r.care,
   visibility: r.status === 'unavailable' ? 'unavailable' : 'live',
+  facts: r.facts ?? null,
+  steps: r.steps ?? [],
+  bookVia: r.book_via ?? 'fresha',
 });
+/** The draft staff edit: a draft saved before NANO-17 (or by an older app) takes facts, steps and bookVia from live. */
+const draftOf = (r: ServiceRow): ServiceDraft => (r.draft ? { facts: r.facts ?? null, steps: r.steps ?? [], bookVia: r.book_via ?? 'fresha', ...r.draft } : liveOf(r));
 const stateOf = (r: Pick<ServiceRow, 'status' | 'in_review'>): PublishState => (r.status === 'archived' ? 'archived' : r.in_review ? 'review' : r.status === 'draft' ? 'draft' : r.status);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const text = (v: unknown) => (v === null || v === undefined ? null : typeof v === 'string' ? v : JSON.stringify(v));
@@ -240,7 +251,7 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
 
   async function viewService(tx: Queryable, row: ServiceRow, viewerId: string): Promise<StaffService> {
     const live = row.published_at ? liveOf(row) : null;
-    const draft = row.draft ?? liveOf(row);
+    const draft = draftOf(row);
     const [waiting] = await tx.query<{ id: string; submitted_by: string }>(`SELECT id, submitted_by FROM approvals WHERE item_type = 'service' AND item_id = $1 AND status = 'waiting'`, [row.id]);
     return {
       id: row.id,
@@ -260,7 +271,7 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
 
   /** Makes the draft live: the only place customer-visible service fields change. Audited field by field. */
   async function publishRow(tx: Queryable, request: FastifyRequest, row: ServiceRow, reason: string) {
-    const d = row.draft ?? liveOf(row);
+    const d = draftOf(row);
     const missing = await missingFor(tx, d);
     if (missing.length) throw new HttpError(409, 'conflict', `${missing.length} thing${missing.length > 1 ? 's' : ''} missing: ${missing.join(', ')}.`);
     const catGap = await categoryGap(tx, d.categoryId);
@@ -269,9 +280,10 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
     await tx.query(
       `UPDATE services SET name = $2, category_id = $3, aliases = $4, concerns = $5, description = $6, price = $7, duration_label = $8, duration_min = $9,
          photo = $10, professionals = $11, faq = $12, care = $13, status = $14, draft = NULL, draft_by = NULL, in_review = false,
-         published_at = COALESCE(published_at, $15), archived_at = NULL, sample = false, version = version + 1, updated_at = $15
+         published_at = COALESCE(published_at, $15), archived_at = NULL, sample = false, version = version + 1, updated_at = $15,
+         facts = $16, steps = $17, book_via = $18
        WHERE id = $1`,
-      [row.id, d.name, d.categoryId, d.aliases, d.concerns, d.description, JSON.stringify(d.price), d.durationLabel, d.durationMin, d.photo, d.professionals, JSON.stringify(d.faq), JSON.stringify(d.care), d.visibility, iso(now())],
+      [row.id, d.name, d.categoryId, d.aliases, d.concerns, d.description, JSON.stringify(d.price), d.durationLabel, d.durationMin, d.photo, d.professionals, JSON.stringify(d.faq), JSON.stringify(d.care), d.visibility, iso(now()), d.facts ? JSON.stringify(d.facts) : null, JSON.stringify((d.steps ?? []).filter((x) => x.title.trim())), d.bookVia ?? 'fresha'],
     );
     for (const change of diff(before, d)) await audit(tx, request, `service:${row.id}`, change.field, change.old, change.new, reason);
     // One state entry per publish, even with no field changes, so "Recently published" and the log always show it.
@@ -332,9 +344,9 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
     return db.transaction(async (tx) => {
       const [{ max }] = (await tx.query<{ max: number | null }>('SELECT MAX(sort) AS max FROM services')) as [{ max: number | null }];
       await tx.query(
-        `INSERT INTO services (id, category_id, name, aliases, concerns, description, price, duration_label, duration_min, per_area, photo, status, professionals, faq, care, sort, sample, draft, draft_by, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, false, $10, 'draft', $11, $12, $13, $14, false, $15, $16, $17)`,
-        [id, draft.categoryId, draft.name, draft.aliases, draft.concerns, draft.description, JSON.stringify(draft.price), draft.durationLabel, draft.durationMin, draft.photo, draft.professionals, JSON.stringify(draft.faq), JSON.stringify(draft.care), (max ?? 0) + 1, JSON.stringify(draft), auth(request).customerId, t],
+        `INSERT INTO services (id, category_id, name, aliases, concerns, description, price, duration_label, duration_min, per_area, photo, status, professionals, faq, care, sort, sample, draft, draft_by, updated_at, facts, steps, book_via)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, false, $10, 'draft', $11, $12, $13, $14, false, $15, $16, $17, $18, $19, $20)`,
+        [id, draft.categoryId, draft.name, draft.aliases, draft.concerns, draft.description, JSON.stringify(draft.price), draft.durationLabel, draft.durationMin, draft.photo, draft.professionals, JSON.stringify(draft.faq), JSON.stringify(draft.care), (max ?? 0) + 1, JSON.stringify(draft), auth(request).customerId, t, draft.facts ? JSON.stringify(draft.facts) : null, JSON.stringify(draft.steps ?? []), draft.bookVia ?? 'fresha'],
       );
       await audit(tx, request, `service:${id}`, 'state', null, 'draft', 'created');
       return viewService(tx, await loadService(tx, id), auth(request).customerId);
@@ -348,16 +360,19 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
     return db.transaction(async (tx) => {
       const row = await versioned(tx, id, body.version);
       if (row.status === 'archived') throw new HttpError(409, 'conflict', 'Restore this service before editing it.');
-      const before = row.draft ?? (row.published_at ? liveOf(row) : null);
+      const before = row.draft || row.published_at ? draftOf(row) : null;
+      // An older app's save has no facts, steps or bookVia: they keep their current value (NANO-17).
+      const current = draftOf(row);
+      const draft: ServiceDraft = { facts: current.facts, steps: current.steps, bookVia: current.bookVia, ...body.draft };
       // Editing withdraws a waiting approval: the reviewer must see what will actually go live.
       await withdrawApprovals(tx, request, id, 'edited after submitting');
       await tx.query(`UPDATE services SET draft = $2, draft_by = $3, in_review = false, version = version + 1, updated_at = $4 WHERE id = $1`, [
         id,
-        JSON.stringify(body.draft),
+        JSON.stringify(draft),
         auth(request).customerId,
         iso(now()),
       ]);
-      for (const change of diff(before, body.draft)) await audit(tx, request, `service:${id}`, `draft.${change.field}`, change.old, change.new, 'draft saved');
+      for (const change of diff(before, draft)) await audit(tx, request, `service:${id}`, `draft.${change.field}`, change.old, change.new, 'draft saved');
       return viewService(tx, await loadService(tx, id), auth(request).customerId);
     });
   });
@@ -370,7 +385,7 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
     );
     // NG-ST-other l: the notice names the treatment, never its id slug.
     const row = gone.length ? await loadService(tx, id) : null;
-    const item = row ? (row.draft ?? liveOf(row)).name : '';
+    const item = row ? (draftOf(row)).name : '';
     for (const a of gone) {
       await audit(tx, request, `approval:${a.id}`, 'status', 'waiting', 'withdrawn', why);
       await notify(tx, { audience: 'staff', permission: 'content.draft', template: 'approval_withdrawn', data: { item, submitter: a.submitted_by, reason: why }, now: now() });
@@ -378,7 +393,7 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
   }
 
   async function openApproval(tx: Queryable, request: FastifyRequest, row: ServiceRow, submittedBy: string, fields: string[], why: string, summaryText?: string) {
-    const d = row.draft ?? liveOf(row);
+    const d = draftOf(row);
     // ST-3: the same completeness rule as publish, so an Owner is never handed an item they can't approve.
     const missing = await missingFor(tx, d);
     if (missing.length) throw new HttpError(409, 'conflict', `${missing.length} thing${missing.length > 1 ? 's' : ''} missing: ${missing.join(', ')}.`);
@@ -405,7 +420,7 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
     return db.transaction(async (tx) => {
       const row = await versioned(tx, id, version);
       if (row.status === 'archived') throw new HttpError(409, 'conflict', 'Restore this service first.');
-      const d = row.draft ?? liveOf(row);
+      const d = draftOf(row);
       const live = row.published_at ? liveOf(row) : null;
       await openApproval(tx, request, row, auth(request).customerId, live ? HIGH_RISK.filter((f) => !same(live[f], d[f])) : [...HIGH_RISK], 'submitted');
       return viewService(tx, await loadService(tx, id), auth(request).customerId);
@@ -420,7 +435,7 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
     return db.transaction(async (tx) => {
       const row = await versioned(tx, id, version);
       if (row.status === 'archived') throw new HttpError(409, 'conflict', 'Restore this service first.');
-      const d = row.draft ?? liveOf(row);
+      const d = draftOf(row);
       const live = row.published_at ? liveOf(row) : null;
       const risky = live ? HIGH_RISK.filter((f) => !same(live[f], d[f])) : [];
       if (second.on && risky.some((f) => second.fields.includes(f))) {
@@ -486,7 +501,7 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
       const [cat] = await tx.query<{ archived: boolean; name: string }>('SELECT archived, name FROM categories WHERE id = $1', [body.categoryId]);
       if (!cat || cat.archived) throw new HttpError(409, 'conflict', 'Choose a live category.');
       if (!auth(request).permissions.includes('content.publish')) {
-        const base = row.draft ?? liveOf(row);
+        const base = draftOf(row);
         const draft = { ...base, categoryId: body.categoryId };
         await tx.query('UPDATE services SET draft = $2, draft_by = $3, version = version + 1, updated_at = $4 WHERE id = $1', [id, JSON.stringify(draft), auth(request).customerId, iso(now())]);
         await audit(tx, request, `service:${id}`, 'draft.categoryId', base.categoryId, body.categoryId, 'moved (draft)');
@@ -1098,6 +1113,63 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
     return reply.header('content-type', m.content_type).header('x-content-type-options', 'nosniff').header('cache-control', m.status === 'active' ? 'public, max-age=86400' : 'no-store').send(m.bytes);
   });
 
+  // ---------- Before and after (STF-48, D-QA-64) ----------
+
+  type ResultRow = { id: string; service_id: string; service_name: string; caption: string; before_media: string; after_media: string; before_alt: string | null; after_alt: string | null; consent_confirmed: boolean; confirmed_at: Date | null };
+  const RESULT_SQL = `SELECT r.id, r.service_id, s.name AS service_name, r.caption, r.before_media::text AS before_media, r.after_media::text AS after_media,
+                             b.alt_text AS before_alt, a.alt_text AS after_alt, r.consent_confirmed, r.confirmed_at
+                        FROM results r JOIN services s ON s.id = r.service_id JOIN media b ON b.id = r.before_media JOIN media a ON a.id = r.after_media`;
+  const resultView = (r: ResultRow): StaffResult => ({
+    id: r.id,
+    serviceId: r.service_id,
+    serviceName: r.service_name,
+    caption: r.caption,
+    before: { photo: `media:${r.before_media}`, alt: r.before_alt ?? r.caption },
+    after: { photo: `media:${r.after_media}`, alt: r.after_alt ?? r.caption },
+    consentConfirmed: r.consent_confirmed,
+    confirmedAt: r.confirmed_at?.toISOString() ?? null,
+  });
+  app.get('/v1/staff/results', pre('content.draft'), async () => (await db.query<ResultRow>(`${RESULT_SQL} ORDER BY r.sort, r.id`)).map(resultView));
+  // Owner only (content.publish). The switch shows or hides the photos: both media rows follow it in the same transaction.
+  app.put('/v1/staff/results/:id/consent', pre('content.publish'), async (request) => {
+    const { id } = z.object({ id: z.string().min(1).max(80) }).parse(request.params);
+    const { consent } = resultConsentSchema.parse(request.body);
+    return db.transaction(async (tx) => {
+      const [r] = await tx.query<{ consent_confirmed: boolean; before_media: string; after_media: string }>('SELECT consent_confirmed, before_media, after_media FROM results WHERE id = $1 FOR UPDATE', [id]);
+      if (!r) throw new HttpError(404, 'not_found', 'Result not found.');
+      if (r.consent_confirmed !== consent) {
+        await tx.query('UPDATE results SET consent_confirmed = $2, confirmed_by = $3, confirmed_at = $4 WHERE id = $1', [id, consent, consent ? auth(request).customerId : null, consent ? iso(now()) : null]);
+        await tx.query(
+          `UPDATE media SET status = $2, rights_confirmed = CASE WHEN $3 THEN true ELSE rights_confirmed END, version = version + 1 WHERE id = ANY($1::uuid[])`,
+          [[r.before_media, r.after_media], consent ? 'active' : 'draft', consent],
+        );
+        await audit(tx, request, `result:${id}`, 'consentConfirmed', String(r.consent_confirmed), String(consent), consent ? 'shown in the app' : 'hidden in the app');
+      }
+      const [row] = await tx.query<ResultRow>(`${RESULT_SQL} WHERE r.id = $1`, [id]);
+      return resultView(row!);
+    });
+  });
+
+  // ---------- Content flags (STF-32 clinic section, CONTENT-IMPORT §6) ----------
+
+  app.get('/v1/staff/content-flags', pre('clinic.manage'), async (request): Promise<ContentFlag[]> => {
+    const q = z.object({ entity: z.enum(['clinic', 'service', 'package', 'professional', 'media']).optional() }).parse(request.query);
+    const rows = await db.query<{ id: string; entity: ContentFlag['entity']; entity_id: string | null; note: string; created_at: Date }>(
+      `SELECT id, entity, entity_id, note, created_at FROM content_flags WHERE resolved_at IS NULL AND ($1::text IS NULL OR entity = $1) ORDER BY created_at, entity, entity_id, note`,
+      [q.entity ?? null],
+    );
+    return rows.map((f) => ({ id: f.id, entity: f.entity, entityId: f.entity_id, note: f.note, createdAt: f.created_at.toISOString() }));
+  });
+  app.post('/v1/staff/content-flags/:id/resolve', pre('clinic.manage'), async (request) => {
+    const { id } = z.object({ id: z.uuid() }).parse(request.params);
+    return db.transaction(async (tx) => {
+      const [f] = await tx.query<{ note: string }>(`UPDATE content_flags SET resolved_by = $2, resolved_at = $3 WHERE id = $1 AND resolved_at IS NULL RETURNING note`, [id, auth(request).customerId, iso(now())]);
+      if (!f) throw new HttpError(404, 'not_found', 'Already checked.');
+      await audit(tx, request, `flag:${id}`, 'state', 'open', 'checked', f.note);
+      return { resolved: true };
+    });
+  });
+
   // ---------- Import (STF-41/42) ----------
 
   type ImportRowDb = { id: string; filename: string; header: string[]; rows: string[][]; mapping: Record<ImportField, string | null> | null; decisions: Record<string, ImportRow['decision']>; status: 'draft' | 'published'; result: ImportReview['result']; created_by: string };
@@ -1360,5 +1432,7 @@ export function auditAction(field: string | null, oldValue: string | null, newVa
   if (field === 'voided') return 'voided';
   if (field === 'redeemed' || reason === 'redeemed') return 'redeemed from';
   if (field === 'note') return 'logged a note on';
+  if (field === 'import') return 'imported';
+  if (field === 'consentConfirmed') return newValue === 'true' ? 'showed' : 'hid';
   return 'changed';
 }

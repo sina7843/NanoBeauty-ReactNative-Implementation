@@ -1,0 +1,76 @@
+[
+ {
+  "id": "change-or-cancel",
+  "title": "How do I change or cancel a visit?",
+  "sort": 1,
+  "on_hub": true,
+  "body": [
+   "Change or cancel your visit in Fresha, from the link in your confirmation, or call the clinic.",
+   "Please do it at least 24 hours ahead. Any deposit or payment stays in your Wallet as clinic credit."
+  ]
+ },
+ {
+  "id": "deposits",
+  "title": "How do deposits work?",
+  "sort": 2,
+  "on_hub": true,
+  "body": [
+   "To hold a visit, we ask for a $25 deposit by Interac e-Transfer. If you have clinic credit, it can cover the deposit.",
+   "The deposit comes off your bill on the day. If you change or cancel, it stays in your Wallet as clinic credit. There are no cancellation fees."
+  ]
+ },
+ {
+  "id": "suit-prp",
+  "title": "Is it right for me?",
+  "body": [
+   "Not suitable for everyone. Your health, medications, skin condition and treatment area decide whether PRP is appropriate."
+  ],
+  "sort": 10,
+  "on_hub": false
+ },
+ {
+  "id": "suit-prp-hair",
+  "title": "Is it right for me?",
+  "body": [
+   "People with active infections, certain blood disorders, or those taking blood-thinning medications should avoid PRP."
+  ],
+  "sort": 11,
+  "on_hub": false
+ },
+ {
+  "id": "suit-laser",
+  "title": "Is it right for me?",
+  "body": [
+   "The laser needs enough pigment in the hair to target. Blonde or red hair may respond differently, so ask your provider before booking."
+  ],
+  "sort": 12,
+  "on_hub": false
+ },
+ {
+  "id": "suit-classic-facial",
+  "title": "Is it right for me?",
+  "body": [
+   "Active skin infections or certain conditions may mean postponing the facial or getting medical advice first."
+  ],
+  "sort": 13,
+  "on_hub": false
+ },
+ {
+  "id": "suit-microdermabrasion",
+  "title": "Is it right for me?",
+  "body": [
+   "Active irritation, open wounds or inflamed breakouts are reasons to postpone treatment."
+  ],
+  "sort": 14,
+  "on_hub": false
+ },
+ {
+  "id": "suit-cryotherapy",
+  "title": "Is it right for me?",
+  "body": [
+   "Not appropriate for every skin concern or every person. The area is assessed first, and some lesions may need further evaluation before any cosmetic treatment."
+  ],
+  "sort": 15,
+  "on_hub": false
+ }
+]

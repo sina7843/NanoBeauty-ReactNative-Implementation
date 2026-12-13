@@ -209,6 +209,7 @@ export function AreaPicker({
   selected,
   onToggle,
   max,
+  showSet = true,
 }: {
   areas: Area[];
   set: 'women' | 'men';
@@ -216,6 +217,8 @@ export function AreaPicker({
   selected: string[];
   onToggle: (name: string) => void;
   max: number;
+  /** NANO-17 (BKG-10): false when the men's list is empty, so one generic list shows with no Women/Men switch. */
+  showSet?: boolean;
 }) {
   const { colors } = useTheme();
   const total = areas.filter((a) => selected.includes(a.name)).reduce((sum, a) => sum + a.price, 0);
@@ -233,12 +236,14 @@ export function AreaPicker({
           : t('areas.note.some', { max });
   return (
     <View style={styles.areas}>
-      <SegmentedControl
-        label={t('areas.set')}
-        options={[t('areas.women'), t('areas.men')]}
-        value={set === 'men' ? t('areas.men') : t('areas.women')}
-        onChange={(v) => onSet(v === t('areas.men') ? 'men' : 'women')}
-      />
+      {showSet ? (
+        <SegmentedControl
+          label={t('areas.set')}
+          options={[t('areas.women'), t('areas.men')]}
+          value={set === 'men' ? t('areas.men') : t('areas.women')}
+          onChange={(v) => onSet(v === t('areas.men') ? 'men' : 'women')}
+        />
+      ) : null}
       <View style={styles.grid} onLayout={onLayout} accessibilityLabel={t('areas.label')}>
         {areas.map((a) => {
           const on = selected.includes(a.name);

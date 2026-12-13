@@ -3,16 +3,12 @@ import { space } from '@nano/design-tokens';
 import { StyleSheet, View, type ImageSourcePropType } from 'react-native';
 import { z } from 'zod';
 import { Chip, FormSection, ImagePicker, type ImagePickerState } from '../components';
-import { getEnv } from '../config/env';
 import { imageFor } from '../content/images';
 import { t } from '../i18n';
 import { useStaffQuery } from './api';
 
 /** What a photo value shows: a library item from the API, or a built-in photo bundled with the app (R4-DS-2/5). */
 export function usePhotoSource(value: string | null | undefined): ImageSourcePropType | null {
-  const api = getEnv().apiUrl;
-  if (!value) return null;
-  if (value.startsWith('media:')) return api ? { uri: `${api}/v1/media/${value.slice(6)}` } : null;
   return imageFor(value) ?? null;
 }
 

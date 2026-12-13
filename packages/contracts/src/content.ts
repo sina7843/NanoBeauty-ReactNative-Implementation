@@ -39,6 +39,15 @@ const areaSchema = z.object({ name: z.string(), price: z.number().nonnegative(),
 export const serviceAreasSchema = z.object({ women: z.array(areaSchema), men: z.array(areaSchema), maxAreasPerVisit: z.number().int().positive() });
 export type ServiceAreas = z.infer<typeof serviceAreasSchema>;
 
+/** TRT-05 2×2 quick facts grid (CONTENT-IMPORT §5): a tile per fact the clinic gave; the grid is hidden when there is none. */
+export const serviceFactsSchema = z.object({ duration: z.string().optional(), discomfort: z.string().optional(), sessions: z.string().optional(), downtime: z.string().optional() });
+export type ServiceFacts = z.infer<typeof serviceFactsSchema>;
+/** TRT-05 "What to expect": numbered steps, hidden when empty. */
+export const serviceStepSchema = z.object({ title: z.string(), text: z.string() });
+/** D-QA-71: `contact` = arranged by Call or Text with the clinic, never booked in Fresha or added to a visit. */
+export const bookViaSchema = z.enum(['fresha', 'contact']);
+export type BookVia = z.infer<typeof bookViaSchema>;
+
 export const serviceSchema = z.object({
   id: z.string(),
   categoryId: z.string(),
@@ -61,9 +70,26 @@ export const serviceSchema = z.object({
   faq: z.array(faqItemSchema),
   care: z.array(careStepSchema),
   suitabilityArticle: z.string().nullable(),
+  /** NANO-17 (0022). Optional so a cached catalogue from an older server still parses; missing = none / Fresha. */
+  facts: serviceFactsSchema.nullable().optional(),
+  steps: z.array(serviceStepSchema).optional(),
+  bookVia: bookViaSchema.optional(),
   sample: z.boolean(),
 });
 export type Service = z.infer<typeof serviceSchema>;
+
+/** A before/after photo: a `media:<id>` reference and its alt text. */
+const resultPhotoSchema = z.object({ photo: z.string(), alt: z.string() });
+/** `GET /v1/results` (RES-01, TRT-05 row): pairs with written consent on file, in the clinic's order (D-QA-64). */
+export const resultSchema = z.object({
+  id: z.string(),
+  serviceId: z.string(),
+  caption: z.string(),
+  before: resultPhotoSchema,
+  after: resultPhotoSchema,
+});
+export type Result = z.infer<typeof resultSchema>;
+export const resultsResponseSchema = z.object({ results: z.array(resultSchema) });
 
 /** `GET /v1/catalog` — one cacheable payload; search and filters run on it, offline too. */
 export const catalogSchema = z.object({

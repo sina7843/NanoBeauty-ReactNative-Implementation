@@ -13,8 +13,9 @@ export interface RouteMeta {
 
 export const ROUTES = table as RouteMeta[];
 /**
- * NANO-16 routes from design v1.3 (pay before booking), which ships boards but no route map: kept apart so
- * `routes.json` stays the verbatim handover snapshot. The coverage audit reads both.
+ * NANO-16 routes from design v1.3 (pay before booking) and NANO-17 routes from design v1.4 (PRC-01, RES-01, STF-48),
+ * which ship boards but no route map: kept apart so `routes.json` stays the verbatim handover snapshot. The coverage
+ * audit reads both.
  */
 export const PREPAY_ROUTES = prepayTable as RouteMeta[];
 

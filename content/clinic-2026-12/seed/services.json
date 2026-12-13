@@ -1,0 +1,4093 @@
+[
+ {
+  "id": "svc_hifu",
+  "category_id": "skin-tightening",
+  "name": "12D HIFU",
+  "aliases": [
+   "hifu",
+   "ultherapy",
+   "ultrasound lift"
+  ],
+  "concerns": [
+   "loose-skin",
+   "fine-lines"
+  ],
+  "description": "HIFU uses focused ultrasound to support the skin's own collagen. It is used to help skin look firmer and more defined on the face, jawline and neck without surgery.",
+  "price": {
+   "kind": "from",
+   "amount": 150
+  },
+  "duration_label": "10 to 60 min",
+  "duration_min": 10,
+  "per_area": true,
+  "areas": {
+   "women": [
+    [
+     "Full face",
+     550,
+     "fixed"
+    ],
+    [
+     "Face and neck",
+     750,
+     "fixed"
+    ],
+    [
+     "Lower face, under the cheeks",
+     250,
+     "fixed"
+    ],
+    [
+     "Double chin",
+     200,
+     "fixed"
+    ],
+    [
+     "Double chin and lower face",
+     450,
+     "fixed"
+    ],
+    [
+     "Neck",
+     300,
+     "fixed"
+    ],
+    [
+     "Neck and double chin",
+     400,
+     "fixed"
+    ],
+    [
+     "Forehead",
+     200,
+     "fixed"
+    ],
+    [
+     "Smile lines and around the lips",
+     200,
+     "fixed"
+    ],
+    [
+     "Around the eyes",
+     150,
+     "fixed"
+    ],
+    [
+     "Abdomen",
+     600,
+     "fixed"
+    ]
+   ],
+   "men": [],
+   "maxAreasPerVisit": 3
+  },
+  "photo": "media:svc-hifu",
+  "status": "live",
+  "professionals": [
+   "stf_naz",
+   "stf_maria"
+  ],
+  "faq": [
+   {
+    "q": "Do I need a consultation before HIFU?",
+    "a": "A consultation helps us understand your skin, face structure and goals, and whether HIFU suits you. It is also a good time to ask questions."
+   },
+   {
+    "q": "Is there any downtime after HIFU?",
+    "a": "Most people can return to normal activities after treatment. Skin may feel slightly sensitive or look mildly flushed for a short time."
+   },
+   {
+    "q": "When will I see HIFU results?",
+    "a": "Results build gradually, so skin may look firmer over time rather than straight after treatment. Your provider can talk through what improvement is realistic for you."
+   },
+   {
+    "q": "Will HIFU look natural?",
+    "a": "HIFU is meant to enhance your existing features, not change your appearance dramatically. Treatment can focus on the areas where you want more firmness or definition."
+   },
+   {
+    "q": "Is HIFU painful?",
+    "a": "HIFU may cause mild warmth, tingling or brief discomfort. Sensation varies by area and by person, and your provider can explain what to expect."
+   }
+  ],
+  "care": [],
+  "suitability_article": null,
+  "sort": 1,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    28,
+    334,
+    252,
+    29,
+    94,
+    30,
+    336,
+    333,
+    335,
+    337,
+    31
+   ],
+   "website": "hifu"
+  },
+  "_flags": [
+   "maxAreasPerVisit 3 is our default: clinic to confirm.",
+   "Old app showed was-prices: full face $799, double chin $399, neck $400, abdomen $699. Not carried over; recreate as an offer if still running.",
+   "\"Double chin and lower face\" (old #94) has no HIFU in its name: clinic to confirm it is HIFU."
+  ],
+  "facts": {
+   "duration": "15 to 45 min",
+   "discomfort": "Mild",
+   "sessions": "1 to 3",
+   "downtime": "Little to none"
+  },
+  "_web": {
+   "benefits": [
+    "Firmer-looking skin",
+    "Improved definition",
+    "Collagen support",
+    "Non-surgical, no incisions",
+    "Little to no downtime"
+   ],
+   "visit": [
+    {
+     "title": "Consultation",
+     "text": "We assess your skin, face contours and the areas you want to firm."
+    },
+    {
+     "title": "Targeted treatment",
+     "text": "HIFU is applied to the selected areas."
+    },
+    {
+     "title": "Gradual change",
+     "text": "Skin tends to look firmer over time rather than straight away."
+    },
+    {
+     "title": "Back to your day",
+     "text": "Most people return to normal activities after treatment."
+    }
+   ],
+   "areas": [
+    "Face and jawline",
+    "Neck",
+    "Under the chin",
+    "Cheeks",
+    "Brow area"
+   ],
+   "source": "https://nanobeautystar.com/services/hifu/"
+  },
+  "results": [
+   "ba-hifu-jaw",
+   "ba-hifu-neck",
+   "ba-hifu-site"
+  ],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_rf",
+  "category_id": "skin-tightening",
+  "name": "RF microneedling",
+  "aliases": [
+   "secret rf",
+   "radiofrequency microneedling",
+   "exosomes"
+  ],
+  "concerns": [
+   "fine-lines",
+   "acne-scars",
+   "loose-skin"
+  ],
+  "description": "RF microneedling combines fine microneedles with radiofrequency energy to support collagen. It is used for fine lines, acne scars, uneven texture and skin laxity.",
+  "price": {
+   "kind": "fixed",
+   "amount": 450
+  },
+  "duration_label": null,
+  "duration_min": null,
+  "per_area": true,
+  "areas": {
+   "women": [
+    [
+     "With exosomes",
+     450,
+     "fixed"
+    ],
+    [
+     "With PRP",
+     450,
+     "fixed"
+    ]
+   ],
+   "men": [],
+   "maxAreasPerVisit": 1
+  },
+  "photo": "media:svc-rf",
+  "status": "live",
+  "professionals": [
+   "stf_naz",
+   "stf_maria"
+  ],
+  "faq": [
+   {
+    "q": "Do I need a consultation first?",
+    "a": "Yes. Your provider assesses your skin and goals and decides whether RF microneedling suits you, then adjusts the treatment to your skin type and areas."
+   },
+   {
+    "q": "Is there any downtime?",
+    "a": "Some redness, swelling, warmth or sensitivity can occur and usually settles as skin recovers. Your provider will give you specific aftercare instructions."
+   },
+   {
+    "q": "How many sessions will I need?",
+    "a": "It depends on your concerns and goals. Some people see improvement after one treatment, while others may benefit from a series."
+   },
+   {
+    "q": "Does it hurt?",
+    "a": "Comfort varies, and a topical numbing cream can be used. You may feel pressure, warmth or brief sensations."
+   },
+   {
+    "q": "When will I see results?",
+    "a": "Results develop gradually as your skin produces new collagen. You may notice changes in texture and firmness over the following weeks."
+   }
+  ],
+  "care": [],
+  "suitability_article": null,
+  "sort": 2,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    20,
+    21
+   ],
+   "website": "rf-microneedling"
+  },
+  "_flags": [
+   "Old app lists RF only with exosomes or PRP ($450). Is plain RF microneedling sold? Price?",
+   "Old items have no duration: clinic to confirm (the website says 60 to 120 min)."
+  ],
+  "facts": {
+   "duration": "60 to 120 min",
+   "discomfort": "Minimal to moderate",
+   "sessions": "Varies"
+  },
+  "_web": {
+   "benefits": [
+    "Smoother skin texture",
+    "Firmer-looking skin",
+    "Collagen support",
+    "Depth and energy adjusted to your skin",
+    "Limited downtime"
+   ],
+   "visit": [
+    {
+     "title": "Consultation",
+     "text": "We assess your skin, concerns and goals."
+    },
+    {
+     "title": "Preparation",
+     "text": "A topical numbing cream may be applied for comfort."
+    },
+    {
+     "title": "Treatment",
+     "text": "Fine microneedles create controlled micro-injuries while delivering radiofrequency energy to targeted skin layers."
+    },
+    {
+     "title": "After treatment",
+     "text": "Mild redness, swelling or sensitivity can occur and usually settles, and your provider recommends aftercare."
+    }
+   ],
+   "areas": [
+    "Face",
+    "Neck",
+    "Décolletage",
+    "Abdomen",
+    "Arms and thighs"
+   ],
+   "source": "https://nanobeautystar.com/services/rf-microneedling/"
+  },
+  "results": [
+   "ba-rf-site"
+  ],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_sqt",
+  "category_id": "skin-tightening",
+  "name": "Biomicroneedling SQT",
+  "aliases": [
+   "bio microneedling",
+   "sqt",
+   "spongilla"
+  ],
+  "concerns": [
+   "acne-scars",
+   "dull-skin",
+   "fine-lines"
+  ],
+  "description": "A needle-free treatment that uses Spongilla spicules to support skin renewal. It is used for dull, uneven skin, acne marks, pigmentation and texture.",
+  "price": {
+   "kind": "fixed",
+   "amount": 350
+  },
+  "duration_label": "60 min",
+  "duration_min": 60,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-sqt",
+  "status": "live",
+  "professionals": [
+   "stf_naz",
+   "stf_maria"
+  ],
+  "faq": [
+   {
+    "q": "Does it hurt?",
+    "a": "Most people describe a prickling or tingling sensation rather than significant pain. Sensitivity varies, and we adjust our technique to your comfort."
+   },
+   {
+    "q": "How many sessions will I need?",
+    "a": "It depends on your concerns, skin and goals. Some people choose a series, and we recommend a schedule after assessing your skin."
+   },
+   {
+    "q": "How long does recovery take?",
+    "a": "Redness, tightness, dryness or light peeling can occur, and how long it lasts varies. We explain what to expect and give simple care instructions."
+   },
+   {
+    "q": "Can I wear makeup afterwards?",
+    "a": "Give your skin time to settle first. Your technician will tell you when it is suitable and which products to avoid."
+   },
+   {
+    "q": "Can it help with acne scars and pigmentation?",
+    "a": "It can be considered for acne marks, uneven pigmentation and rough texture, depending on the type and condition of each concern. We assess your skin first."
+   }
+  ],
+  "care": [
+   {
+    "when": "After your visit",
+    "title": "Protect your skin as it settles",
+    "text": "Avoid unnecessary sun exposure and anything that could irritate your skin, and follow your technician's instructions."
+   }
+  ],
+  "suitability_article": null,
+  "sort": 3,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    482,
+    36
+   ],
+   "website": "biomicroneedling-sqt"
+  },
+  "_flags": [
+   "Old app has two $350 rows: \"Bio-microneedling\" (60 min) and \"Bio Microneedling with aftercare\" (35 min). Merged into one; is aftercare included?"
+  ],
+  "facts": {
+   "duration": "45 to 60 min",
+   "downtime": "Minimal"
+  },
+  "_web": {
+   "benefits": [
+    "Collagen support",
+    "Smoother texture and less visible pores",
+    "Helps improve the look of breakouts and acne scars",
+    "Brighter-looking tone"
+   ],
+   "visit": [
+    {
+     "title": "Consult and cleanse",
+     "text": "We discuss your skin, concerns and sensitivity, then gently cleanse your face."
+    },
+    {
+     "title": "Apply the spicule formula",
+     "text": "The SQT formula with Spongilla spicules is applied to your chosen areas."
+    },
+    {
+     "title": "Massage into skin",
+     "text": "The spicules are gently massaged in, and you may feel a mild prickling."
+    },
+    {
+     "title": "Soothe and hydrate",
+     "text": "A soothing layer is applied to calm your skin."
+    },
+    {
+     "title": "Aftercare guidance",
+     "text": "We explain what to expect as your skin renews and share simple care tips."
+    }
+   ],
+   "areas": [
+    "Face",
+    "Hands",
+    "Scalp",
+    "Stretch marks",
+    "Neck and décolletage"
+   ],
+   "source": "https://nanobeautystar.com/services/biomicroneedling-sqt/"
+  },
+  "results": [
+   "ba-sqt-site"
+  ],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_microneedling",
+  "category_id": "skin-tightening",
+  "name": "Microneedling",
+  "aliases": [
+   "micro needling",
+   "collagen induction"
+  ],
+  "concerns": [
+   "acne-scars",
+   "fine-lines"
+  ],
+  "description": "Microneedling on the area you and your provider agree on at your visit.",
+  "price": {
+   "kind": "fixed",
+   "amount": 340
+  },
+  "duration_label": "60 min",
+  "duration_min": 60,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-microneedling",
+  "status": "live",
+  "professionals": [
+   "stf_naz",
+   "stf_maria"
+  ],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 4,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    288
+   ],
+   "website": null
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_laser_rejuvenation",
+  "category_id": "laser-skin",
+  "name": "Laser skin rejuvenation",
+  "aliases": [
+   "quanta",
+   "chrome laser",
+   "skin glow",
+   "nd-yag",
+   "pores"
+  ],
+  "concerns": [
+   "dull-skin",
+   "pigmentation"
+  ],
+  "description": "Quanta System Chrome is a laser used for a range of skin concerns, including pigmentation, visible veins and tattoos. Your plan depends on the concern and the area being treated.",
+  "price": {
+   "kind": "from",
+   "amount": 120
+  },
+  "duration_label": "15 to 60 min",
+  "duration_min": 15,
+  "per_area": true,
+  "areas": {
+   "women": [
+    [
+     "Full face",
+     350,
+     "fixed"
+    ],
+    [
+     "Full face and neck",
+     550,
+     "fixed"
+    ],
+    [
+     "Neck",
+     150,
+     "fixed"
+    ],
+    [
+     "Neck and décolleté",
+     250,
+     "fixed"
+    ],
+    [
+     "Pores, ND-YAG",
+     120,
+     "fixed"
+    ]
+   ],
+   "men": [],
+   "maxAreasPerVisit": 2
+  },
+  "photo": "media:svc-laser-skin",
+  "status": "live",
+  "professionals": [],
+  "faq": [
+   {
+    "q": "What is Quanta System Chrome used for?",
+    "a": "It can be used for pigmentation, spider veins, leg veins, tattoos, freckles, acne, enlarged pores and skin rejuvenation."
+   },
+   {
+    "q": "Can it treat pigmentation?",
+    "a": "It can be used for selected pigmentation concerns such as melasma, freckles, sun spots, age spots, cafe au lait and epidermal pigmentation."
+   },
+   {
+    "q": "Can it remove tattoos?",
+    "a": "It can be used for tattoo removal, including tattoos with different colours. Your provider will assess your tattoo first."
+   },
+   {
+    "q": "Do I need a consultation first?",
+    "a": "Yes, a consultation lets our team understand your concerns, assess the area and recommend a suitable approach."
+   },
+   {
+    "q": "How many treatments will I need?",
+    "a": "It varies with the concern and your treatment plan. Your provider will discuss this at your consultation."
+   }
+  ],
+  "care": [],
+  "suitability_article": null,
+  "sort": 5,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    257,
+    256,
+    254,
+    255,
+    260
+   ],
+   "website": "quanta-system-chrome"
+  },
+  "_flags": [
+   "maxAreasPerVisit 2 is our default: clinic to confirm."
+  ],
+  "facts": {},
+  "_web": {
+   "benefits": [
+    "Wide range of skin concerns",
+    "Pigmentation treatment",
+    "Treatment for selected vein concerns",
+    "Tattoo removal, including different colours"
+   ],
+   "visit": [
+    {
+     "title": "Consultation",
+     "text": "We talk through your concerns, goals and treatment options."
+    },
+    {
+     "title": "Assessment",
+     "text": "Your skin and the area to treat are assessed before any recommendation."
+    },
+    {
+     "title": "Treatment plan",
+     "text": "You receive a plan based on your concern, area and needs."
+    },
+    {
+     "title": "Treatment",
+     "text": "The laser treatment is done on the selected area."
+    },
+    {
+     "title": "Aftercare",
+     "text": "You receive clear aftercare instructions."
+    }
+   ],
+   "areas": [
+    "Face",
+    "Legs",
+    "Body",
+    "Skin",
+    "Tattoos"
+   ],
+   "source": "https://nanobeautystar.com/services/quanta-system-chrome/"
+  },
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_laser_scars",
+  "category_id": "laser-skin",
+  "name": "Laser for scars and stretch marks",
+  "aliases": [
+   "acne scars",
+   "resurfacing",
+   "stretch marks",
+   "1064"
+  ],
+  "concerns": [
+   "acne-scars"
+  ],
+  "description": "Laser treatment for acne scars, surgical scars and stretch marks. Your provider confirms the area and settings at your visit.",
+  "price": {
+   "kind": "from",
+   "amount": 150
+  },
+  "duration_label": "20 to 30 min",
+  "duration_min": 20,
+  "per_area": true,
+  "areas": {
+   "women": [
+    [
+     "Acne scars, full face",
+     250,
+     "fixed"
+    ],
+    [
+     "Surgical scars, ND-YAG",
+     150,
+     "fixed"
+    ],
+    [
+     "Stretch marks, 1064 QS",
+     200,
+     "fixed"
+    ]
+   ],
+   "men": [],
+   "maxAreasPerVisit": 1
+  },
+  "photo": "media:svc-laser-scars",
+  "status": "live",
+  "professionals": [],
+  "faq": [
+   {
+    "q": "What is Quanta System Chrome used for?",
+    "a": "It can be used for pigmentation, spider veins, leg veins, tattoos, freckles, acne, enlarged pores and skin rejuvenation."
+   },
+   {
+    "q": "Do I need a consultation first?",
+    "a": "Yes, a consultation lets our team understand your concerns, assess the area and recommend a suitable approach."
+   },
+   {
+    "q": "How many treatments will I need?",
+    "a": "It varies with the concern and your treatment plan. Your provider will discuss this at your consultation."
+   }
+  ],
+  "care": [],
+  "suitability_article": null,
+  "sort": 6,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    258,
+    259,
+    261
+   ],
+   "website": "quanta-system-chrome"
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_pigmentation",
+  "category_id": "laser-skin",
+  "name": "Pigmentation and melasma",
+  "aliases": [
+   "melasma",
+   "dark spots",
+   "532",
+   "freckles"
+  ],
+  "concerns": [
+   "pigmentation"
+  ],
+  "description": "Targeted laser treatment for melasma and pigment spots on the area your provider approves.",
+  "price": {
+   "kind": "from",
+   "amount": 120
+  },
+  "duration_label": "15 to 20 min",
+  "duration_min": 15,
+  "per_area": true,
+  "areas": {
+   "women": [
+    [
+     "Melasma",
+     120,
+     "fixed"
+    ],
+    [
+     "Pigment spots, 532 QS",
+     150,
+     "fixed"
+    ]
+   ],
+   "men": [],
+   "maxAreasPerVisit": 1
+  },
+  "photo": "media:svc-pigmentation",
+  "status": "live",
+  "professionals": [],
+  "faq": [
+   {
+    "q": "Can it treat pigmentation?",
+    "a": "It can be used for selected pigmentation concerns such as melasma, freckles, sun spots, age spots, cafe au lait and epidermal pigmentation."
+   },
+   {
+    "q": "Do I need a consultation first?",
+    "a": "Yes, a consultation lets our team understand your concerns, assess the area and recommend a suitable approach."
+   },
+   {
+    "q": "How many treatments will I need?",
+    "a": "It varies with the concern and your treatment plan. Your provider will discuss this at your consultation."
+   }
+  ],
+  "care": [],
+  "suitability_article": null,
+  "sort": 7,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    262,
+    265
+   ],
+   "website": "quanta-system-chrome"
+  },
+  "_flags": [
+   "Old #265 is named \"plasma flax 532QS\": clinic to confirm the treatment name."
+  ],
+  "facts": {},
+  "results": [
+   "ba-melasma"
+  ],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_veins",
+  "category_id": "laser-skin",
+  "name": "Leg veins and spider veins",
+  "aliases": [
+   "spider veins",
+   "spider nevi",
+   "thread veins"
+  ],
+  "concerns": [
+   "veins"
+  ],
+  "description": "Targeted Nd:YAG laser treatment for small visible leg veins, priced by the size of the area.",
+  "price": {
+   "kind": "from",
+   "amount": 350
+  },
+  "duration_label": "25 min",
+  "duration_min": 25,
+  "per_area": true,
+  "areas": {
+   "women": [
+    [
+     "Area up to 2 by 2 in",
+     350,
+     "fixed"
+    ],
+    [
+     "Area up to 3 by 3 in",
+     450,
+     "fixed"
+    ]
+   ],
+   "men": [],
+   "maxAreasPerVisit": 1
+  },
+  "photo": "media:svc-veins",
+  "status": "live",
+  "professionals": [],
+  "faq": [
+   {
+    "q": "What is Quanta System Chrome used for?",
+    "a": "It can be used for pigmentation, spider veins, leg veins, tattoos, freckles, acne, enlarged pores and skin rejuvenation."
+   },
+   {
+    "q": "Do I need a consultation first?",
+    "a": "Yes, a consultation lets our team understand your concerns, assess the area and recommend a suitable approach."
+   },
+   {
+    "q": "How many treatments will I need?",
+    "a": "It varies with the concern and your treatment plan. Your provider will discuss this at your consultation."
+   }
+  ],
+  "care": [],
+  "suitability_article": null,
+  "sort": 8,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    264,
+    263
+   ],
+   "website": "quanta-system-chrome"
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_tattoo",
+  "category_id": "laser-skin",
+  "name": "Laser tattoo removal",
+  "aliases": [
+   "tattoo",
+   "ink removal"
+  ],
+  "concerns": [
+   "tattoo"
+  ],
+  "description": "Laser tattoo removal, priced by the size of the tattoo. Your provider assesses the tattoo first.",
+  "price": {
+   "kind": "from",
+   "amount": 149
+  },
+  "duration_label": "20 to 45 min",
+  "duration_min": 20,
+  "per_area": true,
+  "areas": {
+   "women": [
+    [
+     "Up to 1 by 1 in",
+     149,
+     "fixed"
+    ],
+    [
+     "Up to 2 by 2 in",
+     249,
+     "fixed"
+    ],
+    [
+     "Up to 3 by 3 in",
+     349,
+     "fixed"
+    ],
+    [
+     "Up to 4 by 4 in",
+     449,
+     "fixed"
+    ],
+    [
+     "Up to 5 by 5 in",
+     549,
+     "fixed"
+    ],
+    [
+     "Up to 6 by 6 in",
+     649,
+     "fixed"
+    ]
+   ],
+   "men": [],
+   "maxAreasPerVisit": 1
+  },
+  "photo": "media:svc-tattoo",
+  "status": "live",
+  "professionals": [],
+  "faq": [
+   {
+    "q": "Can it remove tattoos?",
+    "a": "It can be used for tattoo removal, including tattoos with different colours. Your provider will assess your tattoo first."
+   },
+   {
+    "q": "Do I need a consultation first?",
+    "a": "Yes, a consultation lets our team understand your concerns, assess the area and recommend a suitable approach."
+   },
+   {
+    "q": "How many treatments will I need?",
+    "a": "It varies with the concern and your treatment plan. Your provider will discuss this at your consultation."
+   }
+  ],
+  "care": [],
+  "suitability_article": null,
+  "sort": 9,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    271,
+    270,
+    269,
+    268,
+    267,
+    266
+   ],
+   "website": "quanta-system-chrome"
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_nail_fungus",
+  "category_id": "laser-skin",
+  "name": "Laser nail fungus treatment",
+  "aliases": [
+   "nail fungus",
+   "onychomycosis"
+  ],
+  "concerns": [],
+  "description": "Laser treatment for a nail with visible fungal changes.",
+  "price": {
+   "kind": "fixed",
+   "amount": 100
+  },
+  "duration_label": "15 min",
+  "duration_min": 15,
+  "per_area": false,
+  "areas": null,
+  "photo": null,
+  "status": "live",
+  "professionals": [],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 10,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    253
+   ],
+   "website": null
+  },
+  "_flags": [
+   "Price per nail or per visit? Old app: \"Chrome Nail Fungus\" $100.",
+   "No usable photo (old one is a spa stock photo): photo needed."
+  ],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_antiwrinkle",
+  "category_id": "injectables",
+  "name": "Anti-wrinkle injections",
+  "aliases": [
+   "botox",
+   "allergan",
+   "neuromodulator",
+   "wrinkle"
+  ],
+  "concerns": [
+   "fine-lines"
+  ],
+  "description": "Anti-wrinkle treatment is injected into selected muscles to soften lines caused by repeated facial movement. It is used on the forehead, between the brows and around the eyes.",
+  "price": {
+   "kind": "perUnit",
+   "amount": 8,
+   "unit": "per unit"
+  },
+  "duration_label": "30 min",
+  "duration_min": 30,
+  "per_area": true,
+  "areas": {
+   "women": [
+    [
+     "10 units",
+     80,
+     "fixed"
+    ],
+    [
+     "20 units",
+     159,
+     "fixed"
+    ]
+   ],
+   "men": [],
+   "maxAreasPerVisit": 1
+  },
+  "photo": "media:svc-antiwrinkle",
+  "status": "live",
+  "professionals": [
+   "stf_anna"
+  ],
+  "faq": [
+   {
+    "q": "Do I need a consultation first?",
+    "a": "Yes. Your provider assesses your facial movement and goals, and decides which areas may benefit and how much may be appropriate."
+   },
+   {
+    "q": "Is there any downtime?",
+    "a": "Very little, and you can usually return to regular activities soon after. Temporary redness or small bumps may appear around the injection sites."
+   },
+   {
+    "q": "When will I see the effect?",
+    "a": "As the muscles gradually relax, treated lines appear softer over the following days."
+   },
+   {
+    "q": "Will it look natural?",
+    "a": "The aim is to soften lines without a frozen look, so you still look like you. Results vary."
+   }
+  ],
+  "care": [],
+  "suitability_article": null,
+  "sort": 11,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    37,
+    42,
+    43
+   ],
+   "website": "botox"
+  },
+  "_flags": [
+   "Name kept as \"Anti-wrinkle injections\" (clinic naming, BOARD-SPECS); \"Botox\" stays a search alias."
+  ],
+  "facts": {
+   "duration": "15 to 20 min",
+   "discomfort": "Minimal",
+   "sessions": "Every 3 to 4 months",
+   "downtime": "Little"
+  },
+  "_web": {
+   "benefits": [
+    "Non-surgical",
+    "Personalized to your goals",
+    "Keeps natural expressions",
+    "Quick appointment"
+   ],
+   "visit": [
+    {
+     "title": "Consultation",
+     "text": "We discuss the areas you want to improve and the look you want."
+    },
+    {
+     "title": "Treatment planning",
+     "text": "Your provider assesses your facial movement and where the treatment can be placed for natural-looking results."
+    },
+    {
+     "title": "Injections",
+     "text": "Small amounts are injected into selected muscles with a fine needle."
+    },
+    {
+     "title": "Aftercare and results",
+     "text": "You can return to most activities, and treated lines appear softer over the following days."
+    }
+   ],
+   "areas": [
+    "Frown lines (11 lines)",
+    "Crow's feet",
+    "Brow lift",
+    "Bunny lines",
+    "Trap Botox"
+   ],
+   "source": "https://nanobeautystar.com/services/botox/"
+  },
+  "results": [
+   "ba-antiwrinkle-site"
+  ],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_lip_filler",
+  "category_id": "injectables",
+  "name": "Lip filler",
+  "aliases": [
+   "lips",
+   "filler",
+   "hyaluronic"
+  ],
+  "concerns": [
+   "lips"
+  ],
+  "description": "A consultation-led lip filler treatment, priced per syringe.",
+  "price": {
+   "kind": "from",
+   "amount": 350
+  },
+  "duration_label": "35 min",
+  "duration_min": 35,
+  "per_area": true,
+  "areas": {
+   "women": [
+    [
+     "Half syringe",
+     350,
+     "fixed"
+    ],
+    [
+     "Full syringe",
+     700,
+     "fixed"
+    ]
+   ],
+   "men": [],
+   "maxAreasPerVisit": 1
+  },
+  "photo": "media:svc-lip-filler",
+  "status": "live",
+  "professionals": [
+   "stf_anna"
+  ],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 12,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    57,
+    59,
+    60
+   ],
+   "website": null
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_chin_filler",
+  "category_id": "injectables",
+  "name": "Chin filler",
+  "aliases": [
+   "chin",
+   "filler"
+  ],
+  "concerns": [
+   "loose-skin"
+  ],
+  "description": "A consultation-led filler treatment for the chin.",
+  "price": {
+   "kind": "fixed",
+   "amount": 400
+  },
+  "duration_label": "40 min",
+  "duration_min": 40,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-chin-filler",
+  "status": "live",
+  "professionals": [
+   "stf_anna"
+  ],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 13,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    68
+   ],
+   "website": null
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_lip_flip",
+  "category_id": "injectables",
+  "name": "Lip flip",
+  "aliases": [
+   "lips"
+  ],
+  "concerns": [
+   "lips"
+  ],
+  "description": "A 20-minute lip flip, planned with your provider.",
+  "price": {
+   "kind": "fixed",
+   "amount": 159
+  },
+  "duration_label": "20 min",
+  "duration_min": 20,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-lip-flip",
+  "status": "live",
+  "professionals": [
+   "stf_anna"
+  ],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 14,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    479
+   ],
+   "website": null
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_sculptra",
+  "category_id": "injectables",
+  "name": "Sculptra",
+  "aliases": [
+   "collagen stimulator",
+   "poly-l-lactic"
+  ],
+  "concerns": [
+   "loose-skin",
+   "fine-lines"
+  ],
+  "description": "Sculptra is an injectable that supports your skin's own collagen to help restore lost facial volume. Results build slowly over weeks and months.",
+  "price": {
+   "kind": "fixed",
+   "amount": 900
+  },
+  "duration_label": "60 min",
+  "duration_min": 60,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-sculptra",
+  "status": "live",
+  "professionals": [
+   "stf_anna"
+  ],
+  "faq": [
+   {
+    "q": "How many sessions will I need?",
+    "a": "Most people may need 2 to 3 sessions, but this differs for each person. Your provider recommends a number based on your goals, skin and amount of volume loss."
+   },
+   {
+    "q": "When will I see results?",
+    "a": "Sculptra works slowly, so you will not see full results straight away. Over the following weeks and months you may notice fuller, smoother-looking skin."
+   },
+   {
+    "q": "How long does it last?",
+    "a": "Results can last up to around two years, but this varies. Your treatment plan, lifestyle, skin and response all play a part."
+   },
+   {
+    "q": "Is there downtime?",
+    "a": "Most people return to their normal routine. You may have temporary swelling, redness, tenderness or bruising, which usually improve with time."
+   }
+  ],
+  "care": [],
+  "suitability_article": null,
+  "sort": 15,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    33
+   ],
+   "website": "sculptra"
+  },
+  "_flags": [
+   "$900 per session or per vial? Clinic to confirm."
+  ],
+  "facts": {
+   "duration": "30 to 60 min",
+   "discomfort": "Mild",
+   "sessions": "1 to 3"
+  },
+  "_web": {
+   "benefits": [
+    "Natural-looking, gradual change",
+    "Helps restore lost volume",
+    "Supports natural collagen",
+    "Can soften the look of fine lines over time"
+   ],
+   "visit": [
+    {
+     "title": "Consultation",
+     "text": "We look at your facial structure, skin and goals."
+    },
+    {
+     "title": "Treatment planning",
+     "text": "Areas and approach are chosen for your needs and desired result."
+    },
+    {
+     "title": "Injections",
+     "text": "Sculptra is injected into the selected areas to support your skin's collagen."
+    },
+    {
+     "title": "Gradual results",
+     "text": "Skin gradually looks fuller and more refreshed as new collagen develops."
+    },
+    {
+     "title": "Follow-up care",
+     "text": "You receive aftercare guidance while your results develop."
+    }
+   ],
+   "areas": [
+    "Cheeks",
+    "Temples",
+    "Jawline",
+    "Chin"
+   ],
+   "source": "https://nanobeautystar.com/services/sculptra/"
+  },
+  "results": [
+   "ba-sculptra-site"
+  ],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_jalupro",
+  "category_id": "injectables",
+  "name": "Jalupro super hydrate",
+  "aliases": [
+   "jalupro",
+   "skin booster"
+  ],
+  "concerns": [
+   "fine-lines",
+   "dull-skin"
+  ],
+  "description": "Jalupro is an injectable skin booster that combines hyaluronic acid and amino acids. It is used to support hydration, collagen and skin quality without adding facial volume.",
+  "price": {
+   "kind": "fixed",
+   "amount": 450
+  },
+  "duration_label": "60 min",
+  "duration_min": 60,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-jalupro",
+  "status": "live",
+  "professionals": [
+   "stf_anna"
+  ],
+  "faq": [
+   {
+    "q": "Do I need a consultation first?",
+    "a": "Yes. It helps us understand your skin and goals, and decide whether Jalupro suits you and which formula fits."
+   },
+   {
+    "q": "Is there downtime?",
+    "a": "There is little downtime. You may have temporary redness, swelling or small injection marks, and most people return to their routine soon after."
+   },
+   {
+    "q": "Will it look natural?",
+    "a": "Jalupro focuses on skin quality rather than adding volume. It can leave skin looking smoother and fresher while keeping your natural appearance."
+   },
+   {
+    "q": "Can it be used around the eyes?",
+    "a": "Jalupro Young Eye is designed for the delicate eye area and may help the look of fine lines, dark circles, puffiness and firmness. A consultation will confirm if it suits you."
+   },
+   {
+    "q": "How do I know which Jalupro is right for me?",
+    "a": "It depends on your skin, area and goals. Jalupro HMW, Classic and Young Eye serve different purposes, and we recommend the most suitable one."
+   }
+  ],
+  "care": [],
+  "suitability_article": null,
+  "sort": 16,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    34
+   ],
+   "website": "jalupro"
+  },
+  "_flags": [],
+  "facts": {
+   "duration": "30 to 45 min",
+   "discomfort": "Minimal",
+   "sessions": "Based on skin needs"
+  },
+  "_web": {
+   "benefits": [
+    "Improves hydration, texture and firmness",
+    "Natural-looking, no added volume",
+    "Collagen support",
+    "Little downtime"
+   ],
+   "visit": [
+    {
+     "title": "Skin assessment",
+     "text": "We talk through your skin concerns and goals."
+    },
+    {
+     "title": "Formula and plan",
+     "text": "The right Jalupro formula and treatment plan are chosen for you."
+    }
+   ],
+   "areas": [
+    "Face",
+    "Neck",
+    "Décolletage",
+    "Hands",
+    "Under eyes"
+   ],
+   "source": "https://nanobeautystar.com/services/jalupro/"
+  },
+  "results": [
+   "ba-jalupro-site"
+  ],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_mesotherapy",
+  "category_id": "injectables",
+  "name": "Mesotherapy",
+  "aliases": [
+   "meso"
+  ],
+  "concerns": [
+   "dull-skin",
+   "hair-loss"
+  ],
+  "description": "Mesotherapy uses a series of small, precise injections to deliver selected ingredients to the skin or scalp. It is used for hydration, texture, fine lines and thinning hair.",
+  "price": {
+   "kind": "consultation"
+  },
+  "duration_label": "30 min",
+  "duration_min": 30,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-mesotherapy",
+  "status": "live",
+  "professionals": [
+   "stf_anna"
+  ],
+  "faq": [
+   {
+    "q": "Do I need a consultation first?",
+    "a": "Yes. It helps decide whether mesotherapy suits you and whether the face or scalp is the better fit."
+   },
+   {
+    "q": "Is there downtime?",
+    "a": "Usually minimal. Temporary redness, swelling or small injection marks may occur and generally settle quickly."
+   },
+   {
+    "q": "What results can I expect?",
+    "a": "They depend on the area and your concerns. Facial treatment can support smoother, more hydrated skin, and scalp treatment aims for healthier-looking hair."
+   },
+   {
+    "q": "How is it done?",
+    "a": "Multiple small injections deliver selected ingredients into targeted areas. A multi-injector may be used for more precise and consistent placement."
+   },
+   {
+    "q": "Can it be used for hair?",
+    "a": "Yes, for thinning or weakened-looking hair, and a consultation will confirm if scalp treatment suits you."
+   }
+  ],
+  "care": [],
+  "suitability_article": null,
+  "sort": 17,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [],
+   "website": "mesotherapy"
+  },
+  "_flags": [
+   "On the website but not in the old app price list: price needed."
+  ],
+  "facts": {
+   "duration": "30 min",
+   "discomfort": "Minimal",
+   "sessions": "3 to 6",
+   "downtime": "Minimal"
+  },
+  "_web": {
+   "benefits": [
+    "Improves skin hydration and radiance",
+    "Softens the look of fine lines",
+    "Supports smoother, more even-looking skin",
+    "Supports a healthier-looking scalp",
+    "Can improve the look of thinning hair"
+   ],
+   "visit": [
+    {
+     "title": "Consultation",
+     "text": "We discuss your concerns, goals and the area to treat."
+    },
+    {
+     "title": "Treatment plan",
+     "text": "The ingredients, area and injection approach are chosen for your goals."
+    },
+    {
+     "title": "Precise application",
+     "text": "Small amounts of the selected solution are injected into the skin or scalp."
+    },
+    {
+     "title": "After treatment",
+     "text": "You can generally return to your routine, with minor redness or sensitivity possible briefly."
+    }
+   ],
+   "areas": [
+    "Face and neck",
+    "Under eyes",
+    "Scalp and hair",
+    "Hands",
+    "Décolletage"
+   ],
+   "source": "https://nanobeautystar.com/services/mesotherapy/"
+  },
+  "results": [
+   "ba-mesotherapy-site"
+  ],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_fat_dissolving",
+  "category_id": "injectables",
+  "name": "Fat-dissolving injections",
+  "aliases": [
+   "kybella",
+   "lipolysis",
+   "double chin"
+  ],
+  "concerns": [
+   "body-contouring"
+  ],
+  "description": "Consultation-led fat-dissolving injections for the area your provider approves.",
+  "price": {
+   "kind": "fixed",
+   "amount": 400
+  },
+  "duration_label": "60 min",
+  "duration_min": 60,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-fat-dissolving",
+  "status": "live",
+  "professionals": [
+   "stf_anna"
+  ],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 18,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    45
+   ],
+   "website": null
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_prp",
+  "category_id": "injectables",
+  "name": "PRP (platelet-rich plasma)",
+  "aliases": [
+   "prp",
+   "prf",
+   "vampire facial",
+   "platelet"
+  ],
+  "concerns": [
+   "dull-skin",
+   "acne-scars",
+   "fine-lines"
+  ],
+  "description": "PRP uses platelets from your own blood to support skin renewal and collagen. It is used for skin quality and texture, and for the scalp.",
+  "price": {
+   "kind": "from",
+   "amount": 250
+  },
+  "duration_label": "60 min",
+  "duration_min": 60,
+  "per_area": true,
+  "areas": {
+   "women": [
+    [
+     "Face",
+     350,
+     "fixed"
+    ],
+    [
+     "Face and neck",
+     500,
+     "fixed"
+    ],
+    [
+     "PRP sculpt",
+     350,
+     "fixed"
+    ],
+    [
+     "PRP with vitamins",
+     450,
+     "fixed"
+    ],
+    [
+     "PRF",
+     250,
+     "fixed"
+    ]
+   ],
+   "men": [],
+   "maxAreasPerVisit": 1
+  },
+  "photo": "media:svc-prp",
+  "status": "live",
+  "professionals": [
+   "stf_anna"
+  ],
+  "faq": [
+   {
+    "q": "What does a PRP session involve?",
+    "a": "It starts with a small blood sample, which is processed to concentrate platelets and growth factors. The plasma is then used on the selected area."
+   },
+   {
+    "q": "When will I see results?",
+    "a": "Results build gradually rather than straight away. How long they last varies, and some people choose maintenance visits."
+   },
+   {
+    "q": "Is PRP suitable for everyone?",
+    "a": "No. Your health, medications, skin condition and treatment area all affect whether it is appropriate, so an assessment comes first."
+   },
+   {
+    "q": "What side effects can occur?",
+    "a": "Mild redness, swelling, tenderness or bruising can occur and are generally temporary. Seek professional advice if symptoms are unusual or last."
+   },
+   {
+    "q": "How often are sessions scheduled?",
+    "a": "It depends on the treatment area and your response. Plans often involve several appointments, then maintenance if suitable."
+   }
+  ],
+  "care": [
+   {
+    "when": "Before your visit",
+    "title": "Tell us about medications and health",
+    "text": "Mention any medications, supplements and relevant health information, as some can affect bruising or bleeding."
+   },
+   {
+    "when": "Before your visit",
+    "title": "Follow preparation instructions",
+    "text": "Follow any preparation instructions you are given before your session."
+   },
+   {
+    "when": "After your visit",
+    "title": "Follow your aftercare guidance",
+    "text": "Your guidance covers exercise, makeup, skincare products and normal activities."
+   }
+  ],
+  "suitability_article": "suit-prp",
+  "sort": 19,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    46,
+    49,
+    47,
+    48,
+    272
+   ],
+   "website": "prp-platelet-rich-plasma"
+  },
+  "_flags": [
+   "\"PRP sculpt\" (old #47) and \"PRP with vitamins\" (#48): clinic to confirm what they are."
+  ],
+  "facts": {
+   "duration": "45 min to 1 hour",
+   "sessions": "4 to 6"
+  },
+  "_web": {
+   "benefits": [
+    "Skin renewal",
+    "Collagen support",
+    "May support thinning hair",
+    "Softer look of acne scars"
+   ],
+   "visit": [
+    {
+     "title": "Consultation",
+     "text": "We discuss your concerns, treatment area and what you want to improve."
+    },
+    {
+     "title": "Blood collection",
+     "text": "A small blood sample is taken."
+    },
+    {
+     "title": "Platelet separation",
+     "text": "The sample is spun in a centrifuge to concentrate the platelets."
+    },
+    {
+     "title": "Targeted treatment",
+     "text": "The concentrated plasma is applied or injected into the selected area."
+    },
+    {
+     "title": "Aftercare guidance",
+     "text": "We explain PRP aftercare and what to expect."
+    }
+   ],
+   "areas": [
+    "Facial skin",
+    "Under-eye area",
+    "Neck and décolletage",
+    "Scalp",
+    "Acne scars"
+   ],
+   "source": "https://nanobeautystar.com/services/prp-platelet-rich-plasma/"
+  },
+  "results": [
+   "ba-prp-site"
+  ],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_prp_hair",
+  "category_id": "injectables",
+  "name": "PRP hair treatment",
+  "aliases": [
+   "hair loss",
+   "prp scalp"
+  ],
+  "concerns": [
+   "hair-loss"
+  ],
+  "description": "PRP hair treatment uses platelet-rich plasma from your own blood, injected into areas of the scalp where hair is thinning. It may help support the look of hair density over time.",
+  "price": {
+   "kind": "consultation"
+  },
+  "duration_label": "45 to 60 min",
+  "duration_min": 60,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-prp-hair",
+  "status": "live",
+  "professionals": [
+   "stf_anna"
+  ],
+  "faq": [
+   {
+    "q": "Do I need a consultation first?",
+    "a": "Yes. It helps decide whether PRP suits your hair loss and thinning pattern, and your plan is based on your scalp, hair density and goals."
+   },
+   {
+    "q": "How many sessions will I need?",
+    "a": "It depends on your hair loss, scalp condition and goals. A plan often involves a series of appointments rather than one."
+   },
+   {
+    "q": "When will I see results?",
+    "a": "PRP does not give instant changes. Improvements develop gradually as the hair cycle progresses, and visible change can take patience."
+   },
+   {
+    "q": "Is it suitable for everyone?",
+    "a": "No. People with active infections, certain blood disorders or who take blood-thinning medications should avoid it."
+   },
+   {
+    "q": "Does it hurt?",
+    "a": "It involves small scalp injections, so some people feel mild discomfort. Comfort measures can be discussed before treatment."
+   }
+  ],
+  "care": [],
+  "suitability_article": "suit-prp-hair",
+  "sort": 20,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [],
+   "website": "prp-hair"
+  },
+  "_flags": [
+   "Only the 4-session package has a price ($1,399). Single-session price needed, else it stays \"consultation\"."
+  ],
+  "facts": {
+   "duration": "45 to 60 min",
+   "discomfort": "Mild",
+   "sessions": "3 or more"
+  },
+  "_web": {
+   "benefits": [
+    "Non-surgical, no hair transplant",
+    "Uses your own platelet-rich plasma",
+    "Little downtime",
+    "Planned around your hair loss pattern"
+   ],
+   "visit": [
+    {
+     "title": "Consultation",
+     "text": "We assess your scalp and hair loss pattern to see if PRP is appropriate."
+    },
+    {
+     "title": "Blood collection",
+     "text": "A small amount of blood is drawn, similar to a routine blood test."
+    },
+    {
+     "title": "PRP preparation",
+     "text": "The blood is spun in a centrifuge to separate the platelet-rich plasma."
+    },
+    {
+     "title": "Scalp treatment",
+     "text": "The PRP is injected into the areas where hair is thinning."
+    },
+    {
+     "title": "Gradual changes",
+     "text": "Changes develop gradually, and a series of treatments may be recommended."
+    }
+   ],
+   "areas": [
+    "Part line",
+    "Hairline",
+    "Crown",
+    "Overall scalp",
+    "Patchy areas"
+   ],
+   "source": "https://nanobeautystar.com/services/prp-hair/"
+  },
+  "results": [
+   "ba-prp-hair-site"
+  ],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_laser",
+  "category_id": "laser",
+  "name": "Laser hair removal",
+  "aliases": [
+   "laser",
+   "hair removal",
+   "brazilian"
+  ],
+  "concerns": [
+   "unwanted-hair"
+  ],
+  "description": "Laser hair removal uses light energy to reduce unwanted hair over a series of sessions. It can be planned for small areas or the full body.",
+  "price": {
+   "kind": "perUnit",
+   "amount": 30,
+   "unit": "per area"
+  },
+  "duration_label": "10 min to 2 h",
+  "duration_min": 10,
+  "per_area": true,
+  "areas": {
+   "women": [
+    [
+     "Upper lip",
+     50,
+     "fixed"
+    ],
+    [
+     "Chin",
+     50,
+     "fixed"
+    ],
+    [
+     "Chin and upper lip",
+     80,
+     "fixed"
+    ],
+    [
+     "Chin and neck",
+     80,
+     "fixed"
+    ],
+    [
+     "Sideburns",
+     60,
+     "fixed"
+    ],
+    [
+     "Full face",
+     120,
+     "fixed"
+    ],
+    [
+     "Underarms",
+     70,
+     "fixed"
+    ],
+    [
+     "Full arms",
+     155,
+     "fixed"
+    ],
+    [
+     "Bikini line",
+     80,
+     "fixed"
+    ],
+    [
+     "Brazilian",
+     80,
+     "fixed"
+    ],
+    [
+     "Buttocks and anal area",
+     80,
+     "fixed"
+    ],
+    [
+     "Lower legs",
+     110,
+     "fixed"
+    ],
+    [
+     "Upper legs",
+     130,
+     "fixed"
+    ],
+    [
+     "Full legs, feet and toes",
+     250,
+     "fixed"
+    ],
+    [
+     "Brazilian and full legs",
+     300,
+     "fixed"
+    ],
+    [
+     "Full body",
+     550,
+     "fixed"
+    ]
+   ],
+   "men": [
+    [
+     "Beard",
+     75,
+     "fixed"
+    ],
+    [
+     "Cheeks",
+     40,
+     "fixed"
+    ],
+    [
+     "Ears",
+     30,
+     "fixed"
+    ],
+    [
+     "Chest and abdomen",
+     200,
+     "fixed"
+    ],
+    [
+     "Back",
+     200,
+     "fixed"
+    ]
+   ],
+   "maxAreasPerVisit": 4
+  },
+  "photo": "media:svc-laser",
+  "status": "live",
+  "professionals": [
+   "stf_naz"
+  ],
+  "faq": [
+   {
+    "q": "Do I need a consultation first?",
+    "a": "Yes. Your provider assesses your skin, hair type, treatment area and goals, and you can ask about results and aftercare."
+   },
+   {
+    "q": "How many sessions will I need?",
+    "a": "It varies from person to person. Hair growth cycle, hair colour, skin type and treatment area all play a part, and your provider will recommend a schedule."
+   },
+   {
+    "q": "Is laser hair removal painful?",
+    "a": "It is generally well tolerated, but comfort varies. You may feel warmth or quick snapping sensations."
+   },
+   {
+    "q": "Can it work on blonde or red hair?",
+    "a": "The laser needs enough pigment in the hair to target. Blonde or red hair may respond differently, so your provider will assess it first."
+   },
+   {
+    "q": "What should I expect after treatment?",
+    "a": "You may notice mild redness, warmth or sensitivity that usually settles as your skin recovers. Your provider will give you simple aftercare instructions."
+   }
+  ],
+  "care": [],
+  "suitability_article": "suit-laser",
+  "sort": 21,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    298,
+    297,
+    299,
+    296,
+    300,
+    301,
+    308,
+    302,
+    304,
+    305,
+    303,
+    307,
+    306,
+    310,
+    309,
+    311,
+    291,
+    292,
+    293,
+    294,
+    295
+   ],
+   "website": "laser-hair-removal"
+  },
+  "_flags": [
+   "Men list has only the old \"Men's\" items. Do men also book underarms, arms, legs, full body at the same prices?",
+   "maxAreasPerVisit 4 kept from the current app: clinic to confirm."
+  ],
+  "facts": {
+   "duration": "60 to 90 min",
+   "discomfort": "Mild",
+   "sessions": "Varies"
+  },
+  "_web": {
+   "benefits": [
+    "Less unwanted hair",
+    "Smoother-looking skin",
+    "Less shaving and waxing",
+    "Fewer ingrown hairs",
+    "Results that can last longer than shaving"
+   ],
+   "visit": [
+    {
+     "title": "Consultation",
+     "text": "We assess your skin, hair type, treatment area and goals."
+    },
+    {
+     "title": "Preparation",
+     "text": "The area is prepared before the laser is used."
+    },
+    {
+     "title": "Laser treatment",
+     "text": "The laser targets the hair follicles, and you may feel mild warmth or small snapping sensations."
+    },
+    {
+     "title": "After treatment",
+     "text": "Mild redness or sensitivity may appear and usually settles on its own."
+    }
+   ],
+   "areas": [
+    "Face (upper lip, chin, jawline)",
+    "Underarms",
+    "Legs and arms",
+    "Back and chest",
+    "Full body"
+   ],
+   "source": "https://nanobeautystar.com/services/laser-hair-removal/"
+  },
+  "results": [
+   "ba-laser-legs",
+   "ba-laser-2",
+   "ba-laser-site"
+  ],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_classic_facial",
+  "category_id": "facials",
+  "name": "Classic facial",
+  "aliases": [
+   "facial",
+   "cleansing facial"
+  ],
+  "concerns": [
+   "dull-skin"
+  ],
+  "description": "A customized facial that can help cleanse, refresh and hydrate the skin. Steps may include cleansing, exfoliation, extraction, hydration and a soothing mask, chosen for your skin.",
+  "price": {
+   "kind": "fixed",
+   "amount": 100
+  },
+  "duration_label": "35 min",
+  "duration_min": 35,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-facials",
+  "status": "live",
+  "professionals": [
+   "stf_maria",
+   "stf_naz"
+  ],
+  "faq": [
+   {
+    "q": "How often should I get a facial?",
+    "a": "Many people book every 4 to 6 weeks. The right schedule depends on your skin type, concerns and the facial you choose."
+   },
+   {
+    "q": "Can I have a facial with sensitive or acne-prone skin?",
+    "a": "Yes, but the facial should match your skin. Tell your provider about sensitivity, breakouts, allergies or products you use so steps that may irritate can be avoided."
+   },
+   {
+    "q": "Can I wear makeup after a facial?",
+    "a": "Give your skin some time to settle first, especially after exfoliation or extractions. Your provider will tell you when makeup is suitable."
+   },
+   {
+    "q": "What are the benefits of a facial?",
+    "a": "A facial can cleanse deeply, remove dead skin cells, add moisture and help dull or tired skin look fresher. Benefits depend on the facial and your skin."
+   }
+  ],
+  "care": [
+   {
+    "when": "Before your visit",
+    "title": "Tell us about your skin",
+    "text": "Mention sensitivity, active breakouts, allergies and products you use."
+   },
+   {
+    "when": "Day of visit",
+    "title": "Follow the same-day advice",
+    "text": "We will tell you what to avoid for the rest of the day."
+   },
+   {
+    "when": "After your visit",
+    "title": "Wait before makeup",
+    "text": "Give your skin some time to settle before applying makeup, and follow the aftercare you are given."
+   }
+  ],
+  "suitability_article": "suit-classic-facial",
+  "sort": 22,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    96
+   ],
+   "website": "facial-treatments-glowing-skin"
+  },
+  "_flags": [],
+  "facts": {
+   "duration": "45 to 60 min",
+   "discomfort": "Gentle and comfortable",
+   "sessions": "Based on skin needs"
+  },
+  "_web": {
+   "benefits": [
+    "Deeply cleans and refreshes skin",
+    "Smoother, softer-feeling skin",
+    "Brings out a natural glow",
+    "Personalized to your skin"
+   ],
+   "visit": [
+    {
+     "title": "Skin consultation",
+     "text": "A quick skin check and a chat about dryness, dullness, clogged pores or uneven texture."
+    },
+    {
+     "title": "Facial treatment",
+     "text": "Deep cleansing, exfoliation, extractions, a mask and hydration, chosen for your skin."
+    },
+    {
+     "title": "Post-treatment care",
+     "text": "We tell you what to avoid for the rest of the day and how to care for your skin at home."
+    }
+   ],
+   "areas": [
+    "Face",
+    "Forehead",
+    "Cheeks",
+    "Chin and jawline",
+    "Neck"
+   ],
+   "source": "https://nanobeautystar.com/services/facial-treatments-glowing-skin/"
+  },
+  "results": [
+   "ba-classic-facial-site"
+  ],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_hydrafacial",
+  "category_id": "facials",
+  "name": "Hydrafacial",
+  "aliases": [
+   "hydra facial",
+   "hydrafacial"
+  ],
+  "concerns": [
+   "dull-skin"
+  ],
+  "description": "A cleansing, exfoliating, extracting and hydrating facial.",
+  "price": {
+   "kind": "fixed",
+   "amount": 175
+  },
+  "duration_label": "60 min",
+  "duration_min": 60,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-hydrafacial",
+  "status": "live",
+  "professionals": [
+   "stf_maria",
+   "stf_naz"
+  ],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 23,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    97
+   ],
+   "website": null
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_hydrate_facial",
+  "category_id": "facials",
+  "name": "Hydrate facial",
+  "aliases": [
+   "gold facial",
+   "aloe"
+  ],
+  "concerns": [
+   "dull-skin"
+  ],
+  "description": "A hydrating facial with an aloe vera mask, face massage, gold-tip lifting massage and a finishing cream.",
+  "price": {
+   "kind": "fixed",
+   "amount": 175
+  },
+  "duration_label": "60 min",
+  "duration_min": 60,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-hydrate-facial",
+  "status": "live",
+  "professionals": [
+   "stf_maria",
+   "stf_naz"
+  ],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 24,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    339
+   ],
+   "website": null
+  },
+  "_flags": [
+   "Hydrafacial and Hydrate facial are both $175, 60 min: two different treatments?"
+  ],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_antiaging_facial",
+  "category_id": "facials",
+  "name": "Anti-aging facial",
+  "aliases": [],
+  "concerns": [
+   "fine-lines",
+   "dull-skin"
+  ],
+  "description": "A facial focused on hydration, exfoliation and firmer-looking skin.",
+  "price": {
+   "kind": "fixed",
+   "amount": 200
+  },
+  "duration_label": "60 min",
+  "duration_min": 60,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-antiaging-facial",
+  "status": "live",
+  "professionals": [
+   "stf_maria",
+   "stf_naz"
+  ],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 25,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    98
+   ],
+   "website": null
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_glow_facial",
+  "category_id": "facials",
+  "name": "Instant glow and tightening facial",
+  "aliases": [],
+  "concerns": [
+   "dull-skin",
+   "loose-skin"
+  ],
+  "description": "A non-invasive facial for an instant glow and a firmer, refreshed look.",
+  "price": {
+   "kind": "fixed",
+   "amount": 200
+  },
+  "duration_label": "40 min",
+  "duration_min": 40,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-glow-facial",
+  "status": "live",
+  "professionals": [
+   "stf_maria",
+   "stf_naz"
+  ],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 26,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    286
+   ],
+   "website": null
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_oxygeneo",
+  "category_id": "facials",
+  "name": "OxyGeneo 3-in-1 super facial",
+  "aliases": [
+   "oxygeneo",
+   "oxygen facial"
+  ],
+  "concerns": [
+   "dull-skin"
+  ],
+  "description": "OxyGeneo is a 3-in-1 facial that combines exfoliation, oxygenation and nutrient infusion. It can help skin look smoother, brighter and more hydrated.",
+  "price": {
+   "kind": "fixed",
+   "amount": 300
+  },
+  "duration_label": "60 min",
+  "duration_min": 60,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-oxygeneo",
+  "status": "live",
+  "professionals": [
+   "stf_maria",
+   "stf_naz"
+  ],
+  "faq": [
+   {
+    "q": "Do I need a consultation first?",
+    "a": "A consultation helps decide which OxyGeneo treatment suits your skin type and concerns. Your provider can then recommend a personalized approach."
+   },
+   {
+    "q": "Is there any downtime?",
+    "a": "Usually little to none, and most people return to regular activities soon after. Skin may look slightly flushed at first, which generally settles quickly."
+   },
+   {
+    "q": "What can OxyGeneo help with?",
+    "a": "It can help with dullness, dehydration, uneven-looking tone and visible signs of aging. Results vary."
+   },
+   {
+    "q": "How often can I have it?",
+    "a": "It depends on your skin type, concerns and goals. Your provider can recommend a schedule."
+   }
+  ],
+  "care": [],
+  "suitability_article": null,
+  "sort": 27,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    22
+   ],
+   "website": "oxygeneo-super-facial"
+  },
+  "_flags": [],
+  "facts": {
+   "duration": "30 to 60 min",
+   "discomfort": "Minimal",
+   "sessions": "As needed",
+   "downtime": "Little to none"
+  },
+  "_web": {
+   "benefits": [
+    "Gentle exfoliation",
+    "Oxygenation for a fresh look",
+    "Deep hydration",
+    "Brighter-looking complexion"
+   ],
+   "visit": [
+    {
+     "title": "Consultation",
+     "text": "We discuss your skin concerns, routine and the results you want."
+    },
+    {
+     "title": "Skin preparation",
+     "text": "Your skin is gently cleansed before treatment."
+    },
+    {
+     "title": "OxyGeneo treatment",
+     "text": "The treatment exfoliates gently while supporting oxygenation and delivering nourishing ingredients."
+    },
+    {
+     "title": "After treatment",
+     "text": "Skin may look refreshed straight away, and you receive aftercare guidance."
+    }
+   ],
+   "source": "https://nanobeautystar.com/services/oxygeneo-super-facial/"
+  },
+  "results": [
+   "ba-oxygeneo-site"
+  ],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_microdermabrasion",
+  "category_id": "facials",
+  "name": "Microdermabrasion",
+  "aliases": [
+   "microderm"
+  ],
+  "concerns": [
+   "dull-skin",
+   "acne-scars"
+  ],
+  "description": "Microdermabrasion gently exfoliates the skin's surface to remove dead cells and buildup. It is used for dull, rough or congested skin.",
+  "price": {
+   "kind": "fixed",
+   "amount": 120
+  },
+  "duration_label": "60 min",
+  "duration_min": 60,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-microdermabrasion",
+  "status": "live",
+  "professionals": [
+   "stf_maria",
+   "stf_naz"
+  ],
+  "faq": [
+   {
+    "q": "Is it suitable for all skin types?",
+    "a": "Most skin types tolerate it well, but some conditions need extra care. Active irritation, open wounds or inflamed breakouts are reasons to postpone."
+   },
+   {
+    "q": "How many sessions will I need?",
+    "a": "It depends on your concerns, skin condition and how often you want maintenance. Some people book occasionally, others a series."
+   },
+   {
+    "q": "Can it help acne-prone skin?",
+    "a": "It removes surface buildup and can leave skin feeling cleaner and smoother. It is not designed for every form of acne, especially active or inflamed breakouts."
+   },
+   {
+    "q": "Can I have it in summer?",
+    "a": "Yes, but sun protection matters more because freshly treated skin can be more sensitive. Limit direct sun and use broad-spectrum sunscreen."
+   },
+   {
+    "q": "What should I mention before booking?",
+    "a": "Tell us about your current skincare products, recent sun exposure and any irritation. Retinoids and strong exfoliants can affect timing."
+   }
+  ],
+  "care": [
+   {
+    "when": "Before your visit",
+    "title": "Share your routine",
+    "text": "Tell us about retinoids, strong exfoliants, recent sun exposure and any irritation, as these can affect timing."
+   },
+   {
+    "when": "After your visit",
+    "title": "Protect your skin from the sun",
+    "text": "Freshly exfoliated skin can be more sensitive to sunlight, so limit direct sun and use broad-spectrum sunscreen."
+   }
+  ],
+  "suitability_article": "suit-microdermabrasion",
+  "sort": 28,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    99
+   ],
+   "website": "microdermabrasion"
+  },
+  "_flags": [],
+  "facts": {
+   "duration": "60 min",
+   "downtime": "Little to none"
+  },
+  "_web": {
+   "benefits": [
+    "Deep exfoliation",
+    "Brighter-looking skin",
+    "Smoother texture",
+    "Fresh-looking complexion"
+   ],
+   "visit": [
+    {
+     "title": "Consultation",
+     "text": "We assess your skin and discuss your concerns first."
+    },
+    {
+     "title": "Gentle cleansing",
+     "text": "Your face is cleansed to remove makeup, oil and surface impurities."
+    },
+    {
+     "title": "Exfoliation",
+     "text": "The treatment gently buffs the surface to remove dead skin cells and buildup."
+    },
+    {
+     "title": "Focused areas",
+     "text": "Extra attention goes to areas that need a closer focus."
+    },
+    {
+     "title": "Finishing care",
+     "text": "Suitable skincare is applied to leave skin feeling comfortable."
+    }
+   ],
+   "areas": [
+    "Face",
+    "Neck",
+    "Chest (décolletage)",
+    "Hands",
+    "Back and shoulders"
+   ],
+   "source": "https://nanobeautystar.com/services/microdermabrasion/"
+  },
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_dermaplaning",
+  "category_id": "facials",
+  "name": "Dermaplaning",
+  "aliases": [
+   "dermaplane",
+   "peach fuzz"
+  ],
+  "concerns": [
+   "dull-skin"
+  ],
+  "description": "Dermaplaning gently removes dead skin cells and fine facial hair with a sterile blade. It can leave skin looking smoother and brighter.",
+  "price": {
+   "kind": "fixed",
+   "amount": 120
+  },
+  "duration_label": "60 min",
+  "duration_min": 60,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-dermaplaning",
+  "status": "live",
+  "professionals": [
+   "stf_maria",
+   "stf_naz"
+  ],
+  "faq": [
+   {
+    "q": "Do I need a consultation first?",
+    "a": "A consultation may be recommended so your provider can check your skin type and goals. It also lets you ask what to expect."
+   },
+   {
+    "q": "Is there any downtime?",
+    "a": "Usually little to none. Skin may look slightly pink or feel sensitive straight after."
+   },
+   {
+    "q": "Will facial hair grow back thicker?",
+    "a": "No. Dermaplaning removes fine hair from the surface and does not affect the follicle, so hair grows back with its usual characteristics."
+   },
+   {
+    "q": "How often can I have it?",
+    "a": "It depends on your skin type, concerns and routine. Your provider can suggest a schedule."
+   }
+  ],
+  "care": [],
+  "suitability_article": null,
+  "sort": 29,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    100
+   ],
+   "website": "dermaplaning"
+  },
+  "_flags": [],
+  "facts": {
+   "duration": "30 to 45 min",
+   "discomfort": "Minimal",
+   "sessions": "As needed",
+   "downtime": "Little to none"
+  },
+  "_web": {
+   "benefits": [
+    "Gentle exfoliation",
+    "Peach fuzz removal",
+    "Brighter-looking skin",
+    "A smooth surface for makeup and skincare"
+   ],
+   "visit": [
+    {
+     "title": "Consultation",
+     "text": "We assess your skin, concerns and goals."
+    },
+    {
+     "title": "Preparation",
+     "text": "Your skin is cleansed before treatment."
+    },
+    {
+     "title": "Dermaplaning",
+     "text": "A sterile blade glides across the skin to remove dead skin cells and fine facial hair."
+    },
+    {
+     "title": "After treatment",
+     "text": "Skin may look slightly pink or feel more sensitive, and your provider will recommend aftercare."
+    }
+   ],
+   "areas": [
+    "Face",
+    "Cheeks",
+    "Chin",
+    "Upper lip",
+    "Jawline"
+   ],
+   "source": "https://nanobeautystar.com/services/dermaplaning/"
+  },
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_tripolar",
+  "category_id": "facials",
+  "name": "Tripolar RF facial",
+  "aliases": [
+   "tripolar",
+   "radiofrequency facial"
+  ],
+  "concerns": [
+   "loose-skin"
+  ],
+  "description": "A tripolar radiofrequency (RF) facial for firmer-looking, refreshed skin.",
+  "price": {
+   "kind": "fixed",
+   "amount": 100
+  },
+  "duration_label": "30 min",
+  "duration_min": 30,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-tripolar",
+  "status": "live",
+  "professionals": [
+   "stf_maria",
+   "stf_naz"
+  ],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 30,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    287
+   ],
+   "website": null
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_facial_gym",
+  "category_id": "facials",
+  "name": "Facial gym massage",
+  "aliases": [
+   "face massage",
+   "facial massage"
+  ],
+  "concerns": [
+   "loose-skin",
+   "dull-skin"
+  ],
+  "description": "A hands-on facial massage that works the facial muscles, for relaxation and toned-looking skin.",
+  "price": {
+   "kind": "fixed",
+   "amount": 75
+  },
+  "duration_label": "40 min",
+  "duration_min": 40,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-facial-gym",
+  "status": "live",
+  "professionals": [
+   "stf_maria",
+   "stf_naz"
+  ],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 31,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    338
+   ],
+   "website": null
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_liposonix",
+  "category_id": "body",
+  "name": "Liposonix body contouring",
+  "aliases": [
+   "liposonix",
+   "fat reduction",
+   "love handles"
+  ],
+  "concerns": [
+   "body-contouring"
+  ],
+  "description": "Focused ultrasound body contouring for areas such as the abdomen, flanks, hips, arms and thighs.",
+  "price": {
+   "kind": "from",
+   "amount": 500
+  },
+  "duration_label": "40 to 60 min",
+  "duration_min": 40,
+  "per_area": true,
+  "areas": {
+   "women": [
+    [
+     "Love handles",
+     500,
+     "fixed"
+    ],
+    [
+     "Hips",
+     700,
+     "fixed"
+    ],
+    [
+     "Arms",
+     800,
+     "fixed"
+    ],
+    [
+     "Inner thighs",
+     800,
+     "fixed"
+    ],
+    [
+     "Outer thighs",
+     1000,
+     "fixed"
+    ],
+    [
+     "Abdomen",
+     1000,
+     "fixed"
+    ],
+    [
+     "Bra line and lower back",
+     1000,
+     "fixed"
+    ]
+   ],
+   "men": [],
+   "maxAreasPerVisit": 2
+  },
+  "photo": "media:svc-liposonix",
+  "status": "live",
+  "professionals": [],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 32,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    51,
+    50,
+    52,
+    53,
+    54,
+    55,
+    56
+   ],
+   "website": null
+  },
+  "_flags": [
+   "Old app was-prices: love handles $700, bra line $1,200. Not carried over.",
+   "maxAreasPerVisit 2 is our default.",
+   "Not on the website: description needed."
+  ],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_skin_brightening",
+  "category_id": "body",
+  "name": "Intimate skin brightening",
+  "aliases": [
+   "skin lightening",
+   "bikini brightening",
+   "underarm brightening"
+  ],
+  "concerns": [
+   "pigmentation"
+  ],
+  "description": "A targeted brightening treatment for intimate and body areas.",
+  "price": {
+   "kind": "from",
+   "amount": 95
+  },
+  "duration_label": "25 to 45 min",
+  "duration_min": 25,
+  "per_area": true,
+  "areas": {
+   "women": [
+    [
+     "Belly button line",
+     95,
+     "fixed"
+    ],
+    [
+     "Underarms",
+     110,
+     "fixed"
+    ],
+    [
+     "Bikini line",
+     105,
+     "fixed"
+    ],
+    [
+     "Full bikini",
+     190,
+     "fixed"
+    ],
+    [
+     "Buttocks",
+     185,
+     "fixed"
+    ],
+    [
+     "Anal area",
+     145,
+     "fixed"
+    ]
+   ],
+   "men": [],
+   "maxAreasPerVisit": 3
+  },
+  "photo": null,
+  "status": "live",
+  "professionals": [],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 33,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    278,
+    283,
+    282,
+    281,
+    279,
+    280
+   ],
+   "website": null
+  },
+  "_flags": [
+   "Method (peel, laser?) and description needed.",
+   "Old photos are spa stock photos (stones, orchids): photo needed."
+  ],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_microblading",
+  "category_id": "pmu",
+  "name": "Microblading",
+  "aliases": [
+   "brows",
+   "phibrows",
+   "eyebrow tattoo"
+  ],
+  "concerns": [
+   "brows-lashes"
+  ],
+  "description": "Microblading adds fine, hair-like strokes of pigment to give brows the look of more fullness and definition. The clinic also offers related PMU services: ombre brows, lip blush, eyeliner and nano brow.",
+  "price": {
+   "kind": "fixed",
+   "amount": 400
+  },
+  "duration_label": "2 hours",
+  "duration_min": 120,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-microblading",
+  "status": "live",
+  "professionals": [
+   "stf_ati"
+  ],
+  "faq": [
+   {
+    "q": "How long does microblading last?",
+    "a": "It typically lasts around 12 to 18 months, but this varies. Skin type, sun exposure and skincare products can affect how quickly it fades."
+   },
+   {
+    "q": "Is it painful?",
+    "a": "Most people find it manageable, with mild discomfort. A topical numbing product is commonly used, and you can ask for a short break."
+   },
+   {
+    "q": "How long does it take to heal?",
+    "a": "The skin surface generally heals in about 7 to 14 days. Brows may look darker at first and then soften."
+   },
+   {
+    "q": "When is the touch-up?",
+    "a": "A first touch-up is commonly booked around 6 to 8 weeks after the first visit. Your specialist then checks whether any area needs more colour or definition."
+   },
+   {
+    "q": "Will it look natural?",
+    "a": "Carefully planned strokes can look like individual brow hairs and blend with your own. The shape and colour are chosen to suit your features."
+   }
+  ],
+  "care": [
+   {
+    "when": "After your visit",
+    "title": "Protect brows while they heal",
+    "text": "Avoid swimming, saunas, heavy sweating and unnecessary moisture, and do not pick or scratch the area."
+   }
+  ],
+  "suitability_article": null,
+  "sort": 34,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    19
+   ],
+   "website": "microblading"
+  },
+  "_flags": [
+   "Old app showed was $450. Not carried over."
+  ],
+  "facts": {
+   "duration": "About 2 to 3 hours",
+   "discomfort": "Numbing used for comfort"
+  },
+  "_web": {
+   "benefits": [
+    "Natural-looking, hair-like strokes",
+    "Fuller-looking brows",
+    "Shape and colour designed for you",
+    "Less time filling and shaping brows each day"
+   ],
+   "visit": [
+    {
+     "title": "Consultation",
+     "text": "We discuss your brow needs, preferences and the look you want."
+    },
+    {
+     "title": "Brow mapping",
+     "text": "Your brows are mapped to suit your face and natural brow shape."
+    },
+    {
+     "title": "Colour selection",
+     "text": "We choose a pigment shade that suits your brow hair, skin tone and desired look."
+    },
+    {
+     "title": "Application",
+     "text": "Fine, hair-like strokes are created to add fullness and definition."
+    },
+    {
+     "title": "Aftercare",
+     "text": "You receive clear instructions for the healing period."
+    }
+   ],
+   "areas": [
+    "Brows",
+    "Lips",
+    "Eyes"
+   ],
+   "source": "https://nanobeautystar.com/services/microblading/"
+  },
+  "results": [
+   "ba-brows",
+   "ba-microblading-site"
+  ],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_microblading_touchup",
+  "category_id": "pmu",
+  "name": "Microblading touch-up",
+  "aliases": [
+   "touch up",
+   "brows"
+  ],
+  "concerns": [
+   "brows-lashes"
+  ],
+  "description": "A touch-up for existing microblading, with fine strokes to refresh shape and definition.",
+  "price": {
+   "kind": "fixed",
+   "amount": 150
+  },
+  "duration_label": "60 min",
+  "duration_min": 60,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-microblading",
+  "status": "live",
+  "professionals": [
+   "stf_ati"
+  ],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 35,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    316
+   ],
+   "website": null
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_nano_brows",
+  "category_id": "pmu",
+  "name": "Nano brows",
+  "aliases": [
+   "nanoblading",
+   "brows"
+  ],
+  "concerns": [
+   "brows-lashes"
+  ],
+  "description": "Semi-permanent brow makeup with fine, hair-like strokes for a soft look.",
+  "price": {
+   "kind": "fixed",
+   "amount": 400
+  },
+  "duration_label": "60 min",
+  "duration_min": 60,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-nano-brows",
+  "status": "live",
+  "professionals": [
+   "stf_ati"
+  ],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 36,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    471
+   ],
+   "website": null
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_powder_brows",
+  "category_id": "pmu",
+  "name": "Powder brows",
+  "aliases": [
+   "powdering",
+   "brows"
+  ],
+  "concerns": [
+   "brows-lashes"
+  ],
+  "description": "Semi-permanent brow shading for an evenly filled, defined look.",
+  "price": {
+   "kind": "fixed",
+   "amount": 400
+  },
+  "duration_label": "60 min",
+  "duration_min": 60,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-powder-brows",
+  "status": "live",
+  "professionals": [
+   "stf_ati"
+  ],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 37,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    472
+   ],
+   "website": null
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_ombre_brows",
+  "category_id": "pmu",
+  "name": "Ombré brows",
+  "aliases": [
+   "ombre",
+   "brows"
+  ],
+  "concerns": [
+   "brows-lashes"
+  ],
+  "description": "Semi-permanent brow shading with softer, lighter fronts and more defined tails.",
+  "price": {
+   "kind": "fixed",
+   "amount": 350
+  },
+  "duration_label": "60 min",
+  "duration_min": 60,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-ombre-brows",
+  "status": "live",
+  "professionals": [
+   "stf_ati"
+  ],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 38,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    473
+   ],
+   "website": null
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_lip_blush",
+  "category_id": "pmu",
+  "name": "Lip blushing",
+  "aliases": [
+   "lip tattoo",
+   "lips"
+  ],
+  "concerns": [
+   "lips"
+  ],
+  "description": "Semi-permanent lip colour that adds soft, even colour and definition.",
+  "price": {
+   "kind": "fixed",
+   "amount": 450
+  },
+  "duration_label": "1 h 45 min",
+  "duration_min": 105,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-lip-blush",
+  "status": "live",
+  "professionals": [
+   "stf_ati"
+  ],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 39,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    285
+   ],
+   "website": null
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_eyeliner",
+  "category_id": "pmu",
+  "name": "Permanent eyeliner",
+  "aliases": [
+   "eyeliner"
+  ],
+  "concerns": [
+   "brows-lashes"
+  ],
+  "description": "Permanent eyeliner to define the lash line.",
+  "price": {
+   "kind": "consultation"
+  },
+  "duration_label": "60 min",
+  "duration_min": 60,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-eyeliner",
+  "status": "live",
+  "professionals": [
+   "stf_ati"
+  ],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 40,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [],
+   "website": null
+  },
+  "_flags": [
+   "Only an October offer ($200) exists in the old app: regular price needed."
+  ],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_threading",
+  "category_id": "beauty",
+  "name": "Threading",
+  "aliases": [
+   "eyebrow threading",
+   "brow shaping",
+   "upper lip"
+  ],
+  "concerns": [
+   "brows-lashes",
+   "unwanted-hair"
+  ],
+  "description": "Threading removes unwanted brow hairs with a fine thread and shapes the brows to suit your face. It is a quick grooming option with little to no downtime.",
+  "price": {
+   "kind": "from",
+   "amount": 10
+  },
+  "duration_label": "5 to 25 min",
+  "duration_min": 5,
+  "per_area": true,
+  "areas": {
+   "women": [
+    [
+     "Eyebrow shaping",
+     20,
+     "fixed"
+    ],
+    [
+     "Upper lip",
+     10,
+     "fixed"
+    ],
+    [
+     "Chin and upper lip",
+     20,
+     "fixed"
+    ],
+    [
+     "Full face and eyebrows",
+     40,
+     "fixed"
+    ]
+   ],
+   "men": [],
+   "maxAreasPerVisit": 3
+  },
+  "photo": "media:svc-threading",
+  "status": "live",
+  "professionals": [],
+  "faq": [
+   {
+    "q": "Do I need a consultation first?",
+    "a": "Not always. Talking through your preferred look helps your provider shape brows that suit your features."
+   },
+   {
+    "q": "Is there any downtime?",
+    "a": "Usually none, and you can return to your usual activities shortly after. You may notice mild redness or sensitivity around the area."
+   },
+   {
+    "q": "Will my brows look natural?",
+    "a": "Threading is designed to enhance your own brows, not change them dramatically. You can choose a subtle finish or a more defined one."
+   },
+   {
+    "q": "Can I choose my brow shape?",
+    "a": "Yes. You can discuss your preferred shape, and your provider will work with your natural brow structure."
+   },
+   {
+    "q": "How often should I book?",
+    "a": "Many clients come every 3 to 4 weeks. The right timing depends on your hair growth and how groomed you like your brows."
+   }
+  ],
+  "care": [],
+  "suitability_article": null,
+  "sort": 41,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    102,
+    315,
+    314,
+    312
+   ],
+   "website": "eyebrow-threading"
+  },
+  "_flags": [],
+  "facts": {
+   "duration": "15 to 30 min",
+   "discomfort": "Minimal",
+   "downtime": "Little to none"
+  },
+  "_web": {
+   "benefits": [
+    "Natural-looking definition",
+    "Precise, balanced shape",
+    "Neat, smooth finish",
+    "Quick appointment"
+   ],
+   "visit": [
+    {
+     "title": "Consultation",
+     "text": "We look at your natural brow shape, facial features and the look you want."
+    },
+    {
+     "title": "Preparation",
+     "text": "The brow area is cleansed before treatment."
+    },
+    {
+     "title": "Threading and shaping",
+     "text": "Unwanted hairs are removed with threading while your brows are shaped."
+    },
+    {
+     "title": "After treatment",
+     "text": "Skin around the brows may feel mildly sensitive and calms down quickly."
+    }
+   ],
+   "source": "https://nanobeautystar.com/services/eyebrow-threading/"
+  },
+  "results": [
+   "ba-threading-site"
+  ],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_brow_lamination",
+  "category_id": "beauty",
+  "name": "Brow lamination",
+  "aliases": [
+   "brow lift"
+  ],
+  "concerns": [
+   "brows-lashes"
+  ],
+  "description": "Brow lamination smooths and sets brow hairs in a lifted position, and tint adds depth. It is used for fuller-looking, more defined brows with less daily styling.",
+  "price": {
+   "kind": "fixed",
+   "amount": 65
+  },
+  "duration_label": "60 min",
+  "duration_min": 60,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-brow-lamination",
+  "status": "live",
+  "professionals": [],
+  "faq": [
+   {
+    "q": "Do I need a consultation first?",
+    "a": "A consultation helps decide the right approach for your brow shape, hair pattern and desired look."
+   },
+   {
+    "q": "Is there any downtime?",
+    "a": "Usually little to none, and you can return to most daily activities shortly after. You will receive aftercare guidance to help maintain the result."
+   },
+   {
+    "q": "How long does it take?",
+    "a": "Generally around 45 to 60 minutes, depending on your brows and the finish you want."
+   },
+   {
+    "q": "How often should I get it done?",
+    "a": "Most clients book every 4 to 6 weeks, depending on brow growth. Tint fades gradually, and your provider can recommend timing."
+   },
+   {
+    "q": "Will my brows look fuller?",
+    "a": "Lamination can make brows look fuller by lifting and repositioning the hairs, and tint adds definition. Results vary."
+   }
+  ],
+  "care": [
+   {
+    "when": "After your visit",
+    "title": "Go easy on rubbing",
+    "text": "Avoiding excessive rubbing can help the colour last longer. Follow the aftercare guidance you receive."
+   }
+  ],
+  "suitability_article": null,
+  "sort": 42,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    23
+   ],
+   "website": "lash-brow-lift-and-tint"
+  },
+  "_flags": [],
+  "facts": {
+   "duration": "45 to 60 min",
+   "discomfort": "Minimal",
+   "downtime": "Little to none"
+  },
+  "_web": {
+   "benefits": [
+    "Fuller-looking brows",
+    "Lifted, groomed appearance",
+    "More defined shape",
+    "Softer-looking sparse areas",
+    "Less daily styling"
+   ],
+   "visit": [
+    {
+     "title": "Consultation",
+     "text": "We assess your natural brow shape, hair pattern and the look you want."
+    },
+    {
+     "title": "Preparation",
+     "text": "Your brows are cleansed to create a clean surface."
+    },
+    {
+     "title": "Lamination and tint",
+     "text": "Brow hairs are lifted, shaped and set, then tinted to add depth and definition."
+    },
+    {
+     "title": "After treatment",
+     "text": "Brows may look more defined straight away, and you receive aftercare guidance."
+    }
+   ],
+   "source": "https://nanobeautystar.com/services/lash-brow-lift-and-tint/"
+  },
+  "results": [
+   "ba-brow-lamination-site"
+  ],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_lash_lift",
+  "category_id": "beauty",
+  "name": "Lash lift and tint",
+  "aliases": [
+   "lash lift",
+   "lash tint"
+  ],
+  "concerns": [
+   "brows-lashes"
+  ],
+  "description": "A lash lift and tint for darker, more lifted natural lashes.",
+  "price": {
+   "kind": "fixed",
+   "amount": 130
+  },
+  "duration_label": "60 min",
+  "duration_min": 60,
+  "per_area": false,
+  "areas": null,
+  "photo": null,
+  "status": "live",
+  "professionals": [],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 43,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    24
+   ],
+   "website": null
+  },
+  "_flags": [
+   "No usable photo (the old one is a before/after composite): photo needed."
+  ],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_brow_tint",
+  "category_id": "beauty",
+  "name": "Brow tinting",
+  "aliases": [
+   "tint"
+  ],
+  "concerns": [
+   "brows-lashes"
+  ],
+  "description": "Brow tinting for darker, more defined-looking brows.",
+  "price": {
+   "kind": "fixed",
+   "amount": 25
+  },
+  "duration_label": "15 min",
+  "duration_min": 15,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-brow-tint",
+  "status": "live",
+  "professionals": [],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 44,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    313
+   ],
+   "website": null
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_teeth_whitening",
+  "category_id": "beauty",
+  "name": "Teeth whitening",
+  "aliases": [
+   "whitening",
+   "smile"
+  ],
+  "concerns": [],
+  "description": "Professional teeth whitening helps reduce stains and discoloration so teeth look brighter. It changes the colour of your teeth only, not their shape or structure.",
+  "price": {
+   "kind": "fixed",
+   "amount": 200
+  },
+  "duration_label": "60 min",
+  "duration_min": 60,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:svc-teeth",
+  "status": "live",
+  "professionals": [],
+  "faq": [
+   {
+    "q": "Do I need a consultation first?",
+    "a": "A consultation helps decide whether whitening suits you. Your provider assesses your teeth and recommends an approach."
+   },
+   {
+    "q": "Is there any downtime?",
+    "a": "Generally little to none, and you can usually return to normal activities right away. Your teeth may be temporarily sensitive."
+   },
+   {
+    "q": "Will the result look natural?",
+    "a": "Whitening is designed to brighten your natural teeth while keeping your smile balanced. The final shade depends on your starting shade and goals."
+   },
+   {
+    "q": "How long does it take?",
+    "a": "It varies with the whitening approach and the result you want. Your provider will explain this at your consultation."
+   }
+  ],
+  "care": [],
+  "suitability_article": null,
+  "sort": 45,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    101
+   ],
+   "website": "teeth-whitening"
+  },
+  "_flags": [],
+  "facts": {
+   "duration": "45 to 60 min",
+   "discomfort": "Minimal",
+   "sessions": "1 to 2",
+   "downtime": "Little to none"
+  },
+  "_web": {
+   "benefits": [
+    "Brighter-looking teeth",
+    "Reduced look of surface stains",
+    "Tailored to your smile",
+    "Quick treatment"
+   ],
+   "visit": [
+    {
+     "title": "Smile assessment",
+     "text": "We assess your teeth and discuss your whitening goals."
+    },
+    {
+     "title": "Professional whitening",
+     "text": "A whitening treatment is applied to help reduce stains and discoloration."
+    },
+    {
+     "title": "Comfortable treatment",
+     "text": "Treatment time depends on your individual needs."
+    },
+    {
+     "title": "Brighter smile",
+     "text": "Afterwards your smile can look noticeably brighter."
+    }
+   ],
+   "source": "https://nanobeautystar.com/services/teeth-whitening/"
+  },
+  "results": [
+   "ba-teeth-whitening-site"
+  ],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_cryotherapy",
+  "category_id": "spots",
+  "name": "Cryotherapy spot removal",
+  "aliases": [
+   "skin tag",
+   "wart",
+   "milia",
+   "fibroma",
+   "keratosis",
+   "molluscum",
+   "sun spot",
+   "age spot",
+   "freeze"
+  ],
+  "concerns": [
+   "spots",
+   "pigmentation"
+  ],
+  "description": "Cryotherapy uses controlled freezing from a freeze pen to treat selected benign skin concerns, such as skin tags and warts. Most sessions take only a few minutes.",
+  "price": {
+   "kind": "perUnit",
+   "amount": 25,
+   "unit": "per spot"
+  },
+  "duration_label": "About 15 min",
+  "duration_min": 15,
+  "per_area": true,
+  "areas": {
+   "women": [
+    [
+     "Skin tag",
+     25,
+     "fixed"
+    ],
+    [
+     "Fibroma",
+     25,
+     "fixed"
+    ],
+    [
+     "Sun spot or age spot",
+     25,
+     "fixed"
+    ],
+    [
+     "Keratosis",
+     25,
+     "fixed"
+    ],
+    [
+     "Milia",
+     25,
+     "fixed"
+    ],
+    [
+     "Wart or plantar wart",
+     25,
+     "fixed"
+    ],
+    [
+     "Molluscum",
+     25,
+     "fixed"
+    ],
+    [
+     "Solar lentigo, larger sun spot",
+     100,
+     "fixed"
+    ]
+   ],
+   "men": [],
+   "maxAreasPerVisit": 5
+  },
+  "photo": "media:svc-cryotherapy",
+  "status": "live",
+  "professionals": [],
+  "faq": [
+   {
+    "q": "What skin concerns can cryotherapy treat?",
+    "a": "Selected benign concerns including skin tags, warts, milia, age spots, cherry angiomas, seborrheic keratoses and fibromas. Suitability depends on the type, size and location."
+   },
+   {
+    "q": "Is it painful?",
+    "a": "Most people feel only minimal discomfort, such as brief cold, stinging or tingling. Sensitivity varies with the location and type of lesion."
+   },
+   {
+    "q": "What happens to the area afterwards?",
+    "a": "It may become red and swollen, or form a blister or scab, as part of normal healing. The treated tissue gradually clears while the skin recovers."
+   },
+   {
+    "q": "How many treatments will I need?",
+    "a": "It varies with the concern, size, location and your response. Some improve after one session, others need more."
+   },
+   {
+    "q": "Is it suitable for everyone?",
+    "a": "No. The area is assessed first, and some lesions need further evaluation rather than cosmetic treatment."
+   }
+  ],
+  "care": [
+   {
+    "when": "After your visit",
+    "title": "Let the area heal",
+    "text": "Avoid irritation, picking and unnecessary friction around the treated spot, and follow the aftercare you are given."
+   }
+  ],
+  "suitability_article": "suit-cryotherapy",
+  "sort": 46,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    18,
+    317,
+    318,
+    319,
+    320,
+    322,
+    325,
+    326
+   ],
+   "website": "cryotherapy"
+  },
+  "_flags": [
+   "Old app also has \"Cryotherapy Skin tag each\" at $80 (#329) next to \"skin tag removing\" at $25 (#18). We used $25: which is right?",
+   "Price is per spot; the visit total depends on the count (difference settled at the clinic)."
+  ],
+  "facts": {
+   "duration": "2 to 5 min",
+   "discomfort": "Minimal",
+   "sessions": "1 to 3"
+  },
+  "_web": {
+   "benefits": [
+    "Non-surgical",
+    "Quick, a few minutes per session",
+    "Precise on small areas",
+    "Minimal discomfort"
+   ],
+   "visit": [
+    {
+     "title": "Assessment",
+     "text": "We check the area and whether cryotherapy is suitable for the concern."
+    },
+    {
+     "title": "Targeted treatment",
+     "text": "A freeze pen is applied precisely to the selected spot."
+    },
+    {
+     "title": "Quick session",
+     "text": "Most treatments take a few minutes, depending on the size and number of areas."
+    },
+    {
+     "title": "Natural healing",
+     "text": "The treated area heals as the targeted tissue clears."
+    },
+    {
+     "title": "Simple aftercare",
+     "text": "You receive guidance to protect the area while it heals."
+    }
+   ],
+   "areas": [
+    "Skin tags",
+    "Warts",
+    "Age spots",
+    "Milia",
+    "Cherry angiomas"
+   ],
+   "source": "https://nanobeautystar.com/services/cryotherapy/"
+  },
+  "results": [
+   "ba-cryotherapy-site"
+  ],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_consult",
+  "category_id": "consultation",
+  "name": "Consultation",
+  "aliases": [
+   "consult",
+   "assessment"
+  ],
+  "concerns": [],
+  "description": "A 20-minute consultation to go over your concerns, what suits you, prices and next steps. The fee comes off any treatment you book the same day.",
+  "price": {
+   "kind": "fixed",
+   "amount": 20
+  },
+  "duration_label": "20 min",
+  "duration_min": 20,
+  "per_area": false,
+  "areas": null,
+  "photo": "media:clinic-consultation",
+  "status": "live",
+  "professionals": [],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 47,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    251
+   ],
+   "website": null
+  },
+  "_flags": [
+   "Website: the $20 fee comes off any treatment booked the same day."
+  ],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_phone_consult",
+  "category_id": "consultation",
+  "name": "Phone consultation",
+  "aliases": [
+   "call",
+   "free consultation"
+  ],
+  "concerns": [],
+  "description": "A free 15-minute call to talk through your concerns and options.",
+  "price": {
+   "kind": "fixed",
+   "amount": 0
+  },
+  "duration_label": "15 min",
+  "duration_min": 15,
+  "per_area": false,
+  "areas": null,
+  "photo": null,
+  "status": "live",
+  "professionals": [],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 48,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    277
+   ],
+   "website": null
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "contact"
+ },
+ {
+  "id": "svc_laser_consult",
+  "category_id": "consultation",
+  "name": "Laser hair removal consultation",
+  "aliases": [
+   "laser consult"
+  ],
+  "concerns": [],
+  "description": "A free 15-minute consultation before you start laser hair removal.",
+  "price": {
+   "kind": "fixed",
+   "amount": 0
+  },
+  "duration_label": "15 min",
+  "duration_min": 15,
+  "per_area": false,
+  "areas": null,
+  "photo": null,
+  "status": "live",
+  "professionals": [],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 49,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    289
+   ],
+   "website": null
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "contact"
+ },
+ {
+  "id": "svc_antiwrinkle_consult",
+  "category_id": "consultation",
+  "name": "Anti-wrinkle consultation",
+  "aliases": [
+   "botox consultation"
+  ],
+  "concerns": [],
+  "description": "A free 15-minute consultation to plan anti-wrinkle treatment.",
+  "price": {
+   "kind": "fixed",
+   "amount": 0
+  },
+  "duration_label": "15 min",
+  "duration_min": 15,
+  "per_area": false,
+  "areas": null,
+  "photo": null,
+  "status": "live",
+  "professionals": [],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 50,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    275
+   ],
+   "website": null
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "contact"
+ },
+ {
+  "id": "svc_antiwrinkle_followup",
+  "category_id": "consultation",
+  "name": "Anti-wrinkle follow-up",
+  "aliases": [
+   "botox follow up"
+  ],
+  "concerns": [],
+  "description": "A free 10-minute follow-up to review your anti-wrinkle treatment.",
+  "price": {
+   "kind": "fixed",
+   "amount": 0
+  },
+  "duration_label": "10 min",
+  "duration_min": 10,
+  "per_area": false,
+  "areas": null,
+  "photo": null,
+  "status": "live",
+  "professionals": [],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 51,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    276
+   ],
+   "website": null
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "contact"
+ },
+ {
+  "id": "svc_skin_analysis",
+  "category_id": "consultation",
+  "name": "Skin analysis",
+  "aliases": [
+   "skin scan",
+   "analyzer"
+  ],
+  "concerns": [],
+  "description": "An in-person skin analysis that records visible concerns and helps you choose a treatment.",
+  "price": {
+   "kind": "fixed",
+   "amount": 75
+  },
+  "duration_label": "10 min",
+  "duration_min": 10,
+  "per_area": false,
+  "areas": null,
+  "photo": null,
+  "status": "live",
+  "professionals": [],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 52,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    61
+   ],
+   "website": null
+  },
+  "_flags": [],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ },
+ {
+  "id": "svc_patch_test",
+  "category_id": "consultation",
+  "name": "Patch test",
+  "aliases": [
+   "allergy test"
+  ],
+  "concerns": [],
+  "description": "A small-area patch test to see how your skin responds before treatment.",
+  "price": {
+   "kind": "fixed",
+   "amount": 35
+  },
+  "duration_label": "5 min",
+  "duration_min": 5,
+  "per_area": false,
+  "areas": null,
+  "photo": null,
+  "status": "live",
+  "professionals": [],
+  "faq": [],
+  "care": [],
+  "suitability_article": null,
+  "sort": 53,
+  "sample": false,
+  "_source": {
+   "oldAppIds": [
+    284
+   ],
+   "website": null
+  },
+  "_flags": [
+   "Old name \"Bio Patch test\": is it only for Biomicroneedling?"
+  ],
+  "facts": {},
+  "results": [],
+  "book_via": "fresha"
+ }
+]

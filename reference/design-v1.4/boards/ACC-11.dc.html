@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ACC-11 Booking policy</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/nanobeauty/tokens.css">
+<link rel="stylesheet" href="ds/nanobeauty/components/bundle.css">
+<script src="ds/nanobeauty/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Fraunces';src:url(/_blob/66320a732188fd08e77930d924fae833) format('woff2');font-weight:100 900;font-style:normal}
+@font-face{font-family:'Fraunces';src:url(/_blob/4191116b9ed58101af093c49f006556e) format('woff2');font-weight:100 900;font-style:italic}
+@font-face{font-family:'Sora';src:url(/_blob/26fc0113a21cf26799443472fe40a045) format('woff2');font-weight:100 800;font-style:normal}
+body{margin:0}
+a[href]{color:inherit}
+a[href] *{pointer-events:none}
+.col>*{flex-shrink:0}
+.rail{display:flex;gap:8px;overflow-x:auto;margin:0 -20px;padding:0 20px 4px;scrollbar-width:none}
+.rail>*{flex-shrink:0}
+</style>
+</helmet>
+<div data-theme="{{theme}}" style="width: 390px; height: 1300px; box-sizing: border-box; position: relative; overflow: hidden; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font-family: var(--font-sans);">
+<div style="height: 54px; flex-shrink: 0;"></div>
+<x-import component-from-global-scope="NanoBeauty.TopBar" title="Booking policy" back="{{yes}}" back-label="Back" platform="{{platform}}"></x-import>
+<div class="col" style="flex-grow: 1; overflow: hidden; display: flex; flex-direction: column; gap: 20px; padding: 8px 20px 28px;">
+<p class="caption" style="margin: 0; color: var(--ink-muted);">Version 2.0 · Updated 13 Dec 2026</p>
+<sc-for list="{{sections}}" as="s" hint-placeholder-count="6">
+<div style="display: flex; flex-direction: column; gap: 6px;"><h2 class="headline" style="margin: 0; color: var(--ink-display);">{{s.heading}}</h2><p class="body" style="margin: 0;">{{s.body}}</p></div>
+</sc-for>
+<a href="tel:" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.Button" variant="secondary" icon="phone" full-width="{{yes}}">Call the clinic</x-import></a>
+</div>
+<div style="height: 34px; flex-shrink: 0;"></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"platform":{"editor":"enum","options":["ios","android"],"default":"ios"},"$preview":{"width":390,"height":1300}}'>
+class Component extends DCLogic {
+renderVals() {
+const sections = [{"heading":"Deposit","body":"To hold a visit, we ask for a $25 deposit by Interac e-Transfer, or from your clinic credit. It comes off your bill on the day."},{"heading":"Paying ahead","body":"You can also pay for your whole treatment in the app, or pay over time with Klarna or Affirm. If your treatment on the day costs less than you paid, the difference goes to your Wallet as clinic credit. If it costs more, you pay the difference at the clinic."},{"heading":"Changes and cancellations","body":"Please change or cancel at least 24 hours before your visit. There is no cancellation fee and no no-show fee. Your deposit or payment stays in your Wallet as clinic credit for your next visit."},{"heading":"Refunds","body":"Prefer the money back instead of credit? Contact us and we will arrange it. Klarna and Affirm payments are refunded to Klarna or Affirm, who update your plan."},{"heading":"e-Transfers","body":"Send your e-Transfer within 1 day. If it does not arrive by then, the request is cancelled. We check e-Transfers every day."},{"heading":"Questions","body":"Call or text the clinic. We are happy to help."}];
+return { theme: this.props.theme ?? 'light', platform: this.props.platform ?? 'ios', yes: true, sections };
+}
+}
+</script>
+</body>
+</html>

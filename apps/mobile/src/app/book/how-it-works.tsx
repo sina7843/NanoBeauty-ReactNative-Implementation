@@ -8,7 +8,7 @@ import { money } from '../../i18n/format';
 import { PrepayNote, depositMethodNames, orList, usePrepay, useSpendCredit } from '../../payments/prepay';
 import { cents } from '../../payments/queries';
 import { basket, useBasket } from '../../booking/basket';
-import { bookableService, summarize } from '../../booking/summary';
+import { bookableService, inVisit, summarize } from '../../booking/summary';
 import { useCatalog } from '../../content/queries';
 import { t } from '../../i18n';
 import { useModalClose } from '../../navigation/modalClose';
@@ -47,7 +47,7 @@ export default function HowItWorks() {
   useEffect(() => {
     if (adding) basket.ensure(service!);
     // Lines that stopped being bookable leave the basket.
-    else if (catalog) basket.keepOnly(catalog.services.filter((s) => s.status === 'live').map((s) => s.id));
+    else if (catalog) basket.keepOnly(catalog.services.filter(inVisit).map((s) => s.id));
   }, [adding, service, catalog]);
 
   if (dismissed === null || catalogQuery.isPending || adding || !prepay.ready) return null;

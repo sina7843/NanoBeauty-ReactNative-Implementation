@@ -674,6 +674,34 @@ describe('settings change behaviour without a rebuild (STF-32)', () => {
   });
 });
 
+describe('NANO-17 STF-32 clinic section (CONTENT-IMPORT §6)', () => {
+  it('the Owner sees the open clinic questions from the import and closes one with "Mark as checked"', async () => {
+    me = { roles: ['Owner'], permissions: [...OWNER, 'clinic.manage'] };
+    let open = [
+      { id: '0a3c2b8e-1a2b-4c3d-8e9f-0123456789ab', entity: 'clinic', entityId: null, note: 'Hours: the page footers say Mon to Fri 10 to 6…', createdAt: '2026-12-14T18:00:00.000Z' },
+      { id: '1b3c2b8e-1a2b-4c3d-8e9f-0123456789ab', entity: 'clinic', entityId: null, note: 'Texts: can 778-922-6778 take texts?', createdAt: '2026-12-14T18:00:00.000Z' },
+    ];
+    scriptApi({
+      'GET /v1/staff/content-flags?entity=clinic': () => ({ status: 200, body: open }),
+      'POST /v1/staff/content-flags/0a3c2b8e-1a2b-4c3d-8e9f-0123456789ab/resolve': () => ((open = open.slice(1)), { status: 200, body: { resolved: true } }),
+    });
+    renderRouter(APP_DIR, { initialUrl: '/staff/settings/rules' });
+    expect(await screen.findByText('Clinic details to check')).toBeTruthy();
+    expect(await screen.findByText('Texts: can 778-922-6778 take texts?')).toBeTruthy();
+    fireEvent.press(screen.getAllByRole('button', { name: 'Mark as checked' })[0]!);
+    await waitFor(() => expect(screen.queryByText('Hours: the page footers say Mon to Fri 10 to 6…')).toBeNull());
+    expect(calls.some((c) => c.key === 'POST /v1/staff/content-flags/0a3c2b8e-1a2b-4c3d-8e9f-0123456789ab/resolve')).toBe(true);
+  });
+
+  it('a role without clinic.manage never asks for the flags', async () => {
+    scriptApi();
+    renderRouter(APP_DIR, { initialUrl: '/staff/settings/rules' });
+    expect(await screen.findByText('Booking mode')).toBeTruthy();
+    expect(screen.queryByText('Clinic details to check')).toBeNull();
+    expect(calls.some((c) => c.key.includes('content-flags'))).toBe(false);
+  });
+});
+
 describe('push and reports (STF-35/37)', () => {
   it('push can’t be scheduled when nobody opted in', async () => {
     scriptApi({ 'GET /v1/staff/push': () => ({ status: 200, body: { audience: 0, messages: [] } }) });

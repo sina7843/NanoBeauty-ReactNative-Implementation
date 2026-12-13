@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HOM-01 Guest home</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/nanobeauty/tokens.css">
+<link rel="stylesheet" href="ds/nanobeauty/components/bundle.css">
+<script src="ds/nanobeauty/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Fraunces';src:url(/_blob/66320a732188fd08e77930d924fae833) format('woff2');font-weight:100 900;font-style:normal}
+@font-face{font-family:'Fraunces';src:url(/_blob/4191116b9ed58101af093c49f006556e) format('woff2');font-weight:100 900;font-style:italic}
+@font-face{font-family:'Sora';src:url(/_blob/26fc0113a21cf26799443472fe40a045) format('woff2');font-weight:100 800;font-style:normal}
+body{margin:0}
+a[href]{color:inherit}
+a[href] *{pointer-events:none}
+.col>*{flex-shrink:0}
+.rail{display:flex;gap:12px;overflow-x:auto;margin:0 -20px;padding:0 20px 4px;scrollbar-width:none}
+.rail>*{flex-shrink:0}
+.sec{display:flex;flex-direction:column;gap:12px}
+.sechead{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.dot{width:40px;height:40px;border-radius:9999px;background:var(--surface-tint);color:var(--on-tint);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.num{width:28px;height:28px;border-radius:9999px;background:var(--surface);color:var(--on-tint);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-weight:600}
+</style>
+</helmet>
+<div data-theme="{{theme}}" style="width: 390px; height: {{frameH}}; box-sizing: border-box; position: relative; overflow: hidden; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font-family: var(--font-sans);">
+<div style="height: 54px; flex-shrink: 0;"></div>
+<div class="col" style="flex-grow: 1; overflow: hidden; display: flex; flex-direction: column; gap: 28px; padding: 0 20px 28px;">
+<div style="display: flex; flex-direction: column; gap: 16px;">
+<div style="display: flex; justify-content: space-between; align-items: center; min-height: 48px;">
+<x-import component-from-global-scope="NanoBeauty.Logo" height="{{logoH}}"></x-import>
+<a href="AUT-01.dc.html" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.Button" variant="tertiary" size="sm">Sign in</x-import></a>
+</div>
+<sc-if value="{{state_offline}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.Banner" tone="offline" title="You’re offline">Showing treatments saved on this phone. Booking needs a connection.</x-import>
+</sc-if>
+<sc-if value="{{state_loading}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.Skeleton" media="{{yes}}" lines="{{three}}"></x-import>
+</sc-if>
+<sc-if value="{{notLoading}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-direction: column; gap: 16px;">
+<x-import component-from-global-scope="NanoBeauty.Card" tone="brand"><div style="display: flex; flex-direction: column; gap: 16px; margin: -16px -16px 0;">
+<x-import component-from-global-scope="NanoBeauty.PhotoFrame" src="/_blob/add6ba817ce6a6656472e97658a5c029" alt="A facial treatment in the clinic treatment room" ratio="16 / 10"></x-import>
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 0 20px 8px;">
+<p class="overline" style="margin: 0; color: var(--on-brand);">Medical spa · New Westminster, BC</p>
+<h1 class="display-lg" style="margin: 0; color: var(--on-brand);">Feel your best.</h1>
+<p class="accent-italic" style="margin: 0; font-family: var(--font-serif); color: var(--on-brand);">Expert care, planned around you</p>
+</div>
+</div></x-import>
+<sc-if value="{{rating_on}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.RatingSummary" rating="{{ratingVal}}" count="{{ratingCount}}" source="Fresha"></x-import>
+</sc-if>
+<div style="display: flex; flex-direction: column; gap: 8px;">
+<a href="BKG-01.dc.html" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.Button" size="lg" icon="calendar-plus" full-width="{{yes}}">Book a visit</x-import></a>
+<a href="PRC-01.dc.html" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.Button" variant="secondary" icon="receipt" full-width="{{yes}}">See all prices</x-import></a>
+</div>
+</div>
+</sc-if>
+</div>
+
+<div class="sec">
+<div style="display: flex; flex-direction: column; gap: 6px;">
+<h2 class="title-md" style="margin: 0; color: var(--ink-display);">Welcome to Nano Beauty Star</h2>
+<p class="body" style="margin: 0; color: var(--ink-muted);">A medical aesthetics clinic in New Westminster. We offer personalized, non-surgical treatments that help you look refreshed while staying true to your natural features.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;">
+<sc-for list="{{pillars}}" as="pl" hint-placeholder-count="4"><div style="display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line);"><span style="color: var(--primary); display: flex;"><x-import component-from-global-scope="NanoBeauty.Icon" name="{{pl.icon}}" size="{{i20}}"></x-import></span><span class="body" style="font-weight: 600;">{{pl.t}}</span><span class="caption" style="color: var(--ink-muted);">{{pl.x}}</span></div></sc-for>
+</div>
+</div>
+
+<div class="sec">
+<h2 class="title-md" style="margin: 0; color: var(--ink-display);">Find your way</h2>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+<sc-for list="{{paths}}" as="p" hint-placeholder-count="4">
+<a href="{{p.href}}" style="text-decoration: none; display: block;"><x-import component-from-global-scope="NanoBeauty.Card"><div style="display: flex; flex-direction: column; gap: 12px; min-height: 104px;">
+<div class="dot"><x-import component-from-global-scope="NanoBeauty.Icon" name="{{p.icon}}" size="{{i20}}"></x-import></div>
+<div style="display: flex; flex-direction: column; gap: 2px;"><p class="headline" style="margin: 0;">{{p.title}}</p><p class="caption" style="margin: 0; color: var(--ink-muted);">{{p.sub}}</p></div>
+</div></x-import></a>
+</sc-for>
+</div>
+</div>
+
+<div class="sec">
+<h2 class="title-md" style="margin: 0; color: var(--ink-display);">What would you like to work on?</h2>
+<div class="rail" style="gap: 8px;">
+<sc-for list="{{concerns}}" as="c" hint-placeholder-count="6">
+<a href="TRT-02.dc.html" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.Chip">{{c}}</x-import></a>
+</sc-for>
+</div>
+</div>
+
+<div class="sec">
+<div class="sechead"><h2 class="title-md" style="margin: 0; color: var(--ink-display);">Popular treatments</h2><a href="TRT-01.dc.html" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.Button" variant="tertiary" size="sm">See all</x-import></a></div>
+<div class="rail">
+<sc-for list="{{featured}}" as="f" hint-placeholder-count="6">
+<a href="TRT-05.dc.html" style="text-decoration: none; display: block; width: 248px;"><x-import component-from-global-scope="NanoBeauty.ServiceCard" layout="stacked" photo-ratio="4 / 3" category="{{f.cat}}" name="{{f.name}}" duration="{{f.dur}}" price="{{f.price}}" photo="{{f.photo}}"></x-import></a>
+</sc-for>
+</div>
+</div>
+
+<sc-if value="{{offersOn}}" hint-placeholder-val="{{true}}">
+<div class="sec">
+<h2 class="title-md" style="margin: 0; color: var(--ink-display);">Offers</h2>
+<a href="OFR-01.dc.html" style="text-decoration: none; display: block;"><x-import component-from-global-scope="NanoBeauty.OfferCard" photo="/_blob/f16ac472d172863c2c33b06628368532" eyebrow="Winter offer" title="Laser hair removal packages" summary="Sample offer, set in Selling" ends-at="31 Jan, 11:59 pm PT"></x-import></a>
+</div>
+</sc-if>
+
+<div class="sec">
+<div class="sechead"><h2 class="title-md" style="margin: 0; color: var(--ink-display);">Packages</h2><a href="PRC-01.dc.html" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.Button" variant="tertiary" size="sm">All packages</x-import></a></div>
+<sc-for list="{{packages}}" as="k" hint-placeholder-count="2">
+<a href="TRT-05.dc.html" style="text-decoration: none; display: block;"><x-import component-from-global-scope="NanoBeauty.Card"><div style="display: flex; gap: 14px; align-items: center;">
+<div style="width: 88px; flex-shrink: 0; border-radius: 14px; overflow: hidden;"><x-import component-from-global-scope="NanoBeauty.PhotoFrame" src="{{k.photo}}" alt="{{k.alt}}" ratio="1 / 1"></x-import></div>
+<div style="display: flex; flex-direction: column; gap: 4px; flex-grow: 1; min-width: 0;">
+<p class="overline" style="margin: 0; color: var(--ink-muted);">{{k.sessions}}</p>
+<p class="headline" style="margin: 0;">{{k.name}}</p>
+<p class="body-strong" style="margin: 0; font-variant-numeric: tabular-nums;">{{k.price}}</p>
+<p class="caption" style="margin: 0; color: var(--success);">{{k.save}}</p>
+</div>
+</div></x-import></a>
+</sc-for>
+</div>
+
+<x-import component-from-global-scope="NanoBeauty.Card" tone="tint"><div style="display: flex; flex-direction: column; gap: 16px;">
+<div style="display: flex; flex-direction: column; gap: 4px;">
+<h2 class="title-md" style="margin: 0; color: var(--on-tint);">How booking works</h2>
+<p class="body" style="margin: 0; color: var(--ink);">Three steps, and you choose how to pay.</p>
+</div>
+<div style="display: flex; gap: 12px; align-items: flex-start;"><span class="num caption">1</span><div style="display: flex; flex-direction: column; gap: 2px;"><p class="body-strong" style="margin: 0;">Choose your treatments</p><p class="caption" style="margin: 0; color: var(--ink-muted);">Not sure yet? Book a consultation or decide with us at your visit.</p></div></div>
+<div style="display: flex; gap: 12px; align-items: flex-start;"><span class="num caption">2</span><div style="display: flex; flex-direction: column; gap: 8px; flex-grow: 1;"><p class="body-strong" style="margin: 0;">Pay your way</p>
+<sc-for list="{{payways}}" as="w" hint-placeholder-count="3">
+<div style="display: flex; gap: 10px; align-items: flex-start;"><span style="color: var(--on-tint); display: flex; padding-top: 2px;"><x-import component-from-global-scope="NanoBeauty.Icon" name="{{w.icon}}" size="{{i20}}"></x-import></span><div style="display: flex; flex-direction: column; gap: 0;"><p class="body-strong" style="margin: 0;">{{w.title}}</p><p class="caption" style="margin: 0; color: var(--ink-muted);">{{w.sub}}</p></div></div>
+</sc-for>
+</div></div>
+<div style="display: flex; gap: 12px; align-items: flex-start;"><span class="num caption">3</span><div style="display: flex; flex-direction: column; gap: 2px;"><p class="body-strong" style="margin: 0;">Pick your time in Fresha</p><p class="caption" style="margin: 0; color: var(--ink-muted);">The clinic’s booking system. You’ll get a confirmation from Fresha.</p></div></div>
+<div style="display: flex; gap: 10px; align-items: center; padding-top: 12px; border-top: 1px solid var(--line);"><span style="color: var(--success); display: flex;"><x-import component-from-global-scope="NanoBeauty.Icon" name="shield-check" size="{{i20}}"></x-import></span><p class="caption" style="margin: 0; flex-grow: 1;">No cancellation fees. Change or cancel and your payment stays in your Wallet.</p></div>
+<a href="ACC-11.dc.html" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.Button" variant="tertiary" size="sm" icon-after="caret-right">Booking policy</x-import></a>
+</div></x-import>
+
+<div class="sec">
+<div class="sechead"><h2 class="title-md" style="margin: 0; color: var(--ink-display);">Meet the team</h2></div>
+<sc-if value="{{consent_on}}" hint-placeholder-val="{{true}}">
+<div class="rail">
+<sc-for list="{{team}}" as="m" hint-placeholder-count="4">
+<div style="width: 148px; display: flex; flex-direction: column; gap: 8px;">
+<div style="border-radius: 20px; overflow: hidden;"><x-import component-from-global-scope="NanoBeauty.PhotoFrame" src="{{m.photo}}" alt="{{m.alt}}" ratio="1 / 1"></x-import></div>
+<div style="display: flex; flex-direction: column; gap: 2px;"><p class="body-strong" style="margin: 0;">{{m.name}}</p><p class="caption" style="margin: 0; color: var(--ink-muted);">{{m.role}}</p></div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{consent_off}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.ListGroup">
+<sc-for list="{{team}}" as="m" hint-placeholder-count="4">
+<x-import component-from-global-scope="NanoBeauty.ListRow" icon="user-circle" title="{{m.name}}" subtitle="{{m.role}}" chevron="{{no}}"></x-import>
+</sc-for>
+</x-import>
+</sc-if>
+</div>
+
+<div class="sec">
+<h2 class="title-md" style="margin: 0; color: var(--ink-display);">Find us</h2>
+<x-import component-from-global-scope="NanoBeauty.Card"><div style="display: flex; flex-direction: column; gap: 14px;">
+<div style="border-radius: 14px; overflow: hidden;"><x-import component-from-global-scope="NanoBeauty.PhotoFrame" src="/_blob/d4e9c88b803c578d4a1b5cc5713e4bba" alt="The plaza entrance at 555 6th Street" ratio="16 / 9"></x-import></div>
+<div style="display: flex; gap: 10px; align-items: flex-start;"><span style="color: var(--ink-muted); display: flex;"><x-import component-from-global-scope="NanoBeauty.Icon" name="storefront" size="{{i20}}"></x-import></span><div><p class="body-strong" style="margin: 0;">555 6th St #132, New Westminster</p><p class="caption" style="margin: 0; color: var(--ink-muted);">Inside the plaza, near Planet Fitness</p></div></div>
+<div style="display: flex; gap: 10px; align-items: flex-start;"><span style="color: var(--ink-muted); display: flex;"><x-import component-from-global-scope="NanoBeauty.Icon" name="clock" size="{{i20}}"></x-import></span><div><p class="body" style="margin: 0;">Mon to Fri · 10 am to 6 pm</p><p class="body" style="margin: 0;">Sat · 9 am to 4 pm</p><p class="caption" style="margin: 0; color: var(--ink-muted);">Sunday hours vary</p></div></div>
+<div style="display: flex; gap: 10px; align-items: flex-start;"><span style="color: var(--ink-muted); display: flex;"><x-import component-from-global-scope="NanoBeauty.Icon" name="info" size="{{i20}}"></x-import></span><p class="body" style="margin: 0;">Free 2-hour parking in the plaza parkade, entrance on 5th Street</p></div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+<x-import component-from-global-scope="NanoBeauty.Button" variant="secondary" icon="arrow-square-out" full-width="{{yes}}">Directions</x-import>
+<x-import component-from-global-scope="NanoBeauty.Button" variant="secondary" icon="phone" full-width="{{yes}}">Call</x-import>
+</div>
+</div></x-import>
+</div>
+</div>
+<div style="flex-shrink: 0; background: var(--surface);">
+<x-import component-from-global-scope="NanoBeauty.TabBar" value="home"></x-import>
+<div style="height: 34px;"></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"platform":{"editor":"enum","options":["ios","android"],"default":"ios"},"state":{"editor":"enum","options":["ready","loading","offline"],"default":"ready"},"rating":{"editor":"enum","options":["on","off"],"default":"on"},"consent":{"editor":"enum","options":["off","on"],"default":"on"},"offers":{"editor":"enum","options":["on","off"],"default":"on"},"$preview":{"width":390,"height":4540}}'>
+class Component extends DCLogic {
+renderVals() {
+const state = this.props.state ?? 'ready';
+const rating = this.props.rating ?? 'on';
+const consent = this.props.consent ?? 'on';
+const B = (id) => '/_blob/' + id;
+const paths = [
+  { href: 'TRT-01.dc.html', icon: 'magnifying-glass', title: 'Treatments', sub: '53 treatments in 10 groups' },
+  { href: 'PRC-01.dc.html', icon: 'receipt', title: 'Prices', sub: 'Every price in one list' },
+  { href: 'PRC-01.dc.html', icon: 'package', title: 'Packages', sub: 'Save on a course' },
+  consent === 'on'
+    ? { href: 'RES-01.dc.html', icon: 'eye', title: 'Results', sub: 'Before and after photos' }
+    : { href: 'WAL-09.dc.html', icon: 'gift', title: 'Gift cards', sub: 'Send one by text' },
+];
+const featured = [
+  { cat: 'Skin tightening', name: '12D HIFU', dur: '30 to 90 min', price: { kind: 'from', amount: 150 }, photo: B('40fd607330ebbf197d22530b9aceb66e') },
+  { cat: 'Laser hair removal', name: 'Laser hair removal', dur: '15 to 60 min', price: { kind: 'perUnit', amount: 30, unit: 'area' }, photo: B('f16ac472d172863c2c33b06628368532') },
+  { cat: 'Facials', name: 'Hydrafacial', dur: '60 min', price: { kind: 'fixed', amount: 175 }, photo: B('3c794869c6429e4103d21cd18a348b4d') },
+  { cat: 'Skin tightening', name: 'RF microneedling', dur: '60 min', price: { kind: 'fixed', amount: 450 }, photo: B('b6a25326e3788dae009308741e79938d') },
+  { cat: 'Injectables and PRP', name: 'Anti-wrinkle injections', dur: '30 min', price: { kind: 'perUnit', amount: 8, unit: 'unit' }, photo: B('d09db4410f7c74ae0b4374b2c3a50222') },
+  { cat: 'Permanent makeup', name: 'Lip blushing', dur: '2 h', price: { kind: 'fixed', amount: 450 }, photo: B('b8011aae7493de4f301dbf2112f85def') },
+];
+const packages = [
+  { sessions: '6 sessions', name: 'Laser hair removal · Underarms', price: '$330.00', save: 'Save $90 on 6 single visits', photo: B('f16ac472d172863c2c33b06628368532'), alt: 'Laser hair removal, underarms' },
+  { sessions: '4 sessions', name: 'Biomicroneedling SQT', price: '$1,299.00', save: 'Save $101 on 4 single visits', photo: B('358bd2a601590be927d51c17fd7636fd'), alt: 'Skin treatment on the neck' },
+];
+const payways = [
+  { icon: 'paper-plane-tilt', title: '$25 deposit', sub: 'By Interac e-Transfer. Pay the rest at the clinic.' },
+  { icon: 'credit-card', title: 'Pay in full in the app', sub: 'Card, Apple Pay, Google Pay or e-Transfer.' },
+  { icon: 'calendar-blank', title: 'Pay over time', sub: 'Klarna or Affirm, from $500.' },
+];
+const team = [
+  { name: 'Nazanin (Naz)', role: 'Founder and senior aesthetician', photo: B('f759197cace3939737f92c5ca27f031e'), alt: 'Nazanin, founder' },
+  { name: 'Maria', role: 'Certified medical aesthetician', photo: B('deeec12d9b41dc5503a4e131a3ee2956'), alt: 'Maria, medical aesthetician' },
+  { name: 'Anna', role: 'Registered Nurse', photo: B('4bbe9c9e05df5a00f6211e55d78c387e'), alt: 'Anna, Registered Nurse' },
+  { name: 'Ati', role: 'Permanent makeup specialist', photo: B('ecf217490eab93c8b13fa4f7d6b26d8d'), alt: 'Ati, permanent makeup specialist' },
+];
+const concerns = ['Pigmentation', 'Skin tightening', 'Unwanted hair', 'Fine lines', 'Acne and scars', 'Brows and lashes'];
+return { offersOn: (this.props.offers ?? 'on') === 'on', pillars: [{icon: 'seal-check', t: 'Non-surgical treatments', x: 'Refined results without surgery.'}, {icon: 'sliders-horizontal', t: 'Personalized plans', x: 'Tailored to your goals, lifestyle and comfort.'}, {icon: 'shield-check', t: 'Medical expertise', x: 'Care from an experienced Registered Nurse.'}, {icon: 'chat-circle', t: 'Clear guidance', x: 'Support from consultation to aftercare.'}], frameH: '4540px', no: false, paths, featured, packages, payways, team, concerns, ratingCount: 324, ratingVal: 4.9, three: 3, i20: 20, theme: this.props.theme ?? 'light', yes: true, logoH: 38, state, state_ready: state === 'ready', state_loading: state === 'loading', state_offline: state === 'offline', notLoading: state !== 'loading', rating_on: rating === 'on', consent_on: consent === 'on', consent_off: consent !== 'on' };
+}
+}
+</script>
+</body>
+</html>

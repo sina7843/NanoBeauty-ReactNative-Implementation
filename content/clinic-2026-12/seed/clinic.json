@@ -1,0 +1,39 @@
+{
+ "name": "Nano Beauty",
+ "legalName": "Nano Beauty Star",
+ "timezone": "America/Vancouver",
+ "address": "555 6th St #132, New Westminster, BC V3L 5H1",
+ "phone": "778-922-6778",
+ "textLine": null,
+ "email": "hi@nanobeautystar.com",
+ "instagram": "@nano.beautystar",
+ "hours": [
+  {
+   "days": "Mon to Fri",
+   "open": "10:00",
+   "close": "18:00"
+  },
+  {
+   "days": "Sat",
+   "open": "09:00",
+   "close": "16:00"
+  },
+  {
+   "days": "Sun",
+   "note": "Hours vary"
+  }
+ ],
+ "parking": "Free 2-hour parking on all 3 levels of the parkade. From 6th Street, turn onto 5th Street; the parkade entrance is right away on your right.",
+ "directionsText": "We're inside the plaza at 555 6th St, near Planet Fitness and beside Mobile Zone.",
+ "directionsUrl": "https://maps.app.goo.gl/N66CdiaaWW9nofv77",
+ "supportReplyTime": null,
+ "rating": {
+  "value": 4.9,
+  "count": 324,
+  "source": "Fresha"
+ },
+ "_flags": [
+  "Hours: the page footers say Mon to Fri 10 to 6, Sat 9 to 4, Sun varies; the About page says Mon to Fri 10 to 5, Sat 12 to 5. The app uses the footer hours.",
+  "Texts: the website gives 778-922-6778 for calls only. Can it take texts, or should texts go to another number (the old app listed 778-819-3977)? Until then the Text button uses 778-922-6778."
+ ]
+}

@@ -1,8 +1,8 @@
-import type { Catalog, Service } from '@nano/contracts';
-import { space } from '@nano/design-tokens';
+import type { Catalog, Result, Service, ServiceFacts } from '@nano/contracts';
+import { radius, space } from '@nano/design-tokens';
 import { Redirect, Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Modal, ScrollView, StyleSheet, View } from 'react-native';
 import {
   Badge,
   Banner,
@@ -23,7 +23,8 @@ import {
 import { OPACITY_UNAVAILABLE } from '../../components/press';
 import { ContentGate } from '../../content/ContentGate';
 import { imageFor } from '../../content/images';
-import { useCatalog } from '../../content/queries';
+import { useCatalog, useResults } from '../../content/queries';
+import { hoursLabel } from '../../content/clinic';
 import { t } from '../../i18n';
 import { clinicDate, knownName, money } from '../../i18n/format';
 import { priceLabel } from '../../booking/summary';
@@ -43,7 +44,9 @@ export default function TreatmentDetail() {
         {(data) => {
           const service = data.services.find((s) => s.id === id);
           if (!service) return <Gone />;
-          return service.status === 'live' ? <Detail service={service} catalog={data} /> : <NotBookable service={service} catalog={data} />;
+          if (service.status !== 'live') return <NotBookable service={service} catalog={data} />;
+          // D-QA-71 price=free: arranged by Call or Text, never booked in Fresha.
+          return service.bookVia === 'contact' ? <ContactDetail service={service} catalog={data} /> : <Detail service={service} catalog={data} />;
         }}
       </ContentGate>
     </>
@@ -157,6 +160,10 @@ function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
 
       {service.description ? <Text variant="bodyLg">{service.description}</Text> : null}
 
+      {service.facts ? <FactsGrid facts={service.facts} /> : null}
+      {service.steps?.length ? <Steps steps={service.steps} /> : null}
+      <ResultsRow service={service} />
+
       {/* NG-FE-8: the box only when it has a row. */}
       {service.care.length || service.suitabilityArticle || performers.length ? (
         <ListGroup>
@@ -194,6 +201,143 @@ function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
       <Modal visible={care} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setCare(false)}>
         <CareSheet service={service} onClose={() => setCare(false)} />
       </Modal>
+    </Screen>
+  );
+}
+
+const FACTS: (keyof ServiceFacts)[] = ['duration', 'discomfort', 'sessions', 'downtime'];
+/** TRT-05 2×2 facts grid (CONTENT-IMPORT §5): a tile per fact the clinic gave. */
+function FactsGrid({ facts }: { facts: ServiceFacts }) {
+  const { colors } = useTheme();
+  const shown = FACTS.filter((k) => facts[k]);
+  if (!shown.length) return null;
+  return (
+    <View style={styles.facts}>
+      {shown.map((k) => (
+        <View key={k} accessible accessibilityLabel={`${t(`trt.fact.${k}`)}: ${facts[k]}`} style={[styles.fact, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+          <Text variant="caption" tone="inkMuted">
+            {t(`trt.fact.${k}`)}
+          </Text>
+          <Text variant="body" strong>
+            {facts[k]}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** TRT-05 "What to expect": numbered steps on the tinted card. */
+function Steps({ steps }: { steps: NonNullable<Service['steps']> }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.steps, { backgroundColor: colors.surfaceTint }]}>
+      <Text variant="titleMd" accessibilityRole="header" style={{ color: colors.onTint }}>
+        {t('trt.expect')}
+      </Text>
+      {steps.map((st, i) => (
+        <View key={`${i}-${st.title}`} style={styles.step} accessible accessibilityLabel={`${i + 1}. ${st.title}. ${st.text}`}>
+          <View style={[styles.stepNumber, { backgroundColor: colors.primary }]}>
+            <Text variant="label" style={{ color: colors.onPrimary }}>
+              {String(i + 1)}
+            </Text>
+          </View>
+          <View style={styles.flexShrink}>
+            <Text variant="body" strong style={{ color: colors.onTint }}>
+              {st.title}
+            </Text>
+            <Text variant="caption" style={{ color: colors.onTint }}>
+              {st.text}
+            </Text>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** TRT-05 "Before and after": the pairs for this treatment that are on in STF-48; hidden when there are none. */
+function ResultsRow({ service }: { service: Service }) {
+  const router = useRouter();
+  const results = useResults().data?.data.results ?? [];
+  const mine = results.filter((r: Result) => r.serviceId === service.id);
+  if (!mine.length) return null;
+  return (
+    <ListGroup>
+      <ListRow
+        icon="eye"
+        title={t('trt.results')}
+        subtitle={t('trt.resultsSub', { count: mine.length, name: service.name })}
+        onPress={() => router.push({ pathname: '/results', params: { service: service.id } })}
+      />
+    </ListGroup>
+  );
+}
+
+/** TRT-05 price=free (D-QA-71): "Free", Call or Text, the clinic's hours and address. No Book, areas or payment. */
+function ContactDetail({ service, catalog }: { service: Service; catalog: Catalog }) {
+  const bootstrap = useSettings().data?.data;
+  const clinic = bootstrap?.clinic;
+  const category = catalog.categories.find((c) => c.id === service.categoryId)?.name;
+  const phone = clinic?.phone ?? null;
+  const digits = phone?.replace(/[^\d+]/g, '');
+  // "Text us" goes to the clinic's text line when it has one, else the phone (CONTENT-IMPORT §5).
+  const textDigits = clinic?.textLine?.replace(/[^\d+]/g, '') || digits;
+  const hours = hoursLabel(bootstrap?.settings.clinicHours ?? null);
+  useEffect(() => {
+    analytics.track('treatment_viewed', { service_id: service.id, category: service.categoryId, price_kind: 'free', source: 'detail' });
+  }, [service.id, service.categoryId]);
+  return (
+    <Screen
+      topInset={false}
+      footer={
+        digits ? (
+          <View style={styles.footerStack}>
+            <Button size="lg" icon="phone" fullWidth onPress={() => Linking.openURL(`tel:${digits}`).catch(() => undefined)}>
+              {t('trt.call', { phone: phone! })}
+            </Button>
+            <Button size="lg" variant="secondary" icon="chat-circle" fullWidth onPress={() => Linking.openURL(`sms:${textDigits}`).catch(() => undefined)}>
+              {t('trt.text')}
+            </Button>
+          </View>
+        ) : undefined
+      }
+    >
+      <PhotoFrame source={imageFor(service.photo)} alt={service.name} ratio="16 / 10" />
+      <View style={styles.heading}>
+        {category ? (
+          <Text variant="overline" tone="inkMuted">
+            {category}
+          </Text>
+        ) : null}
+        <Text variant="titleLg" accessibilityRole="header">
+          {service.name}
+        </Text>
+        <View style={styles.meta}>
+          <Text variant="headline">{t('trt.free')}</Text>
+          {service.durationLabel ? (
+            <View style={styles.inline}>
+              <Icon name="clock" size={16} tone="inkMuted" />
+              <Text variant="caption" tone="inkMuted">
+                {service.durationLabel}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+        <View style={styles.inline}>
+          <Icon name="phone" size={16} tone="inkMuted" />
+          <Text variant="caption" tone="inkMuted">
+            {t('trt.freeLine')}
+          </Text>
+        </View>
+      </View>
+      {service.description ? <Text variant="bodyLg">{service.description}</Text> : null}
+      {clinic ? (
+        <ListGroup>
+          {hours ? <ListRow icon="clock" title={t('trt.hours')} subtitle={hours} /> : null}
+          <ListRow icon="map-pin" title={clinic.address} subtitle={clinic.directionsText ?? undefined} />
+        </ListGroup>
+      ) : null}
     </Screen>
   );
 }
@@ -274,4 +418,12 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space['3'] },
   inline: { flexDirection: 'row', alignItems: 'center', gap: space['1'], flexWrap: 'wrap' },
   faq: { gap: space['2'] },
+  flexShrink: { flexShrink: 1, gap: space['1'] },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
+  // Two per row at any width: (100% − one gap) / 2.
+  fact: { flexBasis: '47%', flexGrow: 1, gap: 2, padding: space['3'], borderRadius: radius.md, borderWidth: 1 },
+  steps: { gap: space['3'], padding: space['4'], borderRadius: radius.lg },
+  step: { flexDirection: 'row', gap: space['3'], alignItems: 'flex-start' },
+  stepNumber: { width: 26, height: 26, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
+  footerStack: { gap: space['2'] },
 });

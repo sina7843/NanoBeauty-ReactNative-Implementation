@@ -22,6 +22,8 @@ export interface ServiceCardProps {
   duration?: string | null;
   price?: Price;
   consultation?: boolean;
+  /** Text in place of the PriceTag: "Free · Call or text" for a Call-or-text treatment (D-QA-71). */
+  priceText?: string;
   photo?: string | null;
   /** A photo the caller already resolved (staff preview of a library photo, R4-DS-2); wins over `photo`. */
   photoSource?: ImageSourcePropType | null;
@@ -32,7 +34,7 @@ export interface ServiceCardProps {
 }
 
 /** A treatment from the approved catalogue; the whole card opens its detail (DISC 02, 07). */
-export function ServiceCard({ name, category, duration, price, consultation, photo, photoSource, layout = 'stacked', photoRatio = '16 / 10', onPress }: ServiceCardProps) {
+export function ServiceCard({ name, category, duration, price, consultation, priceText, photo, photoSource, layout = 'stacked', photoRatio = '16 / 10', onPress }: ServiceCardProps) {
   const { colors } = useTheme();
   const meta = (
     <>
@@ -58,11 +60,17 @@ export function ServiceCard({ name, category, duration, price, consultation, pho
         ) : null}
       </View>
       {/* List rows show the promo and the struck regular price, not the end date (TRT-02, NG-FE-9). */}
-      {price ? <PriceTag {...price} endsAt={undefined} /> : null}
+      {priceText ? (
+        <Text variant="body" strong>
+          {priceText}
+        </Text>
+      ) : price ? (
+        <PriceTag {...price} endsAt={undefined} />
+      ) : null}
     </>
   );
   // R4-TRT-3: the spoken label is what a sighted person reads, the price included.
-  const label = [category, name, duration, price && !consultation ? priceTagLabel(price) : null, consultation ? t('service.consultFirst') : null].filter(Boolean).join(', ');
+  const label = [category, name, duration, priceText ?? (price && !consultation ? priceTagLabel(price) : null), consultation ? t('service.consultFirst') : null].filter(Boolean).join(', ');
   if (layout === 'row') {
     const source = photoSource ?? imageFor(photo);
     return (

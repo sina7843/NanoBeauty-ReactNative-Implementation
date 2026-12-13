@@ -4,7 +4,7 @@ import { useDeferredValue, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Banner, Button, Chip, EmptyState, ListGroup, ListRow, SearchField, Text } from '../../components';
-import { priceLabel } from '../../booking/summary';
+import { servicePriceLabel } from '../../booking/summary';
 import { searchCatalog } from '../../catalog/search';
 import { ContentGate } from '../../content/ContentGate';
 import { useCatalog } from '../../content/queries';
@@ -91,7 +91,7 @@ export default function Search() {
                       <ListRow
                         key={s.id}
                         title={s.name}
-                        subtitle={priceLabel(s.price, null)}
+                        subtitle={servicePriceLabel(s, null)}
                         value={s.price.kind === 'consultation' ? t('search.consult') : undefined}
                         onPress={() => open(s.id)}
                       />
@@ -104,7 +104,7 @@ export default function Search() {
                         key={s.id}
                         icon="magnifying-glass"
                         title={s.name}
-                        subtitle={t('search.treatmentIn', { category: category(s.categoryId) })}
+                        subtitle={s.bookVia === 'contact' ? `${category(s.categoryId)} · ${t('service.freeContact')}` : t('search.treatmentIn', { category: category(s.categoryId) })}
                         onPress={() => open(s.id)}
                       />
                     ))}

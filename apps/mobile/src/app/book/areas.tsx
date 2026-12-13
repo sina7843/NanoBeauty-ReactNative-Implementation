@@ -8,7 +8,7 @@ import { money } from '../../i18n/format';
 import { PrepayNote, usePrepay, useSpendCredit } from '../../payments/prepay';
 import { cents } from '../../payments/queries';
 import { basket } from '../../booking/basket';
-import { bookingSteps } from '../../booking/summary';
+import { bookingSteps, inVisit } from '../../booking/summary';
 import { ContentGate } from '../../content/ContentGate';
 import { useCatalog } from '../../content/queries';
 import { t } from '../../i18n';
@@ -25,7 +25,7 @@ export default function ChooseAreas() {
       <Stack.Screen options={{ title: t('bkg.title'), headerBackTitle: t('bkg.step.service') }} />
       <ContentGate query={catalog} skeleton={<Skeleton lines={4} media={false} />}>
         {(data) => {
-          const svc = data.services.find((s) => s.id === service && s.status === 'live' && s.perArea && s.areas);
+          const svc = data.services.find((s) => s.id === service && inVisit(s) && s.perArea && s.areas);
           // Unknown, non-area or no-longer-bookable treatment: same as any old link.
           return svc ? <Areas service={svc} /> : <Redirect href={OLD_LINK_HREF} />;
         }}
@@ -39,7 +39,8 @@ function Areas({ service }: { service: Service }) {
   const mode = useSettings().data?.data.settings.bookingMode ?? 'handoff';
   const areas = service.areas!;
   const existing = basket.get().find((i) => i.serviceId === service.id)?.areas;
-  const [set, setSet] = useState<'women' | 'men'>(existing?.set ?? 'women');
+  // Men's list empty (most imported treatments): one generic list, the women's set, no switch.
+  const [set, setSet] = useState<'women' | 'men'>(areas.men.length ? (existing?.set ?? 'women') : 'women');
   const [names, setNames] = useState<string[]>(existing?.names ?? []);
   const max = areas.maxAreasPerVisit;
 
@@ -123,6 +124,7 @@ function Areas({ service }: { service: Service }) {
         selected={names}
         onToggle={(name) => setNames((prev) => (prev.includes(name) ? prev.filter((n) => n !== name) : prev.length < max ? [...prev, name] : prev))}
         max={max}
+        showSet={areas.men.length > 0}
       />
     </Screen>
   );

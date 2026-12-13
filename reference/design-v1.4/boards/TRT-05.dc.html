@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TRT-05 Treatment detail</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/nanobeauty/tokens.css">
+<link rel="stylesheet" href="ds/nanobeauty/components/bundle.css">
+<script src="ds/nanobeauty/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Fraunces';src:url(/_blob/66320a732188fd08e77930d924fae833) format('woff2');font-weight:100 900;font-style:normal}
+@font-face{font-family:'Fraunces';src:url(/_blob/4191116b9ed58101af093c49f006556e) format('woff2');font-weight:100 900;font-style:italic}
+@font-face{font-family:'Sora';src:url(/_blob/26fc0113a21cf26799443472fe40a045) format('woff2');font-weight:100 800;font-style:normal}
+body{margin:0}
+a[href]{color:inherit}
+a[href] *{pointer-events:none}
+.col>*{flex-shrink:0}
+</style>
+</helmet>
+<div data-theme="{{theme}}" style="width: 390px; height: 2350px; box-sizing: border-box; position: relative; overflow: hidden; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font-family: var(--font-sans);">
+<div style="height: 54px; flex-shrink: 0;"></div>
+<x-import component-from-global-scope="NanoBeauty.TopBar" title="" back-label="Treatments" platform="{{platform}}"></x-import>
+<div class="col" style="flex-grow: 1; overflow: hidden; display: flex; flex-direction: column; gap: 16px; padding: 0 20px 24px;">
+<div style="border-radius: 20px; overflow: hidden;">
+<sc-if value="{{notFree}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="NanoBeauty.PhotoFrame" src="/_blob/40fd607330ebbf197d22530b9aceb66e" alt="A 12D HIFU treatment in the clinic" ratio="16 / 10"></x-import></sc-if>
+<sc-if value="{{free}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="NanoBeauty.PhotoFrame" alt="Laser hair removal consultation" ratio="16 / 10"></x-import></sc-if>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px;">
+<p class="overline" style="margin: 0; color: var(--ink-muted);">{{overline}}</p>
+<h1 class="title-lg" style="margin: 0; color: var(--ink-display);">{{title}}</h1>
+<div style="display: flex; gap: 16px; align-items: center;">
+<sc-if value="{{notFree}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="NanoBeauty.PriceTag" kind="{{priceKind}}" amount="{{amt}}" min="{{pmin}}" max="{{pmax}}" unit="{{unit}}" was="{{was}}" ends-at="{{ends}}"></x-import></sc-if>
+<sc-if value="{{free}}" hint-placeholder-val="{{true}}"><span class="headline" style="color: var(--ink-display);">Free</span></sc-if>
+<span class="caption" style="display: flex; gap: 4px; align-items: center; color: var(--ink-muted);"><x-import component-from-global-scope="NanoBeauty.Icon" name="clock" size="{{s16}}"></x-import>{{dur}}</span>
+</div>
+<sc-if value="{{payLine}}" hint-placeholder-val="{{true}}">
+<p class="caption" style="margin: 0; display: flex; gap: 6px; align-items: flex-start; color: var(--ink-muted);"><span style="display: flex; flex-shrink: 0;"><x-import component-from-global-scope="NanoBeauty.Icon" name="wallet" size="{{s16}}"></x-import></span>Pay a $25 deposit, pay in full, or pay over time with Klarna or Affirm.</p>
+</sc-if>
+<sc-if value="{{consult}}" hint-placeholder-val="{{true}}">
+<p class="caption" style="margin: 0; display: flex; gap: 6px; align-items: center; color: var(--ink-muted);"><span style="display: flex; flex-shrink: 0;"><x-import component-from-global-scope="NanoBeauty.Icon" name="chat-circle" size="{{s16}}"></x-import></span>Starts with a $20 consultation, taken off a treatment booked the same day</p>
+</sc-if>
+<sc-if value="{{free}}" hint-placeholder-val="{{true}}">
+<p class="caption" style="margin: 0; display: flex; gap: 6px; align-items: center; color: var(--ink-muted);"><span style="display: flex; flex-shrink: 0;"><x-import component-from-global-scope="NanoBeauty.Icon" name="phone" size="{{s16}}"></x-import></span>Call or text the clinic to arrange it</p>
+</sc-if>
+</div>
+<p class="body-lg" style="margin: 0;">{{desc}}</p>
+<sc-if value="{{free}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.ListGroup"><x-import component-from-global-scope="NanoBeauty.ListRow" icon="clock" title="Opening hours" subtitle="Mon to Fri 10 am to 6 pm · Sat 9 am to 4 pm" chevron="{{no}}"></x-import><x-import component-from-global-scope="NanoBeauty.ListRow" icon="map-pin" title="555 6th St #132, New Westminster" subtitle="Inside the plaza, near Planet Fitness" chevron="{{no}}"></x-import></x-import>
+</sc-if>
+<sc-if value="{{notFree}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-direction: column; gap: 16px;">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;">
+<sc-for list="{{facts}}" as="f" hint-placeholder-count="4"><div style="display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line);"><span class="caption" style="color: var(--ink-muted);">{{f.l}}</span><span class="body" style="font-weight: 600;">{{f.v}}</span></div></sc-for>
+</div>
+<x-import component-from-global-scope="NanoBeauty.ListGroup" header="Areas and prices" footer="Up to 3 areas in one visit"><sc-for list="{{areas}}" as="r" hint-placeholder-count="4"><x-import component-from-global-scope="NanoBeauty.ListRow" title="{{r.t}}" value="{{r.v}}" chevron="{{no}}"></x-import></sc-for><a href="BKG-10.dc.html" style="text-decoration: none; display: block;"><x-import component-from-global-scope="NanoBeauty.ListRow" icon="list-checks" title="See all 11 areas" chevron="{{yes}}"></x-import></a></x-import>
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 20px; background: var(--surface-tint); color: var(--on-tint);">
+<p class="title-md" style="margin: 0;">What to expect</p>
+<sc-for list="{{steps}}" as="st" hint-placeholder-count="4"><div style="display: flex; gap: 12px; align-items: flex-start;"><span class="label" style="width: 26px; height: 26px; flex-shrink: 0; border-radius: 9999px; background: var(--primary); color: var(--on-primary); display: flex; align-items: center; justify-content: center;">{{st.n}}</span><div style="display: flex; flex-direction: column; gap: 2px;"><span class="body" style="font-weight: 600;">{{st.t}}</span><span class="caption">{{st.x}}</span></div></div></sc-for>
+</div>
+<sc-if value="{{consentOn}}" hint-placeholder-val="{{true}}">
+<a href="RES-01.dc.html" style="text-decoration: none; display: block;"><x-import component-from-global-scope="NanoBeauty.ListGroup"><x-import component-from-global-scope="NanoBeauty.ListRow" icon="eye" title="Before and after" subtitle="3 HIFU results, shared with consent" chevron="{{yes}}"></x-import></x-import></a>
+</sc-if>
+<x-import component-from-global-scope="NanoBeauty.FAQBlock" title="Questions about 12D HIFU" items="{{faqs}}"></x-import>
+<x-import component-from-global-scope="NanoBeauty.ListGroup">
+<a href="CAR-01.dc.html" style="text-decoration: none; display: block;"><x-import component-from-global-scope="NanoBeauty.ListRow" icon="calendar-check" title="Preparation" subtitle="What to do before"></x-import></a>
+<a href="SUP-02.dc.html" style="text-decoration: none; display: block;"><x-import component-from-global-scope="NanoBeauty.ListRow" icon="question" title="Is it right for me?" subtitle="Who shouldn’t have it"></x-import></a>
+<a href="TRT-06.dc.html" style="text-decoration: none; display: block;"><x-import component-from-global-scope="NanoBeauty.ListRow" icon="user-circle" title="Who performs it" subtitle="Naz and Maria"></x-import></a>
+</x-import>
+</div>
+</sc-if>
+</div>
+<div style="flex-shrink: 0; padding: 12px 20px 0; background: var(--surface); border-top: 1px solid var(--line);">
+<sc-if value="{{perArea}}" hint-placeholder-val="{{true}}">
+<a href="BKG-10.dc.html" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.Button" size="lg" full-width="{{yes}}">Choose areas</x-import></a>
+</sc-if><sc-if value="{{bookInapp}}" hint-placeholder-val="{{true}}">
+<a href="BKG-02.dc.html" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.Button" size="lg" full-width="{{yes}}">Book this treatment</x-import></a>
+</sc-if><sc-if value="{{bookHandoff}}" hint-placeholder-val="{{true}}">
+<a href="BKG-01.dc.html" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.Button" size="lg" full-width="{{yes}}">Book this treatment</x-import></a>
+</sc-if>
+<sc-if value="{{consult}}" hint-placeholder-val="{{true}}">
+<sc-if value="{{mode_inapp}}" hint-placeholder-val="{{true}}">
+<a href="BKG-02.dc.html" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.Button" size="lg" full-width="{{yes}}" icon="chat-circle">Book a consultation · $20</x-import></a>
+</sc-if><sc-if value="{{mode_handoff}}" hint-placeholder-val="{{true}}">
+<a href="BKG-12.dc.html" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.Button" size="lg" icon="chat-circle" full-width="{{yes}}">Book a consultation · $20</x-import></a>
+</sc-if>
+</sc-if>
+<sc-if value="{{free}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-direction: column; gap: 8px;">
+<x-import component-from-global-scope="NanoBeauty.Button" size="lg" full-width="{{yes}}" icon="phone">Call 778-922-6778</x-import>
+<x-import component-from-global-scope="NanoBeauty.Button" size="lg" variant="secondary" full-width="{{yes}}" icon="chat-circle">Text us</x-import>
+</div>
+</sc-if>
+<div style="height: 34px;"></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"platform":{"editor":"enum","options":["ios","android"],"default":"ios"},"price":{"editor": "enum", "options": ["from", "fixed", "range", "perunit", "consultation", "promo", "free"], "default": "from"},"mode":{"editor": "enum", "options": ["handoff", "inapp"], "default": "handoff"},"consent":{"editor": "enum", "options": ["off", "on"], "default": "on"},"$preview":{"width":390,"height":2350}}'>
+class Component extends DCLogic {
+renderVals() {
+const price = this.props.price ?? 'from';
+const mode = this.props.mode ?? 'handoff';
+const consult = price === 'consultation';
+// free: a service with book_via = 'contact' (the three free consultations and the anti-wrinkle follow-up). Call or Text, never Fresha.
+const free = price === 'free';
+const perArea = price === 'from';
+return { theme: this.props.theme ?? 'light', platform: this.props.platform ?? 'ios', yes: true, no: false, s16: 16, price, priceKind: price === 'perunit' ? 'perUnit' : price, amt: price === 'fixed' ? 550 : (price === 'promo' ? 450 : 150), pmin: 150, pmax: 750, unit: 'per area', was: 550, ends: '31 Jan', consult, notConsult: !consult, free, notFree: !free, payLine: !consult && !free, overline: free ? 'Laser hair removal' : 'Skin tightening', title: free ? 'Laser hair removal consultation' : '12D HIFU', dur: free ? '15 min' : '15 to 45 min', desc: free ? 'A free 15-minute consultation before you start laser hair removal.' : 'HIFU uses focused ultrasound to support the skin’s own collagen. It is used to help skin look firmer and more defined on the face, jawline and neck without surgery.', perArea, bookInapp: !consult && !perArea && !free && mode === 'inapp', bookHandoff: !consult && !perArea && !free && mode === 'handoff', mode, mode_handoff: mode === 'handoff', mode_inapp: mode === 'inapp', consentOn: (this.props.consent ?? 'on') === 'on', facts: [{"l": "Session time", "v": "15 to 45 min"}, {"l": "Discomfort", "v": "Mild"}, {"l": "Sessions", "v": "1 to 3"}, {"l": "Downtime", "v": "Little to none"}], areas: [{"t": "Full face", "v": "$550"}, {"t": "Face and neck", "v": "$750"}, {"t": "Lower face, under the cheeks", "v": "$250"}, {"t": "Double chin", "v": "$200"}], steps: [{"n": "1", "t": "Consultation", "x": "We assess your skin, face contours and the areas you want to firm."}, {"n": "2", "t": "Targeted treatment", "x": "HIFU is applied to the selected areas."}, {"n": "3", "t": "Gradual change", "x": "Skin tends to look firmer over time rather than straight away."}, {"n": "4", "t": "Back to your day", "x": "Most people return to normal activities after treatment."}], faqs: [{"q": "Do I need a consultation before HIFU?", "a": "A consultation helps us understand your skin, face structure and goals, and whether HIFU suits you. It is also a good time to ask questions.", "open": true}, {"q": "Is there any downtime after HIFU?", "a": "Most people can return to normal activities after treatment. Skin may feel slightly sensitive or look mildly flushed for a short time."}, {"q": "When will I see HIFU results?", "a": "Results build gradually, so skin may look firmer over time rather than straight after treatment. Your provider can talk through what improvement is realistic for you."}, {"q": "Will HIFU look natural?", "a": "HIFU is meant to enhance your existing features, not change your appearance dramatically. Treatment can focus on the areas where you want more firmness or definition."}, {"q": "Is HIFU painful?", "a": "HIFU may cause mild warmth, tingling or brief discomfort. Sensation varies by area and by person, and your provider can explain what to expect."}] };
+}
+}
+</script>
+</body>
+</html>

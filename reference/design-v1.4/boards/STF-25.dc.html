@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>STF-25 Counter redemption</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/nanobeauty/tokens.css">
+<link rel="stylesheet" href="ds/nanobeauty/components/bundle.css">
+<script src="ds/nanobeauty/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Fraunces';src:url(/_blob/66320a732188fd08e77930d924fae833) format('woff2');font-weight:100 900;font-style:normal}
+@font-face{font-family:'Fraunces';src:url(/_blob/4191116b9ed58101af093c49f006556e) format('woff2');font-weight:100 900;font-style:italic}
+@font-face{font-family:'Sora';src:url(/_blob/26fc0113a21cf26799443472fe40a045) format('woff2');font-weight:100 800;font-style:normal}
+body{margin:0}
+a[href]{color:inherit}
+a[href] *{pointer-events:none}
+</style>
+</helmet>
+<div data-theme="{{theme}}" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font-family: var(--font-sans);">
+<div style="height: 54px; flex-shrink: 0; background: var(--staff);"></div>
+<x-import component-from-global-scope="NanoBeauty.StaffBar" title="Redeem at the desk" role="{{roleLabel}}" env="Production"></x-import>
+<div style="flex-grow: 1; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 16px;">
+<sc-if value="{{kind_credit}}" hint-placeholder-val="{{true}}">
+<a href="STF-01.dc.html" class="caption" style="color: var(--primary); font-weight: 600; text-decoration: none; white-space: nowrap;">‹ Staff home</a>
+</sc-if>
+<sc-if value="{{kind_prepaid}}" hint-placeholder-val="{{true}}">
+<a href="STF-27.dc.html" class="caption" style="color: var(--primary); font-weight: 600; text-decoration: none; white-space: nowrap;">‹ Maria Chen</a>
+</sc-if>
+<sc-if value="{{showSearch}}" hint-placeholder-val="{{true}}"><x-import component-from-global-scope="NanoBeauty.SearchField" value="{{searchVal}}"></x-import></sc-if>
+<sc-if value="{{kind_credit}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.ListGroup" header="Choose what to use"><x-import component-from-global-scope="NanoBeauty.ListRow" icon="package" title="SQT, 4 sessions" subtitle="2 of 4 left · expires Mar 2027" value="Use 1"></x-import><x-import component-from-global-scope="NanoBeauty.ListRow" icon="gift" title="Gift card NB-7K2Q" subtitle="{{giftSub}}" value="{{giftVal}}"></x-import></x-import>
+</sc-if>
+<sc-if value="{{kind_deposit}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.ListGroup" header="Choose what to use"><x-import component-from-global-scope="NanoBeauty.ListRow" icon="hand-coins" title="Booking deposit" subtitle="12D HIFU · Unused" value="$25.00" chevron="{{no}}"></x-import></x-import>
+</sc-if>
+<sc-if value="{{kind_full}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.ListGroup" header="Choose what to use"><x-import component-from-global-scope="NanoBeauty.ListRow" icon="seal-check" title="Paid in full" subtitle="12D HIFU · Full face · Unused" value="$550.00" chevron="{{no}}"></x-import></x-import>
+</sc-if>
+<sc-if value="{{full_found}}" hint-placeholder-val="{{true}}">
+<h2 class="title-md" style="margin: 0; color: var(--ink-display);">Apply Maria’s payment to today’s visit</h2>
+<x-import component-from-global-scope="NanoBeauty.TextField" label="Bill today" value="{{billVal}}" helper="The total for today’s visit, from the POS" input-mode="decimal"></x-import>
+<x-import component-from-global-scope="NanoBeauty.BookingSummary" rows="{{fullRows}}" policy="{{fullPolicy}}"></x-import>
+</sc-if>
+<sc-if value="{{full_done}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.AsyncStatus" state="success" title="{{doneTitle}}" reference="RED-2043">{{doneText}}</x-import>
+</sc-if>
+<sc-if value="{{waiting}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.Banner" tone="warning" title="e-Transfer not received yet">Check the bank, then mark it received in e-Transfers. You can apply it after that.</x-import>
+</sc-if>
+<sc-if value="{{dep_found}}" hint-placeholder-val="{{true}}">
+<h2 class="title-md" style="margin: 0; color: var(--ink-display);">Apply Maria’s $25.00 deposit to today’s visit?</h2>
+<x-import component-from-global-scope="NanoBeauty.BookingSummary" rows="{{depRows}}" policy="Collect the rest at the POS as usual."></x-import>
+</sc-if>
+<sc-if value="{{dep_done}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.AsyncStatus" state="success" title="Deposit applied · $25.00" reference="RED-2042">Maria was notified. You can undo this for 10 minutes.</x-import>
+</sc-if>
+<sc-if value="{{c_found}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.BookingSummary" rows="{{rows}}" policy="The client sees this in Wallet right away."></x-import>
+</sc-if>
+<sc-if value="{{c_notenough}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.Banner" tone="warning" title="Not enough on the card">The gift card has $40. Take $40 from it and the other $170 by card at the desk.</x-import>
+</sc-if>
+<sc-if value="{{c_done}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.AsyncStatus" state="success" title="Session used" reference="RED-2041">Leila has 1 SQT session left. They’ll see it in Wallet.</x-import>
+</sc-if>
+</div>
+<sc-if value="{{not_state_done}}" hint-placeholder-val="{{true}}">
+<div style="flex-shrink: 0; padding: 12px 20px 0; background: var(--surface); border-top: 1px solid var(--line);">
+<div style="display: flex; flex-direction: column; gap: 8px;">
+<sc-if value="{{waiting}}" hint-placeholder-val="{{true}}"><a href="STF-43.dc.html" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.Button" variant="secondary" full-width="{{yes}}">Open e-Transfers</x-import></a></sc-if>
+<x-import component-from-global-scope="NanoBeauty.Button" full-width="{{yes}}" disabled="{{waiting}}">{{cta}}</x-import>
+</div>
+<div style="height: 34px;"></div>
+</div>
+</sc-if><sc-if value="{{state_done}}" hint-placeholder-val="{{true}}">
+<div style="flex-shrink: 0; padding: 12px 20px 0; background: var(--surface); border-top: 1px solid var(--line);">
+<div style="display: flex; flex-direction: column; gap: 8px;">
+<a href="STF-25.dc.html" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.Button" variant="secondary" full-width="{{yes}}">Next client</x-import></a>
+<sc-if value="{{kind_prepaid}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.Button" variant="tertiary" icon="arrow-clockwise" full-width="{{yes}}">Undo</x-import>
+</sc-if>
+</div>
+<div style="height: 34px;"></div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme": {"editor": "enum", "options": ["light", "dark"], "default": "light"}, "state": {"editor": "enum", "options": ["found", "notenough", "done"], "default": "found"}, "role": {"editor": "enum", "options": ["Front desk", "Owner"], "default": "Front desk"}, "kind": {"editor": "enum", "options": ["credit", "deposit", "full"], "default": "credit"}, "bill": {"editor": "enum", "options": ["less", "same", "more"], "default": "less"}, "paid": {"editor": "enum", "options": ["received", "pending"], "default": "received"}, "$preview": {"width": 390, "height": 844}}'>
+class Component extends DCLogic {
+renderVals() {
+const state = this.props.state ?? 'found';
+const role = this.props.role ?? 'Front desk';
+const kind = this.props.kind ?? 'credit';
+const dep = kind === 'deposit';
+const waiting = (kind === 'deposit' || kind === 'full') && state !== 'done' && (this.props.paid ?? 'received') === 'pending';
+const full = kind === 'full';
+const bill = this.props.bill ?? 'less';
+const B = { less: { v: '$450.00', rows: [{label: 'Paid ahead', value: '$550.00'}, {label: 'Bill today', value: '$450.00'}, {label: 'To clinic credit', value: '$100.00'}], pol: 'The $100.00 difference goes to Maria’s Wallet as clinic credit.', cta: 'Apply $450.00', t: 'Payment applied · $450.00', d: '$100.00 added to Maria’s clinic credit. Maria was notified. You can undo this for 10 minutes.' },
+  same: { v: '$550.00', rows: [{label: 'Paid ahead', value: '$550.00'}, {label: 'Bill today', value: '$550.00'}, {label: 'Left to pay', value: '$0.00'}], pol: 'Nothing more to collect.', cta: 'Apply $550.00', t: 'Payment applied · $550.00', d: 'Maria was notified. You can undo this for 10 minutes.' },
+  more: { v: '$700.00', rows: [{label: 'Paid ahead', value: '$550.00'}, {label: 'Bill today', value: '$700.00'}, {label: 'Collect at the POS', value: '$150.00'}], pol: 'Apply the $550.00, then collect $150.00 at the POS.', cta: 'Apply $550.00', t: 'Payment applied · $550.00', d: 'Collect $150.00 at the POS. You can undo this for 10 minutes.' } }[bill];
+return { waiting, theme: this.props.theme ?? 'light', yes: true, state, state_found: state === 'found', not_state_found: state !== 'found', state_notenough: state === 'notenough', not_state_notenough: state !== 'notenough', state_done: state === 'done', not_state_done: state !== 'done', role, role_front_desk: role === 'Front desk', not_role_front_desk: role !== 'Front desk', role_owner: role === 'Owner', not_role_owner: role !== 'Owner', roleLabel: ({Owner: 'Owner', Editor: 'Editor', 'Front desk': 'Front desk'})[this.props.role ?? 'Owner'] || 'Owner', no: false, two: 2, rows: [{label: 'Using', value: '1 SQT session'}, {label: 'Left after', value: '1 of 4'}], giftSub: (this.props.state ?? 'found') === 'notenough' ? 'Balance $40 · needed $210' : 'Balance $100', giftVal: (this.props.state ?? 'found') === 'notenough' ? 'Use $40' : 'Use amount', cta: waiting ? (full ? 'Apply payment' : 'Apply deposit') : full ? B.cta : dep ? 'Apply deposit' : (this.props.state ?? 'found') === 'notenough' ? 'Use $40 and take the rest' : 'Use 1 session', kind, kind_credit: !dep && !full, kind_deposit: dep, kind_full: full, showSearch: !full, kind_prepaid: dep || full, full_found: full && state !== 'done' && !waiting, full_done: full && state === 'done', billVal: B.v, fullRows: B.rows, fullPolicy: B.pol, doneTitle: B.t, doneText: B.d, c_found: !dep && !full && state === 'found', c_notenough: !dep && !full && state === 'notenough', c_done: !dep && !full && state === 'done', dep_found: dep && state !== 'done' && !waiting, dep_done: dep && state === 'done', searchVal: (dep || full) ? 'Maria Chen · (604) 555-0123' : 'Leila K. · (604) 555-0199', depRows: [{label: 'Deposit', value: '$25.00'}, {label: 'For', value: '12D HIFU · lower face'}, {label: 'Paid with', value: 'Interac e-Transfer'}, {label: 'Paid on', value: 'Thu 10 Dec'}] };
+}
+}
+</script>
+</body>
+</html>

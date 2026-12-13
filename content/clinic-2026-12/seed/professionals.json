@@ -1,0 +1,38 @@
+[
+ {
+  "id": "stf_naz",
+  "name": "Nazanin (Naz)",
+  "title": "Founder and senior aesthetician",
+  "bio": "Nearly a decade of hands-on esthetics experience, with a calm, consultation-first approach to natural-looking results.",
+  "photo": "media:team-naz",
+  "profile_consent": true,
+  "sample": false
+ },
+ {
+  "id": "stf_maria",
+  "name": "Maria",
+  "title": "Certified medical aesthetician",
+  "bio": "Specializes in clinical facial treatments focused on hydration, skin clarity, texture and overall skin health.",
+  "photo": "media:team-maria",
+  "profile_consent": true,
+  "sample": false
+ },
+ {
+  "id": "stf_anna",
+  "name": "Anna",
+  "title": "Registered Nurse",
+  "bio": "RN-supported medical aesthetics, with careful planning for injectables, safety, comfort and balanced facial refinement.",
+  "photo": "media:team-anna",
+  "profile_consent": true,
+  "sample": false
+ },
+ {
+  "id": "stf_ati",
+  "name": "Ati",
+  "title": "Permanent makeup specialist",
+  "bio": "Specializes in natural, personalized brow, lip and eyeliner treatments, with a focus on precision, balance and refined results.",
+  "photo": "media:team-ati",
+  "profile_consent": true,
+  "sample": false
+ }
+]

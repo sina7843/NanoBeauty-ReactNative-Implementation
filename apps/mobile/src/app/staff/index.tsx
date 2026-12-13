@@ -36,6 +36,8 @@ const SECTIONS: { title: StringKey; items: Item[] }[] = [
       // STF-40 FAQ belongs to one treatment: the tile opens the services list in pick mode (R4-STF-14).
       { label: 'stf.faq', href: '/staff/services?pick=faq' as Href, icon: 'question', needs: ['content.draft'] },
       { label: 'stf.media', href: '/staff/media', icon: 'image', needs: ['content.draft'] },
+      // NANO-17 STF-48: before/after pairs and their consent switch (the Owner changes them; an Editor reads).
+      { label: 'stfres.tile', href: '/staff/results' as Href, icon: 'eye', needs: ['content.draft'] },
       { label: 'stf.import', href: '/staff/import', icon: 'file-arrow-up', needs: ['content.draft'] },
       { label: 'stf.supportContent', href: '/staff/support-content', icon: 'note-pencil', needs: ['content.draft'] },
     ],

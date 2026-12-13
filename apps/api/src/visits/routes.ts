@@ -264,8 +264,10 @@ export function registerVisitRoutes(app: FastifyInstance, { now }: { now: () => 
     const prepay = await closedGate(db, integrations, ctx.customerId);
     if (prepay) throw new HttpError(409, 'PREPAY_REQUIRED', 'Pay the deposit first.', { prepay });
     const ids = [...new Set(body.items.map((i) => i.serviceId))];
-    const live = await db.query<{ id: string; areas: unknown }>(`SELECT id, areas FROM services WHERE id = ANY($1) AND status = 'live'`, [ids]);
+    const live = await db.query<{ id: string; areas: unknown; book_via: string }>(`SELECT id, areas, book_via FROM services WHERE id = ANY($1) AND status = 'live'`, [ids]);
     if (live.length !== ids.length) throw new HttpError(409, 'conflict', 'A treatment in the basket is not bookable right now.');
+    // D-QA-71: free services are arranged by phone or text and are never part of a visit.
+    if (live.some((s) => s.book_via === 'contact')) throw new HttpError(400, 'bad_request', 'Call or text the clinic to arrange this one. It can’t be part of a visit.');
     // Areas must be ones the catalogue offers, within the per-visit maximum.
     for (const item of body.items) {
       const areas = toAreas(live.find((s) => s.id === item.serviceId)?.areas);

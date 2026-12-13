@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { careStepSchema, faqItemSchema, priceSchema } from './content';
+import { bookViaSchema, careStepSchema, faqItemSchema, priceSchema, resultSchema } from './content';
 
 // NANO-07 staff workspace core and content governance (STF-01–04, 08, 09, 12–14, 36, 38–42; ADMIN, D34–D36).
 // Every write carries the version it was based on; a mismatch is 409 `conflict` and is never overwritten.
@@ -30,6 +30,17 @@ export const serviceDraftSchema = z.object({
   care: z.array(careStepSchema).max(20),
   /** live = bookable; unavailable = shown, not bookable. */
   visibility: z.enum(['live', 'unavailable']),
+  /**
+   * NANO-17 STF-03 "Quick facts", "What to expect" and "How customers book" (D-QA-71). Optional so an older app's save
+   * doesn't wipe them: the API keeps the current value of any field a save leaves out.
+   */
+  facts: z
+    .object({ duration: z.string().trim().max(40).optional(), discomfort: z.string().trim().max(40).optional(), sessions: z.string().trim().max(40).optional(), downtime: z.string().trim().max(40).optional() })
+    .nullable()
+    .optional(),
+  /** A step being typed may be blank; publish leaves out steps without a title. */
+  steps: z.array(z.object({ title: z.string().trim().max(60), text: z.string().trim().max(300) })).max(8).optional(),
+  bookVia: bookViaSchema.optional(),
 });
 export type ServiceDraft = z.infer<typeof serviceDraftSchema>;
 
@@ -175,6 +186,21 @@ export const mediaSchema = z.object({
   createdAt: isoTime,
 });
 export type Media = z.infer<typeof mediaSchema>;
+/** STF-48: one before/after pair with its consent switch (D-QA-64). Only the Owner changes it. */
+export const staffResultSchema = resultSchema.extend({ serviceName: z.string(), consentConfirmed: z.boolean(), confirmedAt: isoTime.nullable() });
+export type StaffResult = z.infer<typeof staffResultSchema>;
+export const resultConsentSchema = z.object({ consent: z.boolean() });
+
+/** STF-32 / STF-01: an open question for the clinic written by the content import (CONTENT-IMPORT §6). */
+export const contentFlagSchema = z.object({
+  id: z.string(),
+  entity: z.enum(['clinic', 'service', 'package', 'professional', 'media']),
+  entityId: z.string().nullable(),
+  note: z.string(),
+  createdAt: isoTime,
+});
+export type ContentFlag = z.infer<typeof contentFlagSchema>;
+
 export const mediaUploadSchema = z.object({
   filename: z.string().trim().min(1).max(120),
   contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),

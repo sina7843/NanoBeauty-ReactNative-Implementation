@@ -100,6 +100,7 @@ export default function TreatmentList() {
                     category={c.categories.find((x) => x.id === s.categoryId)?.name}
                     duration={s.durationLabel}
                     price={s.price}
+                    priceText={s.bookVia === 'contact' ? t('service.freeContact') : undefined}
                     consultation={s.price.kind === 'consultation'}
                     photo={s.photo}
                     photoRatio="5 / 2"

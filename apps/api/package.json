@@ -9,6 +9,7 @@
     "start": "node --env-file-if-exists=../../.env dist/server.js",
     "build": "tsup",
     "migrate": "tsx --env-file-if-exists=../../.env src/migrate-cli.ts",
+    "import:clinic": "tsx --env-file-if-exists=../../.env src/import-clinic-cli.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",

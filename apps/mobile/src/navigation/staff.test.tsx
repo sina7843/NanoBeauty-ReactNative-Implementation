@@ -262,6 +262,66 @@ describe('service editing (STF-03, STF-09, D35)', () => {
   });
 });
 
+describe('NANO-17 STF-03 clinic content fields and STF-48 Results', () => {
+  it('STF-03: Quick facts, What to expect and "How customers book" (In Fresha / Call or text) save with the draft', async () => {
+    scriptApi({ 'PUT /v1/staff/services/svc_hifu/draft': (b) => ({ status: 200, body: service({ version: 4, draft: b.draft as typeof draft }) }) });
+    renderRouter(APP_DIR, { initialUrl: '/staff/services/svc_hifu' });
+    fireEvent.press(await screen.findByText('Quick facts'));
+    fireEvent.changeText(await screen.findByLabelText('Session time'), '15 to 45 min');
+    fireEvent.press(screen.getByText('What to expect'));
+    fireEvent.press(await screen.findByRole('button', { name: 'Add a step' }));
+    fireEvent.changeText(await screen.findByLabelText('Step 1'), 'Consultation');
+    fireEvent.changeText(screen.getByLabelText('What happens'), 'We assess your skin.');
+    fireEvent.press(screen.getByText('How customers book'));
+    fireEvent.press(await screen.findByText('Call or text'));
+    fireEvent.press(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.key === 'PUT /v1/staff/services/svc_hifu/draft')?.body).toMatchObject({
+        version: 3,
+        draft: { facts: { duration: '15 to 45 min' }, steps: [{ title: 'Consultation', text: 'We assess your skin.' }], bookVia: 'contact' },
+      }),
+    );
+  });
+
+  const pairRow = (id: string, on: boolean) => ({
+    id,
+    serviceId: 'svc_hifu',
+    serviceName: '12D HIFU',
+    caption: id === 'ba-hifu-jaw' ? 'Jawline' : 'Neck',
+    before: { photo: `media:${id}-b`, alt: 'before' },
+    after: { photo: `media:${id}-a`, alt: 'after' },
+    consentConfirmed: on,
+    confirmedAt: on ? '2026-12-14T18:00:00.000Z' : null,
+  });
+
+  it('STF-48 Owner: every pair is shown with its switch; turning one off sends consent false and reads "Hidden in the app"', async () => {
+    let on = true;
+    scriptApi({
+      'GET /v1/staff/results': () => ({ status: 200, body: [pairRow('ba-hifu-jaw', on), pairRow('ba-hifu-neck', true)] }),
+      'PUT /v1/staff/results/ba-hifu-jaw/consent': (b) => ((on = b.consent as boolean), { status: 200, body: pairRow('ba-hifu-jaw', on) }),
+    });
+    renderRouter(APP_DIR, { initialUrl: '/staff/results' });
+    expect(await screen.findByText('The clinic confirmed written consent for every pair on 13 Dec 2026. Turn one off to hide it in the app.')).toBeTruthy();
+    expect(await screen.findByText('12D HIFU · Jawline')).toBeTruthy();
+    expect(screen.getAllByText('Shown in the app')).toHaveLength(2);
+    fireEvent.press(screen.getAllByRole('switch', { name: 'Written consent confirmed' })[0]!);
+    await waitFor(() => expect(calls.find((c) => c.key === 'PUT /v1/staff/results/ba-hifu-jaw/consent')?.body).toEqual({ consent: false }));
+    expect(await screen.findByText('Hidden in the app')).toBeTruthy();
+  });
+
+  it('STF-48 Editor: the info line, switches read-only, nothing sent', async () => {
+    me = { roles: ['Editor'], permissions: EDITOR_PERMS };
+    scriptApi({ 'GET /v1/staff/results': () => ({ status: 200, body: [pairRow('ba-hifu-jaw', true)] }) });
+    renderRouter(APP_DIR, { initialUrl: '/staff/results' });
+    expect(await screen.findByText('Only the Owner can show or hide a pair.')).toBeTruthy();
+    expect(await screen.findByText('12D HIFU · Jawline')).toBeTruthy();
+    const sw = screen.getByRole('switch', { name: 'Written consent confirmed' });
+    expect(sw).toBeDisabled();
+    fireEvent.press(sw);
+    expect(calls.some((c) => c.key.startsWith('PUT /v1/staff/results'))).toBe(false);
+  });
+});
+
 describe('lists and archive rules (STF-02, STF-04, STF-39)', () => {
   it('archive asks first (STF-39) and sends the row version', async () => {
     scriptApi({ 'POST /v1/staff/services/svc_hifu/archive': () => ({ status: 200, body: service({ state: 'archived', version: 4 }) }) });

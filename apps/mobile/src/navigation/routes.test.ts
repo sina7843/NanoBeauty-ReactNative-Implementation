@@ -42,6 +42,14 @@ describe('booking mode gating (D33)', () => {
     expect(ROUTES.some((r) => r.route.startsWith('/pay/etransfer'))).toBe(false);
   });
 
+  it('NANO-17: PRC-01 /prices, RES-01 /results and STF-48 /staff/results are traced in the v1.4 additions', () => {
+    expect(routeMeta('/prices')?.screens).toBe('PRC-01');
+    expect(routeMeta('/results')?.screens).toBe('RES-01');
+    expect(routeMeta('/staff/results')?.screens).toBe('STF-48');
+    expect(isReachable('/prices', 'handoff')).toBe(true);
+    expect(isReachable('/results', 'inapp')).toBe(true);
+  });
+
   it('treats unknown paths as unreachable', () => {
     expect(isReachable('/book/does-not-exist', 'handoff')).toBe(false);
   });

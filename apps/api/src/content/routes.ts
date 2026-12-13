@@ -5,6 +5,7 @@ import {
   offerResponseSchema,
   policySchema,
   promoValidateRequestSchema,
+  resultsResponseSchema,
   supportHubSchema,
   supportQuestionRequestSchema,
   articleSchema,
@@ -83,18 +84,21 @@ export function registerContentRoutes(app: FastifyInstance, { now }: { now: () =
 
   // Only approved, customer-visible services (DISC 02); drafts never leave the server.
   app.get('/v1/catalog', async (request, reply) => {
-    const [categories, concerns, services, professionals] = await Promise.all([
+    const [categories, concerns, services, professionals, active] = await Promise.all([
       db.query<{ id: string; name: string; photo: string | null }>('SELECT id, name, photo FROM categories WHERE NOT archived AND published_at IS NOT NULL ORDER BY sort'),
       db.query<{ id: string; name: string; home_rank: number | null }>('SELECT id, name, home_rank FROM concerns ORDER BY sort'),
       db.query<Record<string, unknown>>(
         `SELECT id, category_id, name, aliases, concerns, description, price, duration_label, duration_min, per_area, areas, photo, status,
-                professionals, faq, care, suitability_article, sample
+                professionals, faq, care, suitability_article, sample, facts, steps, book_via
            FROM services WHERE status <> 'draft' ORDER BY sort`,
       ),
       db.query<{ id: string; name: string; title: string | null; bio: string | null; photo: string | null; profile_consent: boolean; sample: boolean }>(
         `SELECT id, name, title, bio, photo, profile_consent, sample FROM professionals WHERE NOT hidden AND status = 'live' ORDER BY name`,
       ),
+      activeMedia(db),
     ]);
+    // CONTENT-IMPORT §4: a library photo that is not active (draft, archived, deleted) never reaches a customer.
+    const shown = (photo: unknown) => (typeof photo === 'string' && photo.startsWith('media:') && !active.has(photo.slice(6)) ? null : (photo as string | null));
     // TRT-05/TRT-02 price=promo (NG-FE-9): a live offer for everyone whose eligible line names the treatment and is
     // cheaper than the regular price. Computed per request; the stored price never changes.
     const t = now();
@@ -111,7 +115,7 @@ export function registerContentRoutes(app: FastifyInstance, { now }: { now: () =
     };
     const catalog: Catalog = catalogSchema.parse({
       serverTime: new Date(t).toISOString(),
-      categories,
+      categories: categories.map((c) => ({ ...c, photo: shown(c.photo) })),
       concerns: concerns.map((c) => ({ id: c.id, name: c.name, homeRank: c.home_rank })),
       services: services.map((s) => ({
         id: s.id,
@@ -127,19 +131,22 @@ export function registerContentRoutes(app: FastifyInstance, { now }: { now: () =
         durationMin: s.duration_min,
         perArea: s.per_area,
         areas: toAreas(s.areas),
-        photo: s.photo,
+        photo: shown(s.photo),
         status: s.status,
         professionals: s.professionals,
         faq: s.faq,
         care: s.care,
         suitabilityArticle: s.suitability_article,
+        facts: s.facts,
+        steps: s.steps,
+        bookVia: s.book_via,
         sample: s.sample,
       })),
       // Without written consent only the name leaves the server: no title, bio or photo.
       professionals: professionals.map((p) => ({
         id: p.id,
         name: p.name,
-        profile: p.profile_consent ? { title: p.title, bio: p.bio, photo: p.photo } : null,
+        profile: p.profile_consent ? { title: p.title, bio: p.bio, photo: shown(p.photo) } : null,
         sample: p.sample,
       })),
     });
@@ -154,13 +161,41 @@ export function registerContentRoutes(app: FastifyInstance, { now }: { now: () =
     const home = await block<{ hero: { title: string; subtitle: string; photo: string | null; alt: string }; sample: boolean }>('home');
     const rating = await block<{ value: number; count: number; source: string }>('rating');
     return homeContentSchema.parse({
-      hero: home?.hero ?? { title: '', subtitle: '', photo: null, alt: '' },
+      hero: home?.hero
+        ? { ...home.hero, photo: home.hero.photo?.startsWith('media:') && !(await activeMedia(db)).has(home.hero.photo.slice(6)) ? null : home.hero.photo }
+        : { title: '', subtitle: '', photo: null, alt: '' },
       // Ended offers never sit on Home (safe destination lives on the offer page itself).
       offers: rows.map((r) => toOffer(r, t)).filter((o) => o.state !== 'expired').slice(0, 2),
       rating: rating ? { value: rating.value, count: rating.count, source: rating.source } : null,
       sample: home?.sample ?? true,
       serverTime: new Date(t).toISOString(),
     });
+  });
+
+  // RES-01, TRT-05 "Before and after" (D-QA-64): only pairs with written consent on file and both photos active.
+  app.get('/v1/results', async (request, reply) => {
+    const rows = await db.query<{ id: string; service_id: string; caption: string; before_media: string; after_media: string; before_alt: string | null; after_alt: string | null }>(
+      `SELECT r.id, r.service_id, r.caption, r.before_media, r.after_media, b.alt_text AS before_alt, a.alt_text AS after_alt
+         FROM results r
+         JOIN services s ON s.id = r.service_id AND s.status <> 'draft'
+         JOIN media b ON b.id = r.before_media AND b.status = 'active'
+         JOIN media a ON a.id = r.after_media AND a.status = 'active'
+        WHERE r.consent_confirmed
+        ORDER BY r.sort, r.id`,
+    );
+    return sendCached(
+      request,
+      reply,
+      resultsResponseSchema.parse({
+        results: rows.map((r) => ({
+          id: r.id,
+          serviceId: r.service_id,
+          caption: r.caption,
+          before: { photo: `media:${r.before_media}`, alt: r.before_alt ?? r.caption },
+          after: { photo: `media:${r.after_media}`, alt: r.after_alt ?? r.caption },
+        })),
+      }),
+    );
   });
 
   app.get('/v1/offers/:id', async (request) => {
@@ -286,6 +321,11 @@ export function matchesTarget(codeTarget: string, wanted: string): boolean {
   if (codeTarget === wanted) return true;
   const [kind, value] = codeTarget.split(':');
   return value === 'any' && wanted.startsWith(`${kind}:`);
+}
+
+/** Ids of library photos customers may see (status active). */
+export async function activeMedia(db: { query<T>(text: string, params?: unknown[]): Promise<T[]> }): Promise<Set<string>> {
+  return new Set((await db.query<{ id: string }>(`SELECT id::text AS id FROM media WHERE status = 'active'`)).map((m) => m.id));
 }
 
 type AreaTuple = [string, number, 'fixed' | 'from'];

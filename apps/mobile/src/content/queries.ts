@@ -5,6 +5,7 @@ import {
   offerResponseSchema,
   packagesResponseSchema,
   policySchema,
+  resultsResponseSchema,
   supportHubSchema,
 } from '@nano/contracts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -54,3 +55,5 @@ export const useArticle = (id: string | undefined) =>
 export const usePolicy = (id: string | undefined) => useContent(`policy.${id}`, `/v1/policies/${encodeURIComponent(id ?? '')}`, policySchema, !!id);
 /** WAL-07 package list (public; prices are the clinic's sample list until confirmed). */
 export const usePackages = () => useContent('packages', '/v1/packages', packagesResponseSchema);
+/** RES-01 and the TRT-05 "Before and after" row: pairs with written consent on file (D-QA-64). */
+export const useResults = () => useContent('results', '/v1/results', resultsResponseSchema);

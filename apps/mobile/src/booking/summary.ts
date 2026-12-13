@@ -28,9 +28,16 @@ export function priceLabel(price: Price, consultationCAD: number | null): string
   }
 }
 
-/** A treatment that can enter the basket: in the catalogue and live (NG-BV-1). Hidden or archived → undefined. */
+/** The price as a list reads it; a Call-or-text service reads "Free · Call or text" (D-QA-71, PRC-01, TRT-04). */
+export const servicePriceLabel = (s: Pick<Service, 'price' | 'bookVia'>, consultationCAD: number | null): string =>
+  s.bookVia === 'contact' ? t('service.freeContact') : priceLabel(s.price, consultationCAD);
+
+/** Can be part of a visit: live, and booked in Fresha (a `contact` service is arranged by Call or Text, D-QA-71). */
+export const inVisit = (s: Pick<Service, 'status' | 'bookVia'>) => s.status === 'live' && s.bookVia !== 'contact';
+
+/** A treatment that can enter the basket: in the catalogue, live and not Call-or-text (NG-BV-1). Otherwise undefined. */
 export const bookableService = (catalog: Pick<Catalog, 'services'> | undefined, serviceId: string | null | undefined): Service | undefined =>
-  serviceId ? catalog?.services.find((s) => s.id === serviceId && s.status === 'live') : undefined;
+  serviceId ? catalog?.services.find((s) => s.id === serviceId && inVisit(s)) : undefined;
 
 export interface BasketLine {
   key: string;
@@ -52,7 +59,7 @@ export interface BasketLine {
 export function summarize(items: BasketItem[], catalog: Catalog, consultationCAD: number | null) {
   const lines: BasketLine[] = [];
   for (const item of items) {
-    const service = catalog.services.find((s) => s.id === item.serviceId && s.status === 'live');
+    const service = catalog.services.find((s) => s.id === item.serviceId && inVisit(s));
     if (!service) continue;
     const consult = service.price.kind === 'consultation';
     if (service.perArea && service.areas) {

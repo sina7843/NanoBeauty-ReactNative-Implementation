@@ -47,13 +47,21 @@ export function quietHoursLabel(quiet: { start: string; end: string }, timeZone:
   return t('ntf.quietHours', { from: hhmm(quiet.start), to: hhmm(quiet.end), zone: ZONE_NAMES[timeZone] ?? timeZoneLabel(timeZone) });
 }
 
-/** "Mon 10 am–6 pm · Tue 10 am–6 pm" from the published weekly hours; `null` when none are published. */
+/**
+ * "Mon to Fri 10 am–6 pm · Sat 9 am–4 pm" from the published weekly hours (consecutive days with the same hours read
+ * as one range, TRT-05 price=free); `null` when none are published.
+ */
 export function hoursLabel(hours: Hours | null): string | null {
   if (!hours || hours.weekly.length === 0) return null;
-  return [...hours.weekly]
-    .sort((a, b) => ((a.day + 6) % 7) - ((b.day + 6) % 7))
-    .map((h) => `${DAY_NAMES[h.day]} ${hhmm(h.opens)}–${hhmm(h.closes)}`)
-    .join(' · ');
+  const sorted = [...hours.weekly].sort((a, b) => ((a.day + 6) % 7) - ((b.day + 6) % 7));
+  const groups: { from: number; to: number; time: string }[] = [];
+  for (const h of sorted) {
+    const time = `${hhmm(h.opens)}–${hhmm(h.closes)}`;
+    const last = groups.at(-1);
+    if (last && last.time === time && (last.to + 1) % 7 === h.day) last.to = h.day;
+    else groups.push({ from: h.day, to: h.day, time });
+  }
+  return groups.map((g) => `${DAY_NAMES[g.from]}${g.to !== g.from ? ` ${t('hours.to')} ${DAY_NAMES[g.to]}` : ''} ${g.time}`).join(' · ');
 }
 
 /** Opens the maps app on the clinic: the published directions link, else a search for the verified address. */

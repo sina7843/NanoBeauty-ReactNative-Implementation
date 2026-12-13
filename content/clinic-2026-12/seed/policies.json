@@ -1,0 +1,35 @@
+[
+ {
+  "id": "booking",
+  "title": "Booking and cancellation policy",
+  "version": "2.0",
+  "updated_on": "2026-12-13",
+  "status": "draft-for-clinic-approval",
+  "sections": [
+   {
+    "heading": "Deposit",
+    "body": "To hold a visit, we ask for a $25 deposit by Interac e-Transfer, or from your clinic credit. It comes off your bill on the day."
+   },
+   {
+    "heading": "Paying ahead",
+    "body": "You can also pay for your whole treatment in the app, or pay over time with Klarna or Affirm. If your treatment on the day costs less than you paid, the difference goes to your Wallet as clinic credit. If it costs more, you pay the difference at the clinic."
+   },
+   {
+    "heading": "Changes and cancellations",
+    "body": "Please change or cancel at least 24 hours before your visit. There is no cancellation fee and no no-show fee. Your deposit or payment stays in your Wallet as clinic credit for your next visit."
+   },
+   {
+    "heading": "Refunds",
+    "body": "Prefer the money back instead of credit? Contact us and we will arrange it. Klarna and Affirm payments are refunded to Klarna or Affirm, who update your plan."
+   },
+   {
+    "heading": "e-Transfers",
+    "body": "Send your e-Transfer within 1 day. If it does not arrive by then, the request is cancelled. We check e-Transfers every day."
+   },
+   {
+    "heading": "Questions",
+    "body": "Call or text the clinic. We are happy to help."
+   }
+  ]
+ }
+]

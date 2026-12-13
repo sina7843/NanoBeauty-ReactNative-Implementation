@@ -1,0 +1,156 @@
+[
+ {
+  "id": "pkg_sqt_4",
+  "name": "Biomicroneedling SQT · 4 sessions",
+  "service_id": "svc_sqt",
+  "sessions": 4,
+  "price_cents": 129900,
+  "regular_cents": 140000,
+  "validity_months": null,
+  "status": "live",
+  "terms": [
+   "Each visit uses one session."
+  ],
+  "sort": 1,
+  "sample": false,
+  "photo": "media:svc-sqt",
+  "_source": {
+   "oldAppId": 25,
+   "oldTitle": "BioMicroneedling 4 Sessions",
+   "oldOriginalPrice": 1999.0
+  },
+  "_flags": [
+   "Old app showed was $1,999; 4 single sessions cost $1,400, so we show $1,400 as the regular price.",
+   "Clinic to confirm how long the package stays valid.",
+   "Clinic to confirm transfer and refund rules."
+  ]
+ },
+ {
+  "id": "pkg_prp_hair_4",
+  "name": "PRP hair · 4 sessions",
+  "service_id": "svc_prp_hair",
+  "sessions": 4,
+  "price_cents": 139900,
+  "regular_cents": null,
+  "validity_months": null,
+  "status": "live",
+  "terms": [
+   "Each visit uses one session."
+  ],
+  "sort": 2,
+  "sample": false,
+  "photo": "media:svc-prp-hair",
+  "_source": {
+   "oldAppId": 27,
+   "oldTitle": "PRP Hair Restoration The Restoration Series",
+   "oldOriginalPrice": 2399.0
+  },
+  "_flags": [
+   "Old app showed was $2,399, but there is no single-session price to compare. Regular price left empty.",
+   "Clinic to confirm how long the package stays valid.",
+   "Clinic to confirm transfer and refund rules."
+  ]
+ },
+ {
+  "id": "pkg_laser_underarms_6",
+  "name": "Laser · Underarms · 6 sessions",
+  "service_id": "svc_laser",
+  "sessions": 6,
+  "price_cents": 33000,
+  "regular_cents": 42000,
+  "validity_months": null,
+  "status": "live",
+  "terms": [
+   "Each visit uses one session."
+  ],
+  "sort": 3,
+  "sample": false,
+  "photo": "media:svc-laser",
+  "_source": {
+   "oldAppId": 32,
+   "oldTitle": "Laser Hair Removal The Flawless Underarm Series",
+   "oldOriginalPrice": null
+  },
+  "_flags": [
+   "Clinic to confirm how long the package stays valid.",
+   "Clinic to confirm transfer and refund rules."
+  ]
+ },
+ {
+  "id": "pkg_prp_vitamins_4",
+  "name": "PRP with vitamins · 4 sessions",
+  "service_id": "svc_prp",
+  "sessions": 4,
+  "price_cents": 160000,
+  "regular_cents": 180000,
+  "validity_months": null,
+  "status": "live",
+  "terms": [
+   "Each visit uses one session."
+  ],
+  "sort": 4,
+  "sample": false,
+  "photo": "media:svc-prp",
+  "_source": {
+   "oldAppId": 274,
+   "oldTitle": "PRP( Platelet -Rich Plasma) sculpt with vaitamin 4 sessions package",
+   "oldOriginalPrice": null
+  },
+  "_flags": [
+   "Old name \"PRP sculpt with vitamins\": clinic to confirm the name.",
+   "Clinic to confirm how long the package stays valid.",
+   "Clinic to confirm transfer and refund rules."
+  ]
+ },
+ {
+  "id": "pkg_liposonix_arms_5",
+  "name": "Liposonix · Arms · 5 sessions",
+  "service_id": "svc_liposonix",
+  "sessions": 5,
+  "price_cents": 300000,
+  "regular_cents": null,
+  "validity_months": null,
+  "status": "live",
+  "terms": [
+   "Each visit uses one session."
+  ],
+  "sort": 5,
+  "sample": false,
+  "photo": "media:svc-liposonix",
+  "_source": {
+   "oldAppId": 44,
+   "oldTitle": "Arm Slimming with Liposonix",
+   "oldOriginalPrice": 3000.0
+  },
+  "_flags": [
+   "5 single arm sessions would be $4,000; the old app showed no saving, so no regular price is shown.",
+   "Clinic to confirm how long the package stays valid.",
+   "Clinic to confirm transfer and refund rules."
+  ]
+ },
+ {
+  "id": "pkg_facial_gym_2",
+  "name": "Facial gym massage · 2 sessions",
+  "service_id": "svc_facial_gym",
+  "sessions": 2,
+  "price_cents": 15000,
+  "regular_cents": null,
+  "validity_months": null,
+  "status": "live",
+  "terms": [
+   "Each visit uses one session."
+  ],
+  "sort": 6,
+  "sample": false,
+  "photo": "media:svc-facial-gym",
+  "_source": {
+   "oldAppId": 105,
+   "oldTitle": "2 sessions Facial Gym Massage",
+   "oldOriginalPrice": null
+  },
+  "_flags": [
+   "Clinic to confirm how long the package stays valid.",
+   "Clinic to confirm transfer and refund rules."
+  ]
+ }
+]

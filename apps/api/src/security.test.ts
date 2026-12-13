@@ -24,6 +24,8 @@ const PUBLIC = [
   /^\/v1\/policies\/:id$/,
   /^\/v1\/packages$/,
   /^\/v1\/media\/:id$/,
+  // NANO-17 RES-01: pairs with written consent on file.
+  /^\/v1\/results$/,
   /^\/v1\/auth\/(otp\/start|otp\/verify|refresh)$/,
   /^\/v1\/gifts\/(lookup|claim\/start|claim\/confirm)$/,
   /^\/v1\/privacy\/deletion\/(start|confirm|:token)$/,

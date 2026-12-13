@@ -1,0 +1,168 @@
+[
+ {
+  "id": "home",
+  "value": {
+   "hero": {
+    "eyebrow": "Medical spa · New Westminster, BC",
+    "title": "Feel your best.",
+    "subtitle": "Expert care, planned around you",
+    "photo": "media:clinic-treatment-room-tall",
+    "alt": "A facial treatment in the clinic treatment room"
+   },
+   "intro": {
+    "title": "Welcome to Nano Beauty Star",
+    "text": "A medical aesthetics clinic in New Westminster. We offer personalized, non-surgical treatments that help you look refreshed while staying true to your natural features."
+   },
+   "pillars": [
+    {
+     "icon": "seal-check",
+     "title": "Non-surgical treatments",
+     "text": "Refined results without surgery."
+    },
+    {
+     "icon": "sliders-horizontal",
+     "title": "Personalized plans",
+     "text": "Tailored to your goals, lifestyle and comfort."
+    },
+    {
+     "icon": "shield-check",
+     "title": "Medical expertise",
+     "text": "Care from an experienced Registered Nurse."
+    },
+    {
+     "icon": "chat-circle",
+     "title": "Clear guidance",
+     "text": "Support from consultation to aftercare."
+    }
+   ],
+   "visitSteps": [
+    {
+     "title": "Consultation",
+     "text": "Discuss your concerns, goals and treatment options one on one."
+    },
+    {
+     "title": "Assessment",
+     "text": "Your skin and facial features are assessed before any recommendation is made."
+    },
+    {
+     "title": "Treatment plan",
+     "text": "You receive a plan based on your goals, concerns and budget."
+    },
+    {
+     "title": "Treatment",
+     "text": "Your treatment is done with attention to comfort, safety and precision."
+    },
+    {
+     "title": "Aftercare",
+     "text": "You leave with clear aftercare instructions and support when you need it."
+    }
+   ],
+   "sample": false
+  }
+ },
+ {
+  "id": "rating",
+  "value": {
+   "value": 4.9,
+   "count": 324,
+   "source": "Fresha",
+   "sample": false
+  }
+ },
+ {
+  "id": "home_layout",
+  "value": {
+   "sections": [
+    {
+     "key": "rating",
+     "on": true,
+     "locked": false
+    },
+    {
+     "key": "intro",
+     "on": true,
+     "locked": false
+    },
+    {
+     "key": "ways",
+     "on": true,
+     "locked": true
+    },
+    {
+     "key": "concerns",
+     "on": true,
+     "locked": false
+    },
+    {
+     "key": "featured",
+     "on": true,
+     "locked": false
+    },
+    {
+     "key": "offers",
+     "on": true,
+     "locked": false
+    },
+    {
+     "key": "packages",
+     "on": true,
+     "locked": false
+    },
+    {
+     "key": "howToBook",
+     "on": true,
+     "locked": true
+    },
+    {
+     "key": "results",
+     "on": true,
+     "locked": false
+    },
+    {
+     "key": "team",
+     "on": true,
+     "locked": false
+    },
+    {
+     "key": "findUs",
+     "on": true,
+     "locked": true
+    }
+   ],
+   "featured": [
+    "svc_hifu",
+    "svc_laser",
+    "svc_hydrafacial",
+    "svc_rf",
+    "svc_antiwrinkle",
+    "svc_lip_blush"
+   ],
+   "featuredPackages": [
+    "pkg_laser_underarms_6",
+    "pkg_sqt_4"
+   ],
+   "concerns": [
+    "pigmentation",
+    "loose-skin",
+    "unwanted-hair",
+    "fine-lines",
+    "acne-scars",
+    "brows-lashes"
+   ],
+   "note": "results is on: the clinic confirmed written consent for app use (13 Dec 2026). The Owner can hide a pair in STF-48."
+  }
+ },
+ {
+  "id": "ask_topics",
+  "value": {
+   "topics": [
+    "Unwanted hair",
+    "Skin tightening",
+    "Pigmentation",
+    "Acne and scars",
+    "Brows and lips",
+    "Something else"
+   ]
+  }
+ }
+]

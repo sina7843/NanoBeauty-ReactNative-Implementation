@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PAY-12 How would you like to pay?</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/nanobeauty/tokens.css">
+<link rel="stylesheet" href="ds/nanobeauty/components/bundle.css">
+<script src="ds/nanobeauty/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Fraunces';src:url(/_blob/66320a732188fd08e77930d924fae833) format('woff2');font-weight:100 900;font-style:normal}
+@font-face{font-family:'Fraunces';src:url(/_blob/4191116b9ed58101af093c49f006556e) format('woff2');font-weight:100 900;font-style:italic}
+@font-face{font-family:'Sora';src:url(/_blob/26fc0113a21cf26799443472fe40a045) format('woff2');font-weight:100 800;font-style:normal}
+body{margin:0}
+a[href]{color:inherit}
+a[href] *{pointer-events:none}
+.col>*{flex-shrink:0}
+.opt{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:var(--radius-lg);border:1px solid var(--line);background:var(--surface)}
+.opt.on{border:2px solid var(--primary);padding:13px 15px}
+.opt.hl{background:var(--surface-tint)}
+.radio{width:22px;height:22px;border-radius:9999px;border:2px solid var(--line-strong);box-sizing:border-box;flex-shrink:0;margin-top:2px}
+.opt.on .radio{border:7px solid var(--primary)}
+</style>
+</helmet>
+<div data-theme="{{theme}}" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font-family: var(--font-sans);">
+<div style="height: 54px; flex-shrink: 0;"></div>
+<x-import component-from-global-scope="NanoBeauty.TopBar" title="Payment" back-label="Treatments" platform="{{platform}}"></x-import>
+<div class="col" style="flex-grow: 1; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 4px 20px 12px;">
+<h1 class="title-lg" style="margin: 0; color: var(--ink-display);">How would you like to pay?</h1>
+<sc-if value="{{hasBasket}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.ServiceBasket" items="{{basket}}" total-minutes="{{mins}}" total="{{tot}}" compact="{{yes}}"></x-import>
+</sc-if>
+<sc-if value="{{cart_none}}" hint-placeholder-val="{{true}}">
+<p class="body" style="margin: 0; color: var(--ink-muted);">Not sure what to book yet? Hold a visit with a deposit and choose with the clinic. A consultation is the usual first step.</p>
+</sc-if>
+<sc-if value="{{cart_notexact}}" hint-placeholder-val="{{true}}">
+<x-import component-from-global-scope="NanoBeauty.Banner" tone="info">Some prices are set at your consultation, so we take a $25 deposit now and you pay the rest at the clinic.</x-import>
+</sc-if>
+<sc-for list="{{opts}}" as="o" hint-placeholder-count="3">
+<div class="{{o.cls}}">
+<span class="radio"></span>
+<div style="display: flex; flex-direction: column; gap: 4px; flex-grow: 1;">
+<sc-if value="{{o.eyebrow}}" hint-placeholder-val="{{true}}"><p class="overline" style="margin: 0; color: var(--on-tint);">{{o.eyebrow}}</p></sc-if>
+<div style="display: flex; justify-content: space-between; gap: 8px; align-items: baseline;"><p class="headline" style="margin: 0;">{{o.title}}</p><p class="body-strong" style="margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap;">{{o.amount}}</p></div>
+<p class="caption" style="margin: 0; color: var(--ink-muted);">{{o.sub}}</p>
+</div>
+</div>
+</sc-for>
+</div>
+<div style="flex-shrink: 0; padding: 12px 20px 0; background: var(--surface); border-top: 1px solid var(--line);">
+<div style="display: flex; flex-direction: column; gap: 10px;">
+<div style="display: flex; gap: 8px; align-items: flex-start;"><span style="color: var(--success); display: flex;"><x-import component-from-global-scope="NanoBeauty.Icon" name="shield-check" size="{{s16}}"></x-import></span><p class="caption" style="margin: 0; color: var(--ink-muted);">No cancellation fees. If you change or cancel, your payment stays in your Wallet as clinic credit.</p></div>
+<a href="{{next}}" style="text-decoration: none;"><x-import component-from-global-scope="NanoBeauty.Button" size="lg" full-width="{{yes}}">Continue</x-import></a>
+</div>
+<div style="height: 34px;"></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"platform":{"editor":"enum","options":["ios","android"],"default":"ios"},"cart":{"editor":"enum","options":["big","small","notexact","none"],"default":"big"},"pick":{"editor":"enum","options":["first","second","third"],"default":"first"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const cart = this.props.cart ?? 'big';
+const pick = this.props.pick ?? 'first';
+const BASKETS = {
+  big: { items: [{ name: '12D HIFU', detail: 'Full face', duration: 60, price: 550 }, { name: 'RF microneedling', detail: 'With exosomes', duration: 60, price: 450 }], mins: 120, tot: 1000, amt: '$1,000.00', overAmt: '$1,064.15' },
+  small: { items: [{ name: 'Hydrafacial', duration: 60, price: 175 }], mins: 60, tot: 175, amt: '$175.00' },
+  notexact: { items: [{ name: '12D HIFU', detail: 'Area at your consultation', duration: 60, priceLabel: 'From $150' }, { name: 'Consultation', duration: 20, price: 20 }], mins: 80, tot: null, amt: null },
+};
+const b = BASKETS[cart];
+const deposit = { key: 'deposit', title: 'Pay a $25 deposit', amount: '$25.00', sub: 'By Interac e-Transfer. You pay the rest at the clinic.', next: 'PAY-10.dc.html' };
+const full = b && b.amt ? { key: 'full', title: 'Pay in full now', amount: b.amt, sub: 'Card, Apple Pay, Google Pay or Interac e-Transfer.', next: 'PAY-01.dc.html' } : null;
+const over = b && b.overAmt ? { key: 'over', title: 'Pay over time', amount: b.overAmt, sub: 'Split ' + b.overAmt + ' with Klarna or Affirm. They show your plan before you agree.', next: 'PAY-01.dc.html' } : null;
+// Pay over time only from offerFromCAD (500), and first + tinted from highlightFromCAD (500). Its amount includes the
+// processing fee (prepay.financing.fee, sample 6% + $0.30): $1,000.00 -> $1,064.15. No fee wording before payment.
+// Hydrafacial $175 is below $500, so it gets the deposit or Pay in full only.
+let list = cart === 'big' ? [over, full, deposit] : (cart === 'small' ? [deposit, full] : [deposit]);
+list = list.filter(Boolean);
+const idx = { first: 0, second: 1, third: 2 }[pick] ?? 0;
+const sel = Math.min(idx, list.length - 1);
+const opts = list.map((o, i) => ({ ...o, eyebrow: o.key === 'over' && cart === 'big' ? 'Spread the cost' : '', cls: 'opt' + (i === sel ? ' on' : '') + (o.key === 'over' && cart === 'big' ? ' hl' : '') }));
+return { opts, next: list[sel].next, hasBasket: !!b, basket: b ? b.items : [], mins: b ? b.mins : 0, tot: b && b.tot ? b.tot : undefined,
+  cart_none: cart === 'none', cart_notexact: cart === 'notexact', theme: this.props.theme ?? 'light', platform: this.props.platform ?? 'ios', yes: true, s16: 16 };
+}
+}
+</script>
+</body>
+</html>

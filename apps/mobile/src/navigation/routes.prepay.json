@@ -51,5 +51,30 @@
     "roles": [
       "Owner"
     ]
+  },
+  {
+    "route": "/prices",
+    "screens": "PRC-01",
+    "signIn": false,
+    "staffRole": false,
+    "bookingMode": "both"
+  },
+  {
+    "route": "/results",
+    "screens": "RES-01",
+    "signIn": false,
+    "staffRole": false,
+    "bookingMode": "both"
+  },
+  {
+    "route": "/staff/results",
+    "screens": "STF-48",
+    "signIn": true,
+    "staffRole": true,
+    "bookingMode": "both",
+    "roles": [
+      "Owner",
+      "Editor"
+    ]
   }
 ]

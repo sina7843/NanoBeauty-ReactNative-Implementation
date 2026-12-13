@@ -1,4 +1,4 @@
-import { categoryRowSchema, entityRowSchema, staffSummarySchema, type Price } from '@nano/contracts';
+import { categoryRowSchema, entityRowSchema, staffSummarySchema, type Price, type ServiceDraft } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
@@ -25,6 +25,14 @@ import { useServiceEditor } from '../../../../staff/useServiceEditor';
 /** STF-03 price types. Promo prices come from live offers (NG-FE-9) and are never typed in; "Per unit" stays only for a service already priced that way. */
 const KINDS: Exclude<Price['kind'], 'promo'>[] = ['fixed', 'from', 'range', 'consultation'];
 const num = (v: number | null) => v ?? undefined;
+const FACT_KEYS = ['duration', 'discomfort', 'sessions', 'downtime'] as const;
+type Facts = NonNullable<ServiceDraft['facts']>;
+/** One fact typed in; an empty box drops that fact, and no facts at all is `null` (TRT-05 hides the grid). */
+const factsWith = (facts: ServiceDraft['facts'], k: (typeof FACT_KEYS)[number], v: string): Facts | null => {
+  const next: Facts = { ...(facts ?? {}), [k]: v };
+  if (!v.trim()) delete next[k];
+  return FACT_KEYS.some((x) => next[x]) ? next : null;
+};
 /** STF-03 "Price and duration" is complete once the price can be shown (R4-STF-9). */
 const priceValid = (p: Price) =>
   p.kind === 'consultation' ? true : p.kind === 'range' ? p.min != null && p.max != null && p.min < p.max : p.amount != null;
@@ -73,6 +81,9 @@ export default function ServiceEdit() {
   // R4-DS-3: TAB-01 pairs fields side by side inside sections.
   const cols = twoCol ? 2 : 1;
   const toggle = <K extends 'concerns' | 'professionals'>(key: K, v: string) => editor.setForm({ [key]: f[key].includes(v) ? f[key].filter((x) => x !== v) : [...f[key], v] } as Pick<typeof f, K>);
+  const steps = f.steps ?? [];
+  const bookVia = f.bookVia ?? 'fresha';
+  const setStep = (i: number, patch: Partial<{ title: string; text: string }>) => editor.setForm({ steps: steps.map((st, j) => (j === i ? { ...st, ...patch } : st)) });
   // NANO-16: the deposit is the STF-46 prepay setting (one amount for every booking), no longer STF-32's deposit rule.
   const prepay = settings?.prepay;
 
@@ -160,6 +171,33 @@ export default function ServiceEdit() {
       <FormSection title={t('svc.description')} summary={f.description ?? undefined} open={false} complete={!!f.description?.trim()}>
         <SimpleTextEditor label={t('svc.description')} value={f.description ?? ''} onChangeText={(v) => editor.setForm({ description: v || null })} max={600} rows={3} disabled={ro} />
       </FormSection>
+      {/* NANO-17: TRT-05 "Quick facts" grid (a box left empty is left out) and "What to expect" steps. */}
+      <FormSection title={t('svc.facts')} summary={t('svc.factsSummary', { count: FACT_KEYS.filter((k) => f.facts?.[k]).length })} open={false} columns={cols} complete={FACT_KEYS.some((k) => f.facts?.[k])}>
+        <FullRow>
+          <Text variant="caption" tone="inkMuted">
+            {t('svc.factsNote')}
+          </Text>
+        </FullRow>
+        {FACT_KEYS.map((k) => (
+          <TextField key={k} label={t(`svc.fact.${k}`)} value={f.facts?.[k] ?? ''} onChangeText={(v) => editor.setForm({ facts: factsWith(f.facts, k, v) })} maxLength={40} disabled={ro} />
+        ))}
+      </FormSection>
+      <FormSection title={t('svc.steps')} summary={t('svc.stepsSummary', { count: steps.length })} open={false} complete={steps.length > 0}>
+        {steps.map((st, i) => (
+          <View key={i} style={styles.cell}>
+            <TextField label={t('svc.stepTitle', { n: i + 1 })} value={st.title} onChangeText={(v) => setStep(i, { title: v })} maxLength={60} disabled={ro} />
+            <TextField label={t('svc.stepText')} value={st.text} onChangeText={(v) => setStep(i, { text: v })} maxLength={300} multiline disabled={ro} />
+            <Button variant="tertiary" size="sm" icon="trash" disabled={ro} onPress={() => editor.setForm({ steps: steps.filter((_, j) => j !== i) })}>
+              {t('svc.removeStep', { n: i + 1 })}
+            </Button>
+          </View>
+        ))}
+        {steps.length < 8 ? (
+          <Button variant="secondary" size="sm" icon="plus" disabled={ro} onPress={() => editor.setForm({ steps: [...steps, { title: '', text: '' }] })}>
+            {t('svc.addStep')}
+          </Button>
+        ) : null}
+      </FormSection>
       <FormSection title={t('svc.care')} summary={t('svc.careSteps', { count: f.care.length })} open={false} complete={f.care.length > 0}>
         <Text variant="caption" tone="inkMuted">
           {t('svc.careNote')}
@@ -215,6 +253,18 @@ export default function ServiceEdit() {
         ) : null}
       </FormSection>
       <PhotoField value={f.photo} onChange={(photo) => editor.setForm({ photo })} disabled={ro} error={fieldGap(editor, 'photo', t('photo.altText'))} open={fieldGap(editor, 'photo') !== undefined} complete={!!f.photo && !fieldGap(editor, 'photo')} />
+      {/* D-QA-71: "Call or text" services show Free with Call and Text on TRT-05 and never enter a visit. */}
+      <FormSection title={t('svc.bookVia')} open={false} summary={t(`svc.bookVia.${bookVia}`)}>
+        <SegmentedControl
+          label={t('svc.bookVia')}
+          options={[t('svc.bookVia.fresha'), t('svc.bookVia.contact')]}
+          value={t(`svc.bookVia.${bookVia}`)}
+          onChange={(v) => !ro && editor.setForm({ bookVia: v === t('svc.bookVia.contact') ? 'contact' : 'fresha' })}
+        />
+        <Text variant="caption" tone="inkMuted">
+          {t('svc.bookViaNote')}
+        </Text>
+      </FormSection>
       <FormSection title={t('svc.visibility')} open={false} summary={f.visibility === 'live' ? t('svc.bookable') : t('svc.notBookable')}>
         <Switch label={t('svc.bookable')} detail={t('svc.bookableSub')} value={f.visibility === 'live'} disabled={ro} onValueChange={(v) => editor.setForm({ visibility: v ? 'live' : 'unavailable' })} />
       </FormSection>

@@ -1,0 +1,80 @@
+[
+ {
+  "id": "pigmentation",
+  "name": "Pigmentation",
+  "sort": 1,
+  "home_rank": 1
+ },
+ {
+  "id": "loose-skin",
+  "name": "Skin tightening",
+  "sort": 2,
+  "home_rank": 2
+ },
+ {
+  "id": "unwanted-hair",
+  "name": "Unwanted hair",
+  "sort": 3,
+  "home_rank": 3
+ },
+ {
+  "id": "fine-lines",
+  "name": "Fine lines",
+  "sort": 4,
+  "home_rank": 4
+ },
+ {
+  "id": "acne-scars",
+  "name": "Acne and scars",
+  "sort": 5,
+  "home_rank": 5
+ },
+ {
+  "id": "brows-lashes",
+  "name": "Brows and lashes",
+  "sort": 6,
+  "home_rank": 6
+ },
+ {
+  "id": "dull-skin",
+  "name": "Dull or tired skin",
+  "sort": 7,
+  "home_rank": null
+ },
+ {
+  "id": "lips",
+  "name": "Lips",
+  "sort": 8,
+  "home_rank": null
+ },
+ {
+  "id": "body-contouring",
+  "name": "Body contouring",
+  "sort": 9,
+  "home_rank": null
+ },
+ {
+  "id": "hair-loss",
+  "name": "Hair loss",
+  "sort": 10,
+  "home_rank": null
+ },
+ {
+  "id": "spots",
+  "name": "Spots, tags and warts",
+  "sort": 11,
+  "home_rank": null
+ },
+ {
+  "id": "tattoo",
+  "name": "Tattoo removal",
+  "sort": 12,
+  "home_rank": null
+ },
+ {
+  "id": "veins",
+  "name": "Leg veins",
+  "sort": 13,
+  "home_rank": null
+ }
+]

@@ -69,7 +69,7 @@ describe('navigation (real route tree)', () => {
     }
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy();
     // Main: while the hero loads a skeleton stands in; Book shows once content arrives or fails (FE-11).
-    expect(await screen.findByRole('button', { name: 'Book appointment' }, { timeout: 15_000 })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Book a visit' }, { timeout: 15_000 })).toBeTruthy();
   });
 
   it('maintenance blocks deep links too (ENT-03 at the root, not only on /)', async () => {

@@ -1,4 +1,5 @@
-import type { StaffEtransfer } from '@nano/contracts';
+import type { StaffEtransfer, StaffHome } from '@nano/contracts';
+import { clinicTime } from '../i18n/format';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
@@ -120,29 +121,90 @@ beforeEach(async () => {
   );
 });
 
-describe('STF-01 e-Transfers tile (NANO-16)', () => {
-  it('Front desk and Owner see the count and the overdue hint; an Editor does not', async () => {
-    scriptApi();
-    let view = renderRouter(APP_DIR, { initialUrl: '/staff' });
-    const tile = await screen.findByRole('button', { name: /^e-Transfers to confirm · 3/ });
-    await waitFor(() => expect(screen.getByText('Emma Wilson’s is over a day old')).toBeTruthy());
-    expect(screen.getByText('27 h')).toBeTruthy();
-    fireEvent.press(tile);
-    await waitFor(() => expect(view.getPathname()).toBe('/staff/etransfers'));
-    view.unmount();
+// STF-01 v1.4 (HOME-SPEC §3): the Today hero and "Needs you" come from GET /v1/staff/home, already filtered by the API
+// for the caller's role (apps/api/src/content/home.test.ts tests that filter per role). Here: what each row reads.
+type Need = StaffHome['needs'][number];
+const need = (n: Partial<Need> & Pick<Need, 'key' | 'count'>): Need => ({ since: null, overdueName: null, first: null, remindDays: null, ...n });
+const VISIT_AT = '2026-12-17T22:30:00.000Z';
+const NEEDS = {
+  etransfers: need({ key: 'etransfers', count: 3, since: ago(27 * 60), overdueName: 'Emma Wilson' }),
+  apply: need({ key: 'applyAtCheckout', count: 2, since: VISIT_AT, first: { customerId: 'c9', name: 'Maria Chen', amountCAD: 550, plan: 'full', visitAt: VISIT_AT } }),
+  unbooked: need({ key: 'paidNotBooked', count: 1, since: ago(26 * 60), remindDays: 1 }),
+  photos: need({ key: 'missingPhotos', count: 9 }),
+  clinic: need({ key: 'clinicDetails', count: 2 }),
+};
+const staffHome = (body: StaffHome) => ({ 'GET /v1/staff/home': () => ({ status: 200, body }) });
 
+describe('STF-01 Today hero and Needs you (NANO-17, HOME-SPEC §3)', () => {
+  it('Owner: three KPIs and every Needs-you row, oldest e-Transfer named; e-Transfers → STF-43', async () => {
     me = { roles: ['Owner'], permissions: OWNER };
-    scriptApi();
-    view = renderRouter(APP_DIR, { initialUrl: '/staff' });
-    expect(await screen.findByRole('button', { name: /^e-Transfers to confirm · 3/ })).toBeTruthy();
+    scriptApi(
+      staffHome({
+        kpis: [
+          { key: 'visitsToday', value: 6 },
+          { key: 'etransfersPending', value: 3 },
+          { key: 'paidAheadCAD', value: 1575 },
+        ],
+        needs: Object.values(NEEDS),
+      }),
+    );
+    const view = renderRouter(APP_DIR, { initialUrl: '/staff' });
+    expect(await screen.findByText('Needs you')).toBeTruthy();
+    expect(screen.getByRole('header', { name: /^Good (morning|afternoon|evening), Farah$/ })).toBeTruthy();
+    expect(screen.getByLabelText('Visits today, 6')).toBeTruthy();
+    expect(screen.getByLabelText('e-Transfers to check, 3')).toBeTruthy();
+    expect(screen.getByLabelText('Paid ahead to apply, $1,575')).toBeTruthy();
+    expect(screen.getByText('e-Transfers to check · 3')).toBeTruthy();
+    expect(screen.getByText('Emma Wilson’s is over a day old')).toBeTruthy();
+    expect(screen.getByText('27 h')).toBeTruthy();
+    expect(screen.getByText('Apply at checkout · 2')).toBeTruthy();
+    expect(screen.getByText(`Maria Chen paid $550.00 in full · ${clinicTime(VISIT_AT, 'America/Vancouver')}`)).toBeTruthy();
+    expect(screen.getByText('Paid, not booked · 1')).toBeTruthy();
+    expect(screen.getByText('Reminder sent after 1 day')).toBeTruthy();
+    expect(screen.getByText('Missing photos · 9')).toBeTruthy();
+    expect(screen.getByText('9 treatments have no photo yet')).toBeTruthy();
+    expect(screen.getByText('Clinic details · 2')).toBeTruthy();
+    // The old e-Transfer queue item and its extra list call are gone; the grids stay.
+    expect(calls.some((c) => c.key.startsWith('GET /v1/staff/etransfers'))).toBe(false);
+    fireEvent.press(screen.getByText('e-Transfers to check · 3'));
+    await waitFor(() => expect(view.getPathname()).toBe('/staff/etransfers'));
+  });
+
+  it('Front desk: the payment rows; e-Transfers at 0 stays as "All caught up"; Missing photos → STF-02 for an Editor', async () => {
+    scriptApi(
+      staffHome({
+        kpis: [
+          { key: 'etransfersPending', value: 0 },
+          { key: 'paidAheadCAD', value: 0 },
+        ],
+        needs: [need({ key: 'etransfers', count: 0 })],
+      }),
+    );
+    let view = renderRouter(APP_DIR, { initialUrl: '/staff' });
+    expect(await screen.findByText('e-Transfers to check · 0')).toBeTruthy();
+    expect(screen.getByText('All caught up')).toBeTruthy();
+    expect(screen.queryByText(/Missing photos/)).toBeNull();
+    expect(screen.queryByLabelText(/^Visits today/)).toBeNull(); // no Fresha read-back: no tile
     view.unmount();
 
     me = { roles: ['Editor'], permissions: EDITOR };
-    scriptApi();
-    renderRouter(APP_DIR, { initialUrl: '/staff' });
-    expect(await screen.findByText('Content')).toBeTruthy();
-    expect(screen.queryByText(/e-Transfers to confirm/)).toBeNull();
-    expect(calls.some((c) => c.key.startsWith('GET /v1/staff/etransfers'))).toBe(false);
+    scriptApi(
+      staffHome({
+        kpis: [
+          { key: 'draftsWaiting', value: 2 },
+          { key: 'needPhoto', value: 9 },
+          { key: 'liveTreatments', value: 53 },
+        ],
+        needs: [NEEDS.photos],
+      }),
+    );
+    view = renderRouter(APP_DIR, { initialUrl: '/staff' });
+    expect(await screen.findByLabelText('Drafts waiting, 2')).toBeTruthy();
+    expect(screen.getByLabelText('Need a photo, 9')).toBeTruthy();
+    expect(screen.getByLabelText('Live treatments, 53')).toBeTruthy();
+    expect(screen.queryByText(/e-Transfers to check/)).toBeNull();
+    fireEvent.press(screen.getByText('Missing photos · 9'));
+    await waitFor(() => expect(view.getPathname()).toBe('/staff/services'));
   });
 });
 

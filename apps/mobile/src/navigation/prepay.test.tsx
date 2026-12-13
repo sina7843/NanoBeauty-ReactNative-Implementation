@@ -793,15 +793,84 @@ describe('NANO-16 BKG-09 deposit lines', () => {
   });
 });
 
-describe('NANO-16 HOM-02 prepay card', () => {
-  it('unbooked: "You’ve paid a $50 deposit" → Book in Fresha (BKG-08)', async () => {
+describe('HOM-02 paid card (NANO-16, v1.4 copy per plan, HOME-SPEC §2)', () => {
+  const GREETING = /(Good (morning|afternoon|evening)|Welcome back), Maria/;
+  it('plan=deposit: "Deposit paid / You’ve paid a $50 deposit" → Pick your time in Fresha (BKG-08)', async () => {
     await signIn();
     scriptApi({}, { prepay: paid() });
     const router = renderRouter(APP_DIR, { initialUrl: '/home' });
     expect(await screen.findByText('You’ve paid a $50 deposit')).toBeTruthy();
-    expect(screen.getByText('Pick your time in Fresha')).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Book in Fresha' }));
+    expect(screen.getByText('Deposit paid')).toBeTruthy();
+    expect(screen.getByText('It comes off your bill on the day. Now pick your time.')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Pick your time in Fresha' }));
     await waitFor(() => expect(router.getPathname()).toBe('/book/fresha'));
+  });
+
+  it('plan=full: "Paid in full / 12D HIFU · Full face · $550.00"', async () => {
+    await signIn();
+    scriptApi({}, { prepay: paid({ plan: 'full', amountCAD: 550, serviceLabel: '12D HIFU · Full face' }) });
+    renderRouter(APP_DIR, { initialUrl: '/home' });
+    expect(await screen.findByText('Paid in full')).toBeTruthy();
+    expect(screen.getByText('12D HIFU · Full face · $550.00')).toBeTruthy();
+    expect(screen.getByText('Nothing more to pay on the day unless your plan changes.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pick your time in Fresha' })).toBeTruthy();
+  });
+
+  it('plan=financed: "Paying over time with Klarna / Biomicroneedling SQT · $1,299.00"', async () => {
+    await signIn();
+    scriptApi({}, { prepay: paid({ plan: 'financed', amountCAD: 1299, serviceLabel: 'Biomicroneedling SQT', method: 'klarna', methodLabel: 'Klarna', feeCAD: 83.24, chargedCAD: 1382.24 }) });
+    renderRouter(APP_DIR, { initialUrl: '/home' });
+    expect(await screen.findByText('Paying over time with Klarna')).toBeTruthy();
+    // The value, never the fee-inclusive charge (D-QA-60).
+    expect(screen.getByText('Biomicroneedling SQT · $1,299.00')).toBeTruthy();
+    expect(screen.getByText('Klarna sends your payment plan. Now pick your time.')).toBeTruthy();
+  });
+
+  it('Last visit is hidden while a prepayment is unused (D-QA-65), also once its card is gone; shown again without one', async () => {
+    const visitsBody = {
+      sync: 'synced',
+      syncedAt: new Date().toISOString(),
+      upcoming: [],
+      past: [
+        {
+          id: 'b2222222-2222-4222-8222-222222222222',
+          ref: 'NB-19877',
+          source: 'fresha_sync',
+          serviceId: 'svc_hifu',
+          serviceName: '12D HIFU',
+          detail: null,
+          professional: null,
+          startsAt: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+          durationMin: 60,
+          status: 'completed',
+          depositCAD: null,
+          openRequest: null,
+        },
+      ],
+      freshaUrl: null,
+      serverTime: new Date().toISOString(),
+    };
+    const withVisits = { 'GET /v1/visits': () => ({ status: 200, body: visitsBody }) };
+    await signIn();
+    scriptApi(withVisits, { prepay: paid() });
+    let view = renderRouter(APP_DIR, { initialUrl: '/home' });
+    expect(await screen.findByText('You’ve paid a $50 deposit')).toBeTruthy();
+    await waitFor(() => expect(called('GET /v1/visits')).toBeGreaterThan(0));
+    expect(screen.queryByText('Last visit')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Book again' })).toBeNull();
+    view.unmount();
+    // Booked on BKG-09 since paying: the card goes, but the payment is still unused, so still no Last visit.
+    await AsyncStorage.setItem('nano.private.prepay.bookedDeposit', 'dep-1');
+    view = renderRouter(APP_DIR, { initialUrl: '/home' });
+    expect(await screen.findByText('Welcome back, Maria')).toBeTruthy();
+    await waitFor(() => expect(called('GET /v1/prepay/status')).toBeGreaterThan(1));
+    expect(screen.queryByText('Last visit')).toBeNull();
+    view.unmount();
+    // No unused prepayment (applied): Last visit and Book again come back.
+    scriptApi(withVisits, { prepay: paid({ status: 'applied' }) });
+    renderRouter(APP_DIR, { initialUrl: '/home' });
+    expect(await screen.findByText('Last visit')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Book again' })).toBeTruthy();
   });
 
   it('booked on BKG-09 since paying: no card', async () => {
@@ -809,18 +878,26 @@ describe('NANO-16 HOM-02 prepay card', () => {
     await AsyncStorage.setItem('nano.private.prepay.bookedDeposit', 'dep-1');
     scriptApi({}, { prepay: paid() });
     renderRouter(APP_DIR, { initialUrl: '/home' });
-    expect(await screen.findByText(/Good (morning|afternoon|evening), Maria/)).toBeTruthy();
+    expect(await screen.findByText(GREETING)).toBeTruthy();
     await waitFor(() => expect(called('GET /v1/prepay/status')).toBeGreaterThan(0));
     expect(screen.queryByText('You’ve paid a $50 deposit')).toBeNull();
   });
 
-  it('pending: "e-Transfer waiting for the clinic" → PAY-11', async () => {
+  it('pending: "e-Transfer on its way / NB-7K4Q · $50.00 deposit" → PAY-11', async () => {
     await signIn();
     scriptApi({}, { prepay: pending() });
     const router = renderRouter(APP_DIR, { initialUrl: '/home' });
     expect(await screen.findByText('NB-7K4Q · $50.00 deposit')).toBeTruthy();
-    fireEvent.press(screen.getByText('e-Transfer waiting for the clinic'));
+    fireEvent.press(screen.getByText('e-Transfer on its way'));
     await waitFor(() => expect(router.getPathname()).toBe('/pay/etransfer/status'));
+  });
+
+  it('pending with gate none: "… · you can book now"', async () => {
+    mockGate = 'none';
+    await signIn();
+    scriptApi({}, { prepay: pending() });
+    renderRouter(APP_DIR, { initialUrl: '/home' });
+    expect(await screen.findByText('NB-7K4Q · $50.00 deposit · you can book now')).toBeTruthy();
   });
 
   it('prepay off: no card and no prepay call', async () => {
@@ -828,7 +905,7 @@ describe('NANO-16 HOM-02 prepay card', () => {
     await signIn();
     scriptApi({}, { prepay: paid() });
     renderRouter(APP_DIR, { initialUrl: '/home' });
-    expect(await screen.findByText(/Good (morning|afternoon|evening), Maria/)).toBeTruthy();
+    expect(await screen.findByText(GREETING)).toBeTruthy();
     expect(screen.queryByText('You’ve paid a $50 deposit')).toBeNull();
     expect(calledPrepay()).toBe(false);
   });

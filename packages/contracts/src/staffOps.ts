@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { clinicHoursSchema, featuresSchema, payInFullSchema, prepayPlanSchema, prepaySchema, settingsSchema } from './settings';
+import { HOME_SECTION_KEYS, homeSectionKeySchema } from './content';
 import { publishStateSchema } from './staff';
 import { depositInstrumentSchema } from './wallet';
 
@@ -226,22 +227,56 @@ export type PrepayUpdate = z.infer<typeof prepayUpdateSchema>;
 /** The gift card faces the app can draw (GiftDesignPicker, D-QA-05); STF-17 hides some, never adds unknown ones (NG-ST-18). */
 export const GIFT_DESIGN_KEYS = ['birthday', 'thanks', 'holiday', 'love', 'congrats', 'selfcare'] as const;
 export const giftSettingsUpdateSchema = z.object({ version, gift: settingsSchema.shape.gift, giftRefundDays: z.number().int().min(0).max(365) });
-export const homeLayoutSchema = z.object({
+/** STF-34 hero sheet: a photo from the active library, Title ≤ 40, Subtitle ≤ 60, Alt text required (HOME-SPEC §4). */
+export const homeHeroSchema = z.strictObject({
+  photo: z.string().regex(/^media:[\w-]+$/).nullable(),
+  title: z.string().trim().min(1).max(40),
+  subtitle: z.string().trim().min(1).max(60),
+  alt: z.string().trim().min(1).max(200),
+});
+export type HomeHero = z.infer<typeof homeHeroSchema>;
+const homeSectionsSchema = z
+  .array(z.strictObject({ key: homeSectionKeySchema, on: z.boolean() }))
+  .max(HOME_SECTION_KEYS.length)
+  .refine((list) => new Set(list.map((s) => s.key)).size === list.length, 'Each section once.');
+/**
+ * STF-34 layout (HOME-SPEC §5). Unknown keys are refused. The NANO-17 fields are optional so an older staff app that
+ * sends only `offers` and `ratingLine` still saves; a missing field keeps what is live. `ratingLine` stays for older
+ * clients: when `sections` is sent, the API derives it from `sections.rating`.
+ */
+export const homeLayoutSchema = z.strictObject({
   /** Up to two live campaigns, in order (PROMO 11). */
   offers: z.array(z.string().max(80)).max(2),
   ratingLine: z.boolean(),
+  /** The 11 keys in the fixed order; a key left out keeps its live value. */
+  sections: homeSectionsSchema.optional(),
+  /** Popular treatments: live service ids, in order. */
+  featured: z.array(z.string().max(80)).max(8).optional(),
+  featuredPackages: z.array(z.string().max(80)).max(2).optional(),
+  concerns: z.array(z.string().max(80)).max(6).optional(),
+  hero: homeHeroSchema.optional(),
 });
+export type HomeLayout = z.infer<typeof homeLayoutSchema>;
 /** STF-34 "Save draft": stored as a draft; customers keep seeing the live layout (NG-ST-16). */
 export const homeLayoutUpdateSchema = homeLayoutSchema.extend({ version });
 /** Owner "Publish" / Editor "Submit" of the saved draft. */
 export const homeLayoutPublishSchema = z.object({ version });
 /** STF-34: what Home shows now (live), the saved draft, and the campaigns that could go there (not ended or archived). */
-export const homeLayoutViewSchema = homeLayoutSchema.extend({
+export const homeLayoutViewSchema = z.object({
   version,
+  offers: z.array(z.string()),
+  ratingLine: z.boolean(),
+  sections: z.array(z.object({ key: homeSectionKeySchema, on: z.boolean() })),
+  featured: z.array(z.string()),
+  featuredPackages: z.array(z.string()),
+  concerns: z.array(z.string()),
+  hero: z.object({ photo: z.string().nullable(), title: z.string(), subtitle: z.string(), alt: z.string() }),
   draft: homeLayoutSchema.nullable(),
   /** An Editor's submitted draft waiting in Approvals (STF-09). */
   waitingApprovalId: z.string().nullable(),
   candidates: z.array(z.object({ id: z.string(), title: z.string(), phase: z.string(), endsAt: isoTime })),
+  /** At least one before/after pair has consent (STF-48); without one the Results tile locks as "Needs consent". */
+  resultsConsent: z.boolean(),
 });
 export type HomeLayoutView = z.infer<typeof homeLayoutViewSchema>;
 /** `warning`: something staff must act on (STF-31 "Closure overlaps bookings"), shown apart from the saved notice (NG-ST-24 c). */
@@ -258,6 +293,31 @@ export const todaySchema = z.object({
   ),
 });
 export type Today = z.infer<typeof todaySchema>;
+
+/**
+ * STF-01 `GET /v1/staff/home` (HOME-SPEC §3): the Today hero KPIs and the "Needs you" rows, computed by the API and
+ * already filtered by the caller's permissions. A row at 0 is left out, except `etransfers` (shown as Done).
+ */
+export const STAFF_KPI_KEYS = ['visitsToday', 'etransfersPending', 'paidAheadCAD', 'draftsWaiting', 'needPhoto', 'liveTreatments'] as const;
+export const STAFF_NEED_KEYS = ['etransfers', 'applyAtCheckout', 'paidNotBooked', 'missingPhotos', 'clinicDetails'] as const;
+export const staffHomeSchema = z.object({
+  kpis: z.array(z.object({ key: z.enum(STAFF_KPI_KEYS), value: z.number().nonnegative() })),
+  needs: z.array(
+    z.object({
+      key: z.enum(STAFF_NEED_KEYS),
+      count: z.number().int().nonnegative(),
+      /** The oldest item: when its e-Transfer was sent, or when the oldest unbooked payment was made. */
+      since: isoTime.nullable(),
+      /** e-Transfers: the oldest one's customer, when it is over a day old. */
+      overdueName: z.string().nullable(),
+      /** Apply at checkout: the first visit today with a payment to apply ("Maria Chen paid $550.00 in full · 2:30 pm"). */
+      first: z.object({ customerId: z.string(), name: z.string(), amountCAD: z.number(), plan: prepayPlanSchema, visitAt: isoTime }).nullable(),
+      /** Paid, not booked: the reminder delay ("Reminder sent after 1 day"). */
+      remindDays: z.number().int().nullable(),
+    }),
+  ),
+});
+export type StaffHome = z.infer<typeof staffHomeSchema>;
 
 export const requestDetailSchema = z.object({
   id: z.string(),

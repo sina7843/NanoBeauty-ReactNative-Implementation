@@ -268,7 +268,16 @@ export async function importClinic(db: Db, opts: { dir: string; ownerPhone: stri
     const rest = { ...row!.settings };
     delete rest.devSampleFilled;
     const oldHours = row!.settings.clinicHours as { closures?: string[] } | null;
-    const settings = { ...rest, clinicHours: { weekly: weeklyHours(c.hours), closures: oldHours?.closures ?? [] }, sample: false };
+    // NANO-17 phase 3 (HOME-SPEC §5): the rating line follows the seed's `home_layout` rating section, as STF-34 does.
+    const seedLayout = s.content_blocks.find((b) => b.id === 'home_layout')?.value as { sections?: { key: string; on: boolean }[] } | undefined;
+    const ratingOn = seedLayout?.sections?.find((x) => x.key === 'rating')?.on;
+    const ratingLine = row!.settings.ratingLine as { on: boolean; source: string };
+    const settings = {
+      ...rest,
+      clinicHours: { weekly: weeklyHours(c.hours), closures: oldHours?.closures ?? [] },
+      ...(ratingOn === undefined ? {} : { ratingLine: { ...ratingLine, on: ratingOn } }),
+      sample: false,
+    };
     if (JSON.stringify(clinic) !== JSON.stringify(row!.clinic) || JSON.stringify(settings) !== JSON.stringify(row!.settings)) {
       await tx.query('UPDATE app_settings SET clinic = $1, settings = $2, version = version + 1, updated_at = $3 WHERE id = 1', [JSON.stringify(clinic), JSON.stringify(settings), at]);
       tally('app_settings', 'updated');

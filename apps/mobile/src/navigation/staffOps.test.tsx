@@ -52,6 +52,53 @@ let routes: Record<string, (body: Record<string, unknown>) => Reply>;
 let calls: { key: string; body: Record<string, unknown> }[];
 const envelope = (code: string, extra: object = {}) => ({ error: { code, message: code, requestId: 'r', ...extra } });
 
+// STF-34 v1.4 fixtures (HOME-SPEC §4): the view as the API sends it, and a catalogue for the treatment picker.
+const LAYOUT_SECTIONS = ['rating', 'intro', 'ways', 'concerns', 'featured', 'offers', 'packages', 'howToBook', 'results', 'team', 'findUs'].map((key) => ({ key, on: true }));
+const layoutView = (over: Record<string, unknown> = {}) => ({
+  version: 7,
+  offers: ['cmp_a'],
+  ratingLine: true,
+  sections: LAYOUT_SECTIONS,
+  featured: ['svc_hifu', 'svc_laser'],
+  featuredPackages: [],
+  concerns: [],
+  hero: { photo: null, title: 'Feel your best.', subtitle: 'Expert care, planned around you', alt: '' },
+  draft: null,
+  waitingApprovalId: null,
+  candidates: [
+    { id: 'cmp_a', title: 'Autumn laser', phase: 'live', endsAt: '2026-11-01T06:59:00.000Z' },
+    { id: 'cmp_b', title: 'Halloween', phase: 'scheduled', endsAt: '2026-11-01T06:59:00.000Z' },
+  ],
+  resultsConsent: true,
+  ...over,
+});
+const layoutService = (id: string, name: string, status: 'live' | 'archived' = 'live') => ({
+  id,
+  categoryId: 'c',
+  name,
+  aliases: [],
+  concerns: [],
+  description: null,
+  price: { kind: 'fixed', amount: 175 },
+  durationLabel: null,
+  durationMin: null,
+  perArea: false,
+  areas: null,
+  photo: null,
+  status,
+  professionals: [],
+  faq: [],
+  care: [],
+  suitabilityArticle: null,
+  sample: false,
+});
+const LAYOUT_CATALOG = {
+  categories: [],
+  concerns: [],
+  professionals: [],
+  services: [layoutService('svc_hifu', '12D HIFU'), layoutService('svc_laser', 'Laser hair removal'), layoutService('svc_hydrafacial', 'Hydrafacial'), layoutService('svc_old', 'Old peel', 'archived')],
+};
+
 function scriptApi(extra: Record<string, (body: Record<string, unknown>) => Reply> = {}) {
   calls = [];
   routes = {
@@ -308,8 +355,87 @@ describe('NANO-13 phase 1 staff fixes', () => {
     expect(await screen.findByText('Today · 0 appointments')).toBeTruthy();
   });
 
+  it('STF-34 v1.4: 11 section switches in order, 3 always on, the rating row quotes 4.9 from 324 (R5-DEV-4); a switch saves into the draft', async () => {
+    scriptApi({
+      'GET /v1/staff/home-layout': () => ({ status: 200, body: layoutView() }),
+      'GET /v1/content/home': () => ({ status: 200, body: { hero: { title: 'Feel your best.', subtitle: 'x', photo: null, alt: '' }, offers: [], rating: { value: 4.9, count: 324, source: 'Fresha' }, sample: false, serverTime: '2026-12-14T18:00:00.000Z' } }),
+      'GET /v1/catalog': () => ({ status: 200, body: LAYOUT_CATALOG }),
+      'PUT /v1/staff/home-layout': (b) => ({ status: 200, body: layoutView({ draft: b }) }),
+    });
+    renderRouter(APP_DIR, { initialUrl: '/staff/home-layout' });
+    expect(await screen.findByText('4.9 from 324 reviews on Fresha, under the hero')).toBeTruthy();
+    const order = ['Rating line', 'Welcome', 'Find your way', 'Concerns', 'Popular treatments', 'Offers', 'Packages', 'How booking works', 'Results tile', 'Meet the team', 'Find us'];
+    for (const label of order) expect(screen.getAllByText(label).length).toBeGreaterThan(0);
+    for (const label of ['Find your way', 'How booking works', 'Find us']) expect(screen.getByLabelText(new RegExp(`^${label}, .*, Always on$`))).toBeTruthy();
+    expect(screen.queryByRole('switch', { name: 'Find us' })).toBeNull();
+    expect(screen.getByRole('switch', { name: 'Results tile' })).toBeTruthy();
+    expect(screen.getByText('Signed-in customers see Popular treatments, Offers and the Results tile from this list. The rest of their Home is about their visits and Wallet.')).toBeTruthy();
+    fireEvent.press(screen.getByRole('switch', { name: 'Welcome' }));
+    fireEvent.press(screen.getByRole('switch', { name: 'Rating line' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(calls.find((c) => c.key === 'PUT /v1/staff/home-layout')).toBeTruthy());
+    const body = calls.find((c) => c.key === 'PUT /v1/staff/home-layout')!.body as { sections: { key: string; on: boolean }[]; ratingLine: boolean; hero?: unknown };
+    expect(body.sections.map((sec) => sec.key)).toEqual(['rating', 'intro', 'ways', 'concerns', 'featured', 'offers', 'packages', 'howToBook', 'results', 'team', 'findUs']);
+    expect(body.sections.filter((sec) => !sec.on).map((sec) => sec.key)).toEqual(['rating', 'intro']);
+    expect(body.ratingLine).toBe(false);
+    // The hero wasn't changed, so it isn't sent.
+    expect(body.hero).toBeUndefined();
+  });
+
+  it('STF-34: the Results tile locks as "Needs consent" when every pair is off in STF-48', async () => {
+    scriptApi({ 'GET /v1/staff/home-layout': () => ({ status: 200, body: layoutView({ resultsConsent: false }) }) });
+    renderRouter(APP_DIR, { initialUrl: '/staff/home-layout' });
+    expect(await screen.findByLabelText('Results tile, Confirm written consent in Results first, Needs consent')).toBeTruthy();
+    expect(screen.queryByRole('switch', { name: 'Results tile' })).toBeNull();
+  });
+
+  it('STF-34: Popular treatments is a ReorderList (up to 8) with "Change treatments", a picker of live treatments', async () => {
+    scriptApi({
+      'GET /v1/staff/home-layout': () => ({ status: 200, body: layoutView() }),
+      'GET /v1/catalog': () => ({ status: 200, body: LAYOUT_CATALOG }),
+      'PUT /v1/staff/home-layout': (b) => ({ status: 200, body: layoutView({ draft: b }) }),
+    });
+    renderRouter(APP_DIR, { initialUrl: '/staff/home-layout' });
+    expect(await screen.findByRole('button', { name: 'Move Laser hair removal up' })).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Move Laser hair removal up' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Change treatments' }));
+    expect(await screen.findByText('Choose up to 8. They show in the order you chose.')).toBeTruthy();
+    // Only live treatments are offered.
+    expect(screen.queryByText('Old peel')).toBeNull();
+    fireEvent.press(screen.getByText('Hydrafacial'));
+    fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(calls.find((c) => c.key === 'PUT /v1/staff/home-layout')?.body).toMatchObject({ featured: ['svc_laser', 'svc_hifu', 'svc_hydrafacial'] }));
+  });
+
+  it('STF-34 hero sheet: a photo from the active library, Title, Subtitle, and Alt text required; saved into the same draft', async () => {
+    const photo = { id: '5b5c3e1a-4d2f-4a6b-9c8d-7e6f5a4b3c2d', filename: 'clinic-treatment-room.webp', altText: 'The treatment room', rightsConfirmed: true, status: 'active', width: 1600, height: 1000, sizeBytes: 1000, inUse: 1, version: 1, createdAt: '2026-12-13T18:00:00.000Z' };
+    const draftPhoto = { ...photo, id: '6b5c3e1a-4d2f-4a6b-9c8d-7e6f5a4b3c2d', filename: 'draft.webp', altText: 'A draft photo', status: 'draft' };
+    scriptApi({
+      'GET /v1/staff/home-layout': () => ({ status: 200, body: layoutView() }),
+      'GET /v1/staff/media?archived=false': () => ({ status: 200, body: [photo, draftPhoto] }),
+      'PUT /v1/staff/home-layout': (b) => ({ status: 200, body: layoutView({ draft: b }) }),
+    });
+    renderRouter(APP_DIR, { initialUrl: '/staff/home-layout' });
+    fireEvent.press(await screen.findByText('Change photo or words'));
+    expect(await screen.findByRole('radio', { name: 'Use photo The treatment room' })).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'Use photo A draft photo' })).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Use these' }));
+    expect(await screen.findByText('Required')).toBeTruthy();
+    fireEvent.press(screen.getByRole('radio', { name: 'Use photo The treatment room' }));
+    fireEvent.changeText(screen.getByLabelText('Subtitle'), 'Care that fits your day');
+    fireEvent.press(screen.getByRole('button', { name: 'Use these' }));
+    expect(await screen.findByText('Care that fits your day')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.key === 'PUT /v1/staff/home-layout')?.body).toMatchObject({
+        hero: { photo: `media:${photo.id}`, title: 'Feel your best.', subtitle: 'Care that fits your day', alt: 'The treatment room' },
+      }),
+    );
+  });
+
   it('NG-ST-16: Save draft stays a draft; Publish opens the confirm dialog', async () => {
-    const view = { version: 7, offers: ['cmp_a'], ratingLine: false, draft: null, waitingApprovalId: null, candidates: [{ id: 'cmp_a', title: 'Autumn laser', phase: 'live', endsAt: '2026-11-01T06:59:00.000Z' }, { id: 'cmp_b', title: 'Halloween', phase: 'scheduled', endsAt: '2026-11-01T06:59:00.000Z' }] };
+    const view = layoutView({ ratingLine: false });
     scriptApi({
       'GET /v1/staff/home-layout': () => ({ status: 200, body: view }),
       'PUT /v1/staff/home-layout': (b) => ({ status: 200, body: { ...view, draft: { offers: b.offers, ratingLine: b.ratingLine } } }),

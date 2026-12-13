@@ -1,4 +1,4 @@
-import type { Catalog, Result, Service, ServiceFacts } from '@nano/contracts';
+import type { Catalog, Result, Service, ServiceAreas, ServiceFacts } from '@nano/contracts';
 import { radius, space } from '@nano/design-tokens';
 import { Redirect, Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -75,7 +75,7 @@ function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
   const mode = settings?.bookingMode ?? 'handoff';
   const consultPrice = settings ? money(settings.consultation.priceCAD) : null;
 
-  // NANO-17 (D-QA-70): the ways-to-pay line is built from settings (STF-32 switch, STF-46 prepay) and never implies
+  // NANO-17 (D-QA-70): the ways-to-pay line is built from settings (STF-32 "Ways to pay on treatments", STF-46) and never implies
   // approval. Pay over time is named only from `financing.offerFromCAD`, checked on the highest exact price: a fixed
   // price or a fixed area price (12D HIFU, up to $750: yes; Hydrafacial $175: no). Call-or-text services have no line.
   const pp = settings?.prepay;
@@ -87,7 +87,7 @@ function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
   ];
   const highest = exactPrices.length ? Math.max(...exactPrices) : 0;
   const deposit = pp ? money(pp.amountCAD) : '';
-  const financing =
+  const payLine =
     !settings?.financingLine.on || !pp?.enabled || mode !== 'handoff' || service.bookVia === 'contact'
       ? null
       : consult
@@ -139,11 +139,11 @@ function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
             </View>
           ) : null}
         </View>
-        {financing ? (
+        {payLine ? (
           <View style={styles.inline}>
-            <Icon name="credit-card" size={16} tone="inkMuted" />
-            <Text variant="caption" tone="inkMuted">
-              {financing}
+            <Icon name="wallet" size={16} tone="inkMuted" />
+            <Text variant="caption" tone="inkMuted" style={styles.flexShrink}>
+              {payLine}
             </Text>
           </View>
         ) : null}
@@ -159,7 +159,13 @@ function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
         ) : null}
       </View>
 
-      {service.perArea && service.price.amount !== undefined ? (
+      {service.description ? <Text variant="bodyLg">{service.description}</Text> : null}
+
+      {/* D-QA-70 one scroll: facts, areas and prices, What to expect, Before and after, FAQ, then the related rows. */}
+      {service.facts ? <FactsGrid facts={service.facts} /> : null}
+      {service.perArea && service.areas && (service.areas.women.length || service.areas.men.length) ? (
+        <AreasGroup service={service} areas={service.areas} />
+      ) : service.perArea && service.price.amount !== undefined ? (
         <ListGroup>
           <ListRow
             icon="map-trifold"
@@ -169,12 +175,15 @@ function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
           />
         </ListGroup>
       ) : null}
-
-      {service.description ? <Text variant="bodyLg">{service.description}</Text> : null}
-
-      {service.facts ? <FactsGrid facts={service.facts} /> : null}
       {service.steps?.length ? <Steps steps={service.steps} /> : null}
       <ResultsRow service={service} />
+
+      {service.faq.length ? (
+        <View style={styles.faq}>
+          {service.sample ? <Badge tone="sample">{t('trt.faqSample')}</Badge> : null}
+          <FAQBlock title={t('trt.faqTitle', { name: service.name })} items={service.faq} defaultOpen={0} />
+        </View>
+      ) : null}
 
       {/* NG-FE-8: the box only when it has a row. */}
       {service.care.length || service.suitabilityArticle || performers.length ? (
@@ -203,17 +212,29 @@ function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
         </ListGroup>
       ) : null}
 
-      {service.faq.length ? (
-        <View style={styles.faq}>
-          {service.sample ? <Badge tone="sample">{t('trt.faqSample')}</Badge> : null}
-          <FAQBlock title={t('trt.faqTitle', { name: service.name })} items={service.faq} defaultOpen={0} />
-        </View>
-      ) : null}
-
       <Modal visible={care} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setCare(false)}>
         <CareSheet service={service} onClose={() => setCare(false)} />
       </Modal>
     </Screen>
+  );
+}
+
+/**
+ * TRT-05 "Areas and prices": the first four areas, "See all {n} areas" → BKG-10 when there are more, and the per-visit
+ * limit as the footer (D-QA-70). The women's (generic) list first; the men's list only when there is no other.
+ */
+function AreasGroup({ service, areas }: { service: Service; areas: ServiceAreas }) {
+  const router = useRouter();
+  const list = areas.women.length ? areas.women : areas.men;
+  const total = areas.women.length + areas.men.length;
+  const open = () => router.push(`/book/areas?service=${service.id}` as Href);
+  return (
+    <ListGroup header={t('trt.areas')} footer={t('trt.areasMax', { count: areas.maxAreasPerVisit })}>
+      {list.slice(0, 4).map((a) => (
+        <ListRow key={a.name} title={a.name} value={a.kind === 'from' ? `${t('price.from')} ${money(a.price)}` : money(a.price)} />
+      ))}
+      {total > 4 ? <ListRow icon="list-checks" title={t('trt.areasAll', { count: total })} onPress={open} /> : null}
+    </ListGroup>
   );
 }
 

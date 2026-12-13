@@ -9,6 +9,7 @@ import { AppState, StyleSheet } from 'react-native';
 import { basket } from '../booking/basket';
 import { goToNext, setReturnTo } from '../auth/flow';
 import { clinicDate } from '../i18n/format';
+import { clinicHour } from '../home/MemberHome';
 
 jest.mock('expo-application', () => ({ nativeApplicationVersion: '1.0.0', applicationId: 'com.nanobeauty.app.dev' }));
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn(async () => ({ type: 'dismiss' })) }));
@@ -579,14 +580,13 @@ describe('NANO-13 phase 3a: signed-in Home (HOM-02 / HOM-03)', () => {
     await waitFor(() => expect(router.getPathname()).toBe('/care/a1111111-1111-4111-8111-111111111111'));
   });
 
-  it('NG-FE-1: no upcoming visit → Last visit with Book again and no floating Book', async () => {
+  it('NG-FE-1: no upcoming visit → Last visit with Book again (v1.4 HOM-02 keeps the floating Book)', async () => {
     await signIn();
     const past = visit({ id: 'b2222222-2222-4222-8222-222222222222', ref: 'NB-19877', startsAt: inDays(-30), status: 'completed' });
     scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits({ upcoming: [], past: [past] }) }) });
     const router = renderRouter(APP_DIR, { initialUrl: '/home' });
     expect(await screen.findByText('Last visit')).toBeTruthy();
     expect(screen.getByText(`12D HIFU, ${clinicDate(past.startsAt, 'America/Vancouver')}`)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Book' })).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Book again' }));
     await waitFor(() => expect(router.getPathname()).toBe('/book/how-it-works'));
     await waitFor(() => expect(basket.get()).toEqual([{ serviceId: 'svc_hifu' }]));
@@ -602,10 +602,11 @@ describe('NANO-13 phase 3a: signed-in Home (HOM-02 / HOM-03)', () => {
   });
 
   it('R5-HOM-1: HOM-02 with an upcoming visit keeps the time-of-day greeting', async () => {
-    // Only Date.now (what Home's useNow reads) is pinned to a morning time, never later than the real clock (sessions
-    // stay valid); fake timers here hung the following tests on CI.
+    // Only Date.now (what Home's useNow reads) is pinned to a morning time in the clinic's zone (HOME-SPEC §2), never
+    // later than the real clock (sessions stay valid); fake timers here hung the following tests on CI.
     const real = Date.now();
-    const morning = new Date(real).getHours() < 12 ? real : new Date(real).setHours(9, 0, 0, 0);
+    let morning = real - (real % 3_600_000);
+    while (clinicHour(morning, 'America/Vancouver') !== 9) morning -= 3_600_000;
     const clock = jest.spyOn(Date, 'now').mockReturnValue(morning);
     try {
       await signIn();

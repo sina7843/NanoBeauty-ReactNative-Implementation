@@ -1,4 +1,4 @@
-import { inboxPageSchema, staffEtransferListSchema, staffSummarySchema, todaySchema, type Permission } from '@nano/contracts';
+import { inboxPageSchema, staffHomeSchema, staffSummarySchema, todaySchema, type Permission, type StaffHome as StaffHomeData } from '@nano/contracts';
 import { radius, space } from '@nano/design-tokens';
 import { useRouter, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
@@ -7,7 +7,10 @@ import { useAuth } from '../../auth/AuthProvider';
 import { Banner, Icon, ListGroup, QueueItem, Text, type IconName } from '../../components';
 import { FocusPressable, pressFeedback } from '../../components/press';
 import { t, type StringKey } from '../../i18n';
-import { ageLabel } from '../../i18n/format';
+import { ageLabel, clinicTime, money, moneyExact, sinceLabel } from '../../i18n/format';
+import { clinicHour } from '../../home/MemberHome';
+import { useNow } from '../../lib/useNow';
+import { useSettings } from '../../settings/useSettings';
 import { useStaffQuery } from '../../staff/api';
 import { StaffScreen } from '../../staff/StaffScreen';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -123,15 +126,25 @@ export default function StaffHome() {
     .filter((s) => s.items.length);
   const ownerDesk = owner ? [REDEEM, LOOKUP].filter((i) => can(i.needs)) : [];
   const waiting = summary.data;
-  // STF-01 (NANO-16): "e-Transfers to confirm" for holders of prepay.etransfer.confirm; the server sends null to others.
-  const et = can(['prepay.etransfer.confirm']) ? (waiting?.etransfers ?? null) : null;
-  // The oldest waiting one names the overdue hint and the age ("Emma Wilson’s is over a day old · 27 h").
-  const etList = useStaffQuery(['etransfers', 'pending'], '/v1/staff/etransfers?view=pending', staffEtransferListSchema, !!et && et.pending > 0);
-  const oldest = etList.data?.rows[0];
-  const oldestName = oldest?.customer.name;
+  // STF-01 v1.4 (HOME-SPEC §3): the Today hero and "Needs you" come from one call, already filtered by role. The old
+  // e-Transfer queue item is the first "Needs you" row now.
+  const home = useStaffQuery(['home'], '/v1/staff/home', staffHomeSchema, !!me?.permissions.length);
   const go = (href: Href) => () => router.push(href);
   return (
     <StaffScreen title={t('stf.home')} back={{ to: '/account', label: t('acc.title') }}>
+      {home.data ? <TodayHero kpis={home.data.kpis} name={me?.customer.firstName ?? null} /> : null}
+      {home.data?.needs.length ? (
+        <>
+          <Text variant="overline" tone="inkMuted" accessibilityRole="header">
+            {t('stf.needs')}
+          </Text>
+          <ListGroup>
+            {home.data.needs.map((n) => (
+              <NeedRow key={n.key} need={n} />
+            ))}
+          </ListGroup>
+        </>
+      ) : null}
       {can(['today.view', 'inbox.manage']) || ownerDesk.length ? (
         <>
           <Text variant="overline" tone="inkMuted">
@@ -146,18 +159,6 @@ export default function StaffHome() {
             ))}
           </Grid>
         </>
-      ) : null}
-      {et ? (
-        <ListGroup>
-          <QueueItem
-            icon="hand-coins"
-            title={t('et.tile', { count: et.pending })}
-            subtitle={et.overdue === 1 && oldest?.overdue && oldestName ? t('et.tileOverdueName', { name: oldestName }) : et.overdue > 0 ? t('et.tileOverdue', { count: et.overdue }) : null}
-            status={et.pending > 0 ? 'new' : 'done'}
-            since={et.pending > 0 && oldest ? ageLabel(oldest.sentAt ?? oldest.createdAt) : undefined}
-            onPress={go('/staff/etransfers' as Href)}
-          />
-        </ListGroup>
       ) : null}
       {waiting && waiting.myWaiting > 0 && !can(PUBLISH) ? (
         <Banner tone="info" title={t('stf.myWaitingTitle')}>
@@ -180,8 +181,111 @@ export default function StaffHome() {
   );
 }
 
+/** STF-01 Today hero (brand): the clinic date, the greeting in clinic time and three KPIs for the role. */
+function TodayHero({ kpis, name }: { kpis: StaffHomeData['kpis']; name: string | null }) {
+  const { colors } = useTheme();
+  const zone = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
+  const now = useNow();
+  const hour = clinicHour(now, zone);
+  const date = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: zone }).format(new Date(now));
+  const hello = hour < 12 ? 'stf.hello.morning' : hour < 18 ? 'stf.hello.afternoon' : 'stf.hello.evening';
+  return (
+    <View style={[styles.hero, { backgroundColor: colors.surfaceBrand }]}>
+      <View>
+        <Text variant="overline" tone="onBrand">
+          {date}
+        </Text>
+        {name ? (
+          <Text variant="titleLg" tone="onBrand" accessibilityRole="header">
+            {t(hello, { name })}
+          </Text>
+        ) : null}
+      </View>
+      {kpis.length ? (
+        <View style={styles.kpis}>
+          {kpis.map((kpi) => {
+            const value = kpi.key === 'paidAheadCAD' ? money(kpi.value) : String(kpi.value);
+            const label = t(`stf.kpi.${kpi.key}`);
+            return (
+              <View key={kpi.key} style={[styles.kpi, { borderColor: colors.onBrand }]} accessible accessibilityLabel={`${label}, ${value}`}>
+                <Text variant="titleLg" tone="onBrand">
+                  {value}
+                </Text>
+                <Text variant="caption" tone="onBrand">
+                  {label}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+type Need = StaffHomeData['needs'][number];
+const NEED: Record<Need['key'], { icon: IconName; href: Href }> = {
+  etransfers: { icon: 'hand-coins', href: '/staff/etransfers' as Href },
+  applyAtCheckout: { icon: 'receipt', href: '/staff/customers' as Href },
+  paidNotBooked: { icon: 'hourglass-medium', href: '/staff/customers' as Href },
+  missingPhotos: { icon: 'note-pencil', href: '/staff/services' as Href },
+  clinicDetails: { icon: 'info', href: '/staff/settings/rules' as Href },
+};
+
+/** What one "Needs you" row says: the count in the title, what to do in the subtitle, the oldest item's age. */
+function needCopy(need: Need, zone: string): { title: string; subtitle: string | null; status: 'new' | 'waiting' | 'done'; since?: string; href: Href } {
+  const n = need.count;
+  const { href } = NEED[need.key];
+  switch (need.key) {
+    case 'etransfers':
+      return n === 0
+        ? { title: t('stf.need.etransfers', { count: 0 }), subtitle: t('stf.need.etransfersDone'), status: 'done', href }
+        : {
+            title: t('stf.need.etransfers', { count: n }),
+            subtitle: need.overdueName ? t('et.tileOverdueName', { name: need.overdueName }) : t('stf.need.etransfersSub'),
+            status: 'new',
+            since: need.since ? ageLabel(need.since) : undefined,
+            href,
+          };
+    case 'applyAtCheckout': {
+      const f = need.first;
+      return {
+        title: t('stf.need.apply', { count: n }),
+        subtitle: f ? t(`stf.need.apply.${f.plan}`, { name: f.name, amount: moneyExact(f.amountCAD), time: clinicTime(f.visitAt, zone) }) : null,
+        status: 'new',
+        since: t('stf.need.today'),
+        // STF-27 for the one customer; the customer list when there are more.
+        href: f && n === 1 ? ({ pathname: '/staff/customers/[id]', params: { id: f.customerId } } as Href) : href,
+      };
+    }
+    case 'paidNotBooked':
+      return {
+        title: t('stf.need.unbooked', { count: n }),
+        subtitle: need.remindDays ? t('stf.need.unbookedSub', { count: need.remindDays }) : null,
+        status: 'waiting',
+        since: need.since ? sinceLabel(need.since) : undefined,
+        href,
+      };
+    case 'missingPhotos':
+      return { title: t('stf.need.photos', { count: n }), subtitle: t('stf.need.photosSub', { count: n }), status: 'new', href };
+    case 'clinicDetails':
+      return { title: t('stf.need.clinic', { count: n }), subtitle: t('stf.need.clinicSub'), status: 'new', href };
+  }
+}
+
+function NeedRow({ need }: { need: Need }) {
+  const router = useRouter();
+  const zone = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
+  const row = needCopy(need, zone);
+  return <QueueItem icon={NEED[need.key].icon} title={row.title} subtitle={row.subtitle} status={row.status} since={row.since} onPress={() => router.push(row.href)} />;
+}
+
 const styles = StyleSheet.create({
   section: { gap: space['2'] },
+  // STF-01 Today hero: brand surface, radius-xl, 18 padding; KPI tiles outlined in on-brand.
+  hero: { gap: 14, padding: 18, borderRadius: radius.xl },
+  kpis: { flexDirection: 'row', gap: space['2'] },
+  kpi: { flex: 1, gap: 2, padding: 10, borderRadius: radius.md, borderWidth: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
   // Three per row: (100% − two 8 pt gaps) / 3.
   // STF-01 tile: radius.md, padding 10 / 8 / 10 / 10.

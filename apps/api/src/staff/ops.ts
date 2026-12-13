@@ -16,7 +16,13 @@ import {
   rulesUpdateSchema,
   versionedSchema,
   type CustomerProfile,
+  type HomeLayout,
+  type LedgerLine,
+  type Permission,
+  type PrepayPlan,
   type HomeLayoutView,
+  type StaffHome,
+  HOME_LOCKED_SECTIONS,
   type InboxThread,
   type Reports,
   type RequestDetail,
@@ -30,15 +36,19 @@ import { z } from 'zod';
 import type { Queryable } from '../db';
 import { HttpError } from '../errors';
 import { notify } from '../visits/routes';
-import { depositsOf, prepayOf } from '../wallet/prepay';
+import { depositStatus, depositsOf, prepayOf } from '../wallet/prepay';
 import { walletFor } from '../wallet/routes';
 import { effectiveBookingMode } from '../bookingGate';
 import { hasRealPaymentMethod } from '../prepay';
 import { diffFields, iso, staffKit } from './kit';
 import { compareRecords } from './matchCompare';
 import { periodRange } from './periods';
+import { homeBlocks, liveLayout, normalizeSections } from '../content/home';
+import { etransferCounts } from '../wallet/etransfer';
 
 const DAY = 24 * 3600_000;
+/** Visit statuses that show a payment led to a booking (as the NTF-15 job, wallet/deposits.ts). */
+const BOOKED = ['confirmed', 'pending', 'changed', 'completed'];
 const name = (first: string | null, last: string | null) => [first, last].filter(Boolean).join(' ') || null;
 const outcomeText: Record<Settings['lateCancelOutcome'], string> = { keepDeposit: 'the deposit is kept', credit: 'the deposit becomes clinic credit', none: 'no charge' };
 
@@ -47,7 +57,7 @@ type SettingsRow = { version: number; settings: Settings; features: { legacyMemb
 /** NANO-08 settings (STF-17/31/32/34), front-desk operations (STF-23–30), push composer (STF-35) and reports (STF-37). */
 export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => number }) {
   const { db, integrations } = app;
-  const { auth, pre, audit, conflict, staleConflict } = staffKit(app, now);
+  const { auth, can, pre, audit, conflict, staleConflict } = staffKit(app, now);
 
   // ---------- Settings: one versioned row; every change bumps the version so apps refetch (no rebuild) ----------
 
@@ -213,9 +223,9 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
     });
   });
 
-  // ---------- Home layout (STF-34): at most two offers, staff-ordered; rating line on/off ----------
+  // ---------- Home layout (STF-34, HOME-SPEC §4): hero, 11 section switches, Popular treatments, two offers ----------
 
-  type HomeDraft = { offers: string[]; ratingLine: boolean };
+  type HomeDraft = HomeLayout;
   async function homeLayout(tx: Queryable): Promise<HomeLayoutView> {
     const [s] = await tx.query<SettingsRow & { home_layout_draft: HomeDraft | null }>('SELECT version, settings, home_layout_draft FROM app_settings WHERE id = 1');
     const [waiting] = await tx.query<{ id: string }>(`SELECT id FROM approvals WHERE item_type = 'home_layout' AND status = 'waiting'`);
@@ -223,6 +233,9 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
       `SELECT id, title, starts_at, ends_at, paused, home_rank FROM campaigns WHERE published AND archived_at IS NULL AND ends_at > $1 ORDER BY starts_at`,
       [iso(now())],
     );
+    const live = await liveLayout(tx);
+    // Before the clinic import there is no stored concern list: Home uses the concerns' home_rank.
+    const concerns = live.concerns ?? (await tx.query<{ id: string }>('SELECT id FROM concerns WHERE home_rank IS NOT NULL ORDER BY home_rank')).map((c) => c.id);
     const t = now();
     return {
       version: s!.version,
@@ -231,11 +244,43 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
         .sort((a, b) => a.home_rank! - b.home_rank!)
         .map((r) => r.id),
       ratingLine: s!.settings.ratingLine.on,
-      draft: s!.home_layout_draft ? { offers: s!.home_layout_draft.offers, ratingLine: s!.home_layout_draft.ratingLine } : null,
+      sections: live.sections,
+      featured: live.featured,
+      featuredPackages: live.featuredPackages,
+      concerns,
+      hero: { photo: live.hero.photo, title: live.hero.title, subtitle: live.hero.subtitle, alt: live.hero.alt },
+      draft: s!.home_layout_draft ?? null,
       waitingApprovalId: waiting?.id ?? null,
       candidates: rows.map((r) => ({ id: r.id, title: r.title, phase: r.paused ? 'paused' : r.starts_at.getTime() > t ? 'scheduled' : 'live', endsAt: r.ends_at.toISOString() })),
+      resultsConsent: live.resultsConsent,
     };
   }
+
+  /**
+   * The draft as it will be stored: every id must be live (409 naming the field), each list once, and the section
+   * rules applied (locked keys on, Results off without consent). `ratingLine` follows `sections.rating` when sent.
+   */
+  async function checkHomeDraft(tx: Queryable, body: HomeLayout, current: HomeLayoutView): Promise<HomeDraft> {
+    const twice = (list: readonly string[] | undefined) => !!list && new Set(list).size !== list.length;
+    if (twice(body.offers)) throw new HttpError(400, 'validation_failed', 'Choose two different offers.', { field: 'offers' });
+    for (const field of ['featured', 'featuredPackages', 'concerns'] as const)
+      if (twice(body[field])) throw new HttpError(400, 'validation_failed', 'Each one can be chosen once.', { field });
+    const allowed = new Set(current.candidates.map((c) => c.id));
+    if (body.offers.some((id) => !allowed.has(id))) throw new HttpError(409, 'conflict', 'Only published offers that haven’t ended can go on Home.', { field: 'offers' });
+    const missing = async (sql: string, ids: readonly string[] | undefined) => !!ids?.length && (await tx.query<{ n: number }>(sql, [ids]))[0]!.n !== ids.length;
+    if (await missing(`SELECT COUNT(*)::int AS n FROM services WHERE status = 'live' AND id = ANY($1)`, body.featured))
+      throw new HttpError(409, 'conflict', 'Only live treatments can be Popular treatments.', { field: 'featured' });
+    if (await missing(`SELECT COUNT(*)::int AS n FROM packages WHERE status = 'live' AND id = ANY($1)`, body.featuredPackages))
+      throw new HttpError(409, 'conflict', 'Only live packages can go on Home.', { field: 'featuredPackages' });
+    if (await missing('SELECT COUNT(*)::int AS n FROM concerns WHERE id = ANY($1)', body.concerns)) throw new HttpError(409, 'conflict', 'Unknown concern.', { field: 'concerns' });
+    // The hero photo comes from the library and must be active (a draft or archived photo never reaches customers).
+    if (body.hero?.photo && !(await tx.query(`SELECT 1 FROM media WHERE id::text = $1 AND status = 'active'`, [body.hero.photo.slice(6)])).length)
+      throw new HttpError(409, 'conflict', 'Choose an active photo from the library.', { field: 'hero.photo' });
+    const sections = body.sections ? normalizeSections(body.sections, { resultsConsent: current.resultsConsent }) : undefined;
+    const ratingLine = sections ? sections.find((x) => x.key === 'rating')!.on : body.ratingLine;
+    return { ...body, ratingLine, ...(sections ? { sections } : {}) };
+  }
+
   app.get('/v1/staff/home-layout', pre('selling.draft'), async () => homeLayout(db));
   /**
    * STF-34 "Save draft" (NG-ST-16): saving never goes live. Owners publish the draft (STF-09 confirm), Editors submit
@@ -243,16 +288,29 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
    * ponytail: one shared draft, last save wins; a per-draft version if two people edit Home at once.
    */
   app.put('/v1/staff/home-layout', pre('selling.draft'), async (request) => {
-    const body = homeLayoutUpdateSchema.parse(request.body);
-    if (new Set(body.offers).size !== body.offers.length) throw new HttpError(400, 'validation_failed', 'Choose two different offers.');
+    const { version: v, ...body } = homeLayoutUpdateSchema.parse(request.body);
     return db.transaction(async (tx) => {
-      await lockSettings(tx, body.version);
+      await lockSettings(tx, v);
       const current = await homeLayout(tx);
       if (current.waitingApprovalId) throw new HttpError(409, 'conflict', 'The Home layout is waiting for approval. Decide it in Approvals first.');
-      const allowed = new Set(current.candidates.map((c) => c.id));
-      if (body.offers.some((id) => !allowed.has(id))) throw new HttpError(409, 'conflict', 'Only published offers that haven’t ended can go on Home.');
-      await tx.query('UPDATE app_settings SET home_layout_draft = $1 WHERE id = 1', [JSON.stringify({ offers: body.offers, ratingLine: body.ratingLine })]);
-      await audit(tx, request, 'home', 'draft', null, [body.offers.join(', ') || 'no offers', body.ratingLine ? 'rating line on' : 'rating line off'].join(' · '), 'home layout draft');
+      const draft = await checkHomeDraft(tx, body, current);
+      await tx.query('UPDATE app_settings SET home_layout_draft = $1 WHERE id = 1', [JSON.stringify(draft)]);
+      const off = draft.sections?.filter((x) => !x.on).map((x) => x.key);
+      await audit(
+        tx,
+        request,
+        'home',
+        'draft',
+        null,
+        [
+          draft.offers.join(', ') || 'no offers',
+          draft.ratingLine ? 'rating line on' : 'rating line off',
+          ...(off ? [off.length ? `off: ${off.join(', ')}` : 'every section on'] : []),
+          ...(draft.featured ? [`popular: ${draft.featured.join(', ') || 'none'}`] : []),
+          ...(draft.hero ? [`hero: ${draft.hero.title}`] : []),
+        ].join(' · '),
+        'home layout draft',
+      );
       return homeLayout(tx);
     });
   });
@@ -273,7 +331,7 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
       const current = await homeLayout(tx);
       if (!current.draft) throw new HttpError(409, 'conflict', 'Save a draft first: there is nothing to submit.');
       await tx.query(
-        `INSERT INTO approvals (item_type, item_id, item_name, submitted_by, fields, summary, status, created_at) VALUES ('home_layout', 'home', 'Home layout', $1, '{}', 'Home offers and rating line', 'waiting', $2)
+        `INSERT INTO approvals (item_type, item_id, item_name, submitted_by, fields, summary, status, created_at) VALUES ('home_layout', 'home', 'Home layout', $1, '{}', 'Home layout: sections, popular treatments, offers and hero', 'waiting', $2)
          ON CONFLICT (item_type, item_id) WHERE status = 'waiting' DO NOTHING`,
         [auth(request).customerId, iso(now())],
       );
@@ -295,30 +353,57 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
     name: async () => 'Home layout',
   });
 
-  /** Makes the saved draft what customers see on Home, then clears it. Returns the new settings version. */
+  /**
+   * Makes the saved draft what customers see on Home, then clears it. Returns the new settings version. Offers go to
+   * `campaigns.home_rank`, the rating line to settings, sections and lists to `content_blocks.home_layout`, the hero
+   * to `content_blocks.home` (HOME-SPEC §5: the Home stays one call). A field the draft doesn't carry stays live.
+   */
   async function publishHome(tx: Queryable, request: FastifyRequest): Promise<number> {
     const [row] = await tx.query<SettingsRow & { home_layout_draft: HomeDraft | null }>('SELECT version, settings, features, clinic, home_layout_draft FROM app_settings WHERE id = 1');
     const before: SettingsRow = row!;
     const body = row!.home_layout_draft;
     if (!body) throw new HttpError(409, 'conflict', 'Save a draft first: there is nothing to publish.');
-    {
-      const current = await homeLayout(tx);
-      const allowed = new Set(current.candidates.map((c) => c.id));
-      if (body.offers.some((id) => !allowed.has(id))) throw new HttpError(409, 'conflict', 'An offer in this draft has ended or was unpublished. Choose again.');
-      await tx.query('UPDATE campaigns SET home_rank = NULL WHERE home_rank IS NOT NULL');
-      for (const [i, id] of body.offers.entries()) await tx.query('UPDATE campaigns SET home_rank = $2 WHERE id = $1', [id, i + 1]);
-      if (JSON.stringify(current.offers) !== JSON.stringify(body.offers)) await audit(tx, request, 'home', 'offers', current.offers.join(', ') || null, body.offers.join(', ') || null, 'home layout');
-      const settings = { ...before.settings, ratingLine: { ...before.settings.ratingLine, on: body.ratingLine } };
-      let version = await saveSettings(tx, request, before, { ...before, settings }, 'home layout');
-      // Home order changed without a settings change: still bump so apps refetch Home.
-      if (version === before.version && JSON.stringify(current.offers) !== JSON.stringify(body.offers)) {
-        [{ version }] = (await tx.query<{ version: number }>('UPDATE app_settings SET version = version + 1, updated_at = $1 WHERE id = 1 RETURNING version', [iso(now())])) as [{ version: number }];
-      }
-      await tx.query('UPDATE app_settings SET home_layout_draft = NULL WHERE id = 1');
-      await audit(tx, request, 'home', 'state', 'draft', 'live', 'published Home layout');
-      return version;
+    const current = await homeLayout(tx);
+    const allowed = new Set(current.candidates.map((c) => c.id));
+    if (body.offers.some((id) => !allowed.has(id))) throw new HttpError(409, 'conflict', 'An offer in this draft has ended or was unpublished. Choose again.');
+    await tx.query('UPDATE campaigns SET home_rank = NULL WHERE home_rank IS NOT NULL');
+    for (const [i, id] of body.offers.entries()) await tx.query('UPDATE campaigns SET home_rank = $2 WHERE id = $1', [id, i + 1]);
+    let changed = JSON.stringify(current.offers) !== JSON.stringify(body.offers);
+    if (changed) await audit(tx, request, 'home', 'offers', current.offers.join(', ') || null, body.offers.join(', ') || null, 'home layout');
+
+    const { home, layout } = await homeBlocks(tx);
+    const sections = normalizeSections(body.sections ?? current.sections, { resultsConsent: current.resultsConsent, rating: body.ratingLine });
+    const nextLayout = {
+      ...layout,
+      sections: sections.map((x) => ({ ...x, locked: HOME_LOCKED_SECTIONS.includes(x.key) })),
+      featured: body.featured ?? current.featured,
+      featuredPackages: body.featuredPackages ?? current.featuredPackages,
+      concerns: body.concerns ?? current.concerns,
+    };
+    const put = (id: string, value: unknown) => tx.query('INSERT INTO content_blocks (id, value) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET value = EXCLUDED.value', [id, JSON.stringify(value)]);
+    for (const field of ['sections', 'featured', 'featuredPackages', 'concerns'] as const) {
+      if (JSON.stringify(layout[field] ?? null) === JSON.stringify(nextLayout[field])) continue;
+      changed = true;
+      await audit(tx, request, 'home', field, JSON.stringify(layout[field] ?? null), JSON.stringify(nextLayout[field]), 'home layout');
     }
+    await put('home_layout', nextLayout);
+    if (body.hero && JSON.stringify({ ...current.hero }) !== JSON.stringify(body.hero)) {
+      changed = true;
+      await put('home', { ...(home ?? { sample: false }), hero: { ...home?.hero, ...body.hero } });
+      await audit(tx, request, 'home', 'hero', `${current.hero.title} · ${current.hero.subtitle}`, `${body.hero.title} · ${body.hero.subtitle}`, 'home layout');
+    }
+
+    const settings = { ...before.settings, ratingLine: { ...before.settings.ratingLine, on: body.ratingLine } };
+    let version = await saveSettings(tx, request, before, { ...before, settings }, 'home layout');
+    // Home changed without a settings change: still bump so apps refetch Home.
+    if (version === before.version && changed) {
+      [{ version }] = (await tx.query<{ version: number }>('UPDATE app_settings SET version = version + 1, updated_at = $1 WHERE id = 1 RETURNING version', [iso(now())])) as [{ version: number }];
+    }
+    await tx.query('UPDATE app_settings SET home_layout_draft = NULL WHERE id = 1');
+    await audit(tx, request, 'home', 'state', 'draft', 'live', 'published Home layout');
+    return version;
   }
+
 
   // ---------- Today and requests (STF-23/24) ----------
 
@@ -365,6 +450,111 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
       })),
     };
   });
+
+  /**
+   * STF-01 Today hero and "Needs you" (HOME-SPEC §3), one call, computed here and filtered by the caller's permissions
+   * (the same ones the STF-01 tiles use). A row at 0 is left out, except "e-Transfers to check" (shown as Done).
+   * "Unused" is the deposit instrument's ledger status (WAL-14), whatever its plan (deposit, full, financed).
+   */
+  app.get(
+    '/v1/staff/home',
+    {
+      onRequest: async (request) => {
+        await can()(request);
+        if (!auth(request).permissions.length) throw new HttpError(403, 'forbidden', 'Your role can’t do this.', { missingPermission: 'today.view' });
+      },
+    },
+    async (request): Promise<StaffHome> => {
+      const has = (p: Permission) => auth(request).permissions.includes(p);
+      const t = now();
+      const { tz, settings } = await clinicTz();
+      const day = (d: Date | number) => new Date(d).toLocaleDateString('en-CA', { timeZone: tz });
+      const row = (key: StaffHome['needs'][number]['key'], count: number, extra: Partial<StaffHome['needs'][number]> = {}) => ({ key, count, since: null, overdueName: null, first: null, remindDays: null, ...extra });
+      const needs: StaffHome['needs'] = [];
+      const kpis: StaffHome['kpis'] = [];
+      const desk = has('today.view');
+      const prepayRows = has('prepay.deposit.apply');
+
+      // Unused prepayments, with each customer's visits (today's, and whether one was booked after paying).
+      const paid = prepayRows ? await unusedPrepayments() : [];
+      const visits = paid.length
+        ? await db.query<{ customer_id: string; starts_at: Date; first_seen_at: Date; status: string }>(
+            `SELECT customer_id, starts_at, first_seen_at, status FROM visits WHERE customer_id = ANY($1) ORDER BY starts_at`,
+            [[...new Set(paid.map((p) => p.customer_id))]],
+          )
+        : [];
+      const today = visits.filter((v) => day(v.starts_at) === day(t) && v.status !== 'cancelled' && v.status !== 'noshow');
+      const atCheckout = paid.filter((p) => today.some((v) => v.customer_id === p.customer_id));
+      const firstVisit = today.find((v) => atCheckout.some((p) => p.customer_id === v.customer_id));
+      const firstPaid = firstVisit && atCheckout.find((p) => p.customer_id === firstVisit.customer_id);
+      const remindDays = prepayOf(settings).remindUnbookedDays;
+      const unbooked = paid.filter(
+        (p) => p.paid_at.getTime() <= t - remindDays * DAY && !visits.some((v) => v.customer_id === p.customer_id && v.first_seen_at >= p.paid_at && BOOKED.includes(v.status)),
+      );
+      const [{ missing, live }] = (await db.query<{ missing: number; live: number }>(
+        `SELECT COUNT(*) FILTER (WHERE s.photo IS NULL OR (s.photo LIKE 'media:%' AND NOT EXISTS (SELECT 1 FROM media m WHERE m.id::text = substr(s.photo, 7) AND m.status = 'active')))::int AS missing,
+                COUNT(*)::int AS live
+           FROM services s WHERE s.status = 'live'`,
+      )) as [{ missing: number; live: number }];
+
+      if (has('prepay.etransfer.confirm')) {
+        const { pending } = await etransferCounts(db, t);
+        const [oldest] = await db.query<{ first_name: string | null; last_name: string | null; sent: Date }>(
+          `SELECT c.first_name, c.last_name, COALESCE(a.customer_sent_at, a.created_at) AS sent FROM payment_attempts a JOIN orders o ON o.id = a.order_id JOIN customers c ON c.id = o.customer_id
+            WHERE a.method = 'etransfer' AND a.status = 'processing' ORDER BY a.customer_sent_at ASC NULLS LAST, a.created_at ASC LIMIT 1`,
+        );
+        needs.push(row('etransfers', pending, oldest ? { since: oldest.sent.toISOString(), overdueName: t - oldest.sent.getTime() > DAY ? name(oldest.first_name, oldest.last_name) : null } : {}));
+        if (desk) kpis.push({ key: 'etransfersPending', value: pending });
+      }
+      if (prepayRows) {
+        if (atCheckout.length)
+          needs.push(
+            row('applyAtCheckout', new Set(atCheckout.map((p) => p.customer_id)).size, {
+              since: firstVisit!.starts_at.toISOString(),
+              first: { customerId: firstPaid!.customer_id, name: name(firstPaid!.first_name, firstPaid!.last_name) ?? 'Client', amountCAD: firstPaid!.amount_cents / 100, plan: firstPaid!.plan ?? 'deposit', visitAt: firstVisit!.starts_at.toISOString() },
+            }),
+          );
+        if (unbooked.length) needs.push(row('paidNotBooked', unbooked.length, { since: unbooked[0]!.paid_at.toISOString(), remindDays }));
+      }
+      if (has('content.draft') && missing > 0) needs.push(row('missingPhotos', missing));
+      if (has('rules.manage')) {
+        const [{ n }] = (await db.query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM content_flags WHERE entity = 'clinic' AND resolved_at IS NULL`)) as [{ n: number }];
+        if (n > 0) needs.push(row('clinicDetails', n));
+      }
+
+      if (desk) {
+        // Visits today only with the Fresha read-back: without it the app doesn't know the diary (tile hidden).
+        if (integrations.fresha.isConnected()) {
+          const [{ n }] = (await db.query<{ n: number }>(
+            `SELECT COUNT(*)::int AS n FROM visits WHERE starts_at BETWEEN $1 AND $2 AND status NOT IN ('cancelled', 'noshow') AND to_char(starts_at AT TIME ZONE $3, 'YYYY-MM-DD') = $4`,
+            [iso(t - DAY), iso(t + DAY), tz, day(t)],
+          )) as [{ n: number }];
+          kpis.unshift({ key: 'visitsToday', value: n });
+        }
+        if (prepayRows) kpis.push({ key: 'paidAheadCAD', value: atCheckout.reduce((sum, p) => sum + p.amount_cents, 0) / 100 });
+      } else if (has('content.draft')) {
+        const [{ n }] = (await db.query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM approvals WHERE status = 'waiting' AND submitted_by = $1`, [auth(request).customerId])) as [{ n: number }];
+        kpis.push({ key: 'draftsWaiting', value: n }, { key: 'needPhoto', value: missing }, { key: 'liveTreatments', value: live });
+      }
+      return { kpis, needs };
+    },
+  );
+
+  /** Every unused prepayment (WAL-14 status from the ledger), oldest paid first. */
+  async function unusedPrepayments() {
+    const rows = await db.query<{ id: string; customer_id: string; first_name: string | null; last_name: string | null; amount_cents: number; paid_at: Date; plan: PrepayPlan | null }>(
+      `SELECT w.id, w.customer_id, c.first_name, c.last_name, l.amount_cents, l.created_at AS paid_at, o.plan
+         FROM wallet_instruments w JOIN ledger_entries l ON l.instrument_id = w.id AND l.kind = 'purchase' JOIN customers c ON c.id = w.customer_id
+         LEFT JOIN orders o ON o.id = w.order_id
+        WHERE w.kind = 'deposit' AND w.status <> 'voided' AND c.deleted_at IS NULL ORDER BY l.created_at`,
+    );
+    if (!rows.length) return [];
+    const lines = await db.query<{ instrument_id: string; kind: LedgerLine['kind']; created_at: Date }>(
+      'SELECT instrument_id, kind, created_at FROM ledger_entries WHERE instrument_id = ANY($1) ORDER BY created_at, id',
+      [rows.map((r) => r.id)],
+    );
+    return rows.filter((r) => depositStatus(lines.filter((l) => l.instrument_id === r.id).map((l) => ({ kind: l.kind, createdAt: l.created_at }))).status === 'unused');
+  }
 
   app.get('/v1/staff/requests/:id', pre('requests.manage'), async (request): Promise<RequestDetail> => {
     const { id } = z.object({ id: z.uuid() }).parse(request.params);

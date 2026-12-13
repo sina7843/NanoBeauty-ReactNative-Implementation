@@ -30,6 +30,8 @@ export interface AppointmentPassProps {
   /** Status from the booking source; the pass never says "Confirmed" before the clinic system does. */
   status: VisitStatus;
   eyebrow?: string;
+  /** HOM-02: the clinic address; without it the generic location line. */
+  location?: string;
   compact?: boolean;
   sample?: boolean;
   onAddToCalendar?: () => void;
@@ -39,7 +41,7 @@ export interface AppointmentPassProps {
 }
 
 /** A visit (DISC 01, BOOK 08, BOOK 11). Calendar uses the system sheet without full calendar permission. */
-export function AppointmentPass({ service, date, time, provider, status, eyebrow = t('pass.next'), compact, sample, onAddToCalendar, onManage, onPress }: AppointmentPassProps) {
+export function AppointmentPass({ service, date, time, provider, status, eyebrow = t('pass.next'), location, compact, sample, onAddToCalendar, onManage, onPress }: AppointmentPassProps) {
   const { colors, elevation } = useTheme();
   const [tone, label] = STATUS[status];
   const active = status !== 'cancelled' && status !== 'completed' && status !== 'noshow';
@@ -78,7 +80,7 @@ export function AppointmentPass({ service, date, time, provider, status, eyebrow
             ) : null}
             <View style={styles.inline}>
               <Icon name="map-pin" size={16} tone="inkMuted" />
-              <Text variant="caption" tone="inkMuted">{t('pass.location')}</Text>
+              <Text variant="caption" tone="inkMuted">{location ?? t('pass.location')}</Text>
             </View>
           </View>
           {active && (onAddToCalendar || onManage) ? (

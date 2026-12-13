@@ -89,6 +89,11 @@ const home: HomeContent = {
   rating: null,
   sample: true,
   serverTime: now,
+  pillars: [],
+  concerns: [{ id: 'loose-skin', name: 'Loose skin' }],
+  featured: [],
+  featuredPackages: [],
+  team: [],
 };
 
 let offline = false;
@@ -136,8 +141,8 @@ describe('guest discovery on the real screens (NANO-03)', () => {
   it('Home shows server hero, one primary action, the offer and concern chips', async () => {
     renderRouter(APP_DIR, { initialUrl: '/home' });
     expect(await screen.findByText('Skin care, by appointment.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Book appointment' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Explore treatments' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Book a visit' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'See all prices' })).toBeTruthy();
     expect(await screen.findByText('15% off laser packages')).toBeTruthy();
     expect(await screen.findByRole('button', { name: 'Loose skin' })).toBeTruthy();
   });

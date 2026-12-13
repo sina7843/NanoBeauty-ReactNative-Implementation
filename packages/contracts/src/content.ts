@@ -125,13 +125,70 @@ export const offerSchema = z.object({
 });
 export type Offer = z.infer<typeof offerSchema>;
 
+/**
+ * NANO-17 Home sections (HOME-SPEC §1), in their fixed order. The Owner only turns them on or off (STF-34); `ways`,
+ * `howToBook` and `findUs` are always on, and the API keeps `results` off while no before/after pair has consent.
+ */
+export const HOME_SECTION_KEYS = ['rating', 'intro', 'ways', 'concerns', 'featured', 'offers', 'packages', 'howToBook', 'results', 'team', 'findUs'] as const;
+export const homeSectionKeySchema = z.enum(HOME_SECTION_KEYS);
+export type HomeSectionKey = z.infer<typeof homeSectionKeySchema>;
+export const HOME_LOCKED_SECTIONS: readonly HomeSectionKey[] = ['ways', 'howToBook', 'findUs'];
+
+/** HOM-01 package card: "Save $90 on 6 single visits" from regular − price; null when no saving is claimed. */
+export const homePackageSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  sessions: z.number().int().positive(),
+  priceCents: z.number().int().nonnegative(),
+  saveCents: z.number().int().positive().nullable(),
+  photo: z.string().nullable(),
+});
+export type HomePackage = z.infer<typeof homePackageSchema>;
+
 export const homeContentSchema = z.object({
-  hero: z.object({ title: z.string(), subtitle: z.string(), photo: z.string().nullable(), alt: z.string() }),
+  hero: z.object({ eyebrow: z.string().optional(), title: z.string(), subtitle: z.string(), photo: z.string().nullable(), alt: z.string() }),
   /** At most two, in the staff-chosen order (DISC 11, PROMO 11). */
   offers: z.array(offerSchema).max(2),
   rating: z.object({ value: z.number(), count: z.number().int(), source: z.string() }).nullable(),
   sample: z.boolean(),
   serverTime: isoTime,
+  // NANO-17 (HOME-SPEC §5): computed, ready-to-draw sections. Optional or defaulted so a cached Home from an older
+  // server still parses; a missing section is simply not drawn.
+  intro: z.object({ title: z.string(), text: z.string() }).nullable().optional(),
+  pillars: z.array(z.object({ icon: z.string(), title: z.string(), text: z.string() })).default([]),
+  /** Every key, after the API's rules (locked keys on, `results` off without consent). */
+  sections: z.record(homeSectionKeySchema, z.boolean()).optional(),
+  ways: z.object({ treatments: z.object({ count: z.number().int().nonnegative(), groups: z.number().int().nonnegative() }), resultsTile: z.boolean() }).optional(),
+  concerns: z.array(z.object({ id: z.string(), name: z.string() })).default([]),
+  /** Popular treatments: live services in the STF-34 order, the same DTO TRT-01 draws. */
+  featured: z.array(serviceSchema).max(8).default([]),
+  featuredPackages: z.array(homePackageSchema).max(2).default([]),
+  /** "How booking works" step 2, from settings; null when prepay is off (the step is left out). */
+  payWays: z
+    .object({
+      depositCAD: z.number().nonnegative(),
+      depositMethods: z.array(z.enum(['etransfer', 'card', 'wallets'])),
+      payInFull: z.boolean(),
+      financingFromCAD: z.number().nonnegative().nullable(),
+    })
+    .nullable()
+    .optional(),
+  /** Photo only with `profile_consent`; without it the app draws a name-and-role row. */
+  team: z.array(z.object({ id: z.string(), name: z.string(), title: z.string().nullable(), photo: z.string().nullable() })).default([]),
+  findUs: z
+    .object({
+      photo: z.string().nullable(),
+      alt: z.string(),
+      address: z.string(),
+      directions: z.string().nullable(),
+      /** "Mon to Fri · 10 am to 6 pm", one line per run of days with the same hours. */
+      hours: z.array(z.string()),
+      parking: z.string().nullable(),
+      phone: z.string().nullable(),
+      directionsUrl: z.string().nullable(),
+    })
+    .nullable()
+    .optional(),
 });
 export type HomeContent = z.infer<typeof homeContentSchema>;
 

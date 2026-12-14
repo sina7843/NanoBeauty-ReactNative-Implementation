@@ -283,7 +283,7 @@ Checked against code and jest/vitest tests, not on a device (D-QA-35). "PASS" me
 - **Seed edit (D-QA-66, phase 1):** in `services.json`, "where Botox can be placed" became "where the treatment can be placed".
 
 ## Not done / remaining risks
-- **CI:** the GitHub Actions run on the pushed commit is pending (line A2).
+- **CI:** green on the pushed commit eae857d: https://github.com/sina7843/NanoBeauty-ReactNative-Implementation/actions/runs/49222746902 (line A2).
 - **Local runs:** the full `npm run check` ran on Windows with Node 24. The API suite also ran on Node 22 (Docker) against real Postgres 17. The full Node 22 / ubuntu check (mobile jest, expo-doctor, export, build) is the CI run.
 - **No device runs** (D-QA-35): layout, sheets, the PDF share sheet, wallets, keyboard and back behaviour are in `OWNER-DEVICE-CHECKS.md`.
 - **Mock data needs a fresh database:**

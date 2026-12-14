@@ -21,7 +21,7 @@ No app, emulator or device runs (D-QA-35): device behaviour is in `OWNER-DEVICE-
 | Line | Status | Evidence |
 |---|---|---|
 | `npm run check` exits 0 on Node 22 (as CI) | PASS on Node 24 (Windows, full check); API suite PASS on Node 22 (Docker, real Postgres); the full Node 22 check is the CI run | Output below; CI: see "GitHub Actions" |
-| GitHub Actions "CI" green on the pushed commit | PENDING | GitHub Actions: <pending push> |
+| GitHub Actions "CI" green on the pushed commit | PASS | https://github.com/sina7843/NanoBeauty-ReactNative-Implementation/actions/runs/49222746902 (commit eae857d, all steps success: typecheck, lint, API PGlite + mobile tests, API on real Postgres, Expo config, expo-doctor, JS bundle Android+iOS, API build, release audit) |
 | `release:audit`: PAY-12, PRC-01, RES-01, STF-48, NTF-17 traced; tables continuous through D-QA-71; no secrets | PASS | PAY-12 `/pay/choose`, PRC-01 `/prices`, RES-01 `/results`, STF-48 `/staff/results` are in `apps/mobile/src/navigation/routes.prepay.json` and built ("Routes: 118, 0 missing"). NTF-17 and the others have rows in `REQUIREMENTS_TRACEABILITY.md`. Output below |
 
 ### `npm run check` (real output, tails)

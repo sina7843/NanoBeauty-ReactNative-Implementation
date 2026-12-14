@@ -175,6 +175,14 @@ describe('board copy per template and channel (N-ACC-1, N-ACC-6, NG-WP-6)', () =
     expect(c.href).toBe('/pay/etransfer/status');
   });
 
+  it('NTF-13 / NTF-14 for a full e-Transfer (PAYMENT-RULES §7): the wording names the e-Transfer, never "deposit", with the value', () => {
+    const received = renderChannels('NTF-13.etransfer_received', { amount: '$550', reference: 'NB-3P9X', orderId: 'o1', plan: 'full' })!;
+    expect(received.push.body).toBe('We’ve received your $550 e-Transfer (NB-3P9X). You can book your time in Fresha now.');
+    expect(received.email.subject).toBe('We’ve received your $550 e-Transfer');
+    const missed = renderChannels('NTF-14.etransfer_not_received', { reference: 'NB-3P9X', plan: 'full' })!;
+    for (const text of [received.push.title, received.push.body, missed.push.title, missed.push.body, missed.email.subject]) expect(text).not.toMatch(/deposit/i);
+  });
+
   it('NTF-14 e-Transfer not received: push and email', () => {
     const c = renderChannels('NTF-14.etransfer_not_received', { reference: 'NB-7K4Q' })!;
     expect(DELIVERY['NTF-14.etransfer_not_received']).toMatchObject({ ntf: 'NTF-14', kind: 'transactional', channels: ['push', 'email'] });

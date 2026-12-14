@@ -3,27 +3,45 @@
  * Load the Nano Beauty QA sample data into a local development API (`npm run mock:load`), NG-DOC-5 / D-QA-06.
  *
  * Needs the stack up (`docker compose -f compose.docker.yaml up -d`, API on :4000 with DEV_OTP_SINK on). Everything
- * goes through the real API and ledger, so balances reconcile. The two development-only routes it uses
- * (`/v1/dev/staff-role`, `/v1/dev/gift-code`) exist only with DEV_OTP_SINK, which the API refuses outside
- * APP_ENV=development. Safe to run again: each step checks first and skips what already exists.
+ * goes through the real API and ledger, so balances reconcile. The development-only routes it uses (`/v1/dev/*`)
+ * exist only with DEV_OTP_SINK, which the API refuses outside APP_ENV=development. Safe to run again: each step checks
+ * first and skips what already exists. Load it on a fresh database: a database loaded by the NANO-16 script keeps its
+ * $50 rows (reset with `docker compose -f compose.docker.yaml down -v`).
  *
- * Creates:
- *   Maria Chen   (604) 555-0123  $40 clinic credit, $95 gift card from Leila (code NB95-GFTC-ARD5), laser package
- *                                 3 of 6 sessions left, a scheduled $50 gift to Sara, sample Fresha visits.
- *                                 NANO-16: an unused $50 deposit for 12D HIFU, card Visa 4242, paid Thu 10 Dec 2:14 pm
- *                                 (receipt R-10482), for HOM-02 / WAL-14 / STF-27.
- *   Leila Karimi (604) 555-0160  sent Maria the gift card. NANO-16: a $50 e-Transfer sent 3 h ago, NB-3P9X (STF-43).
- *   Emma Wilson  (604) 555-0188  NANO-16: a $50 e-Transfer sent 27 h ago, NB-9D2M, "Over 1 day" on STF-43. (The manifest's
- *                                 NB-9D2L can't exist: the code alphabet has no L.)
- *   Staff        (778) 555-0111 Owner, (778) 555-0112 Editor, (778) 555-0113 Front desk.
- *   Settings     pay before booking on: $50, e-Transfer to payments@nanobeauty.ca (sample address), gate confirm,
- *                Klarna/Affirm from $200 (BUILD-BRIEF §3, local/dev only: needs the dev-only routes above).
- * e-Transfer "sent" times are relative to each run, so the STF-43 ages and badge read right whenever it runs.
+ * Order (NANO-17 phase 5):
+ *   1. People and staff roles: (778) 555-0111 Olivia Owner, (778) 555-0112 Ethan Editor, (778) 555-0113 Farah Front desk.
+ *   2. The clinic import (`npm run import:clinic -w apps/api`) from content/clinic-2026-12 with Olivia as --owner. It
+ *      writes to the database directly: DATABASE_URL, else the compose.docker.yaml Postgres on 127.0.0.1:5432
+ *      (development-only credentials). In production the import runs once, with the clinic Owner's own account.
+ *   3. Customers, value and prepayments, on the imported service and package ids:
+ *   Maria Chen   (604) 555-0123  $40 clinic credit, $95 gift card from Leila (code NB95-GFTC-ARD5), Laser · Underarms
+ *                                 · 6 sessions (pkg_laser_underarms_6) with 3 left, a scheduled $50 gift to Sara, sample
+ *                                 Fresha visits (12D HIFU · Full face today at 2:30 pm; Laser hair removal). $550.00
+ *                                 paid in full with Apple Pay for 12D HIFU · Full face (receipt R-10517, Thu 10 Dec).
+ *   Nina Patel   (604) 555-0171  $750.00 Klarna plan for 12D HIFU · Face and neck, charged $798.20 (fee $48.20,
+ *                                 receipt R-10523, Fri 11 Dec), not booked yet.
+ *   Leila Karimi (604) 555-0160  sent Maria the gift card. A $550.00 pay-in-full e-Transfer for 12D HIFU · Full face,
+ *                                 NB-3P9X, sent 3 h ago, still pending (STF-43).
+ *   Emma Wilson  (604) 555-0188  a $25.00 deposit e-Transfer sent 27 h ago, NB-9D2M, "Over 1 day" on STF-43. (The
+ *                                 board's NB-9D2L can't exist: the code alphabet has no L.)
+ *   Settings     local/dev only: card, Apple Pay, Google Pay, Klarna and Affirm switched on globally (STF-32, off by
+ *                default, D-QA-57); the clinic's prepay values (0021, 0023) switched on, plus e-Transfers to
+ *                payments@nanobeauty.ca (sample address), the sample processing fee 6% + $0.30 (STF-46), and
+ *                e-Transfer expiry 2 days so Emma's 27 h transfer stays waiting (the clinic's 1 day would cancel it
+ *                within a minute of loading).
+ * Paid prepayments at a fixed past time go through the dev-only `/v1/dev/sample-deposit` route (the rows the paid flow
+ * writes; the dev payment provider never moves money). e-Transfer "sent" times are relative to each run.
+ * Times: BC is on permanent UTC-7 since tz 2026c (D-N13-01).
  */
+import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
 const API = process.env.API_URL ?? 'http://localhost:4000';
+// compose.docker.yaml's Postgres (published on 127.0.0.1 only; development-only credentials).
+const DATABASE_URL = process.env.DATABASE_URL ?? 'postgres://nano:nano_dev_only@localhost:5432/nano';
+const CONTENT = fileURLToPath(new URL('../content/clinic-2026-12', import.meta.url));
 const GIFT_CODE = 'NB95GFTCARD5';
 const PEOPLE = {
   maria: ['6045550123', 'Maria', 'Chen'],
@@ -32,8 +50,10 @@ const PEOPLE = {
   editor: ['7785550112', 'Ethan', 'Editor (sample)'],
   desk: ['7785550113', 'Farah', 'Front desk (sample)'],
   emma: ['6045550188', 'Emma', 'Wilson'],
+  nina: ['6045550171', 'Nina', 'Patel'],
 };
 const ROLES = { owner: 'Owner', editor: 'Editor', desk: 'Front desk' };
+const area = (serviceId, ...names) => ({ serviceId, areas: { set: 'women', names } });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const key = () => `mock-${randomUUID().replace(/-/g, '').slice(0, 24)}`;
@@ -102,6 +122,13 @@ async function pay(token, orderBody) {
 
 const wallet = async (token) => (await call('GET', '/v1/wallet', undefined, token)).instruments;
 
+function importClinic() {
+  // One command line through the shell (`npm` is a .cmd on Windows); only fixed values in it. The import CLI migrates
+  // first, is idempotent and writes one audit entry per real run.
+  const r = spawnSync(`npm run import:clinic -w apps/api -- --dir "${CONTENT}" --owner ${PEOPLE.owner[0]}`, { stdio: 'inherit', shell: true, env: { ...process.env, DATABASE_URL } });
+  if (r.status !== 0) throw new Error('the clinic import failed (is the database reachable? set DATABASE_URL)');
+}
+
 async function main() {
   await call('GET', '/health/ready');
   const tokens = {};
@@ -122,7 +149,14 @@ async function main() {
   // A role takes effect on the next sign-in.
   for (const who of Object.keys(ROLES)) tokens[who] = await signIn(PEOPLE[who][0]);
 
+  console.log(`Clinic import (--owner ${PEOPLE.owner[1]}, ${PEOPLE.owner[0]})`);
+  importClinic();
+
   const m = tokens.maria;
+  console.log("Maria's Fresha visits");
+  const visits = await call('GET', '/v1/visits', undefined, m);
+  for (const v of [...visits.upcoming, ...visits.past]) console.log(`  ${v.ref} ${v.serviceName}${v.detail ? ` · ${v.detail}` : ''} ${v.startsAt} ${v.status}`);
+
   const held = (await wallet(m)).filter((i) => (i.role ?? 'holder') !== 'sender');
 
   console.log('Clinic credit');
@@ -135,8 +169,9 @@ async function main() {
   if (!held.some((i) => i.kind === 'package')) {
     await pay(m, { kind: 'package', packageId: 'pkg_laser_underarms_6', idempotencyKey: key() });
     const pkg = (await wallet(m)).find((i) => i.kind === 'package');
+    // NB-19877 is Maria's past Fresha visit (Laser hair removal · Underarms with Anna), so the first use names it.
     for (let n = 0; n < 3; n++) await call('POST', '/v1/staff/redemptions', { instrumentId: pkg.id, sessions: 1, reference: `NB-1987${7 + n}`, idempotencyKey: key() }, tokens.desk);
-    console.log('  bought, 3 of 6 sessions used at the desk');
+    console.log('  Laser · Underarms · 6 sessions bought, 3 used at the desk');
   } else console.log('  already there');
 
   console.log('Gift card from Leila');
@@ -164,35 +199,47 @@ async function main() {
     console.log(`  $50 to Sara, sends ${sendAt.toISOString()}`);
   } else console.log('  already there');
 
-  // ---------- NANO-16 pay before booking (BUILD-BRIEF §3) ----------
+  // ---------- NANO-17 three ways to pay (PAYMENT-RULES, BRIEF phase 5) ----------
+  // The global switches are off by default (D-QA-57; with Stripe, turning them on is a release-checklist step). The
+  // owner's phone checks pay with Apple Pay and Klarna on the dev provider, so local mock data turns them on.
+  console.log('Payment methods (STF-32)');
+  const ALL_METHODS = { card: true, applePay: true, googlePay: true, klarna: true, affirm: true };
+  const rules = await call('GET', '/v1/settings');
+  if (!isDeepStrictEqual(rules.settings.paymentMethods, ALL_METHODS)) {
+    await call('PUT', '/v1/staff/settings/rules', { version: rules.version, settings: { ...rules.settings, paymentMethods: ALL_METHODS }, features: rules.features }, tokens.owner);
+    console.log('  card, Apple Pay, Google Pay, Klarna and Affirm on (dev provider, local only)');
+  } else console.log('  already on');
+
   console.log('Pay before booking settings');
-  const PREPAY = {
-    enabled: true,
-    amountCAD: 50,
-    methods: { card: true, wallets: true, klarna: true, affirm: true },
-    etransfer: { enabled: true, email: 'payments@nanobeauty.ca', gate: 'confirm', expireDays: 3 },
-    financingMinCAD: 200,
-    remindUnbookedDays: 2,
-  };
   const current = await call('GET', '/v1/settings');
-  if (!isDeepStrictEqual(current.settings.prepay, PREPAY)) {
+  const was = current.settings.prepay;
+  const PREPAY = {
+    ...was,
+    enabled: true,
+    etransfer: { ...was.etransfer, enabled: true, email: 'payments@nanobeauty.ca', expireDays: 2 },
+    financing: { ...was.financing, fee: { enabled: true, percent: 6, fixedCAD: 0.3 } },
+  };
+  if (!isDeepStrictEqual(was, PREPAY)) {
     await call('PUT', '/v1/staff/settings/prepay', { version: current.version, prepay: PREPAY }, tokens.owner);
-    console.log('  on: $50, e-Transfer payments@nanobeauty.ca (sample), gate confirm, financing from $200');
+    console.log(`  on: $${PREPAY.amountCAD} deposit, pay in full, pay over time from $${PREPAY.financing.offerFromCAD} with the sample fee 6% + $0.30; e-Transfer payments@nanobeauty.ca (sample), gate ${PREPAY.etransfer.gate}, expiry 2 days`);
   } else console.log('  already set');
 
-  console.log("Maria's unused deposit");
-  // Thu 10 Dec 2026, 2:14 pm in Vancouver: BC is on permanent UTC-7 since tz 2026c (D-N13-01), so 21:14Z.
-  const dep = await call('POST', '/v1/dev/sample-deposit', { phone: PEOPLE.maria[0], serviceId: 'svc_hifu', amountCents: 5000, paidAt: '2026-12-10T21:14:00.000Z', receipt: 'R-10482' });
-  console.log(dep.created ? '  $50 for 12D HIFU, Visa •••• 4242, paid Thu 10 Dec 2:14 pm (receipt #R-10482)' : '  already there');
+  // Thu 10 Dec 2026 2:14 pm and Fri 11 Dec 11:05 am in Vancouver (UTC-7): 21:14Z and 18:05Z.
+  console.log("Maria's payment in full");
+  let r = await call('POST', '/v1/dev/sample-deposit', { phone: PEOPLE.maria[0], items: [area('svc_hifu', 'Full face')], plan: 'full', method: 'apple_pay', paidAt: '2026-12-10T21:14:00.000Z', receipt: 'R-10517' });
+  console.log(r.created ? '  $550.00 for 12D HIFU · Full face, Apple Pay, paid Thu 10 Dec 2:14 pm (receipt #R-10517); visit today 2:30 pm' : '  already there');
+  console.log("Nina's Klarna plan");
+  r = await call('POST', '/v1/dev/sample-deposit', { phone: PEOPLE.nina[0], items: [area('svc_hifu', 'Face and neck')], plan: 'financed', method: 'klarna', paidAt: '2026-12-11T18:05:00.000Z', receipt: 'R-10523' });
+  console.log(r.created ? '  $750.00 for 12D HIFU · Face and neck, Klarna, charged $798.20 (fee $48.20), paid Fri 11 Dec 11:05 am; not booked' : '  already there');
 
   const HOUR = 3_600_000;
-  for (const [who, code, hours] of [
-    ['leila', 'NB-3P9X', 3],
-    ['emma', 'NB-9D2M', 27],
+  for (const [who, code, hours, items, plan, what] of [
+    ['leila', 'NB-3P9X', 3, [area('svc_hifu', 'Full face')], 'full', '$550.00 in full for 12D HIFU · Full face'],
+    ['emma', 'NB-9D2M', 27, [{ serviceId: 'svc_hifu' }], 'deposit', `$${PREPAY.amountCAD}.00 deposit for 12D HIFU`],
   ]) {
     console.log(`${PEOPLE[who][1]}'s e-Transfer ${code}`);
     const sentAt = new Date(Date.now() - hours * HOUR).toISOString();
-    let r = await call('POST', '/v1/dev/etransfer-sample', { code, sentAt });
+    r = await call('POST', '/v1/dev/etransfer-sample', { code, sentAt });
     if (r.updated) {
       console.log(`  already there; sent time moved to ${hours} h ago`);
       continue;
@@ -201,16 +248,20 @@ async function main() {
       console.log('  already handled by staff; left as it is');
       continue;
     }
-    const order = await call('POST', '/v1/prepay/orders', { serviceId: 'svc_hifu', idempotencyKey: `mock-etransfer-${code}` }, tokens[who]);
+    const order = await call('POST', '/v1/prepay/orders', { items, plan, idempotencyKey: `mock-etransfer-v2-${code}` }, tokens[who]);
     const start = await call('POST', `/v1/prepay/orders/${order.id}/etransfer`, {}, tokens[who]);
     await call('POST', `/v1/prepay/etransfer/${start.reference}/sent`, {}, tokens[who]);
     r = await call('POST', '/v1/dev/etransfer-sample', { code, from: start.reference, sentAt });
     if (!r.updated) throw new Error(`e-Transfer ${code} was not set up`);
-    console.log(`  $50 for 12D HIFU, sent ${hours} h ago, waiting for the clinic`);
+    console.log(`  ${what} ($${start.amountCAD}), sent ${hours} h ago, waiting for the clinic`);
   }
 
   console.log("\nMaria's wallet now:");
   for (const i of await wallet(m)) console.log('  ', i.kind, i.role ?? '', i.label ?? '', i.balanceCents ?? '', i.sessions ? `${i.sessions.remaining}/${i.sessions.total}` : '');
+  for (const who of ['maria', 'nina']) {
+    const { deposits } = await call('GET', '/v1/wallet/deposits', undefined, tokens[who]);
+    for (const d of deposits) console.log(`  ${PEOPLE[who][1]}: ${d.plan} $${d.amountCAD} ${d.serviceLabel} · ${d.methodLabel}${d.chargedCAD ? ` · charged $${d.chargedCAD} (fee $${d.feeCAD})` : ''} · ${d.status}`);
+  }
   console.log(`\nDone. Sign-in codes: ${API}/v1/dev/otp?phone=<10 digits>`);
 }
 

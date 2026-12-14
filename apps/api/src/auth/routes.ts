@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import {
+  basketItemSchema,
   consentsRequestSchema,
   ETRANSFER_REFERENCE,
   maskPhone,
@@ -21,6 +22,8 @@ import { z } from 'zod';
 import { HttpError } from '../errors';
 import { acceptStaffInvite } from '../staff/routes';
 import { hashCode } from '../wallet/routes';
+import { loadBasket, prepayOf } from '../wallet/prepay';
+import { exactTotal, orderTotal } from '../prepay';
 import type { LegacyRecord } from '../integrations';
 import { compareRecords } from '../staff/matchCompare';
 import {
@@ -422,35 +425,57 @@ export function registerAuthRoutes(app: FastifyInstance, { now, devOtpSink }: Au
     // NANO-16 mock data: a card deposit paid at a fixed past time (the manifest's "Thu 10 Dec, 2:14 pm"). The API can only
     // pay "now" and the ledger is append-only, so the rows are inserted here as the paid flow writes them: deposit order,
     // succeeded card attempt (Visa 4242), deposit instrument and its ledger purchase. Once per receipt reference.
+    // NANO-17 phase 5: also a full or financed prepayment on an imported basket (`plan` + `items`, as PAY-12 orders
+    // them): the value is the basket's exact total, the attempt amount what orderTotal() charges for the method
+    // (Klarna / Affirm: the processing fee on top). Apple Pay and Klarna carry no card brand (WAL-14 names the method).
     app.post('/v1/dev/sample-deposit', async (request) => {
-      const body = z.object({ phone: z.string(), serviceId: z.string(), amountCents: z.number().int().positive(), paidAt: z.iso.datetime(), receipt: z.string().regex(/^[A-Z0-9-]{4,20}$/) }).parse(request.body);
+      const body = z
+        .object({
+          phone: z.string(),
+          serviceId: z.string().optional(),
+          items: z.array(basketItemSchema).min(1).max(6).optional(),
+          plan: z.enum(['deposit', 'full', 'financed']).optional(),
+          method: z.enum(['card', 'apple_pay', 'klarna', 'affirm']).default('card'),
+          amountCents: z.number().int().positive().optional(),
+          paidAt: z.iso.datetime(),
+          receipt: z.string().regex(/^[A-Z0-9-]{4,20}$/),
+        })
+        .refine((v) => (v.items ? !!v.plan : !!v.serviceId && !!v.amountCents), { message: 'items + plan, or serviceId + amountCents' })
+        .parse(request.body);
       const e164 = normalizePhone(body.phone);
       const [c] = e164 ? await db.query<{ id: string }>('SELECT id FROM customers WHERE phone_e164 = $1', [e164]) : [];
       if (!c) throw new HttpError(404, 'not_found', 'Sign in with that number first.');
-      const [svc] = await db.query<{ name: string }>('SELECT name FROM services WHERE id = $1', [body.serviceId]);
+      const lines = body.items ? await loadBasket(db, body.items) : null;
+      const [svc] = await db.query<{ name: string }>('SELECT name FROM services WHERE id = $1', [lines?.[0]?.serviceId ?? body.serviceId]);
       if (!svc) throw new HttpError(404, 'not_found', 'Treatment not found.');
+      const value = lines ? exactTotal(lines) : body.amountCents!;
+      if (value === null) throw new HttpError(400, 'validation_failed', 'A full or financed sample needs an exact basket.');
+      const label = lines ? lines.map((l) => l.label).join(', ') : svc.name;
+      const [s] = await db.query<{ settings: { prepay?: unknown } }>('SELECT settings FROM app_settings WHERE id = 1');
+      const charged = orderTotal([{ cents: value }], body.method, prepayOf(s?.settings).financing.fee).chargedCents;
+      const card = body.method === 'card' ? ['Visa', '4242'] : [null, null];
       const key = `mock-deposit:${body.receipt}`;
       return db.transaction(async (tx) => {
         const [had] = await tx.query<{ id: string }>('SELECT id FROM orders WHERE customer_id = $1 AND idempotency_key = $2', [c.id, key]);
         if (had) return { orderId: had.id, created: false };
         const [o] = await tx.query<{ id: string }>(
-          `INSERT INTO orders (reference, customer_id, kind, service_id, service_label, amount_cents, status, idempotency_key, created_at, paid_at)
-           VALUES ($1, $2, 'deposit', $3, $4, $5, 'paid', $6, $7, $7) RETURNING id`,
-          [`NB-O-${body.receipt}`, c.id, body.serviceId, svc.name, body.amountCents, key, body.paidAt],
+          `INSERT INTO orders (reference, customer_id, kind, service_id, service_label, amount_cents, status, idempotency_key, created_at, paid_at, plan, items)
+           VALUES ($1, $2, 'deposit', $3, $4, $5, 'paid', $6, $7, $7, $8, $9) RETURNING id`,
+          [`NB-O-${body.receipt}`, c.id, lines?.[0]?.serviceId ?? body.serviceId, label, value, key, body.paidAt, body.plan ?? null, lines ? JSON.stringify(lines) : null],
         );
         const [a] = await tx.query<{ id: string }>(
           `INSERT INTO payment_attempts (reference, order_id, method, provider_ref, status, card_brand, card_last4, amount_cents, idempotency_key, created_at, updated_at)
-           VALUES ($1, $2, 'card', $3, 'succeeded', 'Visa', '4242', $4, $5, $6, $6) RETURNING id`,
-          [body.receipt, o!.id, `mock_${body.receipt}`, body.amountCents, key, body.paidAt],
+           VALUES ($1, $2, $3, $4, 'succeeded', $5, $6, $7, $8, $9, $9) RETURNING id`,
+          [body.receipt, o!.id, body.method, `mock_${body.receipt}`, card[0], card[1], charged, key, body.paidAt],
         );
         await tx.query('UPDATE orders SET paid_attempt_id = $2 WHERE id = $1', [o!.id, a!.id]);
         const [i] = await tx.query<{ id: string }>(
           `INSERT INTO wallet_instruments (customer_id, kind, label, source, status, order_id, created_at) VALUES ($1, 'deposit', $2, 'purchase', 'active', $3, $4) RETURNING id`,
-          [c.id, svc.name, o!.id, body.paidAt],
+          [c.id, label, o!.id, body.paidAt],
         );
         await tx.query(
           `INSERT INTO ledger_entries (instrument_id, kind, amount_cents, label, reference, order_id, idempotency_key, created_at) VALUES ($1, 'purchase', $2, 'Booking deposit', $3, $4, $5, $6)`,
-          [i!.id, body.amountCents, `NB-O-${body.receipt}`, o!.id, `order:${o!.id}`, body.paidAt],
+          [i!.id, value, `NB-O-${body.receipt}`, o!.id, `order:${o!.id}`, body.paidAt],
         );
         return { orderId: o!.id, created: true };
       });

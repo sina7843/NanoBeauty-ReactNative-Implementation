@@ -12,7 +12,7 @@ jest.mock('../settings/useSettings', () => ({
   useSettings: () => ({
     data: {
       data: {
-        settings: { bookingMode: 'handoff', clinicHours: null, ratingLine: { on: false, source: 'Fresha' }, sample: true, prepay: { enabled: true, amountCAD: 50 } },
+        settings: { bookingMode: 'handoff', clinicHours: null, ratingLine: { on: false, source: 'Fresha' }, sample: true, prepay: { enabled: true, amountCAD: 25 } },
         features: { legacyMembership: false },
         clinic: { timezone: 'America/Vancouver', phone: null, address: '555 6th St' },
       },
@@ -108,7 +108,8 @@ describe('R5-STF-11 STF-03 section summaries', () => {
     renderRouter(APP_DIR, { initialUrl: '/staff/services/svc_hifu' });
     expect(await screen.findByText('Skin tightening · jawline, fine lines, sagging')).toBeTruthy();
     expect(screen.getByText('Before: no retinol 3 days · After: SPF, no sauna 24 h')).toBeTruthy();
-    expect(screen.getByText('Uses the clinic rule: $50 deposit')).toBeTruthy();
+    // The amount is `settings.prepay.amountCAD` (the clinic's $25, D-QA-54), never a fixed $50.
+    expect(screen.getByText('Uses the clinic rule: $25 deposit')).toBeTruthy();
     expect(screen.getByText('Shown in the app · bookable')).toBeTruthy();
     // The description summary is the text without markup (R5-DEV-5).
     expect(screen.getByText('Non-surgical lift.')).toBeTruthy();

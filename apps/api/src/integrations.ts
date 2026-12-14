@@ -196,14 +196,20 @@ const SAMPLE_LEGACY: Record<string, LegacyRecord> = {
   '+16045550199': { ref: 'legacy_sample_jordan', firstName: 'Jordan', lastName: 'Lee', items: [] },
 };
 
-/** Sample bookings from the handover fixtures (appointments) for the sample client. */
+/**
+ * Sample bookings for the sample client, on the imported catalogue's services and names (NANO-17 phase 5). NB-20418 is
+ * "today at 2:30 pm" in the clinic (the phone-test visit Maria paid $550.00 in full for, STF-01 "Apply at checkout"):
+ * `today HH:MM` is read against the adapter's clock on every read-back. BC is on permanent UTC-7 (tz 2026c, D-N13-01).
+ */
 const SAMPLE_FRESHA: Record<string, FreshaVisit[]> = {
   '+16045550123': [
-    { ref: 'NB-20418', serviceId: 'svc_hifu', serviceName: '12D HIFU', detail: 'Full face', professional: 'Nazanin (Naz)', startsAt: '2026-10-16T14:30:00-07:00', durationMin: 90, status: 'confirmed', depositCAD: 50 },
-    { ref: 'NB-20533', serviceId: 'svc_laser', serviceName: 'Laser Hair Removal', detail: null, professional: 'Anna', startsAt: '2026-11-13T11:00:00-07:00', durationMin: 20, status: 'pending', depositCAD: null },
-    { ref: 'NB-19877', serviceId: 'svc_laser', serviceName: 'Laser Hair Removal', detail: 'Underarms', professional: 'Anna', startsAt: '2026-08-28T11:00:00-07:00', durationMin: 20, status: 'completed', depositCAD: null },
+    { ref: 'NB-20418', serviceId: 'svc_hifu', serviceName: '12D HIFU', detail: 'Full face', professional: 'Nazanin (Naz)', startsAt: 'today 14:30', durationMin: 90, status: 'confirmed', depositCAD: null },
+    { ref: 'NB-20533', serviceId: 'svc_laser', serviceName: 'Laser hair removal', detail: null, professional: 'Anna', startsAt: '2026-11-13T11:00:00-07:00', durationMin: 20, status: 'pending', depositCAD: null },
+    { ref: 'NB-19877', serviceId: 'svc_laser', serviceName: 'Laser hair removal', detail: 'Underarms', professional: 'Anna', startsAt: '2026-08-28T11:00:00-07:00', durationMin: 20, status: 'completed', depositCAD: null },
   ],
 };
+const inClinicToday = (v: FreshaVisit, t: number): FreshaVisit =>
+  v.startsAt.startsWith('today ') ? { ...v, startsAt: `${new Date(t - 7 * 3600_000).toISOString().slice(0, 10)}T${v.startsAt.slice(6)}:00-07:00` } : v;
 
 const digest = (value: string) => createHash('sha256').update(value).digest('hex').slice(0, 16);
 
@@ -270,7 +276,7 @@ export function createDevIntegrations(
       isConnected: () => !!options.sampleFresha,
       async readVisits(phoneE164) {
         if (!options.sampleFresha) return { status: 'not_connected' };
-        return { status: 'synced', visits: [...(freshaBookings.get(phoneE164) ?? [])] };
+        return { status: 'synced', visits: (freshaBookings.get(phoneE164) ?? []).map((v) => inClinicToday(v, now())) };
       },
     },
     legacy: {

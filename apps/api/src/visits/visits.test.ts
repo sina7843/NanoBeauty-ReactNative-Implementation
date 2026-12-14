@@ -77,7 +77,9 @@ describe('visits (BOOK 08, BOOK 19)', () => {
       ['NB-20533', 'pending'],
     ]);
     expect(v.past.map((x) => x.ref)).toEqual(['NB-19877']);
-    expect(v.upcoming[0]).toMatchObject({ serviceId: 'svc_hifu', depositCAD: 50, openRequest: null });
+    // NANO-17 phone-test data: the 12D HIFU visit is "today at 2:30 pm" in the clinic (10:00 am now), paid ahead in the app.
+    expect(v.upcoming[0]).toMatchObject({ serviceId: 'svc_hifu', serviceName: '12D HIFU', startsAt: '2026-10-06T21:30:00.000Z', depositCAD: null, openRequest: null });
+    expect(v.past[0]).toMatchObject({ serviceId: 'svc_laser', serviceName: 'Laser hair removal', detail: 'Underarms' });
   });
 
   it('visits are private to their customer', async () => {

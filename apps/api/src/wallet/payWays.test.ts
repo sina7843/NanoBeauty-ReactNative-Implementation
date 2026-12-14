@@ -402,6 +402,24 @@ describe('PAY-12 and the prepay order (API)', () => {
     await t.req('POST', `/v1/staff/etransfers/${start.reference}/confirm`, t.farah, { amountReceivedCAD: 550 });
     expect((await t.mine(maria)).deposits[0]).toMatchObject({ plan: 'full', amountCAD: 550, method: 'etransfer' });
   });
+
+  it('mock:load phone-test prepayments (dev-only route): Maria $550.00 in full with Apple Pay; Nina $750.00 with Klarna, charged $798.20 (fee $48.20)', async () => {
+    const t = await setup();
+    await t.signIn(MARIA, { name: ['Maria', 'Chen'] });
+    const nina = await t.signIn(NINA, { name: ['Nina', 'Patel'] });
+    const sample = (body: object) => t.req('POST', '/v1/dev/sample-deposit', undefined, body);
+    const maria = { phone: MARIA[0], items: [HIFU_FULL_FACE], plan: 'full', method: 'apple_pay', paidAt: '2026-12-10T21:14:00.000Z', receipt: 'R-10517' };
+    expect((await sample(maria)).json()).toMatchObject({ created: true });
+    expect((await sample(maria)).json()).toMatchObject({ created: false });
+    expect((await sample({ phone: NINA[0], items: [area('svc_hifu', 'Face and neck')], plan: 'financed', method: 'klarna', paidAt: '2026-12-11T18:05:00.000Z', receipt: 'R-10523' })).json()).toMatchObject({ created: true });
+    expect((await t.mine(nina)).deposits[0]).toMatchObject({ plan: 'financed', amountCAD: 750, feeCAD: 48.2, chargedCAD: 798.2, methodLabel: 'Klarna', serviceLabel: '12D HIFU · Face and neck', status: 'unused' });
+    const [row] = await t.db.query<{ plan: string; amount_cents: number; method: string; card_last4: string | null; charged: number }>(
+      `SELECT o.plan, o.amount_cents, a.method, a.card_last4, a.amount_cents AS charged FROM orders o JOIN payment_attempts a ON a.id = o.paid_attempt_id WHERE o.idempotency_key = 'mock-deposit:R-10517'`,
+    );
+    expect(row).toEqual({ plan: 'full', amount_cents: 55_000, method: 'apple_pay', card_last4: null, charged: 55_000 });
+    // Not an exact basket: refused, nothing written.
+    expect((await sample({ phone: NINA[0], items: [{ serviceId: 'svc_hifu' }], plan: 'full', paidAt: '2026-12-11T18:05:00.000Z', receipt: 'R-10599' })).statusCode).toBe(400);
+  });
 });
 
 describe('one Klarna / Affirm gate for packages and gift cards too (PAYMENT-RULES §1)', () => {

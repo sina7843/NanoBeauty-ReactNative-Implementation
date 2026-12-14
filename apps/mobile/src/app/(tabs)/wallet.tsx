@@ -17,7 +17,8 @@ export default function Wallet() {
   const { status } = useAuth();
   return (
     // Account is in the header in every state, guest included (WAL-01 guest), as on the other tabs.
-    <Screen tabbed title={t('wal.title')} trailing={<IconButton icon="user-circle" label={t('nav.account')} variant="tonal" onPress={() => router.push('/account')} />}>
+    // WAL-01 (v1.4) content gap 10 (R5-DS-7).
+    <Screen tabbed gap={10} title={t('wal.title')} trailing={<IconButton icon="user-circle" label={t('nav.account')} variant="tonal" onPress={() => router.push('/account')} />}>
       {status === 'guest' ? (
         <EmptyState
           icon="wallet"
@@ -154,7 +155,7 @@ function SignedIn() {
       {actions}
       {owned.length ? (
         <FocusPressable accessibilityRole="link" hitSlop={12} onPress={() => router.push('/wallet/help')} style={styles.link}>
-          <Text variant="label" tone="primary">
+          <Text variant="caption" strong tone="primary">
             {t('wal.help')}
           </Text>
         </FocusPressable>
@@ -165,6 +166,6 @@ function SignedIn() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  actions: { flexDirection: 'row', gap: space['3'] },
+  actions: { flexDirection: 'row', gap: space['2'] },
   link: { alignSelf: 'center', minHeight: 44, justifyContent: 'center' },
 });

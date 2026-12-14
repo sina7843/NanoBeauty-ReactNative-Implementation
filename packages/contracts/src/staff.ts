@@ -129,7 +129,20 @@ export type Approval = z.infer<typeof approvalSchema>;
 export const approvalsResponseSchema = z.object({
   secondApprover: z.boolean(),
   waiting: z.array(approvalSchema),
-  recent: z.array(z.object({ item: z.string(), by: z.string(), at: isoTime })),
+  /**
+   * STF-08 "Recently published", newest first, one row per item: what happened (published / archived), the item kind
+   * and, for a publish that changed fields, the change ("12D HIFU price $320 → $250", R5-STF-3).
+   */
+  recent: z.array(
+    z.object({
+      item: z.string(),
+      by: z.string(),
+      at: isoTime,
+      action: z.enum(['published', 'archived']).optional(),
+      itemType: z.string().optional(),
+      change: z.object({ field: z.string(), oldValue: z.string().nullable(), newValue: z.string().nullable() }).nullable().optional(),
+    }),
+  ),
 });
 export const approvalDecisionSchema = z
   .object({ decision: z.enum(['approve', 'reject']), reason: z.string().trim().min(3).max(500).optional() })

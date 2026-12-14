@@ -1,5 +1,5 @@
 import { t } from './index';
-import { clinicDate, clinicDateAtTime, clinicDateLong, clinicDateTime, clinicDay, clinicDayTime, clinicDayTimeShort, clinicTime, knownName, messageWhen, money, savedAtLabel, moneyExact, timeZoneLabel, clinicHour } from './format';
+import { clinicDate, clinicDateAtTime, clinicDateLong, clinicDateTime, clinicDay, clinicDayTime, clinicDayTimeShort, clinicTime, knownName, messageWhen, money, savedAtLabel, moneyExact, timeZoneLabel, clinicHour, reminderTimingLabel } from './format';
 
 describe('formatting', () => {
   it('formats CAD without cents for whole dollars (D-QA-11)', () => {
@@ -82,4 +82,10 @@ describe('NANO-13 phase 3b helpers', () => {
     expect(messageWhen('2026-07-13T18:00:00Z', zone, now)).toBe('yesterday');
     expect(messageWhen('2026-07-02T18:00:00Z', zone, now)).toBe('2 Jul');
   });
+});
+
+test('R5-ACC-3: the ACC-03 reminder detail follows settings.reminderHours', () => {
+  expect(reminderTimingLabel([24])).toBe('24 hours before, by push and text');
+  expect(reminderTimingLabel([3, 48])).toBe('48 hours and 3 hours before, by push and text');
+  expect(reminderTimingLabel([1, 24, 72])).toBe('72 hours, 24 hours and 1 hour before, by push and text');
 });

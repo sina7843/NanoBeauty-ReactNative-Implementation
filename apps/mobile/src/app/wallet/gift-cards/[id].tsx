@@ -180,5 +180,6 @@ function Sent({ instrument: i, zone }: { instrument: Instrument; zone: string })
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  row: { flexDirection: 'row', gap: space['3'] },
+  // WAL-04 sent footer: a 2-column grid, 8 apart (R5-DS-9).
+  row: { flexDirection: 'row', gap: space['2'] },
 });

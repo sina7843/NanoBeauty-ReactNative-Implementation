@@ -5,7 +5,9 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimens
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthProvider';
 import { Banner, Button, Skeleton, StaffBar } from '../components';
+import { FocusPressable, hitSlopFor } from '../components/press';
 import { t } from '../i18n';
+import { Text } from '../theme/Text';
 import { useTheme } from '../theme/ThemeProvider';
 import { setStaffSection } from './section';
 
@@ -30,7 +32,7 @@ export function useTwoColumns() {
 }
 
 /**
- * Every staff screen: the StaffBar band (role from the server session), a back link, and content. Distinct from
+ * Every staff screen: the StaffBar band (role from the server session), the boards' "‹ {parent}" link, and content. Distinct from
  * customer screens by design (ADMIN 01/07); never inside the customer tabs.
  *
  * Phones: `aside` stacks under the form and `footer` is the fixed bottom bar (Save draft / Publish, create buttons,
@@ -71,9 +73,19 @@ export function StaffScreen({
     back || headerRight ? (
       <View style={styles.back}>
         {back ? (
-          <Button variant="tertiary" size="sm" onPress={() => (router.canGoBack() ? router.back() : router.replace(back.to))}>
-            {t('stf.back', { to: back.label })}
-          </Button>
+          // STF boards: "‹ {parent}" is a caption 600 primary link under the StaffBar (the band is the header,
+          // ADMIN 01/07); 48 dp target through hitSlop. Native Back / swipe-back / predictive back stay with the Stack.
+          <FocusPressable
+            accessibilityRole="button"
+            accessibilityLabel={t('stf.backTo', { to: back.label })}
+            hitSlop={{ ...hitSlopFor(32), right: 8 }}
+            style={styles.backLink}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace(back.to))}
+          >
+            <Text variant="caption" strong tone="primary" numberOfLines={1}>
+              {t('stf.back', { to: back.label })}
+            </Text>
+          </FocusPressable>
         ) : (
           <View />
         )}
@@ -161,7 +173,8 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: space['5'], paddingBottom: space['8'], gap: space['4'] },
   scrollTablet: { paddingHorizontal: space['8'] },
   mainPad: { paddingRight: 0 },
-  back: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space['2'], marginTop: space['2'] },
+  back: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space['2'], minHeight: 32, marginTop: space['2'] },
+  backLink: { minHeight: 32, justifyContent: 'center', flexShrink: 0 },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: space['2'], flexShrink: 1, justifyContent: 'flex-end' },
   column: { gap: space['4'] },
   // TAB-01: main flexible, aside 280–360 (asideLayout), gap 24, padding 16/32.

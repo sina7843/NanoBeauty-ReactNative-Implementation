@@ -187,7 +187,7 @@ function Picker({ catalog, consultation, credited, query, browse, notSure }: { c
               accessibilityLabel={[s.name, sub, priceLabel(s.price, consultation)].filter(Boolean).join(', ')}
               onPress={() => basket.toggle(s.id)}
               android_ripple={{ color: colors.surfacePressed }}
-              style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }]}
+              style={[styles.row, i > 0 && { borderTopWidth: 1, borderTopColor: colors.line }]}
             >
               <View style={styles.flex}>
                 <Text variant="body" strong>

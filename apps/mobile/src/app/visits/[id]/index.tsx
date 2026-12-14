@@ -62,8 +62,9 @@ function Actions({ visit, data, offline }: { visit: Visit; data: VisitsResponse;
         fullWidth
         iconAfter="arrow-square-out"
         disabled={offline}
-        // NG-BV-1: BKG-12 adds the treatment only while it is live (and sends laser to BKG-10 first).
-        onPress={() => router.push(visit.serviceId ? { pathname: '/book/how-it-works', params: { service: visit.serviceId } } : '/book/how-it-works')}
+        // R5-VIS-1 (VIS-02 board): straight to BKG-08; a change is not a new booking, so no BKG-12 and nothing is added
+        // to the basket. BKG-08 still applies the prepay gate and records the hand-off.
+        onPress={() => router.push('/book/fresha')}
       >
         {t('visit.changeFresha')}
       </Button>

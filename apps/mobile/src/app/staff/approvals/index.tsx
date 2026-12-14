@@ -9,6 +9,7 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { useSettings } from '../../../settings/useSettings';
 import { useStaffQuery } from '../../../staff/api';
 import { ApprovalItem, approvalKind, AuditEntry } from '../../../staff/Governance';
+import { fieldLabel, fieldValue } from '../../../staff/readable';
 import { StaffScreen } from '../../../staff/StaffScreen';
 import { FocusPressable } from '../../../components/press';
 
@@ -80,7 +81,20 @@ export default function Approvals() {
               </Text>
               <Card>
                 {q.data.recent.map((r, i) => (
-                  <AuditEntry key={`${r.item}-${r.at}`} actor={r.by} action={t('appr.verbPublished')} item={r.item} itemName={r.item} reason={null} time={capitalize(savedAtLabel(r.at, zone))} last={i === q.data!.recent.length - 1} />
+                  // R5-STF-3: what changed ("published · 12D HIFU price $320 → $250"), or the item, or "archived PRP Hair Treatment".
+                  <AuditEntry
+                    key={`${r.item}-${r.at}`}
+                    actor={r.by}
+                    action={t(r.action === 'archived' ? 'appr.verbArchived' : 'appr.verbPublished')}
+                    item={r.item}
+                    itemName={r.change ? '' : r.itemType === 'campaign' || r.itemType === 'package' ? t(`appr.the.${r.itemType}`, { name: r.item }) : r.item}
+                    field={r.change ? `${r.item} ${fieldLabel(r.change.field).toLowerCase()}` : null}
+                    from={r.change ? fieldValue(r.change.field, r.change.oldValue, zone) : undefined}
+                    to={r.change ? fieldValue(r.change.field, r.change.newValue, zone) : undefined}
+                    reason={null}
+                    time={capitalize(savedAtLabel(r.at, zone))}
+                    last={i === q.data!.recent.length - 1}
+                  />
                 ))}
               </Card>
             </View>

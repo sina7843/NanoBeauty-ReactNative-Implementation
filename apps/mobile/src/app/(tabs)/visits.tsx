@@ -116,8 +116,13 @@ function Lists({ data: raw, zone, note, tab, now, banner }: { data: VisitsRespon
   const router = useRouter();
   const toast = useToast();
   const address = useSettings().data?.data.clinic.address ?? t('pass.location');
-  const data = byClock(raw, now);
-  const open = (v: Visit) => router.push(`/visits/${v.id}` as Href);
+  const clocked = byClock(raw, now);
+  // VIS-01 (Group B, D-QA-40): a cancelled visit that hasn't happened yet stays under Upcoming as a compact pass with
+  // the pass's own "Cancelled" status (never the next appointment) and opens VIS-05.
+  const cancelledAhead = (v: Visit) => v.status === 'cancelled' && Date.parse(v.startsAt) > now;
+  const cancelled = [...clocked.upcoming, ...clocked.past].filter(cancelledAhead);
+  const data = { upcoming: clocked.upcoming.filter((v) => v.status !== 'cancelled'), past: clocked.past.filter((v) => !cancelledAhead(v)) };
+  const open = (v: Visit) => router.push((cancelledAhead(v) ? `/visits/${v.id}/cancelled` : `/visits/${v.id}`) as Href);
   // Past list (VIS-01): grouped under a year header, so the date drops the year; "Done" / "Missed" / "Cancelled".
   const pastRow = (v: Visit) => {
     const date = clinicDate(v.startsAt, zone, Date.parse(v.startsAt));
@@ -135,7 +140,22 @@ function Lists({ data: raw, zone, note, tab, now, banner }: { data: VisitsRespon
     );
   };
   const years = [...new Set(data.past.map((v) => clinicDateLong(v.startsAt, zone).slice(-4)))];
-  const [next, ...later] = data.upcoming;
+  const [next, ...rest] = data.upcoming;
+  const later = [...rest, ...cancelled].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+  // Later visits: compact passes, eyebrow "Upcoming" (VIS-01).
+  const compact = (v: Visit) => (
+    <FocusPressable key={v.id} accessibilityRole="button" accessibilityLabel={`${v.serviceName}, ${clinicDay(v.startsAt, zone)} ${clinicTime(v.startsAt, zone)}`} onPress={() => open(v)}>
+      <AppointmentPass
+        compact
+        service={v.serviceName}
+        date={clinicDay(v.startsAt, zone)}
+        time={clinicTime(v.startsAt, zone)}
+        provider={v.professional}
+        status={passStatus(v)}
+        eyebrow={t('pass.upcoming')}
+      />
+    </FocusPressable>
+  );
   const calendar = async (v: Visit) => {
     const result = await addVisitToCalendar(v, address);
     if (result !== 'opened') toast({ tone: 'warning', message: t(result === 'denied' ? 'cal.denied' : 'cal.unavailable') });
@@ -162,33 +182,23 @@ function Lists({ data: raw, zone, note, tab, now, banner }: { data: VisitsRespon
               onAddToCalendar={() => calendar(next)}
               onManage={() => open(next)}
             />
-            {/* Later visits: compact passes, eyebrow "Upcoming" (VIS-01). */}
-            {later.map((v) => (
-              <FocusPressable key={v.id} accessibilityRole="button" accessibilityLabel={`${v.serviceName}, ${clinicDay(v.startsAt, zone)} ${clinicTime(v.startsAt, zone)}`} onPress={() => open(v)}>
-                <AppointmentPass
-                  compact
-                  service={v.serviceName}
-                  date={clinicDay(v.startsAt, zone)}
-                  time={clinicTime(v.startsAt, zone)}
-                  provider={v.professional}
-                  status={passStatus(v)}
-                  eyebrow={t('pass.upcoming')}
-                />
-              </FocusPressable>
-            ))}
+            {later.map(compact)}
           </>
         ) : (
-          <EmptyState
-            icon="calendar-blank"
-            title={t('vis.empty.title')}
-            actions={
-              <Button fullWidth onPress={() => router.push('/book/service')}>
-                {t('vis.bookTreatment')}
-              </Button>
-            }
-          >
-            {t('vis.empty.body')}
-          </EmptyState>
+          <>
+            <EmptyState
+              icon="calendar-blank"
+              title={t('vis.empty.title')}
+              actions={
+                <Button fullWidth onPress={() => router.push('/book/service')}>
+                  {t('vis.bookTreatment')}
+                </Button>
+              }
+            >
+              {t('vis.empty.body')}
+            </EmptyState>
+            {cancelled.map(compact)}
+          </>
         )
       ) : data.past.length ? (
         years.map((year) => (

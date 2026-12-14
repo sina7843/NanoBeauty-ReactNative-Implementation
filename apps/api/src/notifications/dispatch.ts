@@ -65,19 +65,26 @@ async function skipReason(db: Queryable, spec: DeliverySpec, r: Recipient, ctx: 
   return null;
 }
 
-async function send(integrations: Integrations, db: Queryable, channel: Channel, r: Recipient, template: string, msg: ChannelCopy) {
+/**
+ * R5-NTF-3 (NTF-11/12 "Nano Beauty · Staff · now", "staff device only"): staff pushes carry a staff marker — Android
+ * channel `staff` (named "Staff" on the phone), iOS subtitle "Staff" — for the push adapter to pass through, and go only
+ * to phones registered from the staff workspace.
+ */
+export const STAFF_PUSH = { audience: 'staff', channelId: 'staff', subtitle: 'Staff' } as const;
+
+async function send(integrations: Integrations, db: Queryable, channel: Channel, r: Recipient, template: string, msg: ChannelCopy, staff: boolean) {
   // Each channel gets its own board copy (N-ACC-1): push title/body, the text, or the email subject/body/button.
   const href = (channel === 'email' && msg.emailHref) || msg.href;
   const base = { href: href ?? '', link: href ? `${APP_LINK_BASE}${href}` : '', recipient: r.id };
   const data =
     channel === 'push'
-      ? { ...base, title: msg.push.title, body: msg.push.body }
+      ? { ...base, title: msg.push.title, body: msg.push.body, ...(staff ? STAFF_PUSH : {}) }
       : channel === 'sms'
         ? { ...base, text: msg.sms, body: msg.sms }
         : { ...base, subject: msg.email.subject, title: msg.email.subject, body: msg.email.body, cta: msg.email.cta ?? '' };
   if (channel === 'push') {
-    const devices = await db.query<{ token: string }>('SELECT token FROM push_devices WHERE customer_id = $1', [r.id]);
-    if (!devices.length) return { status: 'skipped' as const, reason: 'no_device' };
+    const devices = await db.query<{ token: string }>(`SELECT token FROM push_devices WHERE customer_id = $1${staff ? ' AND staff' : ''}`, [r.id]);
+    if (!devices.length) return { status: 'skipped' as const, reason: staff ? 'no_staff_device' : 'no_device' };
     let sent = 0;
     for (const d of devices) {
       await integrations.messages.send({ channel: 'push', to: d.token, template, data }).then(
@@ -129,7 +136,7 @@ async function deliverOne(db: Db, integrations: Integrations, n: Note, ctx: Ctx,
         [n.id, r.id, channel, skip ? 'skipped' : 'pending', skip, iso(now)],
       );
       if (!claim || skip) continue;
-      const result = await send(integrations, db, channel, r, n.template, msg);
+      const result = await send(integrations, db, channel, r, n.template, msg, n.audience === 'staff');
       await db.query('UPDATE notification_deliveries SET status = $2, reason = $3 WHERE id = $1', [claim.id, result.status, result.reason]);
     }
   }
@@ -185,34 +192,61 @@ export async function queueReminders(db: Db, now: number): Promise<number> {
   return queued;
 }
 
+/** STF-35 audience phones now: latest marketing consent yes, not deleted, the "past clients" filter; optionally only `tokens`. */
+async function offerDevices(db: Queryable, category: string | null, tokens: string[] | null) {
+  // N-SEL-14 "Past facial clients": only people with a completed visit for a treatment in that category.
+  return db.query<{ token: string }>(
+    `SELECT d.token FROM push_devices d JOIN customers c ON c.id = d.customer_id
+      WHERE c.deleted_at IS NULL AND (SELECT granted FROM consents k WHERE k.customer_id = d.customer_id AND k.purpose = 'marketing' ORDER BY recorded_at DESC, id DESC LIMIT 1)
+        AND ($1::text IS NULL OR EXISTS (SELECT 1 FROM visits v JOIN services s ON s.id = v.service_id WHERE v.customer_id = d.customer_id AND v.status = 'completed' AND s.category_id = $1))
+        AND ($2::text[] IS NULL OR d.token = ANY($2::text[]))`,
+    [category, tokens],
+  );
+}
+
+/** Sends one offer to these phones; returns how many the push service took and the tokens that failed. */
+async function sendOffer(integrations: Integrations, m: { text: string; opens: string }, devices: { token: string }[]) {
+  let sent = 0;
+  const failed: string[] = [];
+  for (const d of devices) {
+    await integrations.messages.send({ channel: 'push', to: d.token, template: 'STF-35.offer', data: { title: 'Nano Beauty', body: m.text, href: m.opens, link: `${APP_LINK_BASE}${m.opens}` } }).then(
+      () => sent++,
+      () => void failed.push(d.token),
+    );
+  }
+  return { sent, failed };
+}
+
 /**
  * STF-35 marketing pushes at their time. The audience is re-checked now (latest marketing consent, not deleted);
- * quiet hours hold them back. Claimed before sending, so a message goes out at most once.
+ * quiet hours hold them back. Claimed before sending, so a message goes out at most once per phone. Phones whose send
+ * failed are tried again on later runs until 12 hours after the send time (re-checked against the audience), then
+ * dropped — STF-35 sent says how many are still being tried.
  */
 export async function deliverPushMessages(db: Db, integrations: Integrations, now: number): Promise<number> {
+  // An offer push that couldn't go out within 12 hours of its time (outage, quiet hours) is dropped, not sent late;
+  // so are phones still being retried. Done before the quiet-hours check, so STF-35 never says "will get it later" overnight
+  // about a phone that won't.
+  await db.query(`UPDATE push_messages SET status = 'cancelled', sent_count = 0, version = version + 1 WHERE status = 'scheduled' AND send_at <= $1`, [iso(now - STALE_PUSH_MS)]);
+  await db.query(`UPDATE push_messages SET retry_tokens = '{}' WHERE status = 'sent' AND cardinality(retry_tokens) > 0 AND send_at <= $1`, [iso(now - STALE_PUSH_MS)]);
   const ctx = await context(db);
   if (quietUntil(now, ctx)) return 0;
-  // An offer push that couldn't go out within 12 hours of its time (outage, quiet hours) is dropped, not sent late.
-  await db.query(`UPDATE push_messages SET status = 'cancelled', sent_count = 0, version = version + 1 WHERE status = 'scheduled' AND send_at <= $1`, [iso(now - STALE_PUSH_MS)]);
+  const retries = await db.query<{ id: string; text: string; opens: string; audience_category: string | null; retry_tokens: string[] }>(
+    `SELECT id, text, opens, audience_category, retry_tokens FROM push_messages WHERE status = 'sent' AND cardinality(retry_tokens) > 0`,
+  );
+  for (const m of retries) {
+    // Claim this batch of tokens; a parallel run finds them gone.
+    const [claimed] = await db.query(`UPDATE push_messages SET retry_tokens = '{}' WHERE id = $1 AND retry_tokens = $2::text[] RETURNING id`, [m.id, m.retry_tokens]);
+    if (!claimed) continue;
+    const { sent, failed } = await sendOffer(integrations, m, await offerDevices(db, m.audience_category, m.retry_tokens));
+    await db.query('UPDATE push_messages SET sent_count = COALESCE(sent_count, 0) + $2, retry_tokens = retry_tokens || $3::text[] WHERE id = $1', [m.id, sent, failed]);
+  }
   const due = await db.query<{ id: string; text: string; opens: string; audience_category: string | null }>(`SELECT id, text, opens, audience_category FROM push_messages WHERE status = 'scheduled' AND send_at <= $1`, [iso(now)]);
   for (const m of due) {
     const [claimed] = await db.query(`UPDATE push_messages SET status = 'sent', sent_at = $2, version = version + 1 WHERE id = $1 AND status = 'scheduled' RETURNING id`, [m.id, iso(now)]);
     if (!claimed) continue;
-    // N-SEL-14 "Past facial clients": only people with a completed visit for a treatment in that category.
-    const devices = await db.query<{ token: string }>(
-      `SELECT d.token FROM push_devices d JOIN customers c ON c.id = d.customer_id
-        WHERE c.deleted_at IS NULL AND (SELECT granted FROM consents k WHERE k.customer_id = d.customer_id AND k.purpose = 'marketing' ORDER BY recorded_at DESC, id DESC LIMIT 1)
-          AND ($1::text IS NULL OR EXISTS (SELECT 1 FROM visits v JOIN services s ON s.id = v.service_id WHERE v.customer_id = d.customer_id AND v.status = 'completed' AND s.category_id = $1))`,
-      [m.audience_category],
-    );
-    let sent = 0;
-    for (const d of devices) {
-      await integrations.messages.send({ channel: 'push', to: d.token, template: 'STF-35.offer', data: { title: 'Nano Beauty', body: m.text, href: m.opens, link: `${APP_LINK_BASE}${m.opens}` } }).then(
-        () => sent++,
-        () => undefined,
-      );
-    }
-    await db.query('UPDATE push_messages SET sent_count = $2 WHERE id = $1', [m.id, sent]);
+    const { sent, failed } = await sendOffer(integrations, m, await offerDevices(db, m.audience_category, null));
+    await db.query('UPDATE push_messages SET sent_count = $2, retry_tokens = $3::text[] WHERE id = $1', [m.id, sent, failed]);
   }
   return due.length;
 }

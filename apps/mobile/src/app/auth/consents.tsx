@@ -1,13 +1,13 @@
 import { meSchema } from '@nano/contracts';
 import { radius, space } from '@nano/design-tokens';
-import { Redirect, Stack, useRouter } from 'expo-router';
+import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../auth/AuthProvider';
 import { continueSignUp } from '../../auth/flow';
 import { useLeaveSignUp } from '../../auth/OnboardingGate';
-import { Banner, Button, Dialog, ConsentRow, Text } from '../../components';
+import { Banner, Button, contentColumn, Dialog, ConsentRow, Text } from '../../components';
 import { t } from '../../i18n';
 import { HeaderBack } from '../../navigation/HeaderBack';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -16,10 +16,14 @@ import { useTheme } from '../../theme/ThemeProvider';
 export default function ConsentsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { status, session, refreshMe } = useAuth();
-  const [terms, setTerms] = useState(false);
-  const [texts, setTexts] = useState(false);
-  const [offers, setOffers] = useState(false);
+  const { status, me, session, refreshMe } = useAuth();
+  // AUT-07 "Create a new account" returns here (`setup`): the choices already recorded are shown as they stand, then
+  // AUT-04 follows as on the board. A first sign-up starts with every box unticked (AUTH 09).
+  const setup = useLocalSearchParams<{ setup?: string }>().setup === '1';
+  const recorded = (purpose: string) => setup && !!me?.consents.some((c) => c.purpose === purpose && c.granted);
+  const [terms, setTerms] = useState(() => recorded('terms'));
+  const [texts, setTexts] = useState(() => recorded('transactional'));
+  const [offers, setOffers] = useState(() => recorded('marketing'));
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   // R5-DS-6: Continue stays enabled; pressing it with a required box unticked marks that row (ConsentRow error).
@@ -34,7 +38,11 @@ export default function ConsentsScreen() {
     setFailed(false);
     try {
       const res = await session.authed('/v1/me/consents', { method: 'POST', body: { terms, transactional: texts, marketing: offers } });
-      continueSignUp(meSchema.parse(res.body).next, await refreshMe());
+      const next = meSchema.parse(res.body).next;
+      const refreshed = await refreshMe();
+      // A step still pending is opened by OnboardingGate; only a finished sign-up is steered on to AUT-04 here.
+      if (setup && (refreshed?.next ?? next) === 'done') router.replace('/auth/profile');
+      else continueSignUp(next, refreshed);
     } catch {
       setFailed(true);
     } finally {
@@ -46,7 +54,7 @@ export default function ConsentsScreen() {
     <SafeAreaView edges={['bottom', 'left', 'right']} style={[styles.flex, { backgroundColor: colors.bg }]}>
       {/* R5-AUT-1: the TopBar Back asks "Leave sign-up?" first. */}
       <Stack.Screen options={{ headerLeft: () => <HeaderBack label={t('common.back')} onPress={leave.ask} /> }} />
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView contentContainerStyle={[styles.body, contentColumn]}>
         <View style={styles.heading}>
           <Text variant="displayMd" accessibilityRole="header">
             {t('aut.consents.title')}
@@ -74,7 +82,7 @@ export default function ConsentsScreen() {
           </Banner>
         ) : null}
       </ScrollView>
-      <View style={styles.footer}>
+      <View style={[styles.footer, contentColumn]}>
         <Button size="lg" fullWidth loading={busy} onPress={submit}>
           {t('aut.consents.continue')}
         </Button>

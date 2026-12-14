@@ -83,7 +83,7 @@ function Detail({ id }: { id: string | undefined }) {
           </Button>
         </>
       ) : m.href && m.hrefLabel && m.href !== `/account/inbox/${m.id}` ? (
-        <Button variant="secondary" icon={inboxIcon(m.href)} fullWidth onPress={() => router.push(m.href as Href)}>
+        <Button variant="secondary" icon={inboxIcon(m.href, m.template)} fullWidth onPress={() => router.push(m.href as Href)}>
           {m.hrefLabel}
         </Button>
       ) : null}

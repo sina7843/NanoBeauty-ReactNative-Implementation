@@ -855,7 +855,7 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
         ? tx.query<{ n: string }>(AUDIENCE_SQL.replace(/WHERE granted$/, `WHERE granted AND ${PAST_CLIENT_SQL}`), [category])
         : tx.query<{ n: string }>(AUDIENCE_SQL))) as [{ n: string }])[0].n,
     );
-  type PushRow = { id: string; text: string; opens: string; send_at: Date; audience_count: number; audience_category: string | null; status: 'draft' | 'scheduled' | 'cancelled' | 'sent'; sent_count: number | null; version: number };
+  type PushRow = { id: string; text: string; opens: string; send_at: Date; audience_count: number; audience_category: string | null; status: 'draft' | 'scheduled' | 'cancelled' | 'sent'; sent_count: number | null; retry_tokens?: string[]; version: number };
   const toPush = (p: PushRow) => ({
     id: p.id,
     text: p.text,
@@ -865,6 +865,8 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
     audienceCategory: p.audience_category,
     status: p.status,
     sentCount: p.sent_count,
+    // STF-35 sent: phones still being tried (up to 12 hours after the send time, R5 Group B "STF-35 sent").
+    retrying: p.retry_tokens?.length ?? 0,
     version: p.version,
   });
   /** ST-4 send-time rules shared by create and edit: never "send now" by accident. */

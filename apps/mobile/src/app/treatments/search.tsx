@@ -3,7 +3,7 @@ import { Stack, useRouter, type Href } from 'expo-router';
 import { useDeferredValue, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Banner, Button, Chip, EmptyState, ListGroup, ListRow, SearchField, Text } from '../../components';
+import { Banner, Button, Chip, contentColumn, EmptyState, ListGroup, ListRow, SearchField, Text } from '../../components';
 import { servicePriceLabel } from '../../booking/summary';
 import { searchCatalog } from '../../catalog/search';
 import { ContentGate } from '../../content/ContentGate';
@@ -24,7 +24,7 @@ export default function Search() {
   return (
     <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={[styles.flex, { backgroundColor: colors.bg }]}>
       <Stack.Screen options={{ headerShown: false }} />
-      <View style={styles.bar}>
+      <View style={[styles.bar, contentColumn]}>
         <View style={styles.flex}>
           <SearchField value={query} onChangeText={setQuery} autoFocus />
         </View>
@@ -32,7 +32,7 @@ export default function Search() {
           {t('search.cancel')}
         </Button>
       </View>
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.body, contentColumn]} keyboardShouldPersistTaps="handled">
         <ContentGate query={catalog} inline>
           {(data) => {
             if (!deferred.trim()) return null;

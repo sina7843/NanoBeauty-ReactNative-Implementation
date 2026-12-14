@@ -3,7 +3,7 @@ import { space } from '@nano/design-tokens';
 import { Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Badge, Banner, Button, EmptyState, Icon, ListGroup, ListRow, OfferCard, PhotoFrame, Reveal, Screen, Skeleton, Text, TextLink } from '../../../components';
+import { Badge, Banner, Button, EmptyState, Icon, ListGroup, ListRow, OfferCard, PhotoFrame, Reveal, RichText, Screen, Skeleton, Text, TextLink } from '../../../components';
 import { ContentGate } from '../../../content/ContentGate';
 import { imageFor } from '../../../content/images';
 import { effectiveState, useServerNow } from '../../../content/offerClock';
@@ -58,7 +58,8 @@ function Live({ offer, state }: { offer: Offer; state: Offer['state'] }) {
   return (
     <Screen
       topInset={false}
-      gap={space['3']}
+      // OFR-01: content gap 14, footer buttons 4 apart (R5-DS-7).
+      gap={14}
       footer={
         <View style={styles.footer}>
           {live ? (
@@ -111,9 +112,9 @@ function Live({ offer, state }: { offer: Offer; state: Offer['state'] }) {
           </Badge>
         ) : null}
         {offer.body ? (
-          <Text variant="body" tone="inkMuted">
+          <RichText variant="body" tone="inkMuted">
             {offer.body}
-          </Text>
+          </RichText>
         ) : null}
       </View>
       {state !== 'paused' && offer.eligible.length ? (
@@ -181,5 +182,5 @@ const styles = StyleSheet.create({
   between: { justifyContent: 'space-between' },
   when: { flexDirection: 'row', alignItems: 'center', gap: space['1'] },
   row: { flexDirection: 'row', alignItems: 'center', gap: space['2'], flexWrap: 'wrap' },
-  footer: { gap: space['2'] },
+  footer: { gap: space['1'] },
 });

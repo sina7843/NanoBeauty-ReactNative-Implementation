@@ -1,14 +1,16 @@
 import { fontFamily, radius, size as sizes, space } from '@nano/design-tokens';
 import type { BottomTabBarProps } from 'expo-router/tabs';
-import { createContext, useContext, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import { Animated, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t, type StringKey } from '../i18n';
 import { Text } from '../theme/Text';
 import { useTheme } from '../theme/ThemeProvider';
+import { useStateFill } from '../theme/motion';
 import { SampleBadge } from './Badge';
 import { Icon, type IconName } from './Icon';
 import { FocusPressable } from './press';
+import { StateFill } from './Reveal';
 
 export interface TabItem {
   key: string;
@@ -57,7 +59,9 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           >
             {/* Always has a background (transparent when unselected) and collapsable={false}: Android/Fabric otherwise
                 flattens the unselected pill and creates it later without its radius (U-1). */}
-            <View collapsable={false} style={[styles.pill, { backgroundColor: selected ? colors.surfaceTint : 'transparent' }]}>
+            {/* R5-DS-4: the tint fades in over duration-state / ease-state (`.nb-tab__pill` transition). */}
+            <View collapsable={false} style={[styles.pill, { backgroundColor: 'transparent' }]}>
+              <StateFill on={selected} color={colors.surfaceTint} radius={15} />
               <Icon name={item.icon} size={24} fill={selected} color={selected ? colors.onTint : colors.inkMuted} />
             </View>
             {/* TabBar spec: 12/16, semibold when selected, Sora-Medium (500) otherwise. */}
@@ -109,19 +113,25 @@ export function Screen({
   topInset?: boolean;
   /** true inside the tab navigator, where the TabBar already absorbs the bottom inset. */
   tabbed?: boolean;
-  /** Content gap when the board's differs from the default 16 (Main 20, OFR-01 12, OFR-03 20; NG-FE-other j). */
+  /** Content gap when the board's differs from the default 16 (Main 20, OFR-01 14, OFR-03 20; NG-FE-other j). */
   gap?: number;
-  /** `plain`: status screens (BKG-09, VIS-05) — the footer sits on the page background, no surface or top border (R4-BKG-2). */
+  /** `plain`: status screens (BKG-09, VIS-05, PAY-05…08, SUP-05, WAL-11/12 results, ACC-02/07/08) — the footer sits on
+   *  the page background, no surface or top border (R4-BKG-2, R5-DS-2); stacked buttons 4 apart (R5-DS-3). */
   footerVariant?: 'bar' | 'plain';
 }) {
   const { colors, elevation } = useTheme();
   const insets = useSafeAreaInsets();
   const notice = useContext(ScreenNoticeContext);
+  // TopBar `large` (08-platforms): once the serif title has scrolled out, the compact `headline` title fades into a bar.
+  const collapsible = !!title && scroll;
+  const [titleBottom, setTitleBottom] = useState(Infinity);
+  const [collapsed, setCollapsed] = useState(false);
+  const barOpacity = useStateFill(collapsed);
   const body = (
     <View style={[styles.column, gap !== undefined && { gap }]}>
       {notice}
       {title || trailing ? (
-        <View style={styles.header}>
+        <View style={styles.header} onLayout={collapsible ? (e) => setTitleBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height) : undefined}>
           {title ? (
             <Text variant="displayMd" accessibilityRole="header" style={styles.flex}>
               {title}
@@ -141,12 +151,31 @@ export function Screen({
     // With a footer the bar itself absorbs the bottom inset so its surface runs to the screen edge.
     <SafeAreaView edges={[...(topInset ? (['top'] as const) : []), 'left', 'right', ...(tabbed || footer ? [] : (['bottom'] as const))]} style={[styles.flex, { backgroundColor: colors.bg }]}>
       {scroll ? (
-        <ScrollView contentContainerStyle={[styles.scroll, fab ? styles.scrollFab : null]} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={[styles.scroll, fab ? styles.scrollFab : null]}
+          keyboardShouldPersistTaps="handled"
+          onScroll={collapsible ? (e) => setCollapsed(e.nativeEvent.contentOffset.y > titleBottom) : undefined}
+          scrollEventThrottle={collapsible ? 16 : undefined}
+        >
           {body}
         </ScrollView>
       ) : (
         <View style={[styles.flex, styles.scroll, fab ? styles.scrollFab : null]}>{body}</View>
       )}
+      {collapsible ? (
+        // Hidden from screen readers: the large title stays the one header. Takes touches only while shown.
+        <Animated.View
+          testID="screen-compact-bar"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          pointerEvents={collapsed ? 'auto' : 'none'}
+          style={[styles.compactBar, { top: topInset ? insets.top : 0, backgroundColor: colors.bg, opacity: barOpacity }]}
+        >
+          <Text variant="headline" numberOfLines={1} style={styles.compactTitle}>
+            {title}
+          </Text>
+        </Animated.View>
+      ) : null}
       {fab ? (
         // Bottom inset is added when the Screen itself owns the safe area (not inside the tab navigator).
         <View pointerEvents="box-none" style={[styles.fab, { bottom: space['4'] + (tabbed || footer ? 0 : insets.bottom) }]}>
@@ -157,7 +186,8 @@ export function Screen({
       {footer ? (
         footerVariant === 'plain' ? (
           <View testID="screen-footer" style={[styles.footerPlain, { paddingBottom: space['3'] + (tabbed ? 0 : insets.bottom) }]}>
-            {footer}
+            {/* Boards stack plain-footer buttons 4 apart (R5-DS-3). */}
+            <View style={[styles.column, styles.footerStack]}>{footer}</View>
           </View>
         ) : (
           <View testID="screen-footer" style={[styles.footerBar, { backgroundColor: colors.surface, borderTopColor: colors.line, paddingBottom: space['3'] + (tabbed ? 0 : insets.bottom) }]}>
@@ -198,7 +228,11 @@ const styles = StyleSheet.create({
   fabShadow: { borderRadius: radius.full },
   footerBar: { borderTopWidth: 1, paddingHorizontal: space['5'], paddingTop: space['3'], paddingBottom: space['3'] },
   footerPlain: { paddingHorizontal: space['5'], paddingTop: space['3'] },
-  tabbar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: space['1'] },
+  footerStack: { gap: space['1'] },
+  // `.nb-topbar__row` (min-height 52): iOS centres the compact title, Android starts it at the gutter.
+  compactBar: { position: 'absolute', left: 0, right: 0, minHeight: 52, justifyContent: 'center', paddingHorizontal: space['5'] },
+  compactTitle: { textAlign: Platform.OS === 'ios' ? 'center' : 'left' },
+  tabbar: { flexDirection: 'row', borderTopWidth: 1, paddingHorizontal: space['1'] },
   tab: { flex: 1, minHeight: sizes.tabbarHeight, alignItems: 'center', justifyContent: 'center', gap: 2 },
   pill: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   // Tab labels are 12/16 like `overline` but not uppercase (web reference `.nb-tab__label`).

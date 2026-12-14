@@ -30,6 +30,15 @@ export const packageDraftSchema = z.object({
 export type PackageDraft = z.infer<typeof packageDraftSchema>;
 
 export const campaignTemplateSchema = z.enum(['halloween', 'canada_day', 'black_friday', 'holidays', 'own']);
+/** STF-06 Discount (R5-DEV-2): percent = whole percent 1–100; amount = integer cents off (money is always cents). */
+export const offerDiscountSchema = z
+  .object({ type: z.enum(['percent', 'amount']), value: z.number().int().positive().max(1_000_000) })
+  .refine((d) => d.type !== 'percent' || d.value <= 100, { message: 'Up to 100%', path: ['value'] });
+export type OfferDiscount = z.infer<typeof offerDiscountSchema>;
+/** A treatment's regular price as one number a discount can honestly apply to: fixed prices only ("from" is a minimum). */
+export const discountablePrice = (p: { kind: string; amount?: number } | null | undefined): number | null => (p?.kind === 'fixed' && p.amount != null ? p.amount : null);
+/** The offer price in dollars: percent off or a cents amount off, rounded to the cent, never below zero. */
+export const offerPrice = (was: number, d: OfferDiscount): number => Math.max(0, Math.round(d.type === 'percent' ? was * (100 - d.value) : was * 100 - d.value) / 100);
 export const campaignDraftSchema = z.object({
   template: campaignTemplateSchema,
   eyebrow: z.string().trim().min(2).max(40),
@@ -40,7 +49,12 @@ export const campaignDraftSchema = z.object({
   startsAt: isoTime,
   endsAt: isoTime,
   audience: z.enum(['all', 'returning']),
-  /** `serviceId` links the line to a treatment: while the offer is live, that treatment shows the promo price (NG-FE-9). */
+  /** STF-06 Discount (0024); null on campaigns from before it, whose eligible lines keep their typed prices. */
+  discount: offerDiscountSchema.nullable().default(null),
+  /**
+   * `serviceId` links the line to a treatment: while the offer is live, that treatment shows the promo price (NG-FE-9).
+   * A picked treatment's title / was / now are recomputed from the catalogue and `discount` on publish (R5-DEV-2).
+   */
   eligible: z.array(z.object({ title: z.string().trim().min(2).max(80), was: z.number().nonnegative(), now: z.number().nonnegative(), serviceId: z.string().max(80).optional() })).max(10),
   terms: z.array(z.string().trim().min(2).max(300)).max(15),
   cta: link,
@@ -146,6 +160,8 @@ export const entitySchema = z.object({
   history: z.array(z.object({ actor: z.string(), action: z.string(), at: isoTime, note: z.string().nullable() })).optional(),
   /** Sample content awaiting the clinic (Sample badge / "Sample text" warning). */
   sample: z.boolean().optional(),
+  /** Campaigns: promo codes linked to it (STF-06 Discount "link code HALLO26"); set in the promo code editor. */
+  linkedCodes: z.array(z.string()).optional(),
 });
 export type Entity = z.infer<typeof entitySchema>;
 export const entitySaveSchema = z.object({ version, draft: z.record(z.string(), z.unknown()) });
@@ -465,6 +481,8 @@ export const pushMessageSchema = z.object({
   status: z.enum(['draft', 'scheduled', 'cancelled', 'sent']),
   /** Sent: how many phones it reached (STF-35 sent "Delivered to 1,198 of 1,240"). */
   sentCount: z.number().int().nullable().optional(),
+  /** Sent: phones whose send failed and that are tried again for up to 12 hours (STF-35 "{n} phones … get it later"). */
+  retrying: z.number().int().optional(),
   version,
 });
 export type PushMessage = z.infer<typeof pushMessageSchema>;

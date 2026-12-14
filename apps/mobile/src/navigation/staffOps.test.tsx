@@ -1,7 +1,7 @@
 import type { Entity, Instrument, RequestDetail, Reports, StaffGift } from '@nano/contracts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
-import { fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { join } from 'node:path';
 import { Linking } from 'react-native';
 
@@ -758,10 +758,15 @@ describe('clinic info (STF-31, NG-DS-18, NG-ST-24 c)', () => {
     expect(screen.getByText('10:00–19:00')).toBeTruthy();
     expect(screen.getByText('Sunday')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Add a closure' }));
-    const starts = screen.getAllByLabelText('Starts');
-    const ends = screen.getAllByLabelText('Ends');
-    fireEvent.changeText(starts.at(-1)!, '2026-12-24');
-    fireEvent.changeText(ends.at(-1)!, '2026-12-26');
+    // R5-DEV-12: closure days are picked in the native date picker (held at noon UTC, so no zone moves the day).
+    const pickDay = (label: string, day: string) => {
+      fireEvent.press(screen.getAllByRole('button', { name: label }).at(-1)!);
+      act(() => screen.UNSAFE_getByProps({ display: 'inline', mode: 'date' }).props.onChange({ type: 'set' }, new Date(`${day}T12:00:00Z`)));
+      fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    };
+    pickDay('Starts', '2026-12-24');
+    expect(screen.getByRole('button', { name: 'Starts, 24 Dec' })).toBeTruthy();
+    pickDay('Ends', '2026-12-26');
     expect(await screen.findByText('Closure overlaps bookings', {}, { timeout: 3000 })).toBeTruthy();
     expect(screen.getByText('3 bookings in this range')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'See the 3 visits' }));
@@ -860,7 +865,8 @@ describe('push and reports (STF-35/37)', () => {
     expect(await screen.findByText('Bookings are made in Fresha and there is no read-back yet.')).toBeTruthy();
     expect(screen.getByText('12')).toBeTruthy();
     expect(screen.getByText(/\+20%/)).toBeTruthy();
-    expect(screen.getByText('2 · $250')).toBeTruthy();
+    // R5-STF-15: no extra Gift cards / Packages / Refunds group (STF-37 has only the tiles and Campaign results).
+    expect(screen.queryByText('2 · $250')).toBeNull();
     expect(screen.getByText('Campaign results')).toBeTruthy();
     expect(screen.getByText('HALLO26 × 38')).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Last month' })).toBeTruthy();

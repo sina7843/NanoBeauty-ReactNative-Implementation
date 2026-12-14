@@ -1,7 +1,7 @@
 import { categoryRowSchema, staffServiceSchema, type ServiceDraft } from '@nano/contracts';
 import { useLocalSearchParams, type Href } from 'expo-router';
 import { z } from 'zod';
-import { FAQBlock, PhotoFrame, PriceTag, ServiceCard, Text } from '../../../../components';
+import { FAQBlock, PhotoFrame, PriceTag, RichText, ServiceCard, Text } from '../../../../components';
 import { t } from '../../../../i18n';
 import { useStaffQuery } from '../../../../staff/api';
 import { usePhotoSource } from '../../../../staff/PhotoField';
@@ -35,7 +35,7 @@ export default function ServicePreview() {
           ) : null}
           <Text variant="titleLg">{d.name || t('stf.newService')}</Text>
           <PriceTag {...d.price} size="lg" />
-          {d.description ? <Text variant="body">{d.description}</Text> : null}
+          {d.description ? <RichText variant="body">{d.description}</RichText> : null}
           {faq.length ? <FAQBlock items={faq} /> : null}
         </>
       ) : null}

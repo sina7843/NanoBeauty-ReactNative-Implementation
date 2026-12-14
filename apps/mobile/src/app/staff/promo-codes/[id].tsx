@@ -142,12 +142,13 @@ function PromoEdit() {
       </FormSection>
       <FormSection title={t('promo.dates')}>
         <DateTimeRange tz={timeZoneLabel(tz)}>
-          <WallTimeField key={`s${v}`} label={t('ent.startsAt')} iso={f.startsAt} tz={tz} disabled={ro} onValidity={setStartOk} onChange={(x) => editor.setForm({ startsAt: x })} />
+          <WallTimeField key={`s${v}`} label={t('ent.startsAt')} iso={f.startsAt} tz={tz} clearable disabled={ro} onValidity={setStartOk} onChange={(x) => editor.setForm({ startsAt: x })} />
           <WallTimeField
             key={`e${v}`}
             label={t('ent.endsAt')}
             iso={f.endsAt}
             tz={tz}
+            clearable
             disabled={ro}
             error={fieldGap(editor, 'endsAt', t('cmp.endsBefore'))}
             onValidity={setEndOk}

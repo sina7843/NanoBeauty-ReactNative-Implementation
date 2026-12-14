@@ -75,6 +75,8 @@ function Areas({ service }: { service: Service }) {
   return (
     <Screen
       topInset={false}
+      // BKG-10 column gap 12 (R5-DS-7).
+      gap={space['3']}
       footer={
         <>
           {names.length > 0 && credit ? (

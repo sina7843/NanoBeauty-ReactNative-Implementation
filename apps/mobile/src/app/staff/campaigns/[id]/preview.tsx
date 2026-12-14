@@ -1,7 +1,7 @@
 import { entitySchema, type CampaignDraft } from '@nano/contracts';
 import { useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
-import { ListGroup, ListRow, OfferCard, Text } from '../../../../components';
+import { ListGroup, ListRow, OfferCard, RichText } from '../../../../components';
 import { t } from '../../../../i18n';
 import { useSettings } from '../../../../settings/useSettings';
 import { useStaffQuery } from '../../../../staff/api';
@@ -26,7 +26,7 @@ export default function CampaignPreview() {
       {d ? (
         <>
           <OfferCard offer={draftAsOffer(id ?? '', d, nowMs)} timeZone={tz} onOpen={() => undefined} onTerms={() => undefined} />
-          {page && d.body ? <Text variant="body">{d.body}</Text> : null}
+          {page && d.body ? <RichText variant="body">{d.body}</RichText> : null}
           {page && d.terms.length ? (
             <ListGroup header={t('offer.terms')}>
               {d.terms.map((term) => (

@@ -146,3 +146,10 @@ export function timeZoneLabel(timeZone: string): string {
     .find((p) => p.type === 'timeZoneName')?.value;
   return name ?? timeZone;
 }
+
+/** ACC-03 reminder detail from settings.reminderHours: [48, 3] → "48 hours and 3 hours before, by push and text". */
+export function reminderTimingLabel(hours: number[]): string {
+  const parts = [...hours].sort((a, b) => b - a).map((h) => `${h} ${h === 1 ? 'hour' : 'hours'}`);
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : (parts[0] ?? '');
+  return t('ntf.remindersSubHours', { hours: list });
+}

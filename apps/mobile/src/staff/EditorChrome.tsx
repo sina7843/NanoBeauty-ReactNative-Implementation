@@ -1,5 +1,6 @@
+import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
-import { Share, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { Banner, Button, Dialog, EditConflict, useToast } from '../components';
 import { t, type StringKey } from '../i18n';
@@ -18,7 +19,7 @@ type Editor = {
   message?: string | null;
   /** Who saved the newer version and when (409), for EditConflict. */
   conflict?: ConflictInfo;
-  /** The unsaved edits, so "Copy my edits" can hand them to the share sheet before reviewing theirs. */
+  /** The unsaved edits, so "Copy my edits" can put them on the clipboard before reviewing theirs. */
   form?: Record<string, unknown> | null;
   readOnly: boolean;
   restored: boolean;
@@ -60,15 +61,16 @@ export function EditorBanners({
 }) {
   const s = editor.service;
   const tz = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
+  const toast = useToast();
   const form = editor.form;
-  // "Copy my edits": the system share sheet (Copy, Notes, Messages…) gets the edits as readable lines; no clipboard dependency.
+  // "Copy my edits" (DS EditConflict): the edits go straight to the clipboard as readable lines; the toast confirms.
   const copy = form
-    ? () =>
-        Share.share({
-          message: Object.entries(form)
-            .map(([k, v]) => `${humanize(k)}: ${readableValue(v)}`)
-            .join('\n'),
-        }).catch(() => undefined)
+    ? async () => {
+        const text = Object.entries(form)
+          .map(([k, v]) => `${humanize(k)}: ${readableValue(v)}`)
+          .join('\n');
+        if (await Clipboard.setStringAsync(text).catch(() => false)) toast({ tone: 'success', message: t('kit.conflict.copied') });
+      }
     : undefined;
   return (
     <>

@@ -200,8 +200,9 @@ function Choose({ orderId }: { orderId: string | undefined }) {
       topInset={false}
       footer={
         !anyAvailable ? (
-          // PAY-01 none (NG-WP-other d): primary Call the clinic (or Ask the clinic without a phone), tertiary Try again.
-          <>
+          // PAY-01 none (NG-WP-other d): primary Call the clinic (or Ask the clinic without a phone), tertiary Try again,
+          // stacked 4 apart (R5-DS-3).
+          <View style={styles.stack}>
             {digits ? (
               <Button size="lg" icon="phone" fullWidth onPress={() => Linking.openURL(`tel:${digits}`).catch(() => undefined)}>
                 {t('pay.callClinic')}
@@ -214,7 +215,7 @@ function Choose({ orderId }: { orderId: string | undefined }) {
             <Button variant="tertiary" icon="arrow-clockwise" fullWidth onPress={() => methods.refetch()}>
               {t('pay.tryAgain')}
             </Button>
-          </>
+          </View>
         ) : rows.some((m) => m.available) ? (
           <>
             {policy}
@@ -303,6 +304,7 @@ function Choose({ orderId }: { orderId: string | undefined }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   list: { gap: space['2'] },
+  stack: { gap: space['1'] },
   secure: { flexDirection: 'row', gap: space['2'], alignItems: 'flex-start' },
   badge: { alignSelf: 'flex-start' },
 });

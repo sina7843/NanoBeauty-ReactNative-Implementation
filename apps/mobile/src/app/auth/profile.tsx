@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../auth/AuthProvider';
 import { continueSignUp } from '../../auth/flow';
 import { useLeaveSignUp } from '../../auth/OnboardingGate';
-import { Banner, Button, Dialog, Text, TextField } from '../../components';
+import { Banner, Button, contentColumn, Dialog, Text, TextField } from '../../components';
 import { t } from '../../i18n';
 import { HeaderBack } from '../../navigation/HeaderBack';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -55,7 +55,7 @@ export default function ProfileScreen() {
       {/* R5-AUT-1: the TopBar Back asks "Leave sign-up?" first. */}
       <Stack.Screen options={{ headerLeft: () => <HeaderBack label={t('common.back')} onPress={leave.ask} /> }} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.body, contentColumn]} keyboardShouldPersistTaps="handled">
           <View style={styles.heading}>
             <Text variant="displayMd" accessibilityRole="header">
               {t('aut.profile.title')}
@@ -84,7 +84,7 @@ export default function ProfileScreen() {
             </Banner>
           ) : null}
         </ScrollView>
-        <View style={styles.footer}>
+        <View style={[styles.footer, contentColumn]}>
           <Button size="lg" fullWidth loading={busy} disabled={!first.trim() || !last.trim()} onPress={submit}>
             {t('aut.profile.finish')}
           </Button>

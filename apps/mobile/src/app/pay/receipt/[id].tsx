@@ -1,10 +1,11 @@
 import { space } from '@nano/design-tokens';
 import { Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Share, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { ApiError } from '../../../api/client';
 import { useAuth } from '../../../auth/AuthProvider';
 import { SignInGate } from '../../../auth/SignInGate';
-import { Badge, Banner, Button, Card, ListGroup, ListRow, Logo, Screen, Skeleton, Text } from '../../../components';
+import { Badge, Banner, Button, Card, ListGroup, ListRow, Logo, Screen, Skeleton, Text, useToast } from '../../../components';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { t } from '../../../i18n';
 import { HeaderBack } from '../../../navigation/HeaderBack';
@@ -12,6 +13,7 @@ import { clinicDateTime, clinicDay, clinicDayTimeShort, receiptRef } from '../..
 import { useIsStackRoot } from '../../../navigation/headerOptions';
 import { OLD_LINK_HREF } from '../../../navigation/routes';
 import { centsExact, useReceipt } from '../../../payments/queries';
+import { shareReceiptPdf } from '../../../payments/receiptPdf';
 import { useSettings } from '../../../settings/useSettings';
 
 /** `/pay/receipt/[id]` — PAY-09 (PAY 08, PAY 09): itemised, method, reference, and every refund with its status. */
@@ -42,6 +44,8 @@ export default function ReceiptScreen() {
 
 function Receipt({ orderId }: { orderId: string | undefined }) {
   const router = useRouter();
+  const toast = useToast();
+  const [sharing, setSharing] = useState(false);
   const receipt = useReceipt(orderId);
   const clinic = useSettings().data?.data.clinic;
   const zone = clinic?.timezone ?? 'America/Vancouver';
@@ -71,14 +75,33 @@ function Receipt({ orderId }: { orderId: string | undefined }) {
         ? t('rcpt.deposit.refunded')
         : t('rcpt.deposit.unused');
   const refundLabel = (s: string) => (s === 'succeeded' ? t('rcpt.refundDone') : s === 'failed' ? t('rcpt.refundFailed') : t('rcpt.refundPending'));
-  const text = [
-    clinic?.name ?? 'Nano Beauty',
-    ...r.lines.map((l) => `${l.label}  ${centsExact(l.amountCents)}`),
-    `${t('rcpt.gst')} ${centsExact(r.taxIncludedCents)}`,
-    `${t('rcpt.total')} ${centsExact(r.totalCents)}`,
-    `${t('rcpt.reference')} ${receiptRef(r.reference)}`,
-    `${t('rcpt.order')} ${r.orderReference}`,
-  ].join('\n');
+  const dateValue = dep ? clinicDayTimeShort(r.paidAt, zone) : clinicDateTime(r.paidAt, zone, true);
+  // R5-PAY-1: "Share or save PDF" makes a real PDF of the rows on this screen and opens the share sheet.
+  const sharePdf = async () => {
+    if (sharing) return;
+    setSharing(true);
+    const ok = await shareReceiptPdf({
+      title: `${t('rcpt.title')} ${receiptRef(r.reference)}`,
+      clinic: clinic?.name ?? 'Nano Beauty',
+      address: clinic?.address ?? null,
+      status: dep ? `${statusLabel} · ${depLabel}` : statusLabel,
+      groups: [
+        [...r.lines.map((l) => ({ label: l.kind === 'fee' ? t('rcpt.fee') : l.label, value: centsExact(l.amountCents) })), { label: t('rcpt.gst'), value: centsExact(r.taxIncludedCents) }],
+        [{ label: t('rcpt.total'), value: centsExact(r.totalCents), strong: true }],
+        [
+          ...(r.methodLabel ? [{ label: t('rcpt.method'), value: r.methodLabel }] : []),
+          { label: t('rcpt.date'), value: dateValue },
+          { label: t('rcpt.reference'), value: receiptRef(r.reference) },
+          ...(dep ? [] : [{ label: t('rcpt.order'), value: r.orderReference }]),
+        ],
+        ...(r.refunds.length ? [r.refunds.map((f) => ({ label: t('rcpt.refund', { reference: f.reference }), value: `${centsExact(f.amountCents)} · ${refundLabel(f.status)}` }))] : []),
+      ],
+      // Sample tax lines stay labelled in the file too (D-QA-06).
+      notes: r.sample ? [`${t('badge.sample')}: ${t('rcpt.taxSample')}`] : [],
+    });
+    setSharing(false);
+    if (!ok) toast({ tone: 'danger', message: t('rcpt.pdfFailed') });
+  };
   const row = (label: string, value: string, strong?: boolean) => (
     <View key={label} style={styles.line} accessible accessibilityLabel={`${label}, ${value}`}>
       <Text variant={strong ? 'headline' : 'body'} tone={strong ? 'ink' : 'inkMuted'} style={styles.flex}>
@@ -90,10 +113,11 @@ function Receipt({ orderId }: { orderId: string | undefined }) {
   return (
     <Screen
       topInset={false}
-      // PAY-09: "Share or save PDF" and "Something's wrong? Get help" sit in the fixed footer (NG-WP-other e).
+      // PAY-09: "Share or save PDF" and "Something's wrong? Get help" in the plain footer, 4 apart (NG-WP-other e, R5-DS-2/3).
+      footerVariant="plain"
       footer={
         <>
-          <Button variant="secondary" icon="arrow-square-out" fullWidth onPress={() => Share.share({ message: text }).catch(() => undefined)}>
+          <Button variant="secondary" icon="arrow-square-out" fullWidth loading={sharing} onPress={sharePdf}>
             {t('rcpt.share')}
           </Button>
           <Button variant="tertiary" fullWidth onPress={() => router.push({ pathname: '/support/contact', params: { reference: r.reference, topic: t('pay.topic') } })}>
@@ -123,7 +147,7 @@ function Receipt({ orderId }: { orderId: string | undefined }) {
         <Divider />
         {r.methodLabel ? row(t('rcpt.method'), r.methodLabel) : null}
         {/* PAY-09 ctx=deposit: "Thu 10 Dec, 2:14 pm", the reference and the deposit's status; no order row. */}
-        {row(t('rcpt.date'), dep ? clinicDayTimeShort(r.paidAt, zone) : clinicDateTime(r.paidAt, zone, true))}
+        {row(t('rcpt.date'), dateValue)}
         {row(t('rcpt.reference'), receiptRef(r.reference))}
         {/* WP-21: the order reference is the one Receipts and history shows, so both screens match. */}
         {dep ? null : row(t('rcpt.order'), r.orderReference)}
@@ -172,7 +196,7 @@ function Divider() {
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   line: { flexDirection: 'row', alignItems: 'baseline', gap: space['3'], paddingVertical: space['1'] },
-  divider: { height: StyleSheet.hairlineWidth, marginVertical: space['1'] },
+  divider: { height: 1, marginVertical: space['1'] },
   flex: { flex: 1 },
   end: { textAlign: 'right' },
   inline: { flexDirection: 'row', alignItems: 'center', gap: space['2'] },

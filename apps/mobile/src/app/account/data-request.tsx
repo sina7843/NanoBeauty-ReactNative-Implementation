@@ -78,6 +78,7 @@ function Form() {
   return (
     <Screen
       topInset={false}
+      footerVariant="plain"
       footer={
         <Button size="lg" fullWidth loading={busy} disabled={sent || online === false} onPress={submit}>
           {sent ? t('dr.requested') : t('dr.submit')}

@@ -8,11 +8,12 @@ import { motion, useReducedMotion } from '../theme/motion';
 import { haptics } from '../platform/haptics';
 import { Icon, type IconName } from './Icon';
 import { FocusPressable, hitSlopFor, OPACITY_DISABLED } from './press';
+import { StateFill } from './Reveal';
 
 export interface TextFieldProps
   extends Pick<
     TextInputProps,
-    'value' | 'onChangeText' | 'onBlur' | 'keyboardType' | 'textContentType' | 'autoComplete' | 'autoCapitalize' | 'secureTextEntry' | 'returnKeyType' | 'onSubmitEditing' | 'maxLength' | 'multiline'
+    'value' | 'onChangeText' | 'onBlur' | 'keyboardType' | 'textContentType' | 'autoComplete' | 'autoCapitalize' | 'secureTextEntry' | 'returnKeyType' | 'onSubmitEditing' | 'maxLength' | 'multiline' | 'autoFocus'
   > {
   /** Always visible; never placeholder-only. */
   label: string;
@@ -24,10 +25,16 @@ export interface TextFieldProps
   optional?: boolean;
   disabled?: boolean;
   icon?: IconName;
+  /**
+   * Picker field (WAL-09 / WAL-04 "Send on", R5-WAL-3): the box is a button showing `value` that opens a native picker;
+   * nothing is typed. `expanded` tells screen readers an inline picker below it is open.
+   */
+  onPress?: TextInputProps['onPress'];
+  expanded?: boolean;
 }
 
 /** Validate on blur/submit, not per keystroke. Set `textContentType`/`autoComplete` (see platform/otp.ts). */
-export function TextField({ label, placeholder, helper, error, optional, disabled, icon, ...input }: TextFieldProps) {
+export function TextField({ label, placeholder, helper, error, optional, disabled, icon, onPress, expanded, ...input }: TextFieldProps) {
   const { colors, type } = useTheme();
   const [focused, setFocused] = useState(false);
   const messageId = useId();
@@ -38,6 +45,22 @@ export function TextField({ label, placeholder, helper, error, optional, disable
         {label}
         {optional ? <Text variant="label" tone="inkMuted">{` ${t('field.optional')}`}</Text> : null}
       </Text>
+      {onPress ? (
+        <FocusPressable
+          accessibilityRole="button"
+          accessibilityLabel={input.value ? `${label}, ${input.value}` : label}
+          accessibilityHint={error ?? helper}
+          accessibilityState={{ disabled: !!disabled, expanded }}
+          disabled={disabled}
+          onPress={onPress}
+          style={[styles.box, { backgroundColor: disabled ? colors.surfaceMuted : colors.surface, borderColor: disabled ? colors.line : border, borderWidth: error ? 2 : 1.5 }]}
+        >
+          {icon ? <Icon name={icon} size={20} tone="inkMuted" /> : null}
+          <Text variant="body" tone={disabled ? 'inkDisabled' : input.value ? 'ink' : 'inkMuted'} style={[styles.input, { fontSize: 16, lineHeight: 22 }]}>
+            {input.value || placeholder}
+          </Text>
+        </FocusPressable>
+      ) : (
       <View
         style={[
           styles.box,
@@ -66,6 +89,7 @@ export function TextField({ label, placeholder, helper, error, optional, disable
           style={[type('body'), styles.input, { fontSize: 16, lineHeight: 22 }, input.multiline && styles.multiline, { color: disabled ? colors.inkDisabled : colors.ink }]}
         />
       </View>
+      )}
       {error ? (
         <View nativeID={messageId} accessibilityLiveRegion="assertive" style={styles.message}>
           <Icon name="warning-circle" size={16} tone="danger" />
@@ -176,11 +200,13 @@ export function Chip({ children, selected: selectedProp, count, icon, disabled, 
       style={[
         styles.chip,
         {
-          backgroundColor: selected ? colors.surfaceTint : colors.surface,
+          backgroundColor: colors.surface,
           borderColor: disabled ? colors.line : selected ? colors.primary : colors.lineStrong,
         },
       ]}
     >
+      {/* R5-DS-4: `.nb-chip` background transition (duration-state / ease-state). */}
+      <StateFill on={selected} color={colors.surfaceTint} radius={radius.full} />
       {selected ? <Icon name="check" size={16} color={fg} /> : icon ? <Icon name={icon} size={16} color={fg} /> : null}
       <Text variant="label" strong={selected} style={{ color: fg }}>
         {children}
@@ -216,6 +242,7 @@ export function SegmentedControl({ options, value, label, onChange }: SegmentedC
             accessibilityState={{ selected }}
             onPress={() => onChange?.(option)}
             hitSlop={hitSlopFor(40)}
+            // `.nb-seg__opt` has no transition in the design system (unlike the tab pill and chip): the fill switches.
             style={[styles.segOption, selected && [{ backgroundColor: colors.surface }, elevation.card]]}
           >
             <Text variant="label" strong={selected} tone={selected ? 'ink' : 'inkMuted'} style={styles.center}>

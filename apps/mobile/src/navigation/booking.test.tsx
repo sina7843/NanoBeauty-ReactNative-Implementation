@@ -331,8 +331,9 @@ describe('Visits (BOOK 08, 18, 19) on the real screens', () => {
     expect(await screen.findByText('Changes happen in Fresha. Late changes still go to the clinic.')).toBeTruthy();
     expect(screen.getByText('Reference NB-20418')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Change in Fresha' }));
-    await waitFor(() => expect(router.getPathname()).toBe('/book/how-it-works'));
-    expect(basket.get()).toEqual([{ serviceId: 'svc_hifu' }]);
+    // R5-VIS-1: straight to BKG-08, nothing added to the new-booking basket.
+    await waitFor(() => expect(router.getPathname()).toBe('/book/fresha'));
+    expect(basket.get()).toEqual([]);
     expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
   });
 
@@ -445,25 +446,19 @@ describe('Ask us after sign-in (BV-4)', () => {
 });
 
 describe('NANO-13 phase 3a: booking and visits (hand-off mode)', () => {
-  it('NG-BV-1: Change in Fresha for a treatment that is no longer live adds nothing and lands on the picker', async () => {
+  it('R5-VIS-1: Change in Fresha opens BKG-08 directly; a no-longer-live or laser treatment is not put in the basket', async () => {
     await signIn();
     const gone = visit({ serviceId: 'svc_gone' });
-    scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits({ upcoming: [gone] }) }) });
-    const router = renderRouter(APP_DIR, { initialUrl: `/visits/${gone.id}` });
-    fireEvent.press(await screen.findByRole('button', { name: 'Change in Fresha' }));
-    await waitFor(() => expect(router.getPathname()).toBe('/book/service'));
-    expect(basket.get()).toEqual([]);
+    const laser = visit({ id: 'e5555555-5555-4555-8555-555555555555', serviceId: 'svc_laser', serviceName: 'Laser Hair Removal' });
+    scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits({ upcoming: [gone, laser] }) }) });
+    for (const v of [gone, laser]) {
+      const router = renderRouter(APP_DIR, { initialUrl: `/visits/${v.id}` });
+      fireEvent.press(await screen.findByRole('button', { name: 'Change in Fresha' }));
+      await waitFor(() => expect(router.getPathname()).toBe('/book/fresha'));
+      expect(basket.get()).toEqual([]);
+      router.unmount();
+    }
     expect(calls.some((c) => c.key === 'POST /v1/bookings/handoffs')).toBe(false);
-  });
-
-  it('NG-BV-1: a laser visit goes to BKG-10 first', async () => {
-    await signIn();
-    const laser = visit({ serviceId: 'svc_laser', serviceName: 'Laser Hair Removal' });
-    scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits({ upcoming: [laser] }) }) });
-    const router = renderRouter(APP_DIR, { initialUrl: `/visits/${laser.id}` });
-    fireEvent.press(await screen.findByRole('button', { name: 'Change in Fresha' }));
-    await waitFor(() => expect(router.getPathname()).toBe('/book/areas'));
-    expect(router.getSearchParams()).toMatchObject({ service: 'svc_laser' });
   });
 
   it('NG-BV-1: a 409 from the hand-off says the treatment isn’t bookable, not "Something went wrong"', async () => {

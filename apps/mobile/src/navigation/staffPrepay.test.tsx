@@ -289,7 +289,8 @@ describe('STF-44 e-Transfer detail', () => {
     await waitFor(() => expect(calls.find((c) => c.key === 'POST /v1/staff/etransfers/NB-7K4Q/confirm')?.body).toEqual({ amountReceivedCAD: 50 }));
     expect(await screen.findByText(/^Confirmed by Farah · /)).toBeTruthy();
     expect(screen.getByText('Maria was notified.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Back to e-Transfers' })).toBeTruthy();
+    // The confirmed footer button plus the StaffBar '‹ e-Transfers' link (accessibility label 'Back to e-Transfers').
+    expect(screen.getAllByRole('button', { name: 'Back to e-Transfers' })).toHaveLength(2);
     open.mockRestore();
   });
 

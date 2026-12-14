@@ -6,7 +6,7 @@ import { createDevIntegrations } from '../integrations';
 import { migrate } from '../migrate';
 import { onboard } from '../testOnboard';
 import { notify } from '../visits/routes';
-import { deliverPushMessages, dispatchDue, queueReminders } from './dispatch';
+import { deliverPushMessages, dispatchDue, queueReminders, STAFF_PUSH } from './dispatch';
 import { DELIVERY, formatWhen, formatWhenZoned, render } from './templates';
 
 let close: (() => Promise<unknown>) | undefined;
@@ -124,7 +124,11 @@ describe('dispatcher (NOTIF 01, 05; delivery state)', () => {
     const t = await setup();
     const owner = await t.signIn(...OWNER, 'Owner');
     const editor = await t.signIn(...EDITOR, 'Editor');
-    await t.req('POST', '/v1/me/devices', owner, { token: 'ExponentPushToken[owner]', platform: 'ios' });
+    // R5-NTF-3: staff phones are registered from the staff workspace (`staff: true`); the owner also has a customer-only phone.
+    await t.req('POST', '/v1/me/devices', owner, { token: 'ExponentPushToken[owner]', platform: 'ios', staff: true });
+    await t.req('POST', '/v1/me/devices', owner, { token: 'ExponentPushToken[owner-personal]', platform: 'ios' });
+    await t.req('POST', '/v1/me/devices', editor, { token: 'ExponentPushToken[editor]', platform: 'ios', staff: true });
+    // A later customer-side re-register of the same phone keeps it a staff device.
     await t.req('POST', '/v1/me/devices', editor, { token: 'ExponentPushToken[editor]', platform: 'ios' });
     await notify(t.db, { audience: 'staff', permission: 'content.publish', template: 'NTF-12.approval_needed', data: { item: 'HIFU' }, now: t.clock.t });
     await notify(t.db, { audience: 'staff', permission: 'content.draft', template: 'approval_sent_back', data: { item: 'HIFU', reason: 'Price', submitter: await t.idOf(EDITOR[1]) }, now: t.clock.t });
@@ -133,6 +137,27 @@ describe('dispatcher (NOTIF 01, 05; delivery state)', () => {
       ['ExponentPushToken[owner]', 'Approval needed'],
       ['ExponentPushToken[editor]', 'Sent back to you'],
     ]);
+    // NTF-11/12 "Staff": the push data carries the staff marker (Android channel "staff", iOS subtitle "Staff").
+    for (const m of t.sent('push')) expect(m.data).toMatchObject(STAFF_PUSH);
+  });
+
+  it('R5-NTF-3: a staff notice is not sent to a customer-only phone; a customer notice still is; only staff can mark a phone', async () => {
+    const t = await setup();
+    const owner = await t.signIn(...OWNER, 'Owner');
+    const customer = await t.signIn(...CUSTOMER);
+    await t.req('POST', '/v1/me/devices', owner, { token: 'ExponentPushToken[owner-personal]', platform: 'ios' });
+    // A customer asking for a staff device gets a customer device.
+    await t.req('POST', '/v1/me/devices', customer, { token: 'ExponentPushToken[customer]', platform: 'ios', staff: true });
+    expect(await t.db.query('SELECT token, staff FROM push_devices ORDER BY token')).toEqual([
+      { token: 'ExponentPushToken[customer]', staff: false },
+      { token: 'ExponentPushToken[owner-personal]', staff: false },
+    ]);
+    await notify(t.db, { audience: 'staff', permission: 'content.publish', template: 'NTF-12.approval_needed', data: { item: 'HIFU' }, now: t.clock.t });
+    await notify(t.db, { audience: 'customer', customerId: await t.idOf(OWNER[1]), template: 'value_used', data: { label: 'Credit' }, now: t.clock.t });
+    await dispatchDue(t.db, t.dev.integrations, t.clock.t);
+    expect(t.sent('push').map((m) => [m.to, m.data.title])).toEqual([['ExponentPushToken[owner-personal]', expect.any(String)]]);
+    expect(t.sent('push')[0]!.data).not.toHaveProperty('audience');
+    expect(await t.deliveries()).toContainEqual({ template: 'NTF-12.approval_needed', channel: 'push', status: 'skipped', reason: 'no_staff_device' });
   });
 });
 
@@ -305,6 +330,45 @@ describe('stale offer pushes', () => {
     await deliverPushMessages(t.db, t.dev.integrations, t.clock.t + 10 * 3600_000);
     expect(t.sent('push')).toHaveLength(0);
     expect(await t.db.query('SELECT status FROM push_messages')).toEqual([{ status: 'cancelled' }]);
+  });
+
+  it('STF-35 sent: a phone whose send failed is tried again on the next run; after 12 hours it is dropped', async () => {
+    const t = await setup();
+    const a = await t.signIn(...CUSTOMER);
+    const b = await t.signIn(...OTHER);
+    const owner = await t.signIn(...OWNER, 'Owner');
+    for (const [token, push] of [[a, 'ExponentPushToken[a]'], [b, 'ExponentPushToken[b]']] as const) {
+      await t.req('POST', '/v1/me/consents', token, { terms: true, transactional: true, marketing: true });
+      await t.req('POST', '/v1/me/devices', token, { token: push, platform: 'ios' });
+    }
+    const real = t.dev.integrations.messages.send;
+    const offline = new Set(['ExponentPushToken[b]']);
+    t.dev.integrations.messages.send = async (m) => {
+      if (offline.has(m.to)) throw new Error('offline');
+      return real(m);
+    };
+    const view = async () => (await t.req('GET', '/v1/staff/push', owner)).json().messages[0];
+    await t.req('POST', '/v1/staff/push', owner, { text: 'Winter glow is back.', opens: '/offers/cmp_halloween', sendAt: null, idempotencyKey: 'push-0003' });
+    await deliverPushMessages(t.db, t.dev.integrations, t.clock.t);
+    expect(await view()).toMatchObject({ status: 'sent', sentCount: 1, retrying: 1 });
+    // Still offline on the next run: kept for later, not counted.
+    await deliverPushMessages(t.db, t.dev.integrations, t.clock.t + 60_000);
+    expect(await view()).toMatchObject({ sentCount: 1, retrying: 1 });
+    offline.clear();
+    await deliverPushMessages(t.db, t.dev.integrations, t.clock.t + 120_000);
+    expect(await view()).toMatchObject({ sentCount: 2, retrying: 0 });
+    expect(t.sent('push').map((m) => m.to)).toEqual(['ExponentPushToken[a]', 'ExponentPushToken[b]']);
+
+    // A second offer whose phone stays offline: dropped 12 hours after its time, never sent late.
+    offline.add('ExponentPushToken[b]');
+    await t.req('POST', '/v1/staff/push', owner, { text: 'Spring glow.', opens: '/offers/cmp_halloween', sendAt: null, idempotencyKey: 'push-0004' });
+    await deliverPushMessages(t.db, t.dev.integrations, t.clock.t);
+    const second = async () => (await t.req('GET', '/v1/staff/push', owner)).json().messages.find((m: { text: string }) => m.text === 'Spring glow.');
+    expect(await second()).toMatchObject({ sentCount: 1, retrying: 1 });
+    offline.clear();
+    await deliverPushMessages(t.db, t.dev.integrations, t.clock.t + 13 * 3600_000);
+    expect(await second()).toMatchObject({ sentCount: 1, retrying: 0 });
+    expect(t.sent('push').filter((m) => m.data.body === 'Spring glow.').map((m) => m.to)).toEqual(['ExponentPushToken[a]']);
   });
 });
 

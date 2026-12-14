@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Banner, Button, IconButton, Logo, Text, TextField } from '../../components';
+import { Banner, Button, contentColumn, IconButton, Logo, Text, TextField } from '../../components';
 import { startCode } from '../../auth/flow';
 import { t } from '../../i18n';
 import { phoneInputProps } from '../../platform/otp';
@@ -46,10 +46,10 @@ export default function PhoneScreen() {
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: colors.bg }]}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={styles.close}>
+        <View style={[styles.close, contentColumn]}>
           <IconButton icon="x" label={t('common.close')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))} />
         </View>
-        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.body, contentColumn]} keyboardShouldPersistTaps="handled">
           <View style={styles.logo}>
             <Logo height={72} />
           </View>

@@ -3,20 +3,21 @@ import { radius, space } from '@nano/design-tokens';
 import { useQueryClient } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Linking, StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import { usePreferences } from '../../account/queries';
 import { useAuth } from '../../auth/AuthProvider';
 import { SignInGate } from '../../auth/SignInGate';
 import { Banner, Button, Screen, Skeleton, Switch, Text } from '../../components';
 import { quietHoursLabel } from '../../content/clinic';
 import { t } from '../../i18n';
+import { reminderTimingLabel } from '../../i18n/format';
 import { useSettings } from '../../settings/useSettings';
 import { useTheme } from '../../theme/ThemeProvider';
 import { getNotificationPermission, type PermissionState } from '../../platform/notifications';
 
 /**
  * `/account/notifications` — ACC-03 (NOTIF 04). Booking messages are transactional and locked on; offers are the
- * separate marketing consent. The OS permission is only explained here, with a way to Settings (PRIV 06).
+ * separate marketing consent. The OS permission is only explained here (PRIV 06).
  */
 export default function Notifications() {
   return (
@@ -78,18 +79,14 @@ function Settings() {
     );
   }
   const p = prefs.data;
+  // R5-ACC-3: when the app sends reminders, the timing is the clinic's setting. Fresha's own timing is unknown
+  // (who sends reminders is an open clinic question), so that case keeps today's detail.
+  const reminderDetail = bootstrap?.settings.reminderSender === 'app' ? reminderTimingLabel(bootstrap.settings.reminderHours) : t('ntf.remindersSub');
   return (
     <>
       {os === 'denied' ? (
-        <Banner
-          tone="warning"
-          title={t('ntf.offTitle')}
-          action={
-            <Button variant="secondary" size="sm" onPress={() => Linking.openSettings().catch(() => undefined)}>
-              {t('ntf.openSettings')}
-            </Button>
-          }
-        >
+        // ACC-03: the warning has no action (board `action` none); the body says where to turn them on.
+        <Banner tone="warning" title={t('ntf.offTitle')}>
           {t('ntf.offBody')}
         </Banner>
       ) : null}
@@ -102,7 +99,7 @@ function Settings() {
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
         {[
           <Switch key="booking" label={t('ntf.booking')} detail={t('ntf.bookingSub')} value locked />,
-          <Switch key="reminders" label={t('ntf.reminders')} detail={t('ntf.remindersSub')} value={p.reminders} disabled={saving} onValueChange={(v) => change({ reminders: v })} />,
+          <Switch key="reminders" label={t('ntf.reminders')} detail={reminderDetail} value={p.reminders} disabled={saving} onValueChange={(v) => change({ reminders: v })} />,
           <Switch key="aftercare" label={t('ntf.aftercare')} detail={t('ntf.aftercareSub')} value={p.aftercare} disabled={saving} onValueChange={(v) => change({ aftercare: v })} />,
           <Switch key="offers" label={t('ntf.offers')} detail={t('ntf.offersSub')} value={p.marketing} disabled={saving} onValueChange={(v) => change({ marketing: v })} />,
         ].map((row, i) => (

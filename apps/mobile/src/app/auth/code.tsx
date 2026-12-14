@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { continueSignUp, startCode } from '../../auth/flow';
-import { Banner, Button, EmptyState, OTPInput, Text, TextLink } from '../../components';
+import { Banner, Button, contentColumn, EmptyState, OTPInput, Text, TextLink } from '../../components';
 import { t } from '../../i18n';
 import { useSettings } from '../../settings/useSettings';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -78,7 +78,7 @@ function EnterCode({ params, onLimited }: { params: Required<Params>; onLimited:
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={[styles.body, contentColumn]} keyboardShouldPersistTaps="handled">
       <View style={styles.heading}>
         <Text variant="displayMd" accessibilityRole="header">
           {t('aut.code.title')}
@@ -153,7 +153,7 @@ function CenteredState({ children }: { children: React.ReactNode }) {
     <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={[styles.flex, { backgroundColor: colors.bg }]}>
       {/* AUT-08 has no top bar: a full-screen centred state (NG-FE-other a). */}
       <Stack.Screen options={{ headerShown: false }} />
-      <View style={styles.centered}>{children}</View>
+      <View style={[styles.centered, contentColumn]}>{children}</View>
     </SafeAreaView>
   );
 }

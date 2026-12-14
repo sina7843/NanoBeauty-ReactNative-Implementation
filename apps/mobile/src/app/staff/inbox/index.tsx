@@ -3,7 +3,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../../auth/AuthProvider';
-import { Banner, Button, Chip, EmptyState, ListGroup, QueueItem, SearchField, Skeleton, type QueueStatus } from '../../../components';
+import { Banner, Button, Chip, EmptyState, ListGroup, QueueItem, SearchField, Skeleton, type IconName, type QueueStatus } from '../../../components';
 import { space } from '@nano/design-tokens';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../../../i18n';
@@ -16,6 +16,18 @@ import { useSettings } from '../../../settings/useSettings';
 const FILTERS = ['new', 'in_progress', 'waiting', 'done'] as const;
 const LABEL = { new: 'inbox.status.new', in_progress: 'inbox.status.in_progress', waiting: 'inbox.chip.waiting', done: 'inbox.status.done' } as const;
 const QUEUE: Record<(typeof FILTERS)[number], QueueStatus> = { new: 'new', in_progress: 'progress', waiting: 'waiting', done: 'done' };
+
+/**
+ * R5-STF-13: STF-29 icon per topic (Ask us → chat-circle-text, Payment → receipt, Gift card → gift). Topics are the
+ * clinic's free-text Ask-us topics or the screen the customer came from, so this reads the words, chat by default.
+ */
+export function topicIcon(topic: string): IconName {
+  const words = topic.toLowerCase();
+  if (/gift/.test(words)) return 'gift';
+  if (/pay|refund|receipt|deposit|transfer|charge/.test(words)) return 'receipt';
+  if (/book|visit|appointment/.test(words)) return 'calendar-blank';
+  return 'chat-circle-text';
+}
 
 /**
  * `/staff/inbox` — STF-29: Ask-us questions from customers. Each filter asks the server for that status, newest
@@ -59,7 +71,7 @@ export default function Inbox() {
               {items.map((m) => (
                 <QueueItem
                   key={m.id}
-                  icon="chat-circle-text"
+                  icon={topicIcon(m.topic)}
                   title={`${m.customer}: ${m.preview}`}
                   subtitle={[m.topic, m.reference, m.about ? t('support.about', { reference: m.about }) : null].filter(Boolean).join(' · ')}
                   status={QUEUE[m.status]}

@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import {
   articleDraftSchema,
   campaignDraftSchema,
+  discountablePrice,
   entityCreateSchema,
   entitySaveSchema,
   packageDraftSchema,
@@ -12,6 +13,8 @@ import {
   type Entity,
   type EntityRow,
   type EntityType,
+  type OfferDiscount,
+  offerPrice,
   type Permission,
   type PublishState,
 } from '@nano/contracts';
@@ -80,6 +83,25 @@ const slug = (s: string) =>
     .replace(/^_|_$/g, '')
     .slice(0, 30) || 'item';
 const rid = (prefix: string, name: string) => `${prefix}_${slug(name)}_${randomBytes(2).toString('hex')}`;
+type Eligible = { title: string; was: number; now: number; serviceId?: string };
+/**
+ * STF-06 (R5-DEV-2): a picked treatment's line takes its name and fixed price from the catalogue and its offer price
+ * from the campaign's discount, so the offer never states a price the clinic doesn't charge. Lines typed before 0024
+ * (no discount, or no treatment) keep their prices.
+ */
+async function pricedEligible(tx: Queryable, d: Record<string, unknown>): Promise<Eligible[]> {
+  const lines = (d.eligible ?? []) as Eligible[];
+  const discount = (d.discount ?? null) as OfferDiscount | null;
+  const ids = lines.map((l) => l.serviceId).filter((x): x is string => !!x);
+  if (!discount || !ids.length) return lines;
+  const rows = await tx.query<{ id: string; name: string; price: { kind: string; amount?: number } }>('SELECT id, name, price FROM services WHERE id = ANY($1::text[])', [ids]);
+  return lines.map((l) => {
+    const s = rows.find((r) => r.id === l.serviceId);
+    const was = discountablePrice(s?.price);
+    return s && was != null ? { title: s.name, was, now: offerPrice(was, discount), serviceId: s.id } : l;
+  });
+}
+
 const mediaOk = async ({ tx }: Ctx, photo: unknown): Promise<boolean> => {
   if (typeof photo !== 'string' || !photo.startsWith('media:')) return true;
   const [m] = await tx.query<{ status: string }>('SELECT status FROM media WHERE id::text = $1', [photo.slice(6)]);
@@ -184,6 +206,7 @@ export const DEFS: Def[] = [
       startsAt: (r.starts_at as Date).toISOString(),
       endsAt: (r.ends_at as Date).toISOString(),
       audience: r.audience,
+      discount: r.discount ?? null,
       eligible: r.eligible,
       terms: r.terms,
       cta: r.cta,
@@ -210,18 +233,21 @@ export const DEFS: Def[] = [
       return 'live';
     },
     newId: (d) => rid('cmp', String(d.title)),
+    // Linked promo codes for the STF-06 Discount summary ("20% off · link code HALLO26").
+    extra: `ARRAY(SELECT p.code FROM promo_codes p WHERE p.campaign_id = campaigns.id AND p.archived_at IS NULL ORDER BY p.code) AS linked_codes`,
     insert: async ({ tx }, id, d) => {
       await tx.query(
-        `INSERT INTO campaigns (id, eyebrow, title, summary, body, photo, starts_at, ends_at, published, audience, eligible, terms, cta, fallback, sample, template, draft)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, false, $9, $10, $11, $12, $13, false, $14, $15)`,
-        [id, d.eyebrow, d.title, d.summary, d.body, d.photo, d.startsAt, d.endsAt, d.audience, JSON.stringify(d.eligible), JSON.stringify(d.terms), JSON.stringify(d.cta), JSON.stringify(d.fallback), d.template, JSON.stringify(d)],
+        `INSERT INTO campaigns (id, eyebrow, title, summary, body, photo, starts_at, ends_at, published, audience, eligible, terms, cta, fallback, sample, template, draft, discount)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, false, $9, $10, $11, $12, $13, false, $14, $15, $16)`,
+        [id, d.eyebrow, d.title, d.summary, d.body, d.photo, d.startsAt, d.endsAt, d.audience, JSON.stringify(d.eligible), JSON.stringify(d.terms), JSON.stringify(d.cta), JSON.stringify(d.fallback), d.template, JSON.stringify(d), JSON.stringify(d.discount ?? null)],
       );
     },
     apply: async ({ tx }, r, d) => {
+      const eligible = await pricedEligible(tx, d);
       await tx.query(
         `UPDATE campaigns SET eyebrow = $2, title = $3, summary = $4, body = $5, photo = $6, starts_at = $7, ends_at = $8, audience = $9, eligible = $10, terms = $11,
-           cta = $12, fallback = $13, template = $14, published = true, sample = false WHERE id = $1`,
-        [r.id, d.eyebrow, d.title, d.summary, d.body, d.photo, d.startsAt, d.endsAt, d.audience, JSON.stringify(d.eligible), JSON.stringify(d.terms), JSON.stringify(d.cta), JSON.stringify(d.fallback), d.template],
+           cta = $12, fallback = $13, template = $14, discount = $15, published = true, sample = false WHERE id = $1`,
+        [r.id, d.eyebrow, d.title, d.summary, d.body, d.photo, d.startsAt, d.endsAt, d.audience, JSON.stringify(eligible), JSON.stringify(d.terms), JSON.stringify(d.cta), JSON.stringify(d.fallback), d.template, JSON.stringify(d.discount ?? null)],
       );
       // "Show on Home" takes the next free slot; turning it off frees the slot (missing() refuses a full Home).
       const home = (d.placement as { home?: boolean } | undefined)?.home;
@@ -232,7 +258,10 @@ export const DEFS: Def[] = [
     },
     missing: async (c, d, row) => {
       const out: Gap[] = [];
-      if (!(d.eligible as unknown[]).length) out.push({ field: 'eligible', text: 'Pick eligible treatments' });
+      const eligible = (d.eligible ?? []) as Eligible[];
+      if (!eligible.length) out.push({ field: 'eligible', text: 'Pick eligible treatments' });
+      // A picked treatment needs the discount to price it (R5-DEV-2); lines typed before 0024 carry their own prices.
+      else if (!d.discount && eligible.some((e) => e.serviceId && e.now >= e.was)) out.push({ field: 'discount', text: 'Add the discount' });
       if (Date.parse(String(d.endsAt)) <= Date.parse(String(d.startsAt))) out.push({ field: 'endsAt', text: 'Ends before it starts' });
       else if (Date.parse(String(d.endsAt)) <= c.now) out.push({ field: 'endsAt', text: 'The end date has passed' });
       if (!(d.terms as unknown[]).length) out.push({ field: 'terms', text: 'Add the offer terms (PROMO 04)' });
@@ -549,6 +578,7 @@ export function registerEntityRoutes(app: FastifyInstance, { now }: { now: () =>
         updatedAt: r.updated_at?.toISOString() ?? null,
         deletable: !r.first_published_at,
         facts: def.facts ? await def.facts(ctx(tx), r) : [],
+        ...(Array.isArray(r.linked_codes) ? { linkedCodes: r.linked_codes as string[] } : {}),
         ...(def.history ? { history: await def.history(ctx(tx), r) } : {}),
         sample: r.sample === true,
       };
@@ -832,6 +862,7 @@ export function registerEntityRoutes(app: FastifyInstance, { now }: { now: () =>
           startsAt: start.toISOString(),
           endsAt: new Date(start.getTime() + 14 * 86_400_000).toISOString(),
           audience: 'all',
+          discount: null,
           eligible: [],
           terms: [],
           cta: { label: 'See treatments', href: '/treatments' },

@@ -12,6 +12,8 @@ export const deviceRegisterSchema = z.object({
   /** Push token from the platform push service (Expo push token today). Never logged. */
   token: z.string().min(10).max(300),
   platform: z.enum(['ios', 'android']),
+  /** R5-NTF-3: registered from the staff workspace, so staff notices may go to this phone (NTF-11/12 "staff device only"). */
+  staff: z.boolean().optional(),
 });
 
 /** ACC-06 "Help improve the app": the opt-in for usage analytics (spec 4). Essential events don't need it. */

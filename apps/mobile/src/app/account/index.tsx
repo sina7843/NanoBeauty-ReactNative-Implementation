@@ -17,7 +17,8 @@ import { useTheme } from '../../theme/ThemeProvider';
 /** `/account` — ACC-01. Every account and privacy screen starts here. */
 export default function Account() {
   return (
-    <Screen topInset={false}>
+    // ACC-01 content gap 20 (R5-DS-7).
+    <Screen topInset={false} gap={space['5']}>
       <SignInGate>
         <Hub />
       </SignInGate>

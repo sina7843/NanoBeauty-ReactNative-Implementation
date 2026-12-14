@@ -164,7 +164,8 @@ describe('account (ACC-01…07) on the real screens', () => {
     scriptApi({ 'PUT /v1/me/preferences': (b) => ({ status: 200, body: { bookingMessages: true, ...b } }) });
     renderRouter(APP_DIR, { initialUrl: '/account/notifications' });
     expect(await screen.findByText('Notifications are off for Nano Beauty')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Open settings' })).toBeTruthy();
+    // R5-DEV-14: the ACC-03 banner has no action; its text says where to turn them on.
+    expect(screen.queryByRole('button', { name: 'Open settings' })).toBeNull();
     fireEvent.press(screen.getByRole('switch', { name: /Offers and events/ }));
     await waitFor(() => expect(calls.find((c) => c.key === 'PUT /v1/me/preferences')?.body).toEqual({ reminders: true, aftercare: true, marketing: true }));
     expect(screen.queryByRole('switch', { name: /Booking messages/ })).toBeNull(); // locked: no switch to move
@@ -175,8 +176,11 @@ describe('account (ACC-01…07) on the real screens', () => {
     const router = renderRouter(APP_DIR, { initialUrl: '/account/inbox' });
     expect(await screen.findByText('New')).toBeTruthy();
     expect(screen.getByText('Earlier')).toBeTruthy();
+    // R5-ACC-1: a row with a destination opens it directly (and marks the message read).
     fireEvent.press(screen.getByText('Request sent to the clinic'));
-    await waitFor(() => expect(router.getPathname()).toBe('/account/inbox/7'));
+    await waitFor(() => expect(router.getPathname()).toBe('/visits/a1'));
+    await waitFor(() => expect(calls.some((c) => c.key === 'GET /v1/me/inbox/7')).toBe(true));
+    act(() => appRouter.push('/account/inbox/7'));
     expect(await screen.findByText('Reference NB-R1A2B3C.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'See your visit' })).toBeTruthy();
   });
@@ -238,9 +242,12 @@ describe('account deletion (ACC-08…10)', () => {
     const router = renderRouter(APP_DIR, { initialUrl: '/account/delete' });
     expect(await screen.findAllByText('Before you go')).toHaveLength(1); // WP-24: once, as the Banner title
     expect(screen.getByText(/You have 1 upcoming visit/)).toBeTruthy();
-    expect(screen.getByText('Your profile, sign-in and devices')).toBeTruthy();
-    expect(screen.getByText('Your customer record: name, mobile number and email removed')).toBeTruthy();
-    expect(screen.getByText('Payment and tax records for the period required in BC')).toBeTruthy();
+    // R5-ACC-6: each part of the server's plan is a headline + one paragraph.
+    expect(screen.getByRole('header', { name: 'What we delete' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'What the law says we keep' })).toBeTruthy();
+    expect(screen.getByText('Your profile, sign-in and devices.')).toBeTruthy();
+    expect(screen.getByText('Your customer record: name, mobile number and email removed.')).toBeTruthy();
+    expect(screen.getByText('Payment and tax records for the period required in BC.')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Continue to delete' }));
     expect(await screen.findByText('We sent a code to (604) •••-••23. Deleting can’t be undone.')).toBeTruthy();
     fireEvent.changeText(screen.getByLabelText('Verification code'), '123456');

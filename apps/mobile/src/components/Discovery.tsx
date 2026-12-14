@@ -14,6 +14,7 @@ import { Button, IconButton, TextLink } from './Button';
 import { Card } from './Card';
 import { Icon } from './Icon';
 import { FocusPressable, pressFeedback } from './press';
+import { RichText } from './RichText';
 import { PhotoFrame, PriceTag, priceTagLabel } from './Status';
 
 export interface ServiceCardProps {
@@ -235,7 +236,7 @@ export function FAQBlock({ items, title = t('faq.title'), defaultOpen = -1 }: { 
       </Text>
       <View style={[styles.box, { backgroundColor: colors.surface, borderColor: colors.line }]}>
         {items.map((item, i) => (
-          <View key={item.q} style={i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line } : undefined}>
+          <View key={item.q} style={i > 0 ? { borderTopWidth: 1, borderTopColor: colors.line } : undefined}>
             <FocusPressable
               accessibilityRole="button"
               accessibilityState={{ expanded: open === i }}
@@ -248,9 +249,9 @@ export function FAQBlock({ items, title = t('faq.title'), defaultOpen = -1 }: { 
               <Icon name={open === i ? 'caret-up' : 'caret-down'} size={18} tone="inkMuted" />
             </FocusPressable>
             {open === i ? (
-              <Text variant="body" tone="inkMuted" style={styles.faqA}>
+              <RichText variant="body" tone="inkMuted" style={styles.faqA}>
                 {item.a}
-              </Text>
+              </RichText>
             ) : null}
           </View>
         ))}

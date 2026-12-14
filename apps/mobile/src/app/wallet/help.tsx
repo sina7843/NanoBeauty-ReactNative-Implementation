@@ -71,8 +71,8 @@ function Form() {
   if (sent) {
     return (
       // WAL-12 sent keeps its TopBar "Balance help", content `padding: 8px 20px 16px` (R5-DS-8; the board wins over
-      // R4-PAY-11's 96, which fits only the headerless PAY-05..08); "Back to Wallet" in the footer bar.
-      <Screen topInset={false} footer={<Button size="lg" fullWidth onPress={() => router.dismissTo('/wallet')}>{t('help.back')}</Button>}>
+      // R4-PAY-11's 96, which fits only the headerless PAY-05..08); "Back to Wallet" in the plain footer (R5-DS-2).
+      <Screen topInset={false} footerVariant="plain" footer={<Button size="lg" fullWidth onPress={() => router.dismissTo('/wallet')}>{t('help.back')}</Button>}>
         <View style={styles.result}>
           <AsyncStatus state="success" title={t('help.sentTitle')} reference={sent}>
             {reply ? t('help.sentBody', { item: sentItem(), time: reply }) : t('help.sentBodyNoTime', { item: sentItem() })}

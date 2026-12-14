@@ -1,10 +1,9 @@
 import type { ImageSourcePropType } from 'react-native';
 import { getEnv } from '../config/env';
 
-// Clinic photography approved for design (D23), bundled because media storage arrives with STF-36 (NANO-07).
-// Content refers to these by key; unknown keys fall back to the labelled PhotoFrame placeholder.
-// Rights and team consent are still to be confirmed by the clinic (R07): team photos are only used when the
-// server says profile consent is on file.
+// Group A #15 (NANO-17): live content uses the clinic's media library (`media:<id>`, 103 imported photos with rights
+// confirmed, these nine among them). The bundled copies only serve development data that hasn't run the import;
+// unknown keys fall back to the labelled PhotoFrame placeholder. Team photos still need profile consent on file.
 const IMAGES: Record<string, ImageSourcePropType> = {
   'clinic-interior': require('../../assets/imagery/clinic-interior.webp'),
   'clinic-treatment-room': require('../../assets/imagery/clinic-treatment-room.webp'),

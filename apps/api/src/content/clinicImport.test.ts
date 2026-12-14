@@ -179,6 +179,26 @@ describe('import:clinic (CONTENT-IMPORT §3, §8)', () => {
     expect(settings.settings.clinicHours.weekly).toEqual(weeklyHours(seedJson<{ hours: never }>('clinic').hours));
   }, 120_000);
 
+  it('Group A #15 Imagery: after the import no live customer content points at a photo bundled in the app; every photo is a library photo', async () => {
+    const t = await setup();
+    await t.run();
+    const bundled = await t.db.query<{ src: string; photo: string }>(
+      `SELECT 'category ' || id AS src, photo FROM categories WHERE NOT archived AND photo IS NOT NULL AND photo NOT LIKE 'media:%'
+       UNION ALL SELECT 'service ' || id, photo FROM services WHERE status = 'live' AND photo IS NOT NULL AND photo NOT LIKE 'media:%'
+       UNION ALL SELECT 'professional ' || id, photo FROM professionals WHERE status = 'live' AND photo IS NOT NULL AND photo NOT LIKE 'media:%'
+       UNION ALL SELECT 'package ' || id, photo FROM packages WHERE status = 'live' AND photo IS NOT NULL AND photo NOT LIKE 'media:%'
+       UNION ALL SELECT 'block ' || id, value #>> '{hero,photo}' FROM content_blocks WHERE value #>> '{hero,photo}' IS NOT NULL AND value #>> '{hero,photo}' NOT LIKE 'media:%'`,
+    );
+    expect(bundled).toEqual([]);
+    // And what customers are served agrees: the catalogue and the Home hero.
+    const c = await t.catalog();
+    const photos = [...c.services.map((s) => s.photo), ...c.categories.map((x) => x.photo), ...c.professionals.map((p) => p.profile?.photo ?? null)].filter((p): p is string => !!p);
+    expect(photos.length).toBeGreaterThan(40);
+    expect(photos.filter((p) => !p.startsWith('media:'))).toEqual([]);
+    const home = (await t.req('GET', '/v1/content/home')).json();
+    expect(String(home.hero?.photo)).toMatch(/^media:/);
+  }, 120_000);
+
   it('STF-48: turning a pair off hides it from RES-01 and TRT-05 and its two photos 404 to customers; on again returns 200 (Owner only, audited)', async () => {
     const t = await setup();
     const editor = await t.signIn(...EDITOR, 'Editor');

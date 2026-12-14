@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   body: { gap: space['6'] },
   railOuter: { marginHorizontal: -space['5'] },
   rail: { gap: space['2'], paddingHorizontal: space['5'] },
-  pair: { gap: space['3'], paddingTop: space['6'], borderTopWidth: StyleSheet.hairlineWidth, alignItems: 'flex-start' },
+  pair: { gap: space['3'], paddingTop: space['6'], borderTopWidth: 1, alignItems: 'flex-start' },
   title: { gap: 2 },
   photos: { flexDirection: 'row', gap: space['3'], alignSelf: 'stretch' },
   photo: { flex: 1, gap: 6 },

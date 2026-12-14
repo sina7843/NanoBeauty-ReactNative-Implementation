@@ -19,6 +19,8 @@ jest.mock('expo-notifications', () => {
     requestPermissionsAsync: jest.fn(async () => ({ status: 'undetermined' })),
     getExpoPushTokenAsync: jest.fn(async () => ({ data: 'ExponentPushToken[test]' })),
     setNotificationHandler: jest.fn(),
+    setNotificationChannelAsync: jest.fn(async () => null),
+    AndroidImportance: { HIGH: 5 },
     getLastNotificationResponseAsync: jest.fn(async () => null),
     addNotificationResponseReceivedListener: jest.fn((fn: (mockResponse: unknown) => void) => {
       listeners.add(fn);
@@ -27,6 +29,10 @@ jest.mock('expo-notifications', () => {
     __tap: (href: string, recipient?: string) => listeners.forEach((fn) => fn({ notification: { request: { identifier: `n-${Math.random()}`, content: { data: { href, ...(recipient ? { recipient } : {}) } } } } })),
   };
 });
+
+// PAY-09 "Share or save PDF" (R5-PAY-1): no native print or share module under jest; the file is a fake cache path.
+jest.mock('expo-print', () => ({ printToFileAsync: jest.fn(async () => ({ uri: 'file:///cache/Print/receipt.pdf', numberOfPages: 1 })) }));
+jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(async () => true), shareAsync: jest.fn(async () => undefined) }));
 
 // @stripe/stripe-react-native (D-QA-46): no native module under jest. Platform pay unsupported unless a test says so;
 // sheets finish successfully unless a test says otherwise.

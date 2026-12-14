@@ -94,7 +94,8 @@ export const APP_JS = String.raw`(function () {
         if (r.json.state !== 'valid') { hide('gift'); return show(r.json.state === 'claimed' ? 'taken' : 'gone'); }
         challenge = r.json.challenge.challengeId; phoneShown = r.json.challenge.sentTo;
         $('otp-sent').textContent = phoneShown ? 'Sent to ' + phoneShown : '';
-        otp.clear(); hide('claim-start'); show('claim-confirm'); $('otp').focus();
+        // WEB-01: the message card is part of state=ready only; the code and error states don't show it.
+        otp.clear(); hide('claim-start'); hide('gift-note'); show('claim-confirm'); $('otp').focus();
         countdown(r.json.challenge.resendAvailableAt, startClaim);
       });
     };

@@ -382,6 +382,8 @@ export const STAFF_COPY: Record<string, (d: Record<string, string>) => { title: 
   approval_approved: (d) => ({ title: 'Published', body: d.item ?? '', href: '/staff' }),
   approval_sent_back: (d) => ({ title: 'Sent back to you', body: `${d.item ?? ''}${d.reason ? `: ${d.reason}` : ''}`, href: '/staff' }),
   approval_withdrawn: (d) => ({ title: 'Approval withdrawn', body: d.item ?? '', href: '/staff/approvals' }),
+  // STF-14 "Ask an admin" (R5-DEV-11) → the person in Team, where the Owner changes roles.
+  access_request: (d) => ({ title: 'Access request', body: `${d.who || 'A staff member'} asked for access (${d.permission ?? ''}). Change roles in Team.`, href: d.memberId ? `/staff/team/${d.memberId}` : '/staff/team' }),
   balance_help: (d) => ({ title: 'Balance question', body: `Reference ${d.reference ?? ''}`, href: '/staff/lookup' }),
   privacy_request: (d) => ({ title: d.kind === 'delete' ? 'Account deletion requested' : 'Data export requested', body: `Reference ${d.reference ?? ''}`, href: '/staff/customers' }),
   duplicate_refund_needs_attention: (d) => ({ title: 'Refund needs attention', body: `Payment ${d.attempt ?? ''}`, href: '/staff' }),
@@ -434,6 +436,7 @@ export const DELIVERY: Record<string, DeliverySpec> = {
   approval_approved: { ntf: null, kind: 'staff', channels: ['push'] },
   approval_sent_back: { ntf: null, kind: 'staff', channels: ['push'] },
   approval_withdrawn: { ntf: null, kind: 'staff', channels: ['push'] },
+  access_request: { ntf: null, kind: 'staff', channels: ['push'] },
   balance_help: { ntf: null, kind: 'staff', channels: ['push'] },
   privacy_request: { ntf: null, kind: 'staff', channels: ['push'] },
   duplicate_refund_needs_attention: { ntf: null, kind: 'staff', channels: ['push'], urgent: true },

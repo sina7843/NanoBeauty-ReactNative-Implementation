@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
   label: { flexDirection: 'row', alignItems: 'center', gap: space['2'] },
   value: { flexDirection: 'row', alignItems: 'center', gap: space['2'] },
   code: { letterSpacing: 1 },
-  rule: { height: StyleSheet.hairlineWidth },
+  rule: { height: 1 },
   steps: { gap: space['2'] },
   step: { flexDirection: 'row', alignItems: 'center', gap: space['3'] },
   num: { width: 28, height: 28, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },

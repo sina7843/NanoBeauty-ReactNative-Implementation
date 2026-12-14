@@ -14,6 +14,7 @@ import {
   mediaUploadSchema,
   moveServiceSchema,
   normalizePhone,
+  permissionSchema,
   resultConsentSchema,
   rolesUpdateSchema,
   saveDraftSchema,
@@ -674,11 +675,30 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
         WHERE a.status = 'waiting' AND a.item_type = ANY($1) ORDER BY a.created_at`,
       [types],
     );
-    const recent = await db.query<{ item: string; by: string | null; at: Date }>(
-      `SELECT DISTINCT ON (e.item) e.item, NULLIF(TRIM(CONCAT(c.first_name, ' ', c.last_name)), '') AS by, e.at FROM audit_entries e LEFT JOIN customers c ON c.id = e.actor_id
-        WHERE e.reason IN ('published', 'approved') AND e.field = 'state' AND split_part(e.item, ':', 1) = ANY($1) ORDER BY e.item, e.at DESC`,
+    // R5-STF-3: the latest publish or archive per item (STF-08 "archived PRP Hair Treatment").
+    const recent = await db.query<{ id: string; item: string; by: string | null; at: Date; reason: string; archived: boolean; was: string | null }>(
+      `SELECT DISTINCT ON (e.item) e.id::text, e.item, NULLIF(TRIM(CONCAT(c.first_name, ' ', c.last_name)), '') AS by, e.at, e.reason, e.new_value = 'archived' AS archived, e.old_value AS was
+         FROM audit_entries e LEFT JOIN customers c ON c.id = e.actor_id
+        WHERE e.field = 'state' AND (e.reason IN ('published', 'approved') OR e.new_value = 'archived') AND split_part(e.item, ':', 1) = ANY($1) ORDER BY e.item, e.at DESC, e.id DESC`,
       [types],
     );
+    /**
+     * What a publish changed: the field lines written in the same publish, just before its state line (and after the
+     * item's previous state line). A price change is shown first ("12D HIFU price $320 → $250"); null when only the
+     * state changed, and for a first publish (from draft: every field is new, "published the Halloween glow campaign").
+     */
+    const changeOf = async (r: (typeof recent)[number]) => {
+      if (r.archived || r.was === null || r.was === 'draft') return null;
+      const rows = await db.query<{ field: string; old_value: string | null; new_value: string | null }>(
+        `SELECT field, old_value, new_value FROM audit_entries f
+          WHERE f.item = $1 AND f.id < $2 AND f.reason = $3 AND f.field IS NOT NULL AND f.field <> 'state' AND f.field NOT LIKE 'draft.%'
+            AND f.id > COALESCE((SELECT MAX(p.id) FROM audit_entries p WHERE p.item = $1 AND p.field = 'state' AND p.id < $2), 0)
+          ORDER BY f.id`,
+        [r.item, r.id, r.reason],
+      );
+      const c = rows.find((x) => /price/i.test(x.field)) ?? rows[0];
+      return c ? { field: c.field, oldValue: c.old_value, newValue: c.new_value } : null;
+    };
     const names = new Map((await db.query<{ id: string; name: string }>('SELECT id, name FROM services')).map((s) => [`service:${s.id}`, s.name]));
     const nameOf = async (item: string) => {
       const [type, ...rest] = item.split(':');
@@ -700,7 +720,16 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
           createdAt: a.created_at.toISOString(),
         }),
       ),
-      recent: await Promise.all(recentRows.map(async (r) => ({ item: await nameOf(r.item), by: r.by ?? 'Staff member', at: r.at.toISOString() }))),
+      recent: await Promise.all(
+        recentRows.map(async (r) => ({
+          item: await nameOf(r.item),
+          by: r.by ?? 'Staff member',
+          at: r.at.toISOString(),
+          action: r.archived ? ('archived' as const) : ('published' as const),
+          itemType: r.item.split(':')[0]!,
+          change: await changeOf(r),
+        })),
+      ),
     };
   });
 
@@ -821,6 +850,7 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
       ['article', 'SELECT id, title AS name FROM support_articles WHERE id = ANY($1::text[])'],
       ['category', 'SELECT id, name FROM categories WHERE id = ANY($1::text[])'],
       ['media', 'SELECT id::text AS id, filename AS name FROM media WHERE id::text = ANY($1::text[])'],
+      ['staff', `SELECT id::text AS id, COALESCE(NULLIF(TRIM(CONCAT(first_name, ' ', last_name)), ''), 'Staff member') AS name FROM customers WHERE id::text = ANY($1::text[])`],
     ];
     const out = new Map<string, string>();
     for (const [kind, sql] of sources) {
@@ -830,6 +860,29 @@ export function registerStaffRoutes(app: FastifyInstance, { now }: { now: () => 
     }
     return out;
   }
+
+  /**
+   * STF-14 "Ask an admin" (R5-DEV-11): a staff member asks the Owner(s) for a permission they lack. Audited, and the
+   * Owners (team.manage) get a staff push that opens the person in Team. One request per person + permission a day
+   * (dedupe key), plus a rate limit; a repeat answers `sent: false` so the app can say it was already asked.
+   */
+  app.post('/v1/staff/access-requests', { ...anyStaff, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (request) => {
+    const { permission } = z.object({ permission: permissionSchema }).parse(request.body);
+    const me = auth(request).customerId;
+    if (auth(request).permissions.includes(permission)) throw new HttpError(409, 'conflict', 'You already have this access.');
+    const t = now();
+    return db.transaction(async (tx) => {
+      const [who] = await tx.query<{ name: string | null }>(`SELECT NULLIF(TRIM(CONCAT(first_name, ' ', last_name)), '') AS name FROM customers WHERE id = $1`, [me]);
+      const [queued] = await tx.query(
+        `INSERT INTO notifications (audience, permission, template, data, created_at, dedupe_key) VALUES ('staff', 'team.manage', 'access_request', $1, $2, $3)
+         ON CONFLICT (dedupe_key) DO NOTHING RETURNING id`,
+        [JSON.stringify({ who: who?.name ?? '', permission, memberId: me }), iso(t), `access:${me}:${permission}:${Math.floor(t / DAY)}`],
+      );
+      if (!queued) return { sent: false };
+      await audit(tx, request, `staff:${me}`, 'accessRequest', null, permission, 'access requested');
+      return { sent: true };
+    });
+  });
 
   // ---------- Team (STF-13/38) — Owner only ----------
 
@@ -1429,6 +1482,7 @@ export function auditAction(field: string | null, oldValue: string | null, newVa
   }
   if (field?.startsWith('draft.')) return 'edited';
   if (field === 'access') return newValue === 'removed' ? 'removed access for' : 'gave access to';
+  if (field === 'accessRequest') return 'requested access for';
   if (field === 'voided') return 'voided';
   if (field === 'redeemed' || reason === 'redeemed') return 'redeemed from';
   if (field === 'note') return 'logged a note on';

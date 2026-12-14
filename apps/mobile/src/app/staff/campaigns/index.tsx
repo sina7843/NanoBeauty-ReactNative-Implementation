@@ -153,7 +153,7 @@ export default function Campaigns() {
         plural="campaigns"
         publishPermission="selling.publish"
         showFilters={false}
-        searchPlaceholder={t('cmp.search')}
+        showSearch={false}
         rowActions={rowActions}
         header={
           <SegmentedControl label={t('cmp.view')} options={[t('cmp.list'), t('cmp.calendar')]} value={view === 'list' ? t('cmp.list') : t('cmp.calendar')} onChange={(v) => setView(v === t('cmp.list') ? 'list' : 'calendar')} />

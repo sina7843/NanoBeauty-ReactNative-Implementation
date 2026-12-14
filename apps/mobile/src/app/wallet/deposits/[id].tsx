@@ -334,7 +334,7 @@ const styles = StyleSheet.create({
     gap: space["3"],
     paddingVertical: space["1"],
   },
-  divider: { height: StyleSheet.hairlineWidth, marginVertical: space["2"] },
+  divider: { height: 1, marginVertical: space["2"] },
   flex: { flex: 1 },
   value: { flexShrink: 1, textAlign: "right" },
 });

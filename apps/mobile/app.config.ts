@@ -135,6 +135,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       // Pay merchant id: the clinic registers its own with Apple and Stripe and it replaces this (and APPLE_MERCHANT_ID).
       ['@stripe/stripe-react-native', { merchantIdentifier: 'merchant.com.nanobeauty.app', enableGooglePay: true }],
       ['expo-image-picker', { photosPermission: 'Allow Nano Beauty to use photos you choose for the clinic’s treatments.', cameraPermission: false, microphonePermission: false }],
+      // PAY-09 "Share or save PDF" (R5-PAY-1): expo-print writes the receipt PDF, expo-sharing opens the share sheet.
+      'expo-sharing',
     ],
     experiments: { typedRoutes: true, tsconfigPaths: false },
     extra: {

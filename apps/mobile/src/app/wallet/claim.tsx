@@ -1,6 +1,7 @@
 import { giftLookupSchema, walletSchema, type GiftLookup } from '@nano/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { fontFamily } from '@nano/design-tokens';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { apiRequest, ApiError } from '../../api/client';
@@ -95,8 +96,8 @@ function ClaimForm() {
 
   if (done) {
     return (
-      // R4-PAY-11: "Back to Wallet" in the footer bar, the status 96 from the top.
-      <Screen topInset={false} footer={<Button size="lg" fullWidth onPress={() => router.dismissTo('/wallet')}>{t('help.back')}</Button>}>
+      // R4-PAY-11: "Back to Wallet" in the plain footer (status screen, R5-DS-2), the status 96 from the top.
+      <Screen topInset={false} footerVariant="plain" footer={<Button size="lg" fullWidth onPress={() => router.dismissTo('/wallet')}>{t('help.back')}</Button>}>
         <View style={styles.result}>
           <AsyncStatus state="success" title={t('claim.added')}>
             {found?.amountCents ? cents(found.amountCents) : undefined}
@@ -130,7 +131,8 @@ function ClaimForm() {
             code={code.trim().toUpperCase()}
             design={found.design ?? undefined}
           />
-          {found.message ? <Text variant="accentItalic">{`“${found.message}”`}</Text> : null}
+          {/* R5-WAL-4: WAL-11 `<p class="body">` set in the serif italic: body size 15/22, not accent 18/26. */}
+          {found.message ? <Text variant="body" style={styles.message}>{`“${found.message}”`}</Text> : null}
         </>
       ) : null}
       <TextField
@@ -163,4 +165,4 @@ function ClaimForm() {
   );
 }
 
-const styles = StyleSheet.create({ flex: { flex: 1 }, result: { paddingTop: 96 } });
+const styles = StyleSheet.create({ flex: { flex: 1 }, result: { paddingTop: 96 }, message: { fontFamily: fontFamily.serif.italic } });

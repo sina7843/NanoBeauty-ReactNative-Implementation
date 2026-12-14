@@ -129,4 +129,15 @@ describe('web surfaces (WEB-01–04)', () => {
     expect(medium.statusCode).toBe(200);
     expect(medium.headers['content-type']).toBe('font/ttf');
   });
+
+  it('R5-WEB-1 / R5-WEB-2: the gift message card leaves with the ready state; "Just keep the code" keeps its own state', async () => {
+    const app = await setup();
+    const js = (await app.inject('/web/app.js')).body;
+    // Opening the code step (WEB-01 state=code, and state=error after it) hides the message card.
+    expect(js).toContain("hide('claim-start'); hide('gift-note'); show('claim-confirm');");
+    // The note is only ever shown from the lookup (state=ready).
+    expect(js.match(/show\('gift-note'\)/g)).toHaveLength(1);
+    const gift = (await app.inject('/gift/NB7K2Q94')).body;
+    expect(gift).toContain('<section id="kept" hidden><h1>Keep this text</h1>');
+  });
 });

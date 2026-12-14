@@ -1,4 +1,4 @@
-export { AccountMatch, ConsentRow, OTPInput } from './Auth';
+export { AccountMatch, ConsentRow, contentColumn, OTPInput } from './Auth';
 export { Badge, RoleBadge, SampleBadge, type StaffRole, type Tone } from './Badge';
 export { Banner, type BannerTone } from './Banner';
 export { AppointmentPass, AreaPicker, BookingStepper, ServiceBasket, type Area, type BasketItem } from './Booking';
@@ -13,6 +13,7 @@ export { CreditRow, GiftCard, MemberStatus, PackageBalance, type GiftCardStatus 
 export { Icon, type IconName } from './Icon';
 export { Logo } from './Logo';
 export { Reveal } from './Reveal';
+export { parseRich, plainText, RichText } from './RichText';
 export { ConfirmDialog, Dialog, Sheet, ToastProvider, useToast } from './Overlay';
 export { PermissionNotice, StaffBar, currentStaffEnv } from './Staff';
 export {

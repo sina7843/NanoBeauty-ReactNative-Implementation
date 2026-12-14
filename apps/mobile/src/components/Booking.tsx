@@ -166,7 +166,7 @@ export function ServiceBasket({
     <View style={styles.basket}>
       <View style={[styles.box, { backgroundColor: colors.surface, borderColor: colors.line }]}>
         {items.map((item, i) => (
-          <View key={item.key} style={[styles.basketRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }]}>
+          <View key={item.key} style={[styles.basketRow, i > 0 && { borderTopWidth: 1, borderTopColor: colors.line }]}>
             <View style={styles.flex}>
               <Text variant="body" strong>
                 {item.name}

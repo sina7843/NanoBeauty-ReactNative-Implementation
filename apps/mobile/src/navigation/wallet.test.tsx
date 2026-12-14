@@ -497,6 +497,8 @@ describe('gift cards (WAL-13, 08–11)', () => {
     renderRouter(APP_DIR, { initialUrl: '/wallet/claim?code=ABCDEFGH4821' });
     fireEvent.press(await screen.findByRole('button', { name: 'Check code' }));
     expect(await screen.findByText('“Treat yourself.”')).toBeTruthy();
+    // R5-WAL-4: WAL-11 sets the message as body 15/22 in the serif italic (not accent 18/26).
+    expect(StyleSheet.flatten(screen.getByText('“Treat yourself.”').props.style)).toMatchObject({ fontFamily: 'Fraunces-Italic', fontSize: 15 });
     expect(screen.getByText('For you, from Leila')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Add to my Wallet' }));
     expect(await screen.findByText('Added to your Wallet')).toBeTruthy();
@@ -780,6 +782,28 @@ describe('NANO-13 phase 3b: wallet and payment', () => {
     expect(row.props.accessibilityState).toMatchObject({ disabled: true });
   });
 
+  it('Group A #32 / R5-DS-9: WAL-07 lists the clinic’s imported packages with no Sample line; a sample list puts it after the info group', async () => {
+    await signIn();
+    // Two of the six packages in content/clinic-2026-12/seed/packages.json, as GET /v1/packages returns them after the import.
+    const imported = [
+      { id: 'pkg_sqt_4', name: 'Biomicroneedling SQT · 4 sessions', serviceId: 'svc_sqt', sessions: 4, priceCents: 129900, regularCents: 140000, validityMonths: null, status: 'live', terms: ['Each visit uses one session.'], sample: false },
+      { id: 'pkg_laser_underarms_6', name: 'Laser · Underarms · 6 sessions', serviceId: 'svc_laser', sessions: 6, priceCents: 32100, regularCents: 37800, validityMonths: 12, status: 'live', terms: [], sample: false },
+    ];
+    let list: unknown[] = imported;
+    scriptApi({ 'GET /v1/packages': () => ({ status: 200, body: list }) });
+    const r = renderRouter(APP_DIR, { initialUrl: '/wallet/buy-package' });
+    expect(await screen.findByText('Biomicroneedling SQT · 4 sessions')).toBeTruthy();
+    expect(screen.getByText('Laser · Underarms · 6 sessions')).toBeTruthy();
+    expect(screen.queryByText('Packages and prices wait for the clinic’s list.')).toBeNull();
+    expect(screen.queryByText('Sample')).toBeNull();
+    r.unmount();
+    list = imported.map((p) => ({ ...p, sample: true }));
+    renderRouter(APP_DIR, { initialUrl: '/wallet/buy-package' });
+    expect(await screen.findByText('Packages and prices wait for the clinic’s list.')).toBeTruthy();
+    const tree = JSON.stringify(screen.toJSON());
+    expect(tree.indexOf('Book sessions any time')).toBeLessThan(tree.indexOf('Packages and prices wait for the clinic’s list.'));
+  });
+
   it('NG-WP-other c / d: PAY-01 summary and the none-state footer', async () => {
     await signIn();
     scriptApi({ [METHODS]: () => methods([]) });
@@ -801,6 +825,37 @@ describe('NANO-13 phase 3b: wallet and payment', () => {
     renderRouter(APP_DIR, { initialUrl: `/pay/receipt/${ORDER_ID}` });
     expect(await screen.findByText('PAY-88213')).toBeTruthy();
     expect(within(screen.getByTestId('screen-footer')).getByRole('button', { name: 'Share or save PDF' })).toBeTruthy();
+  });
+
+  it('R5-PAY-1: "Share or save PDF" writes a real PDF of the receipt rows and opens the share sheet; a failure says so', async () => {
+    const Print = jest.requireMock('expo-print') as { printToFileAsync: jest.Mock };
+    const Sharing = jest.requireMock('expo-sharing') as { isAvailableAsync: jest.Mock; shareAsync: jest.Mock };
+    Print.printToFileAsync.mockClear();
+    Sharing.shareAsync.mockClear();
+    await signIn();
+    scriptApi({
+      [`GET /v1/receipts/${ORDER_ID}`]: () => ({
+        status: 200,
+        body: { orderId: ORDER_ID, reference: 'PAY-88213', orderReference: 'NB-O-1A2B3C', status: 'paid', lines: [{ label: 'SQT <Bio> & co', amountCents: 120000 }], taxIncludedCents: 5714, totalCents: 120000, methodLabel: 'Visa •••• 4242', paidAt: '2026-10-06T17:00:00.000Z', refunds: [], sample: true },
+      }),
+    });
+    renderRouter(APP_DIR, { initialUrl: `/pay/receipt/${ORDER_ID}` });
+    const footer = await screen.findByTestId('screen-footer');
+    fireEvent.press(await within(footer).findByRole('button', { name: 'Share or save PDF' }));
+    await waitFor(() => expect(Sharing.shareAsync).toHaveBeenCalledWith('file:///cache/Print/receipt.pdf', expect.objectContaining({ mimeType: 'application/pdf', UTI: 'com.adobe.pdf' })));
+    const html: string = Print.printToFileAsync.mock.calls[0][0].html;
+    // The screen's rows, escaped; the sample tax line stays labelled.
+    expect(html).toContain('SQT &lt;Bio&gt; &amp; co');
+    expect(html).toContain('Total paid');
+    expect(html).toContain('$1,200.00');
+    expect(html).toContain('PAY-88213');
+    expect(html).toContain('NB-O-1A2B3C');
+    expect(html).toContain('Sample: Tax lines follow the clinic’s accountant.');
+    // R5-DS-2: PAY-09's footer is plain (no surface bar).
+    expect(StyleSheet.flatten(footer.props.style).borderTopWidth).toBeUndefined();
+    Sharing.isAvailableAsync.mockResolvedValueOnce(false);
+    fireEvent.press(within(footer).getByRole('button', { name: 'Share or save PDF' }));
+    expect(await screen.findByText('The PDF couldn’t be made. Try again.')).toBeTruthy();
   });
 
   it('NG-WP-other k: WAL-11 claimed has no footer button, only the clinic help', async () => {

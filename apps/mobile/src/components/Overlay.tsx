@@ -226,7 +226,8 @@ const styles = StyleSheet.create({
   affect: { flexDirection: 'row', gap: space['2'], alignItems: 'flex-start' },
   sheet: { flex: 1, paddingTop: space['4'], paddingHorizontal: space['6'], gap: space['4'] },
   sheetHead: { flexDirection: 'row', alignItems: 'flex-start', gap: space['3'] },
-  sheetBody: { gap: space['3'] },
+  // Shrinks under a height cap (TRT-03's bottom sheet) so a ScrollView inside scrolls and the actions stay in view.
+  sheetBody: { gap: space['3'], flexShrink: 1 },
   sheetActions: { gap: space['2'] },
   toastWrap: { position: 'absolute', left: space['5'], right: space['5'] },
   toast: {

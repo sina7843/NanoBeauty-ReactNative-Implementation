@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 import { useAuth } from '../../../../auth/AuthProvider';
-import { Banner, Button, Card, Chip, FormSection, FullRow, SegmentedControl, ServiceCard, SimpleTextEditor, Skeleton, Switch, Text, TextField } from '../../../../components';
+import { Banner, Button, Card, Chip, FormSection, FullRow, plainText, SegmentedControl, ServiceCard, SimpleTextEditor, Skeleton, Switch, Text, TextField } from '../../../../components';
 import { priceLabel } from '../../../../booking/summary';
 import { useCatalog } from '../../../../content/queries';
 import { t } from '../../../../i18n';
@@ -32,6 +32,18 @@ const factsWith = (facts: ServiceDraft['facts'], k: (typeof FACT_KEYS)[number], 
   const next: Facts = { ...(facts ?? {}), [k]: v };
   if (!v.trim()) delete next[k];
   return FACT_KEYS.some((x) => next[x]) ? next : null;
+};
+/** "Jawline" → "jawline" inside a summary line; "SPF" and "HIFU" stay as typed. */
+const lcFirst = (s: string) => (/^\p{Lu}\p{Ll}/u.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+/**
+ * STF-03 "Before: no retinol 3 days · After: SPF, no sauna 24 h" (R5-STF-11): the first care step whose time says
+ * "before", and the first one after the visit (not "before", not "day of"). No such step: the step count.
+ */
+const careSummary = (care: { when: string; title: string }[]) => {
+  const before = care.find((c) => /before/i.test(c.when));
+  const after = care.find((c) => !/before|day of/i.test(c.when));
+  const parts = [before && t('svc.careBefore', { title: lcFirst(before.title) }), after && t('svc.careAfter', { title: lcFirst(after.title) })].filter(Boolean);
+  return parts.length ? parts.join(' · ') : t('svc.careSteps', { count: care.length });
 };
 /** STF-03 "Price and duration" is complete once the price can be shown (R4-STF-9). */
 const priceValid = (p: Price) =>
@@ -86,6 +98,11 @@ export default function ServiceEdit() {
   const setStep = (i: number, patch: Partial<{ title: string; text: string }>) => editor.setForm({ steps: steps.map((st, j) => (j === i ? { ...st, ...patch } : st)) });
   // NANO-16: the deposit is the STF-46 prepay setting (one amount for every booking), no longer STF-32's deposit rule.
   const prepay = settings?.prepay;
+  // R5-STF-11: STF-03 "Skin tightening · jawline, fine lines, sagging" (category · concerns) and "Shown in the app · bookable".
+  const concernNames = (catalog.data?.data.concerns ?? []).filter((c) => f.concerns.includes(c.id)).map((c) => lcFirst(c.name));
+  const categorySummary = [categories.data?.find((c) => c.id === f.categoryId)?.name, concernNames.join(', ')].filter(Boolean).join(' · ');
+  const shown = s.state === 'live' || s.state === 'unavailable' ? 'svc.vis.shown' : s.state === 'archived' ? 'svc.vis.hidden' : 'svc.vis.notYet';
+  const visibilitySummary = `${t(shown)} · ${t(f.visibility === 'live' ? 'svc.vis.bookable' : 'svc.vis.notBookable')}`;
 
   // R4-STF-3: the eye previews this draft (STF-07 frame), never the live customer page.
   const openPreview = () => {
@@ -144,7 +161,7 @@ export default function ServiceEdit() {
           autoCapitalize="none"
         />
       </FormSection>
-      <FormSection title={t('svc.categoryConcerns')} summary={categories.data?.find((c) => c.id === f.categoryId)?.name} error={fieldGap(editor, 'categoryId', t('svc.pickCategory'))} open={!f.categoryId} columns={cols} complete={!!f.categoryId}>
+      <FormSection title={t('svc.categoryConcerns')} summary={categorySummary || undefined} error={fieldGap(editor, 'categoryId', t('svc.pickCategory'))} open={!f.categoryId} columns={cols} complete={!!f.categoryId}>
         <View style={styles.cell}>
           <Text variant="label">{t('svc.category')}</Text>
           <View style={styles.chips}>
@@ -168,7 +185,7 @@ export default function ServiceEdit() {
           </View>
         </View>
       </FormSection>
-      <FormSection title={t('svc.description')} summary={f.description ?? undefined} open={false} complete={!!f.description?.trim()}>
+      <FormSection title={t('svc.description')} summary={f.description ? plainText(f.description) : undefined} open={false} complete={!!f.description?.trim()}>
         <SimpleTextEditor label={t('svc.description')} value={f.description ?? ''} onChangeText={(v) => editor.setForm({ description: v || null })} max={600} rows={3} disabled={ro} />
       </FormSection>
       {/* NANO-17: TRT-05 "Quick facts" grid (a box left empty is left out) and "What to expect" steps. */}
@@ -198,7 +215,7 @@ export default function ServiceEdit() {
           </Button>
         ) : null}
       </FormSection>
-      <FormSection title={t('svc.care')} summary={t('svc.careSteps', { count: f.care.length })} open={false} complete={f.care.length > 0}>
+      <FormSection title={t('svc.care')} summary={careSummary(f.care)} open={false} complete={f.care.length > 0}>
         <Text variant="caption" tone="inkMuted">
           {t('svc.careNote')}
         </Text>
@@ -265,7 +282,7 @@ export default function ServiceEdit() {
           {t('svc.bookViaNote')}
         </Text>
       </FormSection>
-      <FormSection title={t('svc.visibility')} open={false} summary={f.visibility === 'live' ? t('svc.bookable') : t('svc.notBookable')}>
+      <FormSection title={t('svc.visibility')} open={false} summary={visibilitySummary}>
         <Switch label={t('svc.bookable')} detail={t('svc.bookableSub')} value={f.visibility === 'live'} disabled={ro} onValueChange={(v) => editor.setForm({ visibility: v ? 'live' : 'unavailable' })} />
       </FormSection>
       {/* R4-STF-9: the FAQ is a section that opens its own editor (STF-40). */}

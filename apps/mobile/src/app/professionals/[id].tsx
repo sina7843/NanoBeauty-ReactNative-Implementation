@@ -1,7 +1,7 @@
 import { radius, space } from '@nano/design-tokens';
 import { Redirect, Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
-import { Badge, Button, PhotoFrame, Screen, Skeleton, Text } from '../../components';
+import { Badge, Button, PhotoFrame, RichText, Screen, Skeleton, Text } from '../../components';
 import { ContentGate } from '../../content/ContentGate';
 import { imageFor } from '../../content/images';
 import { useCatalog } from '../../content/queries';
@@ -55,7 +55,7 @@ export default function ProfessionalProfile() {
                   </Text>
                 ) : null}
               </View>
-              {pro.profile.bio ? <Text variant="bodyLg">{pro.profile.bio}</Text> : null}
+              {pro.profile.bio ? <RichText variant="bodyLg">{pro.profile.bio}</RichText> : null}
               {performs.length ? (
                 <View style={styles.heading}>
                   <Text variant="overline" tone="inkMuted">

@@ -128,6 +128,7 @@ function ProfileFields({ c }: { c: Me['customer'] }) {
   return (
     <Screen
       topInset={false}
+      footerVariant="plain"
       footer={
         <Button size="lg" fullWidth loading={busy} disabled={!dirty} onPress={save}>
           {phoneChanged ? t('prof.sendCode') : failed ? t('prof.retry') : t('prof.save')}

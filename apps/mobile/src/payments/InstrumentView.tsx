@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { ApiError } from '../api/client';
 import { SignInGate } from '../auth/SignInGate';
 import { StyleSheet } from 'react-native';
-import { Banner, Button, ListGroup, ListRow, Skeleton, Text, type GiftCardStatus, type IconName } from '../components';
+import { Banner, Button, ListGroup, ListRow, plainText, Skeleton, Text, type GiftCardStatus, type IconName } from '../components';
 import { t } from '../i18n';
 import { clinicDate, clinicDateLong, clinicDayTime, knownName } from '../i18n/format';
 import { OLD_LINK_HREF } from '../navigation/routes';
@@ -107,11 +107,11 @@ export function sentGiftStatus(i: Instrument): GiftCardStatus | undefined {
   return undefined;
 }
 
-/** Inline text link ("Something's wrong with …", "Package terms"), 44 pt target. */
+/** Inline text link ("Something's wrong with …", "Package terms"): caption 13 semibold in primary (R5-WAL-1), 44 pt target. */
 export function HelpLink({ onPress, children }: { onPress: () => void; children: string }) {
   return (
     <FocusPressable accessibilityRole="link" hitSlop={12} onPress={onPress} style={styles.link}>
-      <Text variant="label" tone="primary">
+      <Text variant="caption" strong tone="primary">
         {children}
       </Text>
     </FocusPressable>
@@ -188,14 +188,14 @@ export function Terms({ terms, label = t('wal.terms') }: { terms: string[]; labe
   return (
     <>
       <FocusPressable accessibilityRole="button" accessibilityState={{ expanded: open }} hitSlop={12} onPress={() => setOpen((o) => !o)} style={styles.link}>
-        <Text variant="label" tone="primary">
+        <Text variant="caption" strong tone="primary">
           {label}
         </Text>
       </FocusPressable>
       {open ? (
         <ListGroup>
           {terms.map((line) => (
-            <ListRow key={line} title={line} chevron={false} />
+            <ListRow key={line} title={plainText(line)} chevron={false} />
           ))}
         </ListGroup>
       ) : null}

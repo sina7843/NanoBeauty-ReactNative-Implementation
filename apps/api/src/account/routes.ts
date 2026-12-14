@@ -251,7 +251,7 @@ export function registerAccountRoutes(app: FastifyInstance, { now, kit }: { now:
   const toItem = (n: NoteRow): InboxItem | null => {
     const render = INBOX[n.template];
     const data = atSendTime(n.template, { ...n.data, id: String(n.id) }, (n.delivered_at ?? n.created_at).getTime());
-    return render ? { id: String(n.id), ...render(data), createdAt: n.created_at.toISOString(), read: n.read_at !== null } : null;
+    return render ? { id: String(n.id), ...render(data), createdAt: n.created_at.toISOString(), read: n.read_at !== null, template: n.template } : null;
   };
   app.get('/v1/me/inbox', signedIn, async (request) => {
     const rows = await db.query<NoteRow>(
@@ -279,10 +279,14 @@ export function registerAccountRoutes(app: FastifyInstance, { now, kit }: { now:
   app.post('/v1/me/devices', onboarded, async (request) => {
     const body = deviceRegisterSchema.parse(request.body);
     const t = iso(now());
+    // R5-NTF-3: a staff device only when a staff member registers it from the staff workspace; it stays one for that
+    // person (a customer-side re-register keeps it), and a token that moves to someone else starts as a customer phone.
+    const staff = !!body.staff && auth(request).permissions.length > 0;
     await db.query(
-      `INSERT INTO push_devices (token, customer_id, platform, created_at, last_seen_at) VALUES ($1, $2, $3, $4, $4)
-       ON CONFLICT (token) DO UPDATE SET customer_id = EXCLUDED.customer_id, platform = EXCLUDED.platform, last_seen_at = EXCLUDED.last_seen_at`,
-      [body.token, auth(request).customerId, body.platform, t],
+      `INSERT INTO push_devices (token, customer_id, platform, created_at, last_seen_at, staff) VALUES ($1, $2, $3, $4, $4, $5)
+       ON CONFLICT (token) DO UPDATE SET staff = CASE WHEN push_devices.customer_id = EXCLUDED.customer_id THEN push_devices.staff OR EXCLUDED.staff ELSE EXCLUDED.staff END,
+         customer_id = EXCLUDED.customer_id, platform = EXCLUDED.platform, last_seen_at = EXCLUDED.last_seen_at`,
+      [body.token, auth(request).customerId, body.platform, t, staff],
     );
     return { registered: true };
   });

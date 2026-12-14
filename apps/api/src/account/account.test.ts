@@ -107,8 +107,10 @@ describe('inbox (ACC-04/05, NOTIF 05)', () => {
     // Two "You’re booked" messages from the Fresha read-back (NTF-01) plus the request.
     expect(inbox.unread).toBe(3);
     expect(inbox.items.filter((i) => i.title === 'You’re booked')).toHaveLength(2);
-    expect(inbox.items[0]).toMatchObject({ title: 'Request sent to the clinic', href: `/visits/${visit.id}`, read: false });
-    expect((await t.req('GET', `/v1/me/inbox/${inbox.items[0]!.id}`, token)).json()).toMatchObject({ read: true });
+    expect(inbox.items[0]).toMatchObject({ title: 'Request sent to the clinic', href: `/visits/${visit.id}`, read: false, template: 'visit_request_submitted' });
+    // R5-ICN-1: each item carries its template, so ACC-04 draws the message type's icon.
+    expect(inbox.items.filter((i) => i.title === 'You’re booked').map((i) => i.template)).toEqual(['NTF-01.booking_confirmed', 'NTF-01.booking_confirmed']);
+    expect((await t.req('GET', `/v1/me/inbox/${inbox.items[0]!.id}`, token)).json()).toMatchObject({ read: true, template: 'visit_request_submitted' });
     expect(inboxResponseSchema.parse((await t.req('GET', '/v1/me/inbox', token)).json()).unread).toBe(2);
     const other = await t.signIn(...OTHER);
     expect((await t.req('GET', `/v1/me/inbox/${inbox.items[0]!.id}`, other)).statusCode).toBe(404);

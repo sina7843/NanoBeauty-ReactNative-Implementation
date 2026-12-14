@@ -14,6 +14,7 @@ import {
   ListRow,
   PhotoFrame,
   PriceTag,
+  RichText,
   Screen,
   Sheet,
   Skeleton,
@@ -159,7 +160,7 @@ function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
         ) : null}
       </View>
 
-      {service.description ? <Text variant="bodyLg">{service.description}</Text> : null}
+      {service.description ? <RichText variant="bodyLg">{service.description}</RichText> : null}
 
       {/* D-QA-70 one scroll: facts, areas and prices, What to expect, Before and after, FAQ, then the related rows. */}
       {service.facts ? <FactsGrid facts={service.facts} /> : null}
@@ -364,7 +365,7 @@ function ContactDetail({ service, catalog }: { service: Service; catalog: Catalo
           </Text>
         </View>
       </View>
-      {service.description ? <Text variant="bodyLg">{service.description}</Text> : null}
+      {service.description ? <RichText variant="bodyLg">{service.description}</RichText> : null}
       {clinic ? (
         <ListGroup>
           {hours ? <ListRow icon="clock" title={t('trt.hours')} subtitle={hours} /> : null}
@@ -448,7 +449,8 @@ function NotBookable({ service, catalog }: { service: Service; catalog: Catalog 
 const styles = StyleSheet.create({
   flexGrow: { flexGrow: 1 },
   heading: { gap: space['2'] },
-  meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space['3'] },
+  // TRT-05 (v1.4): price and duration 16 apart (R5-DS-7).
+  meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space['4'] },
   inline: { flexDirection: 'row', alignItems: 'center', gap: space['1'], flexWrap: 'wrap' },
   faq: { gap: space['2'] },
   flexShrink: { flexShrink: 1, gap: space['1'] },

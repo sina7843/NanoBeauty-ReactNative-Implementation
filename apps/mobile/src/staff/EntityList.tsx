@@ -29,6 +29,7 @@ export function EntityList({
   publishPermission,
   archivable = true,
   showFilters = archivable,
+  showSearch = true,
   header,
   render,
   filters = DEFAULT_FILTERS,
@@ -46,6 +47,8 @@ export function EntityList({
   archivable?: boolean;
   /** STF-05 has no status filter, only List / Calendar (N-STF-2). */
   showFilters?: boolean;
+  /** STF-05 / STF-10 / STF-33 have no search field (R5-STF-9). */
+  showSearch?: boolean;
   header?: ReactNode;
   /** Replaces the plain list (campaign calendar view); `more` opens a row's action sheet. */
   render?: (rows: EntityRow[], more: (row: EntityRow) => void) => ReactNode;
@@ -103,7 +106,7 @@ export function EntityList({
 
   return (
     <>
-      <SearchField value={q} onChangeText={setQ} placeholder={searchPlaceholder ?? t('stf.searchAll')} />
+      {showSearch ? <SearchField value={q} onChangeText={setQ} placeholder={searchPlaceholder ?? t('stf.searchAll')} /> : null}
       {showFilters ? (
         <View style={styles.chips}>
           {filters.map((f) => (

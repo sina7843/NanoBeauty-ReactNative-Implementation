@@ -30,6 +30,8 @@ export const inboxItemSchema = z.object({
   hrefLabel: z.string().nullable(),
   createdAt: isoTime,
   read: z.boolean(),
+  /** Notification template id (e.g. `NTF-01.booking_confirmed`): the ACC-04 row icon follows the message type. Optional for older servers. */
+  template: z.string().nullable().optional(),
 });
 export type InboxItem = z.infer<typeof inboxItemSchema>;
 export const inboxResponseSchema = z.object({ items: z.array(inboxItemSchema), unread: z.number().int().nonnegative() });

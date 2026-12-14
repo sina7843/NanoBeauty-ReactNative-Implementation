@@ -48,7 +48,8 @@ export default function PayStatus() {
 /** A result (PAY-05…08): content starts 96 pt down, actions in the pinned footer. */
 function Result({ children, actions }: { children: ReactNode; actions: ReactNode }) {
   return (
-    <Screen footer={<View style={styles.actions}>{actions}</View>}>
+    // R5-DS-2: the boards' plain footer (page background, no surface or border).
+    <Screen footerVariant="plain" footer={<View style={styles.actions}>{actions}</View>}>
       <View style={styles.result}>{children}</View>
     </Screen>
   );

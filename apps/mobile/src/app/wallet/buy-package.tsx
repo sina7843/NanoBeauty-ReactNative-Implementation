@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { SignInGate } from '../../auth/SignInGate';
-import { Badge, Banner, Button, ListGroup, ListRow, OptionRow, Screen, Skeleton, Text } from '../../components';
+import { Badge, Banner, Button, ListGroup, ListRow, OptionRow, plainText, Screen, Skeleton, Text } from '../../components';
 import { newIdempotencyKey } from '../../booking/visits';
 import { ContentGate } from '../../content/ContentGate';
 import { usePackages } from '../../content/queries';
@@ -90,14 +90,6 @@ function Choose({ list }: { list: Package[] }) {
           );
         })}
       </View>
-      {list.some((p) => p.sample) ? (
-        <View style={styles.inline}>
-          <Badge tone="sample">{t('badge.sample')}</Badge>
-          <Text variant="caption" tone="inkMuted" style={styles.flex}>
-            {t('buy.samplePrices')}
-          </Text>
-        </View>
-      ) : null}
       <ListGroup>
         <ListRow icon="calendar-check" title={t('buy.howTitle')} subtitle={t('buy.howSub')} chevron={false} />
         {/* WP-16: a link row; it opens the chosen package's own terms in place (D-N12-F3). */}
@@ -106,9 +98,18 @@ function Choose({ list }: { list: Package[] }) {
       {termsOpen && pkg?.terms.length ? (
         <ListGroup header={t('pkg.terms')}>
           {pkg.terms.map((line) => (
-            <ListRow key={line} title={line} chevron={false} />
+            <ListRow key={line} title={plainText(line)} chevron={false} />
           ))}
         </ListGroup>
+      ) : null}
+      {/* R5-DS-9: WAL-07 draws the Sample badge and its line after the info group (only sample packages show it). */}
+      {list.some((p) => p.sample) ? (
+        <View style={styles.inline}>
+          <Badge tone="sample">{t('badge.sample')}</Badge>
+          <Text variant="caption" tone="inkMuted" style={styles.flex}>
+            {t('buy.samplePrices')}
+          </Text>
+        </View>
       ) : null}
       {failed ? (
         <Banner tone="danger" title={t('error.title')}>

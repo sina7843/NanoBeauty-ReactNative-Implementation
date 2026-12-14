@@ -1,3 +1,4 @@
+import { clinicDate, clinicDay } from '../i18n/format';
 /** Staff date inputs are clinic-local wall time ("2026-10-31 23:59"), whatever zone the phone is in. */
 function wallParts(ms: number, timeZone: string) {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms));
@@ -27,4 +28,13 @@ export function fromWallInput(text: string, timeZone: string): string | null {
   const back = wallParts(guess, timeZone);
   if (back.d !== d || back.mo !== mo) return null;
   return new Date(guess).toISOString();
+}
+
+/**
+ * DateTimeRange values as the boards write them, in clinic time (R5-DEV-12): "20 Oct, 9:00" ("20 Oct 2027, 9:00"
+ * outside this year); `weekday` for a send time, "Tue 20 Oct, 10:00" (STF-35).
+ */
+export function wallLabel(iso: string, timeZone: string, { weekday = false, now = Date.now() }: { weekday?: boolean; now?: number } = {}): string {
+  const p = wallParts(Date.parse(iso), timeZone);
+  return `${weekday ? clinicDay(iso, timeZone, now) : clinicDate(iso, timeZone, now)}, ${p.h}:${String(p.mi).padStart(2, '0')}`;
 }

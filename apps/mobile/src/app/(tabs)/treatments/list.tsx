@@ -1,14 +1,15 @@
 import type { Catalog } from '@nano/contracts';
-import { space } from '@nano/design-tokens';
+import { radius, space } from '@nano/design-tokens';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Chip, EmptyState, Reveal, Screen, SegmentedControl, ServiceCard, Sheet, Skeleton, Text } from '../../../components';
 import { activeFilterCount, EMPTY_FILTERS, emptyCause, filterServices, type DurationFilter, type Filters, type PriceGroup } from '../../../catalog/search';
 import { ContentGate } from '../../../content/ContentGate';
 import { useCatalog } from '../../../content/queries';
 import { t } from '../../../i18n';
 import { knownName } from '../../../i18n/format';
+import { useReducedMotion } from '../../../theme/motion';
 import { useTheme } from '../../../theme/ThemeProvider';
 
 const PRICE_OPTIONS: [PriceGroup, 'filters.fixed' | 'filters.range' | 'filters.consult'][] = [
@@ -142,7 +143,14 @@ function emptyBody(c: Catalog, f: Filters) {
   return `${t('trt.empty.body')} ${t('trt.empty.together', { list: list.charAt(0).toUpperCase() + list.slice(1) })}`;
 }
 
-/** TRT-03 — a native page sheet on iOS, a full modal with system Back on Android. */
+/** A drag of this many points down the grabber / title closes the sheet. */
+const DRAG_CLOSE = 80;
+
+/**
+ * TRT-03 — the board's Sheet anchored to the bottom over the `scrim`, sized to its content (R5-TRT-2), on iOS and Android
+ * alike (as STF-05's menu, R4-STF-2). Closes with the Close button, a tap on the scrim, a drag down from the grabber, or
+ * Android (predictive) Back. The chip groups scroll when they don't fit; the two buttons stay in view.
+ */
 function FilterSheet({
   visible,
   catalog,
@@ -158,16 +166,51 @@ function FilterSheet({
   onApply: (f: Filters) => void;
   onClose: () => void;
 }) {
-  const { colors } = useTheme();
+  const { colors, elevation } = useTheme();
+  const reduced = useReducedMotion();
   const [draft, setDraft] = useState(value);
+  const [drag] = useState(() => new Animated.Value(0));
+  // Re-created only on a re-render; a drag only moves the Animated value, so it never re-renders mid-gesture.
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx),
+      onPanResponderMove: (_e, g) => drag.setValue(Math.max(0, g.dy)),
+      onPanResponderRelease: (_e, g) => {
+        if (g.dy > DRAG_CLOSE) onClose();
+        else if (reduced) drag.setValue(0);
+        else Animated.spring(drag, { toValue: 0, useNativeDriver: true }).start();
+      },
+      onPanResponderTerminate: () => drag.setValue(0),
+    }),
+    [drag, onClose, reduced],
+  );
   const toggle = <K extends 'concerns' | 'prices' | 'professionals'>(key: K, item: Filters[K][number]) =>
     setDraft((d) => ({ ...d, [key]: (d[key] as string[]).includes(item) ? (d[key] as string[]).filter((x) => x !== item) : [...(d[key] as string[]), item] }));
   const preview = filterServices(catalog.services, { ...draft, category }).length;
   const usedPros = catalog.professionals.filter((p) => catalog.services.some((s) => s.professionals.includes(p.id)));
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose} onShow={() => setDraft(value)}>
-      <View style={[styles.flex, { backgroundColor: colors.surfaceRaised }]}>
-        <ScrollView contentContainerStyle={styles.sheetScroll}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType={reduced ? 'fade' : 'slide'}
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={onClose}
+      onShow={() => {
+        drag.setValue(0);
+        setDraft(value);
+      }}
+    >
+      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]} accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={onClose} />
+      <View style={styles.bottom} pointerEvents="box-none">
+        <Animated.View
+          testID="filter-sheet"
+          accessibilityViewIsModal
+          style={[styles.drawn, { backgroundColor: colors.surfaceRaised, transform: [{ translateY: drag }] }, elevation.overlay]}
+          {...pan.panHandlers}
+        >
+          <View style={[styles.grabber, { backgroundColor: colors.lineStrong }]} />
           <Sheet
             title={t('trt.filters')}
             onClose={onClose}
@@ -182,42 +225,44 @@ function FilterSheet({
               </>
             }
           >
-            <FilterGroup label={t('filters.concern')}>
-              {catalog.concerns.map((c) => (
-                <Chip key={c.id} selected={draft.concerns.includes(c.id)} onPress={() => toggle('concerns', c.id)}>
-                  {c.name}
-                </Chip>
-              ))}
-            </FilterGroup>
-            <FilterGroup label={t('filters.price')}>
-              {PRICE_OPTIONS.map(([group, label]) => (
-                <Chip key={group} selected={draft.prices.includes(group)} onPress={() => toggle('prices', group)}>
-                  {t(label)}
-                </Chip>
-              ))}
-            </FilterGroup>
-            <View style={styles.group}>
-              <Text variant="overline" tone="inkMuted">
-                {t('filters.duration')}
-              </Text>
-              <SegmentedControl
-                label={t('filters.duration')}
-                options={DURATIONS.map(([, label]) => t(label))}
-                value={t(DURATIONS.find(([d]) => d === draft.duration)![1])}
-                onChange={(v) => setDraft((d) => ({ ...d, duration: DURATIONS.find(([, label]) => t(label) === v)![0] }))}
-              />
-            </View>
-            {usedPros.length ? (
-              <FilterGroup label={t('filters.professional')}>
-                {usedPros.map((p) => (
-                  <Chip key={p.id} selected={draft.professionals.includes(p.id)} onPress={() => toggle('professionals', p.id)}>
-                    {knownName(p.name)}
+            <ScrollView style={styles.groups} contentContainerStyle={styles.groupsBody} bounces={false}>
+              <FilterGroup label={t('filters.concern')}>
+                {catalog.concerns.map((c) => (
+                  <Chip key={c.id} selected={draft.concerns.includes(c.id)} onPress={() => toggle('concerns', c.id)}>
+                    {c.name}
                   </Chip>
                 ))}
               </FilterGroup>
-            ) : null}
+              <FilterGroup label={t('filters.price')}>
+                {PRICE_OPTIONS.map(([group, label]) => (
+                  <Chip key={group} selected={draft.prices.includes(group)} onPress={() => toggle('prices', group)}>
+                    {t(label)}
+                  </Chip>
+                ))}
+              </FilterGroup>
+              <View style={styles.group}>
+                <Text variant="overline" tone="inkMuted">
+                  {t('filters.duration')}
+                </Text>
+                <SegmentedControl
+                  label={t('filters.duration')}
+                  options={DURATIONS.map(([, label]) => t(label))}
+                  value={t(DURATIONS.find(([d]) => d === draft.duration)![1])}
+                  onChange={(v) => setDraft((d) => ({ ...d, duration: DURATIONS.find(([, label]) => t(label) === v)![0] }))}
+                />
+              </View>
+              {usedPros.length ? (
+                <FilterGroup label={t('filters.professional')}>
+                  {usedPros.map((p) => (
+                    <Chip key={p.id} selected={draft.professionals.includes(p.id)} onPress={() => toggle('professionals', p.id)}>
+                      {knownName(p.name)}
+                    </Chip>
+                  ))}
+                </FilterGroup>
+              ) : null}
+            </ScrollView>
           </Sheet>
-        </ScrollView>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -238,7 +283,12 @@ const styles = StyleSheet.create({
   list: { gap: 10 },
   flex: { flex: 1 },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space['2'] },
-  sheetScroll: { flexGrow: 1 },
+  bottom: { flex: 1, justifyContent: 'flex-end' },
+  // `.nb-sheet`: radius-xl top corners, shadow-overlay; grabber 40×5 line-strong at 50 % (padding-top space-2).
+  drawn: { maxHeight: '90%', borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl },
+  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: radius.full, opacity: 0.5, marginTop: space['2'] },
+  groups: { flexGrow: 0 },
+  groupsBody: { gap: 20, paddingBottom: space['2'] },
   group: { gap: space['2'] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
 });

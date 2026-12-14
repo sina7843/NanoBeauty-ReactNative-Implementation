@@ -70,6 +70,7 @@ const cmp = (over: Partial<CampaignDraft> = {}): CampaignDraft => ({
   startsAt: '2026-11-01T17:00:00Z',
   endsAt: '2026-11-30T17:00:00Z',
   audience: 'all',
+  discount: null,
   eligible: [{ title: 'Signature facial', was: 180, now: 144 }],
   terms: ['One per person'],
   cta: { label: 'See treatments', href: '/treatments' },

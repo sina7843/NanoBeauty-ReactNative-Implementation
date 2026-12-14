@@ -1,6 +1,6 @@
 import { useEffect, useMemo, type ReactNode } from 'react';
-import { Animated, Easing, type StyleProp, type ViewStyle } from 'react-native';
-import { motion, useReducedMotion } from '../theme/motion';
+import { Animated, Easing, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { motion, useReducedMotion, useStateFill } from '../theme/motion';
 
 /** Reveal timing (guideline 06): normal = rise 8 + fade, `ease-enter`; Reduce Motion = opacity only over 80 ms. */
 export function revealTiming(reduced: boolean, speed: 'reveal' | 'state' = 'reveal') {
@@ -25,4 +25,13 @@ export function Reveal({ children, speed = 'reveal', style }: { children: ReactN
   }, [progress, duration, easing]);
   const translateY = rise ? progress.interpolate({ inputRange: [0, 1], outputRange: [rise, 0] }) : 0;
   return <Animated.View style={[style, { opacity: progress, transform: [{ translateY }] }]}>{children}</Animated.View>;
+}
+
+/**
+ * R5-DS-4: a selected fill under a control's content (tab pill, chip, segment) that fades with duration-state /
+ * ease-state instead of switching. Render it as the control's first child; it never takes touches.
+ */
+export function StateFill({ on, color, radius, style }: { on: boolean; color: string; radius: number; style?: StyleProp<ViewStyle> }) {
+  const opacity = useStateFill(on);
+  return <Animated.View testID="state-fill" pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: color, borderRadius: radius, opacity }, style]} />;
 }

@@ -4,7 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
-import { Chip, FormSection, PackageBalance, SimpleTextEditor, Switch, Text, TextField } from '../../../components';
+import { Chip, FormSection, PackageBalance, plainText, SimpleTextEditor, Switch, Text, TextField } from '../../../components';
 import { money } from '../../../i18n/format';
 import { t } from '../../../i18n';
 import { useStaffQuery } from '../../../staff/api';
@@ -93,7 +93,7 @@ export default function PackageEdit() {
             <IntField label={t('pkg.validity')} value={f.validityMonths} min={1} max={60} disabled={ro} onValue={(n, ok) => (mark('validity')(n, ok), ok && editor.setForm({ validityMonths: n }))} />
             <Switch label={t('pkg.sellable')} detail={t('pkg.sellableSub')} value={f.visibility === 'live'} disabled={ro} onValueChange={(v) => editor.setForm({ visibility: v ? 'live' : 'unavailable' })} />
           </FormSection>
-          <FormSection title={t('ent.terms')} summary={f.terms[0]} error={fieldGap(editor, 'terms', t('pkg.addTerms'))} open={!f.terms.length}>
+          <FormSection title={t('ent.terms')} summary={f.terms[0] && plainText(f.terms[0])} error={fieldGap(editor, 'terms', t('pkg.addTerms'))} open={!f.terms.length}>
             {/* TAB-03 Terms: SimpleTextEditor, one bullet per term (R4-DS-4). */}
             <SimpleTextEditor
               label={t('ent.terms')}

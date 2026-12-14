@@ -2,7 +2,7 @@ import { reportsSchema, type Reports as ReportData } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Banner, Button, EmptyState, ListGroup, ListRow, SegmentedControl, Skeleton, StatTile, Text } from '../../components';
+import { Banner, Button, ListGroup, ListRow, SegmentedControl, StatTile, Text } from '../../components';
 import { t } from '../../i18n';
 import { money } from '../../i18n/format';
 import { useStaffQuery } from '../../staff/api';
@@ -11,6 +11,7 @@ import { StaffScreen } from '../../staff/StaffScreen';
 
 const PERIODS = ['this_month', 'last_month', 'year'] as const;
 type Tile = NonNullable<ReportData['tiles']>[number];
+const TILES: Tile['key'][] = ['bookingsStarted', 'bookingsCompleted', 'giftCards', 'packages'];
 
 /** "+12%" / "−8%" against the same span before; nothing when there is no earlier number to compare with. */
 export function changeOf(tile: Pick<Tile, 'value' | 'previous'>): { change?: string; trend: 'up' | 'down' } {
@@ -61,39 +62,38 @@ export default function Reports() {
               );
             })}
           </View>
+          {/* R5-STF-15: STF-37 empty = the tiles in their empty state plus the board's plain sentence. */}
           {empty ? (
-            <EmptyState icon="chart-bar" title={t('rep.emptyTitle')}>
+            <Text variant="caption" tone="inkMuted">
               {t(`rep.empty.${period}`)}
-            </EmptyState>
-          ) : (
-            <>
-              <ListGroup>
-                <ListRow title={t('rep.giftCards')} value={t('rep.count', { count: d.giftCards.count, amount: money(d.giftCards.cents / 100) })} chevron={false} />
-                <ListRow title={t('rep.packages')} value={t('rep.count', { count: d.packages.count, amount: money(d.packages.cents / 100) })} chevron={false} />
-                <ListRow title={t('rep.refunds')} value={money(d.refundsCents / 100)} chevron={false} />
-              </ListGroup>
-              {d.campaigns.length ? (
-                <ListGroup header={t('rep.campaigns')}>
-                  {d.campaigns.map((c) => (
-                    <ListRow
-                      key={c.id}
-                      title={c.title}
-                      subtitle={[c.views, c.taps, c.bookings].every((m) => m.value === null) ? t('rep.notMeasured') : [t('rep.viewsN', { n: c.views.value ?? '—' }), t('rep.tapsN', { n: c.taps.value ?? '—' }), t('rep.bookingsN', { n: c.bookings.value ?? '—' })].join(' · ')}
-                      value={c.promo ? `${c.promo.code} × ${c.promo.uses}` : undefined}
-                      chevron={false}
-                    />
-                  ))}
-                </ListGroup>
-              ) : null}
-            </>
-          )}
+            </Text>
+          ) : d.campaigns.length ? (
+            <ListGroup header={t('rep.campaigns')}>
+              {d.campaigns.map((c) => (
+                <ListRow
+                  key={c.id}
+                  title={c.title}
+                  subtitle={[c.views, c.taps, c.bookings].every((m) => m.value === null) ? t('rep.notMeasured') : [t('rep.viewsN', { n: c.views.value ?? '—' }), t('rep.tapsN', { n: c.taps.value ?? '—' }), t('rep.bookingsN', { n: c.bookings.value ?? '—' })].join(' · ')}
+                  value={c.promo ? `${c.promo.code} × ${c.promo.uses}` : undefined}
+                  chevron={false}
+                />
+              ))}
+            </ListGroup>
+          ) : null}
         </>
       ) : r.isError ? (
         <Banner tone="danger" title={t('error.title')} action={<Button variant="secondary" size="sm" onPress={() => r.refetch()}>{t('error.retry')}</Button>}>
           {t('error.body')}
         </Banner>
       ) : (
-        <Skeleton lines={6} media={false} />
+        // STF-37 state=loading: the four StatTiles in state=loading, not a generic skeleton.
+        <View style={styles.grid} onLayout={grid.onLayout}>
+          {TILES.map((key) => (
+            <View key={key} style={grid.cell}>
+              <StatTile label={t(`rep.tile.${key}`)} state="loading" />
+            </View>
+          ))}
+        </View>
       )}
     </StaffScreen>
   );

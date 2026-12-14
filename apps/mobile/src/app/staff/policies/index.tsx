@@ -10,7 +10,7 @@ export default function Policies() {
       <Text variant="body" tone="inkMuted">
         {t('pol.intro')}
       </Text>
-      <EntityList plural="policies" publishPermission="policies.publish" archivable={false} searchPlaceholder={t('pol.search')} />
+      <EntityList plural="policies" publishPermission="policies.publish" archivable={false} showSearch={false} />
     </StaffScreen>
   );
 }

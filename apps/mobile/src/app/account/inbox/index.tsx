@@ -1,4 +1,5 @@
 import type { InboxItem } from '@nano/contracts';
+import { useQueryClient } from '@tanstack/react-query';
 import { Stack, useRouter, type Href } from 'expo-router';
 import { useAuth } from '../../../auth/AuthProvider';
 import { SignInGate } from '../../../auth/SignInGate';
@@ -6,7 +7,7 @@ import { useInbox } from '../../../account/queries';
 import { Banner, Button, EmptyState, ListGroup, ListRow, Screen, Skeleton } from '../../../components';
 import { t } from '../../../i18n';
 import { messageWhen } from '../../../i18n/format';
-import { inboxIcon, inboxSummary } from '../../../account/inbox';
+import { inboxIcon, inboxRowHref, inboxSummary } from '../../../account/inbox';
 import { useSettings } from '../../../settings/useSettings';
 
 /** `/account/inbox` — ACC-04 (list, empty). Messages stay here after a push is dismissed (NOTIF 05). */
@@ -26,7 +27,8 @@ export default function Inbox() {
 function List() {
   const router = useRouter();
   const inbox = useInbox();
-  const { status } = useAuth();
+  const { status, session } = useAuth();
+  const queryClient = useQueryClient();
   const zone = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
   if (status !== 'signedIn') return null;
   if (!inbox.data) {
@@ -46,13 +48,25 @@ function List() {
       </EmptyState>
     );
   }
+  // R5-ACC-1: a row with a destination opens it and is marked read, as opening it in ACC-05 does (GET marks read).
+  const open = (m: InboxItem) => {
+    const href = inboxRowHref(m);
+    if (!href) return router.push(`/account/inbox/${m.id}` as Href);
+    if (!m.read) {
+      session
+        .authed(`/v1/me/inbox/${encodeURIComponent(m.id)}`)
+        .then(() => queryClient.invalidateQueries({ queryKey: ['inbox'], exact: true }))
+        .catch(() => undefined);
+    }
+    router.push(href as Href);
+  };
   const row = (m: InboxItem) => (
     <ListRow
       key={m.id}
-      icon={inboxIcon(m.href)}
+      icon={inboxIcon(m.href, m.template)}
       title={m.title}
       subtitle={`${inboxSummary(m)} · ${messageWhen(m.createdAt, zone)}`}
-      onPress={() => router.push(`/account/inbox/${m.id}` as Href)}
+      onPress={() => open(m)}
     />
   );
   const unread = items.filter((m) => !m.read);

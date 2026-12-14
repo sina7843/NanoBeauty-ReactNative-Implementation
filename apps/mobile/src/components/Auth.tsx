@@ -1,7 +1,7 @@
 import { OTP_LENGTH, type MatchResult } from '@nano/contracts';
 import { radius, size as sizes, space } from '@nano/design-tokens';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View, type ViewStyle } from 'react-native';
 import { t } from '../i18n';
 import { otpInputProps } from '../platform/otp';
 import { Text } from '../theme/Text';
@@ -13,6 +13,13 @@ import { ListGroup, ListRow } from './Card';
 import { Icon, type IconName } from './Icon';
 import { FocusPressable } from './press';
 import { EmptyState } from './Status';
+
+/**
+ * R5-DS-1 (guideline 03-layout): screens that draw their own ScrollView (sign-in steps, TRT-04 search) hold content to
+ * the centred `contentMax` (560) column on tablets, as `Screen` does. Merge into a style that carries the `space-5`
+ * gutters; the gutters sit outside the 560.
+ */
+export const contentColumn: ViewStyle = { width: '100%', maxWidth: sizes.contentMax + 2 * space['5'], alignSelf: 'center' };
 
 export interface OTPInputProps {
   value: string;

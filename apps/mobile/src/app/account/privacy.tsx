@@ -39,7 +39,8 @@ function Hub() {
 
   return (
     <>
-      <Text variant="body" tone="inkMuted">
+      {/* ACC-06: the intro is body in ink (R5-ACC-5). */}
+      <Text variant="body">
         {t('priv.body')}
       </Text>
       <ListGroup header={t('priv.choices')}>

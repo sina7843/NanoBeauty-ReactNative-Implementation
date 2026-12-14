@@ -161,7 +161,7 @@ export function ListGroup({ header, footer, children }: { header?: string; foote
       {rows.length ? (
         <View testID="list-group-box" style={[styles.groupBox, { backgroundColor: colors.surface, borderColor: colors.line }]}>
           {rows.map((row, i) => (
-            <View key={i} style={i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line } : undefined}>
+            <View key={i} style={i > 0 ? { borderTopWidth: 1, borderTopColor: colors.line } : undefined}>
               {row}
             </View>
           ))}

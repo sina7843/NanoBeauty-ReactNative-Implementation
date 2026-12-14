@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 import { useAuth } from '../../auth/AuthProvider';
-import { Banner, Button, ConfirmDialog, Dialog, ListGroup, ListRow, Sheet, Skeleton, TextField, useToast } from '../../components';
+import { Banner, Button, ConfirmDialog, Dialog, Icon, ListGroup, ListRow, Sheet, Skeleton, TextField, useToast } from '../../components';
 import { PublishState } from '../../staff/Governance';
 import { t } from '../../i18n';
 import { ActionSheet, MoreButton, type SheetAction } from '../../staff/ActionSheet';
@@ -69,10 +69,36 @@ export default function Taxonomy() {
     else if (canPublish) out.push({ label: t('stf.archive'), icon: 'archive', destructive: true, onPress: () => setConfirm({ kind: 'archive', row: c }) });
     return out;
   };
+  const saveRename = async () => {
+    if (rename && (await call(`/v1/staff/categories/${rename.row.id}`, { version: rename.row.version, name: rename.name }, 'PUT', true))) setRename(null);
+  };
   const current = moving ? (cats.data ?? []).find((c) => c.name === moving.categoryName) : undefined;
 
   return (
     <StaffScreen title={t('cat.title')}>
+      {/* R5-STF-5: STF-04 state=rename is an inline field above the list, not a dialog. An Editor's rename is a draft (D-QA-33). */}
+      {rename ? (
+        <View style={styles.blocked}>
+          <TextField
+            label={t('cat.renameLabel', { name: rename.row.name })}
+            helper={t('cat.renameHelp')}
+            value={rename.name}
+            onChangeText={(v) => setRename((r) => (r ? { ...r, name: v } : r))}
+            maxLength={60}
+            autoFocus
+            returnKeyType="done"
+            onSubmitEditing={saveRename}
+          />
+          <View style={styles.actions}>
+            <Button variant="tertiary" size="sm" onPress={() => setRename(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button variant="secondary" size="sm" loading={busy} disabled={!rename.name.trim()} onPress={saveRename}>
+              {canPublish ? t('cat.save') : t('svc.submit')}
+            </Button>
+          </View>
+        </View>
+      ) : null}
       {cats.data ? (
         <ListGroup>
           {cats.data.map((c) => (
@@ -84,6 +110,7 @@ export default function Taxonomy() {
               trailing={
                 <>
                   {c.state === 'draft' || c.state === 'review' ? <PublishState state={c.state} /> : null}
+                  {rename?.row.id === c.id ? <Icon name="pencil-simple" size={20} tone="inkMuted" /> : null}
                   {canDraft && actionsFor(c).length ? <MoreButton name={c.name} onPress={() => setMenu(c)} /> : null}
                 </>
               }
@@ -143,19 +170,6 @@ export default function Taxonomy() {
         </View>
       </Modal>
       <Dialog
-        visible={!!rename}
-        title={t('cat.rename')}
-        confirmLabel={canPublish ? t('cat.save') : t('svc.submit')}
-        cancelLabel={t('common.cancel')}
-        loading={busy}
-        onCancel={() => setRename(null)}
-        onConfirm={async () => {
-          if (rename && (await call(`/v1/staff/categories/${rename.row.id}`, { version: rename.row.version, name: rename.name }, 'PUT', true))) setRename(null);
-        }}
-      >
-        <TextField label={t('cat.renameLabel', { name: rename?.row.name ?? '' })} helper={t('cat.renameHelp')} value={rename?.name ?? ''} onChangeText={(v) => setRename((r) => (r ? { ...r, name: v } : r))} maxLength={60} />
-      </Dialog>
-      <Dialog
         visible={creating !== null}
         title={t('cat.new')}
         confirmLabel={canPublish ? t('cat.save') : t('svc.submit')}
@@ -188,4 +202,5 @@ const styles = StyleSheet.create({
   sheet: { maxHeight: '80%', flexGrow: 0 },
   start: { alignItems: 'flex-start' },
   blocked: { gap: space['3'] },
+  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: space['2'] },
 });

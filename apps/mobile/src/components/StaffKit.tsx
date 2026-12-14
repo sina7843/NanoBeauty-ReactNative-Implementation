@@ -465,7 +465,7 @@ export function ReorderList({
             style={[
               styles.reorderItem,
               { backgroundColor: lifted ? colors.surfaceRaised : colors.surface },
-              i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+              i > 0 && { borderTopWidth: 1, borderTopColor: colors.line },
               dropLine && { borderTopWidth: 3, borderTopColor: colors.primary },
               lifted && [elevation.overlay, styles.lifted, { transform: [{ translateY: dy }] }],
             ]}
@@ -533,8 +533,8 @@ export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
 
 /**
  * SimpleTextEditor (`.nb-editor`): plain text for descriptions, FAQ answers, policies and replies, with a character
- * counter against `max`. The toolbar offers a bulleted list ("• " lines); bold and links wait until customer screens
- * render them (docs/deviations.md, D-N13-13), so nothing typed shows up as stray markup.
+ * counter against `max`. The toolbar (DS: Bold, Bulleted list, Add link) writes `**bold**`, "• " lines and
+ * `[label](https://…)`; customer screens render that markup with RichText (R5-DEV-5).
  */
 export function SimpleTextEditor({
   label,
@@ -555,11 +555,24 @@ export function SimpleTextEditor({
 }) {
   const { colors, type } = useTheme();
   const [selection, setSelection] = useState({ start: value.length, end: value.length });
+  // Set once after a toolbar edit so the cursor lands inside the new markup; native owns the selection otherwise.
+  const [placed, setPlaced] = useState<{ start: number; end: number }>();
   const over = value.length > max;
   const bullet = () => {
     const lineStart = value.lastIndexOf('\n', Math.max(0, selection.start - 1)) + 1;
     if (value.startsWith('• ', lineStart)) return;
     onChangeText(value.slice(0, lineStart) + '• ' + value.slice(lineStart));
+  };
+  // Wraps the selection: Bold `**sel**` (cursor inside when nothing is selected); Add link `[sel](https://)` with
+  // "https://" selected, so pasting the address replaces it (cursor in the label when nothing is selected).
+  const wrap = (kind: 'bold' | 'link') => {
+    const { start, end } = selection;
+    const sel = value.slice(start, end);
+    const [before, after] = kind === 'bold' ? ['**', '**'] : ['[', '](https://)'];
+    onChangeText(value.slice(0, start) + before + sel + after + value.slice(end));
+    const inLabel = start + before.length;
+    if (kind === 'bold' || !sel) setPlaced({ start: inLabel, end: inLabel + sel.length });
+    else setPlaced({ start: inLabel + sel.length + 2, end: inLabel + sel.length + after.length - 1 });
   };
   return (
     <View style={styles.field}>
@@ -568,12 +581,18 @@ export function SimpleTextEditor({
       </Text>
       <View style={[styles.editor, { backgroundColor: colors.surface, borderColor: error ? colors.danger : colors.lineStrong, borderWidth: error ? 2 : 1.5 }]}>
         <View accessibilityRole="toolbar" accessibilityLabel={t('kit.editor.toolbar')} style={[styles.editorBar, { backgroundColor: colors.surfaceMuted, borderBottomColor: colors.line }]}>
+          <IconButton icon="text-b" label={t('kit.editor.bold')} disabled={disabled} onPress={() => wrap('bold')} />
           <IconButton icon="list-bullets" label={t('kit.editor.list')} disabled={disabled} onPress={bullet} />
+          <IconButton icon="link" label={t('kit.editor.link')} disabled={disabled} onPress={() => wrap('link')} />
         </View>
         <TextInput
           value={value}
           onChangeText={onChangeText}
-          onSelectionChange={(e) => setSelection(e.nativeEvent.selection)}
+          selection={placed}
+          onSelectionChange={(e) => {
+            setSelection(e.nativeEvent.selection);
+            setPlaced(undefined);
+          }}
           multiline
           editable={!disabled}
           accessibilityLabel={label}

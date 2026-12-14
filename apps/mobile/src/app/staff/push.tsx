@@ -184,7 +184,10 @@ export default function Push() {
             </Banner>
           ) : shown?.status === 'sent' && !editing ? (
             <AsyncStatus state="success" title={t('push.sentTitle', { when: clinicDayTimeShort(shown.sendAt, tz) })}>
-              {shown.sentCount != null ? t('push.delivered', { sent: shown.sentCount, count: shown.audienceCount }) : t('push.sending')}
+              {shown.sentCount != null
+                ? // Group B "STF-35 sent": failed phones are really tried again (dispatch retry_tokens), so the second sentence is true.
+                  [t('push.delivered', { sent: shown.sentCount, count: shown.audienceCount }), shown.retrying ? t('push.retrying', { count: shown.retrying }) : null].filter(Boolean).join(' ')
+                : t('push.sending')}
             </AsyncStatus>
           ) : null}
           {editing ? (
@@ -228,7 +231,7 @@ export default function Push() {
           </FormSection>
           <FormSection title={t('push.whenSection')} columns={cols}>
             <SegmentedControl label={t('push.whenSection')} options={[t('push.now'), t('push.scheduleOption')]} value={when === 'now' ? t('push.now') : t('push.scheduleOption')} onChange={(v) => setWhen(v === t('push.now') ? 'now' : 'schedule')} />
-            {when === 'schedule' ? <WallTimeField key={editing?.id ?? 'new'} label={t('push.sendAt')} iso={sendAt} tz={tz} disabled={ro} onChange={setSendAt} onValidity={setDateOk} /> : null}
+            {when === 'schedule' ? <WallTimeField key={editing?.id ?? 'new'} weekday label={t('push.sendAt')} iso={sendAt} tz={tz} disabled={ro} onChange={setSendAt} onValidity={setDateOk} /> : null}
           </FormSection>
           {error ? (
             <Banner tone="danger" title={t('push.notScheduled')}>

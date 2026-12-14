@@ -9,7 +9,7 @@ import { CodeStep } from '../../account/CodeStep';
 import { forgetDeletionToken, loadDeletionToken, saveDeletionToken, useDeletionPreview, useDeletionStatus } from '../../account/queries';
 import { useAuth } from '../../auth/AuthProvider';
 import { SignInGate } from '../../auth/SignInGate';
-import { AsyncStatus, Badge, Banner, Button, ListGroup, ListRow, Screen, Skeleton, Text } from '../../components';
+import { AsyncStatus, Badge, Banner, Button, Screen, Skeleton, Text } from '../../components';
 import { t } from '../../i18n';
 import { clinicDate, money } from '../../i18n/format';
 import { analytics } from '../../lib/analytics';
@@ -99,6 +99,7 @@ function Flow({ onRequested }: { onRequested: (token: string) => void }) {
             layout: (field, button) => (
               <Screen
                 topInset={false}
+                footerVariant="plain"
                 footer={
                   <View style={styles.footer}>
                     {button}
@@ -148,6 +149,7 @@ function Flow({ onRequested }: { onRequested: (token: string) => void }) {
     // large action in the pinned footer (N-ACC-14).
     <Screen
       topInset={false}
+      footerVariant="plain"
       footer={
         <Button variant="destructive" size="lg" fullWidth loading={busy} disabled={online === false} onPress={start}>
           {t('del.continue')}
@@ -192,21 +194,25 @@ function Explain({ preview }: { preview: DeletionPreview }) {
         </Banner>
       ) : null}
       {preview.sample ? <Badge tone="sample">{t('badge.sample')}</Badge> : null}
-      <ListGroup header={t('del.whatDelete')}>
-        {preview.delete.map((line) => (
-          <ListRow key={line} icon="trash" title={line} chevron={false} />
-        ))}
-      </ListGroup>
-      <ListGroup header={t('del.whatDeidentify')}>
-        {preview.deidentify.map((line) => (
-          <ListRow key={line} icon="eye" title={line} chevron={false} />
-        ))}
-      </ListGroup>
-      <ListGroup header={t('del.whatRetain')}>
-        {preview.retain.map((line) => (
-          <ListRow key={line} icon="archive" title={line} chevron={false} />
-        ))}
-      </ListGroup>
+      {/* R5-ACC-6: each part of the server's plan is a headline + one paragraph (ACC-08); empty parts are left out. */}
+      {(
+        [
+          ['del.whatDelete', preview.delete],
+          ['del.whatDeidentify', preview.deidentify],
+          ['del.whatRetain', preview.retain],
+        ] as const
+      ).map(([key, lines]) =>
+        lines.length ? (
+          <View key={key} style={styles.part}>
+            <Text variant="headline" accessibilityRole="header">
+              {t(key)}
+            </Text>
+            <Text variant="body" tone="inkMuted">
+              {lines.map((line) => (/[.!?]$/.test(line) ? line : `${line}.`)).join(' ')}
+            </Text>
+          </View>
+        ) : null,
+      )}
       <Text variant="caption" tone="inkMuted">
         {t('del.grace', { days: preview.graceDays })}
       </Text>
@@ -274,5 +280,6 @@ function Status({ token }: { token: string }) {
 
 const styles = StyleSheet.create({
   footer: { gap: space['1'] },
+  part: { gap: space['2'] },
   status: { flex: 1, justifyContent: 'center', paddingHorizontal: space['5'] },
 });

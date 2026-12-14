@@ -1,9 +1,8 @@
 import { requestDetailSchema, visitRequestTransitionResultSchema } from '@nano/contracts';
-import { space } from '@nano/design-tokens';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { AppointmentPass, Badge, Banner, Button, Card, Dialog, ListGroup, ListRow, Skeleton, Text, TextField, useToast } from '../../../components';
 import { t } from '../../../i18n';
@@ -102,14 +101,19 @@ export default function RequestDetail() {
   ) : undefined;
 
   return (
-    <StaffScreen title={t('req.title')} back={{ to: '/staff/today', label: t('stf.today') }} footer={footer} tabletFooter>
+    <StaffScreen
+      title={t('req.title')}
+      back={{ to: '/staff/today', label: t('stf.today') }}
+      // R5-STF-4: '‹ Today' and the status Badge share one row (STF-24); lateness is the window row below, not a badge.
+      headerRight={r ? <Badge tone={r.status === 'done' ? 'success' : r.status === 'declined' ? 'neutral' : r.status === 'submitted' ? 'primary' : 'info'}>{t(`req.status.${r.status}`)}</Badge> : undefined}
+      footer={footer}
+      tabletFooter
+    >
       {r ? (
         <>
-          <View style={styles.row}>
-            <Badge tone={r.status === 'done' ? 'success' : r.status === 'declined' ? 'neutral' : r.status === 'submitted' ? 'primary' : 'info'}>{t(`req.status.${r.status}`)}</Badge>
-            {r.late ? <Badge tone="warning">{t('today.late')}</Badge> : null}
-          </View>
-          <Text variant="titleLg">{t(r.type === 'cancel' ? 'req.cancel' : 'req.change')}</Text>
+          <Text variant="titleMd" accessibilityRole="header">
+            {t(r.type === 'cancel' ? 'req.cancel' : 'req.change')}
+          </Text>
           {handoff && open ? (
             <Banner tone="info" title={t('req.handoffTitle')}>
               {t('req.handoff')}
@@ -172,7 +176,3 @@ export default function RequestDetail() {
     </StaffScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: space['2'], flexWrap: 'wrap' },
-});

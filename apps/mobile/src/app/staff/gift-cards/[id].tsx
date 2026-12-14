@@ -2,6 +2,7 @@ import { staffGiftSchema, type StaffGift } from '@nano/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { newIdempotencyKey } from '../../../booking/visits';
 import { Banner, Button, Dialog, GiftCard, ListGroup, ListRow, Skeleton, Switch, Text, TextField, useToast } from '../../../components';
@@ -14,7 +15,7 @@ import { StaffScreen } from '../../../staff/StaffScreen';
 type Action = 'resend' | 'recipient' | 'void';
 
 /**
- * `/staff/gift-cards/[id]` — STF-18 (found, sent, voided): the GiftCard face, who bought it and when, then actions as
+ * `/staff/gift-cards/[id]` — STF-18 (found, sent, voided): the GiftCard face (or the voided Banner), who bought it and when, then actions as
  * rows with what each one does — resend (new code), change recipient before it's claimed, void (Owner). Opened from
  * Value lookup, so Back goes there (N-SEL-7, NG-ST-24 a).
  */
@@ -59,25 +60,7 @@ export default function GiftCardActions() {
     <StaffScreen title={t('gift.card')} back={{ to: '/staff/lookup', label: t('lookup.title') }}>
       {g ? (
         <>
-          <GiftCard
-            amount={g.originalCents / 100}
-            balance={g.remainingCents / 100}
-            recipient={g.recipientName}
-            status={g.voided ? (g.refundedCents ? 'refunded' : 'cancelled') : g.claimed ? 'claimed' : g.delivery === 'sent' ? 'sent' : g.delivery === 'scheduled' ? 'scheduled' : undefined}
-            code={g.reference}
-            design={g.design ?? undefined}
-          />
-          <Text variant="body" tone="inkMuted">
-            {[
-              g.buyerName ? (g.boughtAt ? t('gift.boughtBy', { name: g.buyerName, date: clinicDate(g.boughtAt, zone) }) : t('gift.boughtByName', { name: g.buyerName })) : null,
-              g.sentAt ? t('gift.sentOn', { when: clinicDayTimeShort(g.sentAt, zone) }) : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </Text>
-          <Text variant="caption" tone="inkMuted">
-            {g.claimed ? t('gift.claimed') : t('gift.notClaimed')}
-          </Text>
+          {/* R5-STF-6: STF-18 voided hides the face and shows only the danger Banner; the recipient is on the face. */}
           {g.voided ? (
             <Banner tone="danger" title={t('gift.voidedTitle')}>
               {[
@@ -88,11 +71,30 @@ export default function GiftCardActions() {
                 .filter(Boolean)
                 .join(' ')}
             </Banner>
-          ) : null}
-          {g.delivery === 'failed' ? <Banner tone="warning" title={t('gift.delivery.failed')} /> : null}
-          <ListGroup>
-            <ListRow icon="user-circle" title={t('giftops.recipient')} value={[g.recipientName, g.recipientPhoneMasked].filter(Boolean).join(' · ') || '—'} chevron={false} />
-          </ListGroup>
+          ) : (
+            <GiftCard
+              amount={g.originalCents / 100}
+              balance={g.remainingCents / 100}
+              recipient={g.recipientName}
+              status={g.claimed ? 'claimed' : g.delivery === 'sent' ? 'sent' : g.delivery === 'scheduled' ? 'scheduled' : undefined}
+              code={g.reference}
+              design={g.design ?? undefined}
+            />
+          )}
+          <View>
+            <Text variant="caption" tone="inkMuted">
+              {[
+                g.buyerName ? (g.boughtAt ? t('gift.boughtBy', { name: g.buyerName, date: clinicDate(g.boughtAt, zone) }) : t('gift.boughtByName', { name: g.buyerName })) : null,
+                g.sentAt ? t('gift.sentOn', { when: clinicDayTimeShort(g.sentAt, zone) }) : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
+            <Text variant="caption" tone="inkMuted">
+              {g.claimed ? t('gift.claimed') : t('gift.notClaimed')}
+            </Text>
+          </View>
+          {g.delivery === 'failed' && !g.voided ? <Banner tone="warning" title={t('gift.delivery.failed')} /> : null}
           {!g.voided ? (
             <ListGroup header={t('gift.actions')}>
               {/* STF-18 order; "Resend to recipient, same code" can't exist (codes are stored only as hashes), so Reissue sends the new code. */}

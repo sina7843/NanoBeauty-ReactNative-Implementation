@@ -53,7 +53,7 @@ The API suite passed at the default 5000 ms timeout, so no `--testTimeout` rerun
 
 ## QA-GATE section A
 - [x] `npm run check` exits 0 (above).
-- [ ] GitHub Actions green: pending push.
+- [x] GitHub Actions green: https://github.com/sina7843/NanoBeauty-ReactNative-Implementation/actions/runs/50104418103
 - [x] `STATUS.md` has no `todo` row; every blocked / no-change row has its reason above.
 
 ## QA-GATE section B (test names)

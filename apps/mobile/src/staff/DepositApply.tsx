@@ -8,10 +8,11 @@ import { z } from 'zod';
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { newIdempotencyKey } from '../booking/visits';
-import { AsyncStatus, Banner, Button, Card, ListGroup, ListRow, SearchField, Skeleton, Text, useToast } from '../components';
+import { AsyncStatus, Banner, Button, Card, Icon, ListGroup, ListRow, SearchField, Skeleton, Text, useToast } from '../components';
 import { t } from '../i18n';
-import { clinicDay, moneyExact } from '../i18n/format';
-import { useSettings } from '../settings/useSettings';
+import { moneyExact } from '../i18n/format';
+import { depositTitle } from '../payments/InstrumentView';
+import { useTheme } from '../theme/ThemeProvider';
 import { problemText, useStaffQuery } from './api';
 import { MoneyField } from './MoneyField';
 import { StaffScreen } from './StaffScreen';
@@ -30,7 +31,7 @@ export function DepositApply({ customerId, depositId }: { customerId: string; de
   const { session } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const tz = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
+  const { colors } = useTheme();
   const profile = useStaffQuery(['customer', customerId], `/v1/staff/customers/${customerId}`, customerProfileSchema, !!customerId);
   // Kept once found: after applying, the profile (unused deposits only) no longer lists it.
   const [snap, setSnap] = useState<DepositInstrument | null>(null);
@@ -61,7 +62,10 @@ export function DepositApply({ customerId, depositId }: { customerId: string; de
     return () => clearTimeout(id);
   }, [done, now]);
 
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: ['staff', 'customer', customerId] });
+  // NF-53: the client, Staff home KPIs and Today follow an apply / undo (the Redeem lookup refetches on focus).
+  const refresh = () => {
+    for (const k of [['customer', customerId], ['home'], ['today']]) void queryClient.invalidateQueries({ queryKey: ['staff', ...k] });
+  };
 
   async function apply() {
     if (!deposit) return;
@@ -111,7 +115,7 @@ export function DepositApply({ customerId, depositId }: { customerId: string; de
         {t('sdep.openEt')}
       </Button>
       <Button fullWidth disabled>
-        {t('sdep.applyPayment')}
+        {t(waiting.plan === 'full' || waiting.plan === 'financed' ? 'sdep.applyPayment' : 'sdep.applyButton')}
       </Button>
     </>
   ) : done ? (
@@ -170,7 +174,7 @@ export function DepositApply({ customerId, depositId }: { customerId: string; de
       ) : waiting ? (
         <>
           <ListGroup header={t('redeem.choose')}>
-            <ListRow icon="hand-coins" title={t('sdep.chooseFull')} subtitle={waiting.serviceLabel ? t('sdep.chooseSub', { treatment: waiting.serviceLabel }) : t('sdep.unused')} value={moneyExact(waiting.amountCAD)} chevron={false} />
+            <ListRow icon={waiting.plan === 'full' || waiting.plan === 'financed' ? 'seal-check' : 'hand-coins'} title={depositTitle(waiting.plan)} subtitle={waiting.serviceLabel ? t('sdep.chooseSub', { treatment: waiting.serviceLabel }) : t('sdep.unused')} value={moneyExact(waiting.amountCAD)} chevron={false} />
           </ListGroup>
           <Banner tone="warning" title={t('sdep.pendingTitle')}>
             {t('sdep.pendingBody')}
@@ -182,8 +186,8 @@ export function DepositApply({ customerId, depositId }: { customerId: string; de
         <>
           <ListGroup header={t('redeem.choose')}>
             <ListRow
-              icon="hand-coins"
-              title={plan === 'deposit' ? t('sdep.choose') : plan === 'financed' ? t('dep.title.financed') : t('sdep.chooseFull')}
+              icon={plan === 'deposit' ? 'hand-coins' : 'seal-check'}
+              title={depositTitle(plan)}
               subtitle={deposit.serviceLabel ? t('sdep.chooseSub', { treatment: deposit.serviceLabel }) : t('sdep.unused')}
               value={moneyExact(deposit.amountCAD)}
               chevron={false}
@@ -217,22 +221,10 @@ export function DepositApply({ customerId, depositId }: { customerId: string; de
                 disabled={busy}
               />
               {rows.length ? (
-                <ListGroup footer={policy}>
+                // NF-52 (board STF-25 c05 / c11 / c04): one compact card, caption label + value per line, a divider,
+                // then the ⓘ note in the same card.
+                <Card>
                   {rows.map(([label, value]) => (
-                    <ListRow key={label} title={label} value={value} chevron={false} />
-                  ))}
-                </ListGroup>
-              ) : null}
-              <Card>
-                {(
-                  [
-                    [t('sdep.for'), deposit.serviceLabel],
-                    [t('sdep.paidWith'), deposit.methodLabel ?? null],
-                    [t('sdep.paidOn'), clinicDay(deposit.paidAt, tz)],
-                  ] as [string, string | null][]
-                )
-                  .filter((r): r is [string, string] => !!r[1])
-                  .map(([label, value]) => (
                     <View key={label} style={styles.line} accessible accessibilityLabel={`${label}, ${value}`}>
                       <Text variant="caption" tone="inkMuted" style={styles.label}>
                         {label}
@@ -242,7 +234,16 @@ export function DepositApply({ customerId, depositId }: { customerId: string; de
                       </Text>
                     </View>
                   ))}
-              </Card>
+                  {policy ? (
+                    <View style={[styles.note, styles.divider, { borderTopColor: colors.line }]}>
+                      <Icon name="info" size={20} tone="inkMuted" />
+                      <Text variant="caption" tone="inkMuted" style={styles.flex}>
+                        {policy}
+                      </Text>
+                    </View>
+                  ) : null}
+                </Card>
+              ) : null}
             </>
           ) : (
             <Banner tone="warning" title={t('sdep.gone')} />
@@ -257,5 +258,6 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'baseline', gap: space['3'], paddingVertical: space['1'] },
   label: { width: 96 },
   note: { flexDirection: 'row', alignItems: 'center', gap: space['2'], marginTop: space['3'] },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space['3'] },
   flex: { flex: 1 },
 });

@@ -78,9 +78,11 @@ export interface ListRowProps {
   onPress?: () => void;
   /** Controls at the end of the row (PublishState + "More actions"), outside the row's own press target (R4-STF-7). */
   trailing?: ReactNode;
+  /** A multi-select row (NF-18): announced as a checkbox with its state, no navigation chevron. */
+  checked?: boolean;
 }
 
-export function ListRow({ icon, title, subtitle, value, chevron = true, destructive, disabled, onPress, trailing }: ListRowProps) {
+export function ListRow({ icon, title, subtitle, value, chevron = true, destructive, disabled, onPress, trailing, checked }: ListRowProps) {
   const { colors } = useTheme();
   const fg = destructive ? colors.danger : colors.ink;
   const content = (
@@ -105,7 +107,7 @@ export function ListRow({ icon, title, subtitle, value, chevron = true, destruct
           {value}
         </Text>
       ) : null}
-      {onPress && chevron && !trailing ? <Icon name="caret-right" size={18} tone="inkMuted" /> : null}
+      {onPress && chevron && !trailing && checked === undefined ? <Icon name="caret-right" size={18} tone="inkMuted" /> : null}
     </>
   );
   const base = [styles.row, disabled && { opacity: OPACITY_DISABLED }];
@@ -131,13 +133,13 @@ export function ListRow({ icon, title, subtitle, value, chevron = true, destruct
       </View>
     );
   }
-  if (!onPress) return <View style={base}>{content}</View>;
+  if (!onPress && checked === undefined) return <View style={base}>{content}</View>;
   return (
     <FocusPressable
-      accessibilityRole="button"
+      accessibilityRole={checked === undefined ? 'button' : 'checkbox'}
       accessibilityLabel={[title, subtitle, value].filter(Boolean).join(', ')}
-      accessibilityState={{ disabled: !!disabled }}
-      disabled={disabled}
+      accessibilityState={checked === undefined ? { disabled: !!disabled } : { checked, disabled: !!disabled || !onPress }}
+      disabled={disabled || !onPress}
       onPress={onPress}
       {...pressFeedback(base, { pressedColor: colors.surfacePressed, rippleColor: colors.surfacePressed })}
     >

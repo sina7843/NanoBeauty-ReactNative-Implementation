@@ -319,7 +319,7 @@ export const enCustomer = {
   // NANO-16 phase 4b (boards PAY-10, PAY-11, BKG-08 pay states, BKG-09, HOM-02 prepay).
   'pay.et.title': 'Pay by e-Transfer',
   'pay.et.sendTo': 'Send to',
-  'pay.et.sample': 'Sample: clinic to confirm',
+  'pay.et.sample': 'Sample email',
   'pay.et.copyEmail': 'Copy email',
   'pay.et.message': 'Message',
   'pay.et.copyCode': 'Copy code',

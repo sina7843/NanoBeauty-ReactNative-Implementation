@@ -17,9 +17,17 @@ export function MoneyField({
   dollars,
   onDollars,
   exact,
+  percent,
   ...field
-}: { dollars: number | null | undefined; onDollars: (value: number | null) => void; exact?: boolean } & Omit<TextFieldProps, 'value' | 'onChangeText' | 'keyboardType'>) {
-  const text = (d: number | null | undefined) => (d === null || d === undefined ? '' : exact ? moneyExact(d).replace(/,/g, '') : String(d));
+}: {
+  dollars: number | null | undefined;
+  onDollars: (value: number | null) => void;
+  exact?: boolean;
+  /** NF-75: a rate shown as "6.00%" (STF-46 "Fee rate"); same typing rules. */
+  percent?: boolean;
+} & Omit<TextFieldProps, 'value' | 'onChangeText' | 'keyboardType'>) {
+  const text = (d: number | null | undefined) =>
+    d === null || d === undefined ? '' : percent ? `${d.toFixed(2)}%` : exact ? moneyExact(d).replace(/,/g, '') : String(d);
   const [raw, setRaw] = useState(text(dollars));
   /** The last value seen from the parent or reported to it. */
   const [last, setLast] = useState(dollars);
@@ -39,6 +47,11 @@ export function MoneyField({
         const value = c === null ? null : c / 100;
         setLast(value);
         onDollars(value);
+      }}
+      // NF-52 / NF-75: `exact` and `percent` read as money / a rate once the person leaves the field ("450" → "$450.00").
+      onBlur={(e) => {
+        if (exact || percent) setRaw(text(last));
+        field.onBlur?.(e);
       }}
     />
   );

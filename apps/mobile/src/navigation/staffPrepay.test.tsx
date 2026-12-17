@@ -247,6 +247,16 @@ describe('STF-43 e-Transfers queue', () => {
     expect(screen.getByText('The customer was asked to pay another way. Unconfirmed e-Transfers are cancelled after 3 days.')).toBeTruthy();
   });
 
+  it('NF-66: a not-received row says who marked it and when ("by Farah · …"), not the sent time', async () => {
+    const markedAt = ago(2);
+    scriptApi({
+      'GET /v1/staff/etransfers?view=notreceived': () => ({ status: 200, body: { view: 'notreceived', rows: [et({ state: 'notreceived', status: 'not_received', markedAt, markedBy: 'Farah' })], counts } }),
+    });
+    renderRouter(APP_DIR, { initialUrl: '/staff/etransfers' });
+    fireEvent.press(await screen.findByRole('tab', { name: 'Not received' }));
+    expect(await screen.findByText(`NB-7K4Q · by Farah · ${clinicTime(markedAt, 'America/Vancouver')}`)).toBeTruthy();
+  });
+
   it('no pending e-Transfers shows the empty state', async () => {
     scriptApi({ 'GET /v1/staff/etransfers?view=pending': () => ({ status: 200, body: { view: 'pending', rows: [], counts: { pending: 0, confirmed: 0, notreceived: 0, overdue: 0 } } }) });
     renderRouter(APP_DIR, { initialUrl: '/staff/etransfers' });
@@ -466,8 +476,9 @@ describe('STF-27 Deposits and STF-25 kind=deposit', () => {
     // D-QA-61: "Bill today" starts at what was paid; the summary and the Apply button follow it.
     expect(screen.getByLabelText('Bill today').props.value).toBe('$50.00');
     expect(screen.getByText('Nothing more to collect.')).toBeTruthy();
-    expect(screen.getByLabelText('Paid with, Visa •••• 4242')).toBeTruthy();
-    expect(screen.getByLabelText('Paid on, Thu 10 Sep')).toBeTruthy();
+    // NF-52: one summary card (Paid ahead / Bill today / Left to pay); no separate For / Paid with / Paid on card.
+    expect(screen.getByLabelText('Paid ahead, $50.00')).toBeTruthy();
+    expect(screen.queryByLabelText('Paid with, Visa •••• 4242')).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Apply $50.00' }));
     expect(await screen.findByText('Deposit applied · $50.00')).toBeTruthy();
     expect(screen.getByText('Maria was notified. You can undo this for 10 minutes.')).toBeTruthy();
@@ -595,6 +606,9 @@ describe('NANO-17 STF-25 Bill today (D-QA-61), kind=full', () => {
     expect(screen.getAllByText('$450.00').length).toBeGreaterThan(0);
     expect(screen.getAllByText('$100.00').length).toBeGreaterThan(0);
     expect(screen.getByText('The $100.00 difference goes to Maria’s Wallet as clinic credit.')).toBeTruthy();
+    // NF-52: the field reads as money once left.
+    fireEvent(screen.getByLabelText('Bill today'), 'blur');
+    expect(screen.getByLabelText('Bill today').props.value).toBe('$450.00');
     fireEvent.press(screen.getByRole('button', { name: 'Apply $450.00' }));
     expect(await screen.findByText('Payment applied · $450.00')).toBeTruthy();
     expect(screen.getByText('$100.00 added to Maria’s clinic credit. Maria was notified. You can undo this for 10 minutes.')).toBeTruthy();
@@ -652,6 +666,30 @@ describe('NANO-17 STF-25 Bill today (D-QA-61), kind=full', () => {
     await waitFor(() => expect(view.getPathname()).toBe('/staff/etransfers'));
     expect(calls.some((c) => c.key.includes('/apply'))).toBe(false);
   });
+
+  it('NF-03 / NF-50 / NF-51: Redeem → client lists the waiting e-Transfer and titles payments by plan; the deposit e-Transfer opens "Booking deposit" with the warning and a disabled "Apply deposit"', async () => {
+    const LOOKUP = 'GET /v1/staff/lookup?phone=6045550123';
+    const inst = { id: DEP_ID, kind: 'deposit', label: '12D HIFU · Full face', source: 'purchase', status: 'active', balanceCents: 55_000, sessions: null, expiresAt: null, last4: null, role: 'owner', gift: null };
+    me = { roles: ['Front desk'], permissions: [...DESK, 'prepay.deposit.apply'] };
+    scriptApi({
+      [LOOKUP]: () => ({ status: 200, body: { customer: { id: CUSTOMER_ID, name: 'Maria Chen', phone: '(604) 555-0123', phoneE164: '+16045550123' }, instruments: [inst] } }),
+      [PROFILE]: () => ({ status: 200, body: profile({ pendingEtransfers: [{ reference: 'NB-3P9X', amountCAD: 25, serviceLabel: '12D HIFU', plan: 'deposit' }] }) }),
+    });
+    const view = renderRouter(APP_DIR, { initialUrl: '/staff/redeem' });
+    const search = await screen.findByLabelText('Mobile number or gift code');
+    fireEvent.changeText(search, '6045550123');
+    fireEvent(search, 'submitEditing');
+    // NF-51: the paid-in-full payment reads "Paid in full", not "Booking deposit".
+    expect(await screen.findByText('Paid in full')).toBeTruthy();
+    // NF-50: the waiting e-Transfer is listed (no "nothing to redeem" footer).
+    fireEvent.press(await screen.findByText('NB-3P9X · Waiting for the clinic'));
+    await waitFor(() => expect(view.getSearchParams()).toMatchObject({ kind: 'deposit', customer: CUSTOMER_ID, deposit: 'NB-3P9X' }));
+    expect(await screen.findByText('e-Transfer not received yet')).toBeTruthy();
+    // NF-03: kind=deposit title and CTA.
+    expect(screen.getByText('Booking deposit')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Apply deposit' }).props.accessibilityState).toMatchObject({ disabled: true });
+    expect(calls.some((c) => c.key.includes('/apply'))).toBe(false);
+  });
 });
 
 describe('NANO-17 STF-43 plan and STF-46 Pay before booking', () => {
@@ -671,12 +709,12 @@ describe('NANO-17 STF-43 plan and STF-46 Pay before booking', () => {
     let reply: Reply = { status: 200, body: { version: 8, notice: null } };
     scriptApi({ 'PUT /v1/staff/settings/prepay': () => reply });
     renderRouter(APP_DIR, { initialUrl: '/staff/settings/prepay' });
-    expect(await screen.findByLabelText('Fee rate (%)')).toBeTruthy();
+    expect(await screen.findByLabelText('Fee rate')).toBeTruthy();
     expect(screen.getByLabelText('Fixed fee')).toBeTruthy();
     // Deposit has no Klarna / Affirm any more; they sit under Pay over time.
     expect(screen.getAllByText('Klarna')).toHaveLength(1);
     fireEvent(screen.getByRole('switch', { name: /Add the processing fee/ }), 'valueChange', false);
-    await waitFor(() => expect(screen.queryByLabelText('Fee rate (%)')).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText('Fee rate')).toBeNull());
     expect(screen.queryByLabelText('Fixed fee')).toBeNull();
     expect(screen.getByText('Klarna and Affirm cost the customer the same as the other ways to pay.')).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Save' }));
@@ -690,7 +728,7 @@ describe('NANO-17 STF-43 plan and STF-46 Pay before booking', () => {
     const reply: Reply = { status: 422, body: envelope('validation_failed', { message: 'Between 0% and 15%, up to 2 decimals.', field: 'prepay.financing.fee.percent' }) };
     scriptApi({ 'PUT /v1/staff/settings/prepay': () => reply });
     renderRouter(APP_DIR, { initialUrl: '/staff/settings/prepay' });
-    fireEvent.changeText(await screen.findByLabelText('Fee rate (%)'), '20');
+    fireEvent.changeText(await screen.findByLabelText('Fee rate'), '20');
     fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     expect((await screen.findAllByText('Between 0% and 15%, up to 2 decimals.')).length).toBeGreaterThan(0);
   });

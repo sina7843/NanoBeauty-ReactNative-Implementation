@@ -1,5 +1,5 @@
 import { radius, size as sizes, space, type ColorRole } from '@nano/design-tokens';
-import { ActivityIndicator, StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import { ActivityIndicator, StyleSheet, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
 import { Text } from '../theme/Text';
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon, type IconName } from './Icon';
@@ -17,6 +17,8 @@ export interface ButtonProps {
   disabled?: boolean;
   fullWidth?: boolean;
   accessibilityHint?: string;
+  /** NF-67: one line, shrunk a little to fit (dialog actions); still wraps under large text so nothing is cut. */
+  fit?: boolean;
   onPress?: (e: GestureResponderEvent) => void;
 }
 
@@ -35,9 +37,12 @@ export function Button({
   disabled = false,
   fullWidth = false,
   accessibilityHint,
+  fit = false,
   onPress,
 }: ButtonProps) {
   const { colors } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const oneLine = fit && fontScale <= 1.3;
   const inert = disabled || loading;
   const showDisabledLook = disabled && !loading;
 
@@ -79,7 +84,12 @@ export function Button({
         <Icon name={icon} size={iconSize} color={fg} />
       ) : null}
       {/* `.nb-btn` is weight 600 at every size: sm keeps label metrics (14/18) in the semibold face (NG-DS-5). */}
-      <Text variant={size === 'sm' ? 'label' : 'labelLg'} strong={size === 'sm'} style={[styles.label, { color: fg }]}>
+      <Text
+        variant={size === 'sm' ? 'label' : 'labelLg'}
+        strong={size === 'sm'}
+        style={[styles.label, { color: fg }]}
+        {...(oneLine ? { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.8 } : {})}
+      >
         {loading && loadingLabel ? loadingLabel : children}
       </Text>
       {!loading && iconAfter ? <Icon name={iconAfter} size={iconSize} color={fg} /> : null}

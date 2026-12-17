@@ -40,25 +40,25 @@ Update the row in the same commit as the fix: status `done`, `no-change` (with a
 | NF-27 | low | B | WAL-14 c04 status=pending | done | |
 | NF-60 | low | B | WAL-14 c04 status=pending | done | |
 | NF-17 | med | B | WAL-14 c02 plan=full: "Paid on" time (to verify) | no-change | |
-| NF-03 | high | C | STF-25 c08 kind=deposit, paid=pending | todo | |
-| NF-50 | med | C | STF-25 c08 paid=pending (check 13) | todo | |
-| NF-51 | med | C | STF-25 c00/c05 lookup row (Redeem → client) | todo | |
-| NF-54 | med | C | Undo after Apply (check 12) → customer Messages | todo | |
-| NF-53 | low | C | STF-01 c02 KPIs / Redeem lookup after actions | todo | |
-| NF-52 | low | C | STF-25 c05 / c11 / c04 summary (Bill today) | todo | |
-| NF-11 | med | C | STF-46 c00 state=ready | todo | |
-| NF-49 | med | C | Every switch (STF-46, STF-48, STF-32, STF-34, ACC notifications…) | todo | |
-| NF-18 | med | C | STF-34 "Change treatments" picker (no board) | todo | |
-| NF-28 | low | C | STF-25 c05 kind=full | todo | |
-| NF-66 | low | C | STF-43 c02 tab=notreceived | todo | |
-| NF-67 | low | C | STF-44 c04 amount dialog | todo | |
-| NF-68 | low | C | STF-25 c03 role=owner (package) | todo | |
-| NF-36 | low | C | STF-34 c00 state=set (Offers caption) | todo | |
-| NF-37 | low | C | PAY-10 c00 (Send to); STF-46 c00 (e-Transfers section) | todo | |
-| NF-25 | low | C | STF-48 c00 | todo | |
-| NF-75 | low | C | STF-46 c00 · "Fee rate" field | todo | |
-| NF-76 | low | C | STF-01 c00 · "Clinic details" row subtitle | todo | |
-| NF-77 | low | C | STF-48 · pair titles repeat the treatment name | todo | |
+| NF-03 | high | C | STF-25 c08 kind=deposit, paid=pending | done | |
+| NF-50 | med | C | STF-25 c08 paid=pending (check 13) | done | |
+| NF-51 | med | C | STF-25 c00/c05 lookup row (Redeem → client) | done | |
+| NF-54 | med | C | Undo after Apply (check 12) → customer Messages | done | |
+| NF-53 | low | C | STF-01 c02 KPIs / Redeem lookup after actions | done | |
+| NF-52 | low | C | STF-25 c05 / c11 / c04 summary (Bill today) | done | |
+| NF-11 | med | C | STF-46 c00 state=ready | done | |
+| NF-49 | med | C | Every switch (STF-46, STF-48, STF-32, STF-34, ACC notifications…) | done | |
+| NF-18 | med | C | STF-34 "Change treatments" picker (no board) | done | |
+| NF-28 | low | C | STF-25 c05 kind=full | done | |
+| NF-66 | low | C | STF-43 c02 tab=notreceived | done | |
+| NF-67 | low | C | STF-44 c04 amount dialog | done | |
+| NF-68 | low | C | STF-25 c03 role=owner (package) | no-change | |
+| NF-36 | low | C | STF-34 c00 state=set (Offers caption) | done | |
+| NF-37 | low | C | PAY-10 c00 (Send to); STF-46 c00 (e-Transfers section) | done | |
+| NF-25 | low | C | STF-48 c00 | done | |
+| NF-75 | low | C | STF-46 c00 · "Fee rate" field | done | |
+| NF-76 | low | C | STF-01 c00 · "Clinic details" row subtitle | done | |
+| NF-77 | low | C | STF-48 · pair titles repeat the treatment name | done | |
 | NF-05 | med | D | ACC-11 c00 (single state) | todo | |
 | NF-06 | med | D | ACC-11 c00 (version caption) | todo | |
 | NF-09 | med | D | TRT-05 c05 price=consultation | todo | |

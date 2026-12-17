@@ -83,6 +83,8 @@ export default function EtransferDetail() {
       setBusy(null);
       queryClient.invalidateQueries({ queryKey: ['staff', 'etransfers'] });
       queryClient.invalidateQueries({ queryKey: ['staff', 'summary'] });
+      // NF-53: Staff home KPIs and the client's payments (STF-25 / STF-27) follow the change.
+      for (const k of ['home', 'today', 'customer']) queryClient.invalidateQueries({ queryKey: ['staff', k] });
     }
   }
 

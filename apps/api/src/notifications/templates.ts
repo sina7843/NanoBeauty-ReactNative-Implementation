@@ -178,6 +178,13 @@ export const INBOX: Record<string, (d: Record<string, string>) => Omit<InboxItem
     href: d.instrumentId ? `/wallet/deposits/${d.instrumentId}` : '/wallet',
     hrefLabel: d.plan === 'full' || d.plan === 'financed' ? 'See your payment' : 'See your deposit',
   }),
+  // D-QA-81 (NF-54): STF-25 Undo after Apply; the "Payment applied" message it reverses stays in Messages.
+  'NTF-09.deposit_undone': (d) => ({
+    title: `Payment undone${d.reference ? ` · ${d.reference}` : ''}`,
+    body: 'Your Wallet is back to how it was before.',
+    href: d.instrumentId ? `/wallet/deposits/${d.instrumentId}` : '/wallet',
+    hrefLabel: 'Open Wallet',
+  }),
   // NTF-17 (NANO-17, PAYMENT-RULES §3/§7; NTF-13 layout and channels): the bill was less than the prepayment, so the
   // rest went to clinic credit → WAL-01. "$100.00 added to your clinic credit" / "From your 12D HIFU payment. …"
   'NTF-17.credit_from_prepayment': (d) => ({
@@ -433,6 +440,7 @@ export const DELIVERY: Record<string, DeliverySpec> = {
   'NTF-09.package_session_used': { ntf: 'NTF-09', kind: 'transactional', channels: ['push'], urgent: true },
   value_used: { ntf: 'NTF-09', kind: 'transactional', channels: ['push'], urgent: true },
   'NTF-09.deposit_applied': { ntf: 'NTF-09', kind: 'transactional', channels: ['push'], urgent: true },
+  'NTF-09.deposit_undone': { ntf: 'NTF-09', kind: 'transactional', channels: ['push'], urgent: true },
   'NTF-10.support_reply': { ntf: 'NTF-10', kind: 'transactional', channels: ['push'] },
   'NTF-11.request_needs_you': { ntf: 'NTF-11', kind: 'staff', channels: ['push'], urgent: true },
   'NTF-12.approval_needed': { ntf: 'NTF-12', kind: 'staff', channels: ['push'], urgent: true },

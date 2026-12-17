@@ -289,6 +289,8 @@ describe('staff: STF-43 / STF-44', () => {
     expect((await list('confirmed')).rows.map((r) => r.reference)).toEqual([mariaRef]);
     const nr = await list('notreceived');
     expect(nr.rows.map((r) => r.reference)).toEqual([emmaRef]);
+    // NF-66: who marked it and when (STF-43 c02 "by Farah · 2:41 pm").
+    expect(nr.rows[0]).toMatchObject({ markedBy: 'Farah', markedAt: new Date(t.clock.t).toISOString() });
     expect(nr.counts).toEqual({ pending: 0, confirmed: 1, notreceived: 1, overdue: 0 });
     expect((await t.req('GET', '/v1/staff/etransfers/NB-2222', farah)).statusCode).toBe(404);
   });

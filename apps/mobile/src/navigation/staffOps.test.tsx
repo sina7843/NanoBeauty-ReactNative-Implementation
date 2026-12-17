@@ -402,7 +402,12 @@ describe('NANO-13 phase 1 staff fixes', () => {
     expect(await screen.findByText('Choose up to 8. They show in the order you chose.')).toBeTruthy();
     // Only live treatments are offered.
     expect(screen.queryByText('Old peel')).toBeNull();
+    // NF-18: checkbox rows that announce their state.
+    const hydra = screen.getByRole('checkbox', { name: /^Hydrafacial/ });
+    expect(hydra.props.accessibilityState).toMatchObject({ checked: false });
     fireEvent.press(screen.getByText('Hydrafacial'));
+    expect(screen.getByRole('checkbox', { name: /^Hydrafacial/ }).props.accessibilityState).toMatchObject({ checked: true });
+    expect(screen.queryByText('You’ve chosen 8')).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     fireEvent.press(await screen.findByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(calls.find((c) => c.key === 'PUT /v1/staff/home-layout')?.body).toMatchObject({ featured: ['svc_laser', 'svc_hifu', 'svc_hydrafacial'] }));
@@ -441,7 +446,7 @@ describe('NANO-13 phase 1 staff fixes', () => {
       'PUT /v1/staff/home-layout': (b) => ({ status: 200, body: { ...view, draft: { offers: b.offers, ratingLine: b.ratingLine } } }),
     });
     renderRouter(APP_DIR, { initialUrl: '/staff/home-layout' });
-    expect(await screen.findByText('Up to two offers show on Home, in this order. Drag or use the arrows.')).toBeTruthy();
+    expect(await screen.findByText('Up to two offers show on Home, in this order.')).toBeTruthy();
     fireEvent.press(screen.getByText('Halloween'));
     // ReorderList (NG-DS-18): Move up / Move down for everyone; the first row can't move up.
     expect(screen.getByRole('button', { name: 'Move Autumn laser up' }).props.accessibilityState).toMatchObject({ disabled: true });

@@ -1,7 +1,7 @@
-import { instrumentSchema, lookupResponseSchema, type Instrument } from '@nano/contracts';
+import { customerProfileSchema, instrumentSchema, lookupResponseSchema, type Instrument } from '@nano/contracts';
 import { space } from '@nano/design-tokens';
-import { router, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect, type Href } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 import { useAuth } from '../auth/AuthProvider';
@@ -12,7 +12,8 @@ import { t } from '../i18n';
 import { money } from '../i18n/format';
 import { ApiError } from '../api/client';
 import { useSettings } from '../settings/useSettings';
-import { problemOf, problemText } from './api';
+import { depositTitle } from '../payments/InstrumentView';
+import { problemOf, problemText, useStaffQuery } from './api';
 import { IntField } from './IntField';
 import { MoneyField } from './MoneyField';
 import { humanize } from './readable';
@@ -85,6 +86,28 @@ export function ValueFinder({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // NF-53: back from STF-25 kind=deposit (or anywhere), the found client's value is read again, so an applied payment
+  // isn't still offered. Quietly: the picked row and the done receipt stay as they are.
+  const seen = useRef(false);
+  const latest = useRef({ searched, busy: false });
+  latest.current = { searched, busy: !!done || !!picked };
+  useFocusEffect(
+    useCallback(() => {
+      if (!seen.current) {
+        seen.current = true;
+        return;
+      }
+      const { searched: s, busy: b } = latest.current;
+      if (!s || b) return;
+      const param = s.by === 'phone' ? `phone=${encodeURIComponent(s.term)}` : `code=${encodeURIComponent(s.term)}`;
+      session
+        .authed(`/v1/staff/lookup?${param}`)
+        .then((r) => setResult(lookupResponseSchema.parse(r.body)))
+        .catch(() => undefined);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []),
+  );
+
   async function find() {
     const term = q.trim();
     if (!term) return;
@@ -126,6 +149,12 @@ export function ValueFinder({
   const what = picked?.sessions ? t('redeem.nSessions', { count: sessions ?? 0 }) : money(useCents / 100);
   const owner = result?.customer?.relation === 'buyer' ? null : (result?.customer?.name?.split(' ')[0] ?? null);
   const policy = picked && inAWallet(picked) ? t('redeem.policy') : t('redeem.policyUnclaimed');
+  // NF-50/NF-51: the client's profile gives each payment's plan and the e-Transfers still waiting for the clinic
+  // (STF-25 c08 `paid=pending`); same query key as STF-25 kind=deposit and STF-27, so one refresh covers all three.
+  const cid = redeem ? (result?.customer?.id ?? null) : null;
+  const profile = useStaffQuery(['customer', cid], `/v1/staff/customers/${cid}`, customerProfileSchema, !!cid && can('prepay.deposit.apply'));
+  const planOf = (id: string) => profile.data?.deposits?.find((d) => d.id === id)?.plan;
+  const waiting = (cid && profile.data?.pendingEtransfers) || [];
 
   async function confirm() {
     if (!picked || !valid) return;
@@ -212,7 +241,19 @@ export function ValueFinder({
         </ListGroup>
       ) : null}
       {result && (result.customer || result.instruments.length) ? (
-        <ListGroup header={redeem ? t('redeem.choose') : t('lookup.value')} footer={result.instruments.length ? undefined : t('lookup.noValue')}>
+        <ListGroup header={redeem ? t('redeem.choose') : t('lookup.value')} footer={result.instruments.length || waiting.length ? undefined : t('lookup.noValue')}>
+          {waiting.map((e) => (
+            // Not value yet: STF-25 c08 shows the warning, "Open e-Transfers" and a disabled Apply.
+            <ListRow
+              key={e.reference}
+              icon={e.plan === 'full' || e.plan === 'financed' ? 'seal-check' : 'hand-coins'}
+              title={depositTitle(e.plan)}
+              subtitle={t('sdep.etSub', { reference: e.reference })}
+              value={money(e.amountCAD)}
+              chevron={!done}
+              onPress={done ? undefined : () => router.push({ pathname: '/staff/redeem', params: { kind: 'deposit', customer: cid!, deposit: e.reference } })}
+            />
+          ))}
           {result.instruments.map((i) => {
             // NANO-16: a deposit is applied whole on its own screen (STF-25 kind=deposit), never part-redeemed here.
             if (i.kind === 'deposit') {
@@ -223,8 +264,8 @@ export function ValueFinder({
               return (
                 <ListRow
                   key={i.id}
-                  icon="hand-coins"
-                  title={t('sdep.choose')}
+                  icon={planOf(i.id) === 'full' || planOf(i.id) === 'financed' ? 'seal-check' : 'hand-coins'}
+                  title={depositTitle(planOf(i.id))}
                   subtitle={t('sdep.chooseSub', { treatment: i.label })}
                   value={open ? t('sdep.use') : money((i.balanceCents ?? 0) / 100)}
                   chevron={open}

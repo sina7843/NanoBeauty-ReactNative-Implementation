@@ -423,11 +423,17 @@ function TreatmentsSheet({ chosen, services, onClose, onDone }: { chosen: string
                 icon={on ? 'check-circle' : 'plus'}
                 title={s.name}
                 subtitle={s.price}
+                checked={on}
                 onPress={on ? () => setPicked(picked.filter((x) => x !== s.id)) : full ? undefined : () => setPicked([...picked, s.id])}
               />
             );
           })}
         </ListGroup>
+        {full ? (
+          <Text variant="caption" tone="inkMuted" accessibilityLiveRegion="polite">
+            {t('hl.pickFull', { n: MAX_FEATURED })}
+          </Text>
+        ) : null}
       </Sheet>
     </ScrollView>
   );

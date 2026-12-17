@@ -1,5 +1,5 @@
 import { staffResultSchema, type StaffResult } from '@nano/contracts';
-import { space } from '@nano/design-tokens';
+import { radius, space } from '@nano/design-tokens';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -57,7 +57,8 @@ export default function StaffResults() {
 
 function Row({ result, disabled, onChange }: { result: StaffResult; disabled: boolean; onChange: (v: boolean) => void }) {
   const { colors } = useTheme();
-  const name = `${result.serviceName} · ${result.caption}`;
+  // NF-77: "12D HIFU, jawline", not "12D HIFU · 12D HIFU, jawline".
+  const name = result.caption.toLowerCase().startsWith(result.serviceName.toLowerCase()) ? result.caption : `${result.serviceName} · ${result.caption}`;
   return (
     <View style={[styles.row, { borderBottomColor: colors.line }]}>
       <View style={styles.top}>
@@ -88,5 +89,5 @@ const styles = StyleSheet.create({
   row: { gap: space['1'], paddingTop: 10, paddingHorizontal: space['4'], borderBottomWidth: StyleSheet.hairlineWidth },
   top: { flexDirection: 'row', gap: space['3'], alignItems: 'center' },
   thumbs: { flexDirection: 'row', gap: 6 },
-  thumb: { width: 56, height: 56, borderRadius: 10, overflow: 'hidden' },
+  thumb: { width: 56, height: 56, borderRadius: radius.sm, overflow: 'hidden' },
 });

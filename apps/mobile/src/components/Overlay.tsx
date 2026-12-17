@@ -57,12 +57,12 @@ export function Dialog({ visible, title, children, confirmLabel, cancelLabel, de
           </ScrollView>
           <View style={styles.dialogActions}>
             <View style={styles.flex}>
-              <Button variant="secondary" fullWidth disabled={loading} onPress={onCancel}>
+              <Button variant="secondary" fullWidth fit disabled={loading} onPress={onCancel}>
                 {cancelLabel}
               </Button>
             </View>
             <View style={styles.flex}>
-              <Button variant={destructive ? 'destructive' : 'primary'} fullWidth loading={loading} loadingLabel={loadingLabel} onPress={onConfirm}>
+              <Button variant={destructive ? 'destructive' : 'primary'} fullWidth fit loading={loading} loadingLabel={loadingLabel} onPress={onConfirm}>
                 {confirmLabel}
               </Button>
             </View>

@@ -275,9 +275,10 @@ const styles = StyleSheet.create({
   message: { flexDirection: 'row', gap: space['1'], alignItems: 'flex-start' },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: space['4'], paddingVertical: space['3'], minHeight: sizes.touchMin },
   locked: { flexDirection: 'row', alignItems: 'center', gap: space['1'] },
-  // .nb-switch: 52×32, radius full, 2 px border; thumb 20 at 4/4 from the outer edge (absolute children sit inside the border).
+  // .nb-switch: 52×32, radius full, 2 px border; thumb 20 at top/left 4 inside the border (absolute children sit inside
+  // it) → 6 dp on every side, on and off (NF-49).
   track: { width: 52, height: SWITCH_H, borderRadius: radius.full, borderWidth: 2 },
-  thumb: { position: 'absolute', top: 2, left: 2, width: 20, height: 20, borderRadius: radius.full },
+  thumb: { position: 'absolute', top: 4, left: 4, width: 20, height: 20, borderRadius: radius.full },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',

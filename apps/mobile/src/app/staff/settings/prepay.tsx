@@ -162,6 +162,7 @@ export default function PrepaySettings() {
             {feeOn ? (
               <>
                 <MoneyField
+                  percent
                   label={t('pp.feeRate')}
                   dollars={fin.fee.percent}
                   onDollars={(v) => set({ financing: { ...fin, fee: { ...fin.fee, percent: v ?? 0 } } })}
@@ -214,10 +215,10 @@ export default function PrepaySettings() {
                 onChange={(v) => !locked && set({ etransfer: { ...f.etransfer, gate: GATES.find((g) => t(`pp.gate.${g}`) === v)! } })}
               />
             </View>
-            <SettingRow kind="stepper" label={t('pp.expire')} detail={t('pp.expireDetail')} value={f.etransfer.expireDays} unit="days" min={1} max={30} changed={is('etransfer.expireDays')} disabled={locked} onStep={(n) => set({ etransfer: { ...f.etransfer, expireDays: n } })} />
+            <SettingRow kind="stepper" label={t('pp.expire')} detail={t('pp.expireDetail')} value={f.etransfer.expireDays} unit={t(f.etransfer.expireDays === 1 ? 'pp.day' : 'pp.days')} min={1} max={30} changed={is('etransfer.expireDays')} disabled={locked} onStep={(n) => set({ etransfer: { ...f.etransfer, expireDays: n } })} />
           </FormSection>
           <FormSection title={t('pp.reminders')}>
-            <SettingRow kind="stepper" label={t('pp.remind')} detail={t('pp.remindDetail')} value={f.remindUnbookedDays} unit="days" min={1} max={30} changed={is('remindUnbookedDays')} disabled={locked} onStep={(n) => set({ remindUnbookedDays: n })} />
+            <SettingRow kind="stepper" label={t('pp.remind')} detail={t('pp.remindDetail')} value={f.remindUnbookedDays} unit={t(f.remindUnbookedDays === 1 ? 'pp.day' : 'pp.days')} min={1} max={30} changed={is('remindUnbookedDays')} disabled={locked} onStep={(n) => set({ remindUnbookedDays: n })} />
           </FormSection>
         </>
       ) : (

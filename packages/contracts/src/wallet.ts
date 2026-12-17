@@ -401,6 +401,9 @@ export const staffEtransferSchema = z.object({
   confirmedBy: z.string().nullable(),
   /** NANO-17 (STF-43 "Paid in full", STF-44 `plan`): deposit or full. Absent = deposit. */
   plan: prepayPlanSchema.optional(),
+  /** NF-66 (STF-43 c02): when staff marked it not received, and the first name of who did ("by Farah · 2:41 pm"). Null after the expiry job. */
+  markedAt: isoTime.nullable().optional(),
+  markedBy: z.string().nullable().optional(),
 });
 export type StaffEtransfer = z.infer<typeof staffEtransferSchema>;
 export const staffEtransferViewSchema = z.enum(['pending', 'confirmed', 'notreceived']);

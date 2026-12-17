@@ -27,8 +27,10 @@ function EtransferRow({ row, view, tz, onPress }: { row: StaffEtransfer; view: V
       ? `${ref} · ${t('et.ago', { since: ageLabel(when) })}`
       : view === 'confirmed' && row.confirmedAt
         ? [ref, row.confirmedBy ? t('et.by', { name: row.confirmedBy }) : null, clinicTime(row.confirmedAt, tz)].filter(Boolean).join(' · ')
-        : // The API keeps no "marked by / at" for not received: the row says when it was sent.
-          `${ref} · ${clinicTime(when, tz)}`;
+        : view === 'notreceived' && row.markedAt
+          ? // NF-66: who marked it and when ("by Farah · 2:41 pm"); after the expiry job, when it was sent.
+            [ref, row.markedBy ? t('et.by', { name: row.markedBy }) : null, clinicTime(row.markedAt, tz)].filter(Boolean).join(' · ')
+          : `${ref} · ${clinicTime(when, tz)}`;
   const badge = view === 'pending' ? (row.overdue ? ['warning', t('et.overdue')] : null) : view === 'confirmed' ? ['success', t('et.confirmed')] : ['danger', t('et.notReceived')];
   return (
     <FocusPressable
@@ -75,7 +77,7 @@ export default function Etransfers() {
   const today = clinicDate(new Date().toISOString(), tz);
   const groups: { label: string; rows: StaffEtransfer[] }[] = [];
   for (const r of rows ?? []) {
-    const at = (view === 'confirmed' ? r.confirmedAt : null) ?? r.sentAt ?? r.createdAt;
+    const at = (view === 'confirmed' ? r.confirmedAt : view === 'notreceived' ? r.markedAt : null) ?? r.sentAt ?? r.createdAt;
     const label = clinicDate(at, tz) === today ? t('et.today') : clinicDay(at, tz);
     if (groups.at(-1)?.label === label) groups.at(-1)!.rows.push(r);
     else groups.push({ label, rows: [r] });

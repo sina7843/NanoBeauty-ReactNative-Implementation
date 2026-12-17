@@ -635,7 +635,7 @@ describe('NANO-16 PAY-10 Pay by e-Transfer', () => {
     expect(await screen.findByText(EMAIL)).toBeTruthy();
     expect(screen.getByText('$50.00')).toBeTruthy();
     expect(screen.getByText('NB-7K4Q')).toBeTruthy();
-    expect(screen.getByText('Sample: clinic to confirm')).toBeTruthy();
+    expect(screen.getByText('Sample email')).toBeTruthy();
     expect(screen.getByText('Put this code in the message so we can match your payment')).toBeTruthy();
     expect(screen.getByText('No security question needed. The money goes straight to the clinic.')).toBeTruthy();
     expect(screen.getByText('Send $50.00 to this email')).toBeTruthy();

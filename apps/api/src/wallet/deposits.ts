@@ -265,6 +265,8 @@ export function registerDepositRoutes(
       }
       for (const l of applied.reverse()) await ledger(tx, id, 'reverse', { amount: -l.amount_cents! }, 'Apply undone', null, w.order_id, auth(request).customerId, `undo:${l.id}`, t);
       await audit(tx, request, `wallet_instrument:${id}`, 'deposit', 'applied', 'unused', `Undo of ${red(first.id)}`);
+      // D-QA-81 (NF-54): one "Payment undone · RED-…" on the apply message's channels; the earlier messages stay.
+      await notify(tx, { audience: 'customer', customerId: w.customer_id, template: 'NTF-09.deposit_undone', data: { instrumentId: id, reference: red(first.id) }, now: t });
       return { deposit: await viewOf(tx, w) };
     });
   });

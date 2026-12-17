@@ -571,6 +571,27 @@ describe('settlePrepayment(): Bill today at STF-25 (PAYMENT-RULES §3, D-QA-61)'
     expect(depositApplyResultSchema.parse((await t.apply(id, 550)).json()).settlement).toMatchObject({ appliedCAD: 550, creditCAD: 0 });
   });
 
+  it('NF-54 (D-QA-81): Undo sends exactly one "Payment undone · RED-…" naming the undone apply; the earlier messages stay', async () => {
+    const t = await setup();
+    const maria = await t.signIn(MARIA, { name: ['Maria', 'Chen'] });
+    await t.payFull(maria);
+    const id = (await t.mine(maria)).deposits[0]!.id;
+    const first = depositApplyResultSchema.parse((await t.apply(id, 450)).json());
+    expect((await t.undo(id)).statusCode).toBe(200);
+    expect((await t.undo(id)).statusCode).toBe(200); // a repeat tap sends nothing more
+    const undone = await t.notes('NTF-09.deposit_undone');
+    expect(undone.length).toBe(1);
+    expect(undone[0]!.data.reference).toBe(first.reference);
+    expect(renderChannels('NTF-09.deposit_undone', undone[0]!.data)!.push).toEqual({ title: `Payment undone · ${first.reference}`, body: 'Your Wallet is back to how it was before.' });
+    expect((await t.notes('NTF-09.deposit_applied')).length).toBe(1);
+    expect((await t.notes('NTF-17.credit_from_prepayment')).length).toBe(1);
+    // Applied again: its own "Payment applied", and still the one "Payment undone".
+    const again = depositApplyResultSchema.parse((await t.apply(id, 550)).json());
+    expect(again.reference).not.toBe(first.reference);
+    expect((await t.notes('NTF-09.deposit_applied')).length).toBe(2);
+    expect((await t.notes('NTF-09.deposit_undone')).length).toBe(1);
+  });
+
   it('Undo is refused once part of that credit is spent: "Some of this credit is already used. Ask the Owner."', async () => {
     const t = await setup();
     const maria = await t.signIn(MARIA, { name: ['Maria', 'Chen'] });

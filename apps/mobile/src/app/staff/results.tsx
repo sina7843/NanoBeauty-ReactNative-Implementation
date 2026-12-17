@@ -85,7 +85,7 @@ function Row({ result, disabled, onChange }: { result: StaffResult; disabled: bo
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, gap: 2 },
+  flex: { flex: 1, gap: space['0-5'] },
   row: { gap: space['1'], paddingTop: 10, paddingHorizontal: space['4'], borderBottomWidth: StyleSheet.hairlineWidth },
   top: { flexDirection: 'row', gap: space['3'], alignItems: 'center' },
   thumbs: { flexDirection: 'row', gap: 6 },

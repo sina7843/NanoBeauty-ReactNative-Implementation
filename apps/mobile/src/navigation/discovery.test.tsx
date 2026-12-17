@@ -108,7 +108,7 @@ function scriptApi() {
     if (path === '/v1/offers/cmp_autumn_laser') return json(200, { offer, alternatives: [], serverTime: now });
     if (path === '/v1/support') return json(200, { articles: [{ id: 'deposits', title: 'How do deposits work?' }], askTopics: ['Unwanted hair', 'Something else'] });
     if (path === '/v1/policies/booking')
-      return json(200, { id: 'booking', title: 'Booking policy', version: '1.0', updatedOn: '2026-09-25', sections: [{ heading: 'Deposits', body: 'Sample deposit text.' }], sample: true });
+      return json(200, { id: 'booking', title: 'Booking policy', version: '3', updatedOn: '2026-12-13', sections: [{ heading: 'Deposits', body: 'Sample deposit text.' }], sample: true });
     if (path === '/v1/promo/validate') {
       const { code } = JSON.parse(init.body ?? '{}') as { code: string };
       promoBodies.push(JSON.parse(init.body ?? '{}'));
@@ -307,9 +307,9 @@ describe('guest discovery on the real screens (NANO-03)', () => {
     await waitFor(() => expect(router.getPathname()).toBe('/auth/phone'));
   });
 
-  it('legal policy shows its version, and a saved copy is labelled when offline', async () => {
+  it('ACC-11 (NF-06): policy caption reads "Version 3 · Updated 13 Dec 2026", and a saved copy is labelled when offline', async () => {
     const first = renderRouter(APP_DIR, { initialUrl: '/legal/booking' });
-    expect(await screen.findByText('Version 1.0 · Updated 25 Sep 2026')).toBeTruthy();
+    expect(await screen.findByText('Version 3 · Updated 13 Dec 2026')).toBeTruthy();
     first.unmount();
     offline = true;
     renderRouter(APP_DIR, { initialUrl: '/legal/booking' });

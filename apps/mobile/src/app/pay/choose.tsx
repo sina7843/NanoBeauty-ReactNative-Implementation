@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
   tabular: { fontVariant: ['tabular-nums'] },
   list: { gap: space['3'] },
   card: { flexDirection: 'row', alignItems: 'flex-start', gap: space['3'], minHeight: 64, padding: space['4'], borderRadius: radius.lg },
-  radio: { width: 22, height: 22, borderRadius: radius.full, marginTop: 2 },
+  radio: { width: 22, height: 22, borderRadius: radius.full, marginTop: space['0-5'] },
   head: { flexDirection: 'row', alignItems: 'baseline', gap: space['2'] },
   policy: { flexDirection: 'row', alignItems: 'flex-start', gap: space['2'] },
 });

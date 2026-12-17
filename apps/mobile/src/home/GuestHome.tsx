@@ -2,7 +2,7 @@ import type { HomeContent, HomeSectionKey, SettingsBootstrap } from '@nano/contr
 import { radius, space } from '@nano/design-tokens';
 import { useRouter, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Banner, Button, Card, Chip, Icon, ListGroup, ListRow, PhotoFrame, RatingSummary, Skeleton, Text, type IconName } from '../components';
 import { FocusPressable, pressFeedback } from '../components/press';
 import { directionsUrl } from '../content/clinic';
@@ -110,7 +110,13 @@ function Hero({ hero }: { hero: HomeContent['hero'] }) {
   );
 }
 
+/** NF-73: two columns break words at 150 %+ text; go to one column there. */
+function useColumn() {
+  return useWindowDimensions().fontScale >= 1.5 ? styles.oneColumn : undefined;
+}
+
 function Intro({ intro, pillars }: { intro: NonNullable<HomeContent['intro']>; pillars: HomeContent['pillars'] }) {
+  const column = useColumn();
   const { colors } = useTheme();
   return (
     <View style={styles.section}>
@@ -125,7 +131,7 @@ function Intro({ intro, pillars }: { intro: NonNullable<HomeContent['intro']>; p
       {pillars.length ? (
         <View style={styles.grid}>
           {pillars.map((p) => (
-            <View key={p.title} style={[styles.pillar, { backgroundColor: colors.surface, borderColor: colors.line }]} accessible accessibilityLabel={`${p.title}. ${p.text}`}>
+            <View key={p.title} style={[styles.pillar, column, { backgroundColor: colors.surface, borderColor: colors.line }]} accessible accessibilityLabel={`${p.title}. ${p.text}`}>
               <Icon name={p.icon as IconName} size={20} tone="primary" />
               <Text variant="body" strong>
                 {p.title}
@@ -143,6 +149,7 @@ function Intro({ intro, pillars }: { intro: NonNullable<HomeContent['intro']>; p
 
 /** "Find your way": four tiles; the fourth is Results while the section is on and pairs are shown, else Gift cards. */
 function Ways({ ways }: { ways: NonNullable<HomeContent['ways']> }) {
+  const column = useColumn();
   const router = useRouter();
   const tiles: { icon: IconName; title: string; sub: string; href: Href }[] = [
     { icon: 'magnifying-glass', title: t('hom.ways.treatments'), sub: t('hom.ways.treatmentsSub', ways.treatments), href: '/treatments' as Href },
@@ -156,7 +163,7 @@ function Ways({ ways }: { ways: NonNullable<HomeContent['ways']> }) {
     <Section title={t('hom.ways')}>
       <View style={styles.grid}>
         {tiles.map((tile) => (
-          <View key={tile.title} style={styles.half}>
+          <View key={tile.title} style={[styles.half, column]}>
             <Card fill onPress={() => router.push(tile.href)} accessibilityLabel={`${tile.title}, ${tile.sub}`}>
               <View style={styles.tile}>
                 <Dot icon={tile.icon} />
@@ -355,6 +362,7 @@ function Team({ team }: { team: HomeContent['team'] }) {
 
 /** "Find us": photo, address, hours, parking, Directions (the clinic's maps link) and Call (`tel:`). */
 function FindUs({ findUs, clinic }: { findUs: NonNullable<HomeContent['findUs']>; clinic: SettingsBootstrap['clinic'] | undefined }) {
+  const column = useColumn();
   const url = findUs.directionsUrl ?? (clinic ? directionsUrl(clinic) : null);
   const digits = findUs.phone?.replace(/[^\d+]/g, '');
   return (
@@ -392,14 +400,14 @@ function FindUs({ findUs, clinic }: { findUs: NonNullable<HomeContent['findUs']>
           ) : null}
           <View style={styles.grid}>
             {url ? (
-              <View style={styles.half}>
+              <View style={[styles.half, column]}>
                 <Button variant="secondary" icon="arrow-square-out" fullWidth fit onPress={() => Linking.openURL(url).catch(() => undefined)}>
                   {t('hom.directions')}
                 </Button>
               </View>
             ) : null}
             {digits ? (
-              <View style={styles.half}>
+              <View style={[styles.half, column]}>
                 <Button variant="secondary" icon="phone" fullWidth fit onPress={() => Linking.openURL(`tel:${digits}`).catch(() => undefined)}>
                   {t('hom.call')}
                 </Button>
@@ -430,17 +438,18 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
   // Two per row at any width: (100% − one gap) / 2.
   half: { flexBasis: '47%', flexGrow: 1 },
+  oneColumn: { flexBasis: '100%' },
   pillar: { flexBasis: '47%', flexGrow: 1, gap: 6, padding: space['3'], borderRadius: radius.md, borderWidth: 1 },
   tile: { gap: space['3'], minHeight: 104 },
-  tileText: { gap: 2 },
+  tileText: { gap: space['0-5'] },
   dot: { width: 40, height: 40, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   pkg: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   pkgPhoto: { width: 88, borderRadius: radius.md, overflow: 'hidden' },
   pkgText: { flex: 1, gap: space['1'] },
   how: { gap: space['4'] },
   step: { flexDirection: 'row', alignItems: 'flex-start', gap: space['3'] },
-  num: { width: 28, height: 28, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
-  stepText: { gap: 2 },
+  num: { minWidth: 28, minHeight: 28, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
+  stepText: { gap: space['0-5'] },
   stepBody: { gap: space['2'] },
   payLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   flexShrink: { flexShrink: 1, flexGrow: 1 },

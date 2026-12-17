@@ -466,9 +466,9 @@ const styles = StyleSheet.create({
   flex1: { flex: 1 },
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
   // Two per row at any width: (100% − one gap) / 2.
-  fact: { flexBasis: '47%', flexGrow: 1, gap: 2, padding: space['3'], borderRadius: radius.md, borderWidth: 1 },
+  fact: { flexBasis: '47%', flexGrow: 1, gap: space['0-5'], padding: space['3'], borderRadius: radius.md, borderWidth: 1 },
   steps: { gap: space['3'], padding: space['4'], borderRadius: radius.lg },
   step: { flexDirection: 'row', gap: space['3'], alignItems: 'flex-start' },
-  stepNumber: { width: 26, height: 26, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
+  stepNumber: { minWidth: 26, minHeight: 26, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   footerStack: { gap: space['2'] },
 });

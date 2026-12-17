@@ -8,7 +8,12 @@ export const opacity = {
   disabled: 0.4,
   /** tokens.json `opacity-pressed-overlay`: ink overlay on pressed photos/cards. */
   pressedOverlay: 0.08,
+  /** Filter-sheet grabber (`.nb-sheet` grabber at 50 %). */
+  grabber: 0.5,
 } as const;
+
+/** LOCAL size additions (NF-31): `.nb-topbar__row` min-height. */
+export const sizeLocal = { topBar: 52 } as const;
 
 /**
  * bundle.js GIFT_TONES face colours (D-QA-05: colour faces until the clinic supplies artwork). Shared by the app's

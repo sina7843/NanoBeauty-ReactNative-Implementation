@@ -3,7 +3,7 @@ import { radius, space } from '@nano/design-tokens';
 import { useRouter, type Href } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Linking, Platform, StyleSheet, View } from 'react-native';
+import { Linking, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { NotSynced } from '../booking/NotSynced';
 import { bookableService } from '../booking/summary';
@@ -254,6 +254,8 @@ function LastVisit({ visit, zone, mode, catalog }: { visit: Visit; zone: string;
 
 /** Book, Prices, Results (while the Results section is on and pairs are shown) or Gift card, Help. */
 function QuickActions({ results }: { results: boolean }) {
+  // NF-73: a 2×2 grid at 150 %+ text, so labels ("Prices", "Results") don't break mid-word.
+  const grid = useWindowDimensions().fontScale >= 1.5;
   const router = useRouter();
   const { colors } = useTheme();
   const items: { icon: IconName; label: string; href: Href }[] = [
@@ -263,14 +265,14 @@ function QuickActions({ results }: { results: boolean }) {
     { icon: 'chat-circle', label: t('hom.quick.help'), href: '/support' as Href },
   ];
   return (
-    <View style={styles.quick}>
+    <View style={[styles.quick, grid && styles.quickGrid]}>
       {items.map((q) => (
         <FocusPressable
           key={q.label}
           accessibilityRole="button"
           accessibilityLabel={q.label}
           onPress={() => router.push(q.href)}
-          {...pressFeedback(styles.qa, { pressedColor: colors.surfacePressed, rippleColor: colors.surfacePressed })}
+          {...pressFeedback(grid ? styles.qaGrid : styles.qa, { pressedColor: colors.surfacePressed, rippleColor: colors.surfacePressed })}
         >
           <View style={[styles.ring, { backgroundColor: colors.surfaceTint }]}>
             <Icon name={q.icon} size={24} tone="onTint" />
@@ -346,6 +348,8 @@ const styles = StyleSheet.create({
   care: { flexDirection: 'row', alignItems: 'center', gap: space['3'], paddingVertical: space['3'], paddingHorizontal: space['4'], borderRadius: radius.md },
   last: { gap: space['2'] },
   quick: { flexDirection: 'row', justifyContent: 'space-between' },
+  quickGrid: { flexWrap: 'wrap', rowGap: space['4'] },
+  qaGrid: { width: '50%', alignItems: 'center', gap: 6, borderRadius: radius.md },
   qa: { width: 72, alignItems: 'center', gap: 6, borderRadius: radius.md },
   ring: { width: 56, height: 56, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   center: { textAlign: 'center' },

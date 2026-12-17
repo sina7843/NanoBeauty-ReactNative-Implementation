@@ -1,5 +1,5 @@
 import type { Catalog } from '@nano/contracts';
-import { radius, space } from '@nano/design-tokens';
+import { opacity, radius, space } from '@nano/design-tokens';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Animated, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -286,9 +286,9 @@ const styles = StyleSheet.create({
   bottom: { flex: 1, justifyContent: 'flex-end' },
   // `.nb-sheet`: radius-xl top corners, shadow-overlay; grabber 40×5 line-strong at 50 % (padding-top space-2).
   drawn: { maxHeight: '90%', borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl },
-  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: radius.full, opacity: 0.5, marginTop: space['2'] },
+  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: radius.full, opacity: opacity.grabber, marginTop: space['2'] },
   groups: { flexGrow: 0 },
-  groupsBody: { gap: 20, paddingBottom: space['2'] },
+  groupsBody: { gap: space['5'], paddingBottom: space['2'] },
   group: { gap: space['2'] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
 });

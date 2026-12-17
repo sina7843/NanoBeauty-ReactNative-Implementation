@@ -445,7 +445,7 @@ const styles = StyleSheet.create({
   start: { alignItems: 'flex-start' },
   hero: { flexDirection: 'row', alignItems: 'center', gap: space['3'], padding: space['3'], borderRadius: radius.md, borderWidth: 1 },
   heroThumb: { width: 112, borderRadius: radius.sm, overflow: 'hidden' },
-  heroText: { flex: 1, gap: 2 },
+  heroText: { flex: 1, gap: space['0-5'] },
   photos: { gap: space['2'] },
   photo: { width: 132, borderRadius: radius.sm, borderWidth: 2, overflow: 'hidden' },
   check: { position: 'absolute', top: 6, right: 6, width: 24, height: 24, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },

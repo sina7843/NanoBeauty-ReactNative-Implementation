@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
   tabular: { fontVariant: ['tabular-nums'] },
   service: { paddingTop: space['3'], paddingBottom: space['1'], borderTopWidth: 1 },
   serviceLink: { minHeight: 48, justifyContent: 'center' },
-  pkg: { paddingVertical: space['3'], gap: 2, borderTopWidth: 1 },
+  pkg: { paddingVertical: space['3'], gap: space['0-5'], borderTopWidth: 1 },
   indent: { paddingLeft: space['4'] },
   option: { paddingVertical: space['1'], fontVariant: ['tabular-nums'] },
   sub: { paddingTop: space['2'] },

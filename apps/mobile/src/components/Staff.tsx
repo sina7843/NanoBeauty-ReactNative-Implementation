@@ -118,7 +118,8 @@ export function PermissionNotice({ action, role, onAskAdmin }: { action: string;
 
 const styles = StyleSheet.create({
   bar: { paddingBottom: space['4'], gap: space['1'] },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space['2'] },
+  // NF-74: wraps so the environment tag stays on screen at 200 % text.
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: space['2'] },
   inline: { flexDirection: 'row', alignItems: 'center', gap: space['1'] },
   env: { paddingHorizontal: space['2'], paddingVertical: 2, borderRadius: radius.xs, borderWidth: 1.5 },
   title: { marginTop: space['2'] },

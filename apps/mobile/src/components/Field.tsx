@@ -1,3 +1,4 @@
+import { inputType } from '../theme/fonts';
 import { radius, size as sizes, space } from '@nano/design-tokens';
 import { useEffect, useId, useState } from 'react';
 import { Animated, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
@@ -56,7 +57,7 @@ export function TextField({ label, placeholder, helper, error, optional, disable
           style={[styles.box, { backgroundColor: disabled ? colors.surfaceMuted : colors.surface, borderColor: disabled ? colors.line : border, borderWidth: error ? 2 : 1.5 }]}
         >
           {icon ? <Icon name={icon} size={20} tone="inkMuted" /> : null}
-          <Text variant="body" tone={disabled ? 'inkDisabled' : input.value ? 'ink' : 'inkMuted'} style={[styles.input, { fontSize: 16, lineHeight: 22 }]}>
+          <Text variant="body" tone={disabled ? 'inkDisabled' : input.value ? 'ink' : 'inkMuted'} style={[styles.input, inputType]}>
             {input.value || placeholder}
           </Text>
         </FocusPressable>
@@ -86,7 +87,7 @@ export function TextField({ label, placeholder, helper, error, optional, disable
             setFocused(false);
             input.onBlur?.(e);
           }}
-          style={[type('body'), styles.input, { fontSize: 16, lineHeight: 22 }, input.multiline && styles.multiline, { color: disabled ? colors.inkDisabled : colors.ink }]}
+          style={[type('body'), styles.input, inputType, input.multiline && styles.multiline, { color: disabled ? colors.inkDisabled : colors.ink }]}
         />
       </View>
       )}

@@ -80,9 +80,9 @@ Update the row in the same commit as the fix: status `done`, `no-change` (with a
 | NF-43 | low | D | WAL-01 c04 guest | done | |
 | NF-44 | low | D | Main (HOM-01) c01 "Find your way" | done | |
 | NF-56 | to verify | D | Home content after a change outside Home layout (check 16) | no-change | Home query staleTime 5 min and refetches on foreground (focusManager in lib/network.ts); each request recomputes offers server side |
-| NF-29 | low | E | TRT-05 c00 What to expect; Main (HOM-01) c00 How booking works (200 % text) | todo | |
-| NF-73 | low | E | Main (HOM-01) and HOM-02 at 200 % text | todo | |
-| NF-74 | low | E | Staff header at 200 % text (every staff screen) | todo | |
-| NF-30 | low | E | DS (TextField) | todo | |
-| NF-31 | low | E | DS (tab pill, compact top bar) | todo | |
-| NF-32 | low | E | DS (on-scale literals) | todo | |
+| NF-29 | low | E | TRT-05 c00 What to expect; Main (HOM-01) c00 How booking works (200 % text) | done | |
+| NF-73 | low | E | Main (HOM-01) and HOM-02 at 200 % text | done | |
+| NF-74 | low | E | Staff header at 200 % text (every staff screen) | done | |
+| NF-30 | low | E | DS (TextField) | done | |
+| NF-31 | low | E | DS (tab pill, compact top bar) | done | |
+| NF-32 | low | E | DS (on-scale literals) | done | |

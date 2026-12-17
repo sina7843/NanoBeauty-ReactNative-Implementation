@@ -1,4 +1,4 @@
-import { fontFamily, radius, size as sizes, space } from '@nano/design-tokens';
+import { fontFamily, radius, size as sizes, sizeLocal, space } from '@nano/design-tokens';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { Animated, Platform, ScrollView, StyleSheet, View } from 'react-native';
@@ -61,7 +61,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
                 flattens the unselected pill and creates it later without its radius (U-1). */}
             {/* R5-DS-4: the tint fades in over duration-state / ease-state (`.nb-tab__pill` transition). */}
             <View collapsable={false} style={[styles.pill, { backgroundColor: 'transparent' }]}>
-              <StateFill on={selected} color={colors.surfaceTint} radius={15} />
+              <StateFill on={selected} color={colors.surfaceTint} radius={radius.full} />
               <Icon name={item.icon} size={24} fill={selected} color={selected ? colors.onTint : colors.inkMuted} />
             </View>
             {/* TabBar spec: 12/16, semibold when selected, Sora-Medium (500) otherwise. */}
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
   footerPlain: { paddingHorizontal: space['5'], paddingTop: space['3'] },
   footerStack: { gap: space['1'] },
   // `.nb-topbar__row` (min-height 52): iOS centres the compact title, Android starts it at the gutter.
-  compactBar: { position: 'absolute', left: 0, right: 0, minHeight: 52, justifyContent: 'center', paddingHorizontal: space['5'] },
+  compactBar: { position: 'absolute', left: 0, right: 0, minHeight: sizeLocal.topBar, justifyContent: 'center', paddingHorizontal: space['5'] },
   compactTitle: { textAlign: Platform.OS === 'ios' ? 'center' : 'left' },
   tabbar: { flexDirection: 'row', borderTopWidth: 1, paddingHorizontal: space['1'] },
   tab: { flex: 1, minHeight: sizes.tabbarHeight, alignItems: 'center', justifyContent: 'center', gap: 2 },

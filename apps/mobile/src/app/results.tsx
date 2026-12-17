@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
   railOuter: { marginHorizontal: -space['5'] },
   rail: { gap: space['2'], paddingHorizontal: space['5'] },
   pair: { gap: space['3'], paddingTop: space['6'], borderTopWidth: 1, alignItems: 'flex-start' },
-  title: { gap: 2 },
+  title: { gap: space['0-5'] },
   photos: { flexDirection: 'row', gap: space['3'], alignSelf: 'stretch' },
   photo: { flex: 1, gap: 6 },
   rounded: { borderRadius: radius.md, overflow: 'hidden' },

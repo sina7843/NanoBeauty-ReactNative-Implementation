@@ -27,6 +27,9 @@ export async function loadBrandFonts(): Promise<ReadonlySet<string>> {
   return ALL_FONTS;
 }
 
+/** Text-input type (NF-30): 16/22, shared by TextField and the tappable field. */
+export const inputType = { fontSize: 16, lineHeight: 22 } as const;
+
 export type TypographyName = keyof typeof typography;
 
 /** Token style: always the brand family (no system fallback). */

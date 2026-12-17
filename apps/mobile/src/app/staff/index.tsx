@@ -285,7 +285,7 @@ const styles = StyleSheet.create({
   // STF-01 Today hero: brand surface, radius-xl, 18 padding; KPI tiles outlined in on-brand.
   hero: { gap: 14, padding: 18, borderRadius: radius.xl },
   kpis: { flexDirection: 'row', gap: space['2'] },
-  kpi: { flex: 1, gap: 2, padding: 10, borderRadius: radius.md, borderWidth: 1 },
+  kpi: { flex: 1, gap: space['0-5'], padding: 10, borderRadius: radius.md, borderWidth: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
   // Three per row: (100% − two 8 pt gaps) / 3.
   // STF-01 tile: radius.md, padding 10 / 8 / 10 / 10.

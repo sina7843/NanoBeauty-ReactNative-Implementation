@@ -5,7 +5,7 @@ import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
 import { loadCached, type Cached } from '../content/cache';
 import { t } from '../i18n';
-import { clinicDay, clinicTime, money } from '../i18n/format';
+import { clinicDay, clinicTime, money, moneyExact } from '../i18n/format';
 import { PRIVATE_PREFIX } from '../lib/private-cache';
 import { addToCalendar, type CalendarResult } from '../platform/calendar';
 
@@ -61,14 +61,14 @@ export function isLate(visit: Pick<Visit, 'startsAt'>, freeChangeHours: number, 
  */
 export function outcomeText(outcome: LateOutcome, deposit: number | null, paid = false): string {
   if (outcome === 'none' || deposit === 0) return t('late.outcome.none');
-  if (paid && deposit) return t('late.outcome.creditPaid', { amount: money(deposit) });
+  if (paid && deposit) return t('late.outcome.creditPaid', { amount: moneyExact(deposit) });
   return deposit ? t('late.outcome.credit', { deposit: money(deposit) }) : t('late.outcome.creditNoAmount');
 }
 
 export function lateBannerText(settings: Pick<Settings, 'lateCancelOutcome'>, deposit: number | null, paid = false): string {
   const o = settings.lateCancelOutcome;
   if (o === 'none' || deposit === 0) return t('visit.late.none');
-  if (paid && deposit) return t('visit.late.creditPaid', { amount: money(deposit) });
+  if (paid && deposit) return t('visit.late.creditPaid', { amount: moneyExact(deposit) });
   return deposit ? t('visit.late.credit', { deposit: money(deposit) }) : t('visit.late.creditNoAmount');
 }
 

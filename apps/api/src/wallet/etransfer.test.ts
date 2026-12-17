@@ -211,7 +211,8 @@ describe('staff: STF-43 / STF-44', () => {
     expect(await t.deposits()).toBe(1);
     const ntf = await t.notes('NTF-13.etransfer_received');
     expect(ntf).toHaveLength(1);
-    expect(render('NTF-13.etransfer_received', ntf[0]!.data)?.body).toBe(`We’ve received your $50 e-Transfer (${reference}). You can book your time in Fresha now.`);
+    // NF-78: with cents, like the other money in messages.
+    expect(render('NTF-13.etransfer_received', ntf[0]!.data)?.body).toBe(`We’ve received your $50.00 e-Transfer (${reference}). You can book your time in Fresha now.`);
     expect((await t.confirm(farah, reference, 50)).json()).toMatchObject({ state: 'confirmed' });
     expect(await t.deposits()).toBe(1);
     expect(await t.notes('NTF-13.etransfer_received')).toHaveLength(1);
@@ -307,5 +308,23 @@ describe('expiry job', () => {
     expect(await t.status(await t.signIn(MARIA))).toMatchObject({ state: 'etransfer_not_received', etransfer: { status: 'expired' } });
     expect(await t.notes('NTF-14.etransfer_not_received')).toHaveLength(1);
     expect(await t.deposits()).toBe(0);
+  });
+
+  it('NF-86: a late "Mark as received" on an expired e-Transfer still becomes value (deposit, paid, NTF-13)', async () => {
+    const t = await setup();
+    await t.setPrepay({ expireDays: 3 });
+    const { reference } = await t.mariaCode({ send: true });
+    const sentAt = t.clock.t;
+    expect(await expireEtransfers(t.db, sentAt + 3 * DAY)).toEqual([reference]);
+    const [ntf14] = await t.notes('NTF-14.etransfer_not_received');
+    expect(ntf14!.data.expired).toBe('1');
+    expect(render('NTF-14.etransfer_not_received', ntf14!.data)?.title).toBe('We haven’t matched your e-Transfer yet');
+    t.clock.t = sentAt + 4 * DAY;
+    const { farah } = await t.staff();
+    expect((await t.confirm(farah, reference, 50)).json()).toMatchObject({ reference, state: 'confirmed' });
+    expect((await t.status(await t.signIn(MARIA))).state).toBe('paid');
+    expect(await t.deposits()).toBe(1);
+    expect(await t.notes('NTF-13.etransfer_received')).toHaveLength(1);
+    expect((await t.audits(reference)).map((a) => [a.old_value, a.new_value])).toEqual([['cancelled', 'succeeded']]);
   });
 });

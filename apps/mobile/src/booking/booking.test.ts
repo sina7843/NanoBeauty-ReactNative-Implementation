@@ -109,7 +109,7 @@ describe('late window (A2)', () => {
     expect(outcomeText('credit', null)).toBe('Your deposit becomes clinic credit');
     // D-QA-62: no fees; an old stored `keepDeposit` reads as credit. A full or financed payment names the payment.
     expect(outcomeText('keepDeposit', 50)).toBe('Your $50 deposit becomes clinic credit');
-    expect(outcomeText('credit', 550, true)).toBe('Your $550 payment becomes clinic credit');
+    expect(outcomeText('credit', 550, true)).toBe('Your $550.00 payment becomes clinic credit');
     expect(outcomeText('none', 550, true)).toBe('No charge');
     expect(outcomeText('credit', 0)).toBe('No charge');
     expect(lateBannerText({ lateCancelOutcome: 'credit' }, 50)).toContain('$50 deposit as clinic credit');

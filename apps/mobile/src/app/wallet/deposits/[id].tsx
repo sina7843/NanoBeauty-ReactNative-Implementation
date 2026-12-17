@@ -22,6 +22,7 @@ import {
   moneyExact,
   receiptRef,
 } from "../../../i18n/format";
+import { depositTitle } from "../../../payments/InstrumentView";
 import { useDeposits } from "../../../payments/queries";
 import { useSettings } from "../../../settings/useSettings";
 import { useTheme } from "../../../theme/ThemeProvider";
@@ -29,17 +30,11 @@ import { useTheme } from "../../../theme/ThemeProvider";
 type Status = DepositInstrument["status"] | "pending";
 type Plan = NonNullable<DepositInstrument["plan"]>;
 /** WAL-14 titles (TopBar and card overline): deposit, "Paid in full", "Paying over time" (PAYMENT-RULES §7). */
-const titleOf = (plan: Plan | undefined) =>
-  t(
-    plan === "full"
-      ? "dep.title.full"
-      : plan === "financed"
-        ? "dep.title.financed"
-        : "dep.title",
-  );
+const titleOf = depositTitle;
 const BADGE: Record<Status, { tone: Tone; icon: IconName }> = {
   unused: { tone: "primary", icon: "wallet" },
-  pending: { tone: "warning", icon: "hourglass-medium" },
+  // NF-27: `clock` as on WAL-14 c04 (WAL-01 / WAL-06 rows keep the hourglass).
+  pending: { tone: "warning", icon: "clock" },
   applied: { tone: "success", icon: "check" },
   // D-QA-55: Refunded is neutral everywhere.
   refunded: { tone: "neutral", icon: "arrow-clockwise" },
@@ -185,7 +180,13 @@ function Paid({ d }: { d: DepositInstrument }) {
               pathname: "/support/contact",
               params: {
                 reference: d.reference.replace(/^#/, ""),
-                topic: t("dep.refundTopic"),
+                // NF-47: the topic follows the plan.
+                topic:
+                  d.plan === "full"
+                    ? t("dep.refundTopic.full")
+                    : d.plan === "financed"
+                      ? t("dep.refundTopic.financed", { method })
+                      : t("dep.refundTopic"),
               },
             })
           }

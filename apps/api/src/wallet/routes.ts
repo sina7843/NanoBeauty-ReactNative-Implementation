@@ -268,6 +268,8 @@ async function settingsOf(db: Queryable) {
 export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }: { now: () => number; kit: AuthKit; appEnv: Config['APP_ENV'] }) {
   const { db, integrations } = app;
   const pay = integrations.payments;
+  // NF-07 / NF-58: the dev provider's test controls, only in local development (never staging or production).
+  const devPayments = appEnv === 'development' && !pay.live ? (pay.dev ?? null) : null;
   const auth = (request: FastifyRequest) => request.auth as AuthContext;
   const signedIn = { preHandler: kit.requireAuth };
   const throttled = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } };
@@ -457,6 +459,8 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
               kind: 'deposit',
               // NANO-17: ctx = the plan (deposit / full / financed); NTF-05 says "payment" for full and financed.
               ctx: o!.plan ?? 'deposit',
+              // NF-85 (D-QA-82): a financed message names the provider and what it charged.
+              ...(o!.plan === 'financed' ? { method: METHOD_NAMES[updated!.method] } : {}),
               // NTF-05 email receipt rows (PAY-09 ctx=financed): the price, then the processing fee, then the total paid.
               ...(updated!.amount_cents > o!.amount_cents ? { price: moneyExact(o!.amount_cents), fee: moneyExact(updated!.amount_cents - o!.amount_cents), total: moneyExact(updated!.amount_cents) } : {}),
               // The push opens WAL-14 for this deposit (NTF-05 deposit board); fulfil() just made it.
@@ -605,7 +609,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
         ];
         await tx.query('UPDATE orders SET status = $2 WHERE id = $1', [o!.id, Number(total) >= a!.amount_cents ? 'refunded' : 'partially_refunded']);
       }
-      await notify(tx, { audience: 'customer', customerId: o!.customer_id, template: 'refund_status', data: { reference: r.reference, status, orderId: o!.id, amount: money(r.amount_cents) }, now: t });
+      await notify(tx, { audience: 'customer', customerId: o!.customer_id, template: 'refund_status', data: { reference: r.reference, status, orderId: o!.id, amount: moneyExact(r.amount_cents) }, now: t });
     });
   }
 
@@ -823,11 +827,13 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
       customerEmail: customer?.email ?? null,
     });
     const t = iso(now());
+    // NF-07: in local development the dev provider's Klarna / Affirm page is the API's test page (Approve / Decline / Cancel).
+    const redirectUrl = intent.redirectUrl && devPayments ? `${request.protocol}://${request.headers.host}/v1/dev/payments/${encodeURIComponent(intent.providerRef)}` : intent.redirectUrl;
     try {
       await db.query(
         `INSERT INTO payment_attempts (id, reference, order_id, method, provider_ref, status, redirect_url, amount_cents, idempotency_key, created_at, updated_at)
          VALUES ($10, $1, $2, $3, $4, $5, $6, $7, $8, $9, $9) ON CONFLICT (order_id, idempotency_key) DO NOTHING`,
-        [ref('PAY'), o.id, m, intent.providerRef, intent.status, intent.redirectUrl, chargeCents, body.idempotencyKey, t, attemptId],
+        [ref('PAY'), o.id, m, intent.providerRef, intent.status, redirectUrl, chargeCents, body.idempotencyKey, t, attemptId],
       );
     } catch (err) {
       // Another attempt for this order opened at the same moment (one-open index): drop ours, nothing was charged.
@@ -936,6 +942,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
       ...(plan ? { plan, valueCents: o.amount_cents } : {}),
       ...(feeCents ? { feeCents } : {}),
       methodLabel: methodLabel(a!) ?? METHOD_NAMES[a!.method],
+      method: a!.method,
       paidAt: o.paid_at!.toISOString(),
       refunds: refunds.map((r) => ({ reference: r.reference, amountCents: r.amount_cents, status: r.status, createdAt: r.created_at.toISOString() })),
       sample: true,
@@ -1445,6 +1452,57 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
     if (after.status === 'requires_action' || after.status === 'processing') await db.query('UPDATE payment_attempts SET updated_at = $2 WHERE id = $1', [id, iso(now())]);
     return after;
   }
+
+  if (devPayments) {
+    // NF-07 / NF-58 test controls (local development, dev provider only): a stand-in Klarna / Affirm page, and a page
+    // that answers refunds the provider left pending. No session: the in-app browser has none; the routes don't exist
+    // anywhere else. Each answer goes through the normal reconcile / refund path, so messages and receipts are real.
+    const page = (title: string, body: string) =>
+      `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>body{font-family:sans-serif;padding:24px}button{display:block;width:100%;margin:12px 0;padding:14px;font-size:17px}</style></head><body><h1>${title}</h1>${body}<p id="out"></p><script>async function go(u,b){const r=await fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});document.getElementById('out').textContent=r.ok?'Done. Tap Done or Close to go back to the app.':'Failed ('+r.status+')';}</script></body></html>`;
+    const esc = (s: string) => s.replace(/[^\w.-]/g, '');
+    const outcomeSchema = z.object({ outcome: z.enum(['succeeded', 'declined', 'cancelled']) });
+    app.get('/v1/dev/payments/:providerRef', async (request, reply) => {
+      const ref = esc(z.object({ providerRef: z.string().max(80) }).parse(request.params).providerRef);
+      const [a] = await db.query<{ method: string; amount_cents: number }>('SELECT method, amount_cents FROM payment_attempts WHERE provider_ref = $1', [ref]);
+      if (!a) throw new HttpError(404, 'not_found', 'Payment not found.');
+      const button = (outcome: string, label: string) => `<button onclick="go('/v1/dev/payments/${ref}/settle',{outcome:'${outcome}'})">${label}</button>`;
+      return reply
+        .type('text/html; charset=utf-8')
+        .send(page(`${METHOD_NAMES[a.method as AttemptMethod]} (test)`, `<p>${moneyExact(a.amount_cents)} · dev provider, no money moves</p>${button('succeeded', 'Approve (test)')}${button('declined', 'Decline (test)')}${button('cancelled', 'Cancel')}`));
+    });
+    app.post('/v1/dev/payments/:providerRef/settle', async (request) => {
+      const { providerRef } = z.object({ providerRef: z.string().max(80) }).parse(request.params);
+      const { outcome } = outcomeSchema.parse(request.body);
+      const [a] = await db.query<{ id: string }>('SELECT id FROM payment_attempts WHERE provider_ref = $1', [providerRef]);
+      if (!a) throw new HttpError(404, 'not_found', 'Payment not found.');
+      try {
+        devPayments.settle(providerRef, outcome);
+      } catch {
+        // The dev provider keeps intents in memory: after an API restart this one is gone.
+        throw new HttpError(409, 'conflict', 'The dev provider no longer knows this payment (the API restarted). Start a new one.');
+      }
+      return toAttempt((await reconcileById(a.id))!);
+    });
+    app.get('/v1/dev/refunds', async (_request, reply) => {
+      const rows = await db.query<{ reference: string; amount_cents: number }>(`SELECT reference, amount_cents FROM refunds WHERE status = 'pending' ORDER BY created_at`);
+      const list = rows
+        .map((r) => `<h2>${esc(r.reference)} · ${moneyExact(r.amount_cents)}</h2><button onclick="go('/v1/dev/refunds/${esc(r.reference)}/settle',{status:'succeeded'})">Refund succeeded (test)</button><button onclick="go('/v1/dev/refunds/${esc(r.reference)}/settle',{status:'failed'})">Refund failed (test)</button>`)
+        .join('');
+      return reply.type('text/html; charset=utf-8').send(page('Pending refunds (test)', list || '<p>No refunds are waiting for the provider.</p>'));
+    });
+    app.post('/v1/dev/refunds/:reference/settle', async (request) => {
+      const { reference } = z.object({ reference: z.string().max(40) }).parse(request.params);
+      const { status } = z.object({ status: z.enum(['succeeded', 'failed']) }).parse(request.body);
+      const [r] = await db.query<{ id: string; status: string; provider_ref: string | null; idempotency_key: string }>('SELECT id, status, provider_ref, idempotency_key FROM refunds WHERE reference = $1', [reference]);
+      if (!r) throw new HttpError(404, 'not_found', 'Refund not found.');
+      if (r.status !== 'pending') throw new HttpError(409, 'conflict', `This refund is already ${r.status}.`);
+      devPayments.settleRefund(r.provider_ref, r.idempotency_key, status);
+      await retryRefund(r.id);
+      const [after] = await db.query<{ status: string }>('SELECT status FROM refunds WHERE id = $1', [r.id]);
+      return { reference, status: after!.status };
+    });
+  }
+
   registerPrepayRoutes(app, { now, kit, ledger, toOrder, appEnv });
   registerEtransferRoutes(app, { now, kit, staffOnly, audit, fulfil, closeOpen });
   registerDepositRoutes(app, { now, kit, staffOnly, audit, ledger, refund });

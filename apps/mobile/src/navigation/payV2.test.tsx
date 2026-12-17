@@ -16,6 +16,8 @@ jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }
 jest.mock('../config/env', () => ({ getEnv: () => ({ appVariant: 'development', apiUrl: 'http://api.test' }) }));
 let mockPrepayOn = true;
 let mockGate: 'confirm' | 'none' = 'confirm';
+// NF-84: registered name / GST number on the receipt.
+let mockClinicLegal: { legalName?: string | null; gstNumber?: string | null } = {};
 // D-QA-57: global switches as shipped (card on, the rest off).
 const METHODS_OFF = { card: true, applePay: false, googlePay: false, klarna: false, affirm: false };
 let mockPaymentMethods = { ...METHODS_OFF };
@@ -42,7 +44,7 @@ jest.mock('../settings/useSettings', () => ({
             remindUnbookedDays: 2,
           },
         },
-        clinic: { name: 'Nano Beauty', timezone: 'America/Vancouver', phone: '604-555-0100', address: '555 6th St #130', supportReplyTime: '1 business day' },
+        clinic: { name: 'Nano Beauty', timezone: 'America/Vancouver', phone: '604-555-0100', address: '555 6th St #130', supportReplyTime: '1 business day', ...mockClinicLegal },
       },
     },
     isPending: false,
@@ -154,6 +156,7 @@ async function signIn() {
 beforeEach(async () => {
   mockPrepayOn = true;
   mockGate = 'confirm';
+  mockClinicLegal = {};
   mockPaymentMethods = { ...METHODS_OFF };
   jest.mocked(WebBrowser.openBrowserAsync).mockClear();
   jest.mocked(Clipboard.setStringAsync).mockClear();
@@ -537,6 +540,51 @@ describe('NANO-17 PAY-05 / PAY-09 / PAY-10 / WAL-14 by plan', () => {
     expect(screen.getByText('$1,000.00 comes off your bill at your visit.')).toBeTruthy();
   });
 
+  it('NF-84: PAY-09 prints the clinic name when no registered name is set', async () => {
+    await signIn();
+    scriptApi({ [`GET /v1/receipts/${ORDER_ID}`]: () => ({ status: 200, body: receipt() }) });
+    renderRouter(APP_DIR, { initialUrl: `/pay/receipt/${ORDER_ID}` });
+    expect(await screen.findByText('Nano Beauty · 555 6th St #130')).toBeTruthy();
+    expect(screen.queryByText(/^GST no\./)).toBeNull();
+  });
+
+  it('NF-84: PAY-09 prints the registered business name and GST number when set', async () => {
+    mockClinicLegal = { legalName: 'Nano Beauty Star Ltd.', gstNumber: '123456789 RT0001' };
+    await signIn();
+    scriptApi({ [`GET /v1/receipts/${ORDER_ID}`]: () => ({ status: 200, body: receipt() }) });
+    renderRouter(APP_DIR, { initialUrl: `/pay/receipt/${ORDER_ID}` });
+    expect(await screen.findByText('Nano Beauty Star Ltd. · 555 6th St #130')).toBeTruthy();
+    expect(screen.getByText('GST no. 123456789 RT0001')).toBeTruthy();
+    expect(screen.queryByText('Nano Beauty · 555 6th St #130')).toBeNull();
+  });
+
+  it('NF-12: a deposit refunded by e-Transfer says how it went back', async () => {
+    await signIn();
+    scriptApi({
+      [`GET /v1/receipts/${ORDER_ID}`]: () => ({
+        status: 200,
+        body: receipt({ status: 'refunded', plan: 'deposit', method: 'etransfer', methodLabel: 'Interac e-Transfer', lines: [{ label: 'Booking deposit · 12D HIFU', amountCents: 5000 }], totalCents: 5000, feeCents: 0, valueCents: 5000, deposit: { status: 'refunded' }, refunds: [{ reference: 'RF-1A2B3C', amountCents: 5000, status: 'succeeded', createdAt: '2026-09-13T18:00:00.000Z' }] }),
+      }),
+    });
+    renderRouter(APP_DIR, { initialUrl: `/pay/receipt/${ORDER_ID}` });
+    expect(await screen.findByText('Refunded by Interac e-Transfer')).toBeTruthy();
+    expect(screen.getByText('The clinic sent it to the email you paid from.')).toBeTruthy();
+  });
+
+  it('NF-58: while the provider refund is pending the status is "Refund in progress", never "Refunded"', async () => {
+    await signIn();
+    scriptApi({
+      [`GET /v1/receipts/${ORDER_ID}`]: () => ({
+        status: 200,
+        body: receipt({ status: 'refunded', deposit: { status: 'refunded' }, refunds: [{ reference: 'RF-B89EFE', amountCents: 106415, status: 'pending', createdAt: '2026-09-13T18:00:00.000Z' }] }),
+      }),
+    });
+    renderRouter(APP_DIR, { initialUrl: `/pay/receipt/${ORDER_ID}` });
+    expect((await screen.findAllByText('Refund in progress')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Refunded')).toBeNull();
+    expect(screen.getByText('In progress')).toBeTruthy();
+  });
+
   it('PAY-09: no fee row when the fee is 0 or absent', async () => {
     await signIn();
     scriptApi({ [`GET /v1/receipts/${ORDER_ID}`]: () => ({ status: 200, body: receipt({ lines: [{ label: '12D HIFU · Full face', amountCents: 55000 }], totalCents: 55000, plan: 'full', valueCents: 55000, feeCents: 0, methodLabel: 'Apple Pay' }) }) });
@@ -585,7 +633,7 @@ describe('NANO-17 PAY-05 / PAY-09 / PAY-10 / WAL-14 by plan', () => {
     scriptApi({ 'GET /v1/wallet/deposits': () => ({ status: 200, body: { deposits: [], pending: { reference: 'NB-3P9X', amountCAD: 550, serviceLabel: '12D HIFU · Full face', sentAt: '2026-09-10T21:20:00.000Z', plan: 'full' } } }) });
     renderRouter(APP_DIR, { initialUrl: '/wallet/deposits/NB-3P9X' });
     expect((await screen.findAllByText('Paid in full')).length).toBeGreaterThan(0);
-    expect(screen.getByText('The clinic checks e-Transfers every day. You can pick your time in Fresha now.')).toBeTruthy();
+    expect(screen.getByText('The clinic checks e-Transfers every day. You can pick your time in Fresha now. We’ll let you know when it arrives.')).toBeTruthy();
   });
 });
 

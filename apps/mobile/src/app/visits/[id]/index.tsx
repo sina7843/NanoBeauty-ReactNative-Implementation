@@ -104,6 +104,8 @@ function Detail({ visit, data, offline }: { visit: Visit; data: VisitsResponse; 
         date={clinicDay(visit.startsAt, zone)}
         time={clinicTime(visit.startsAt, zone)}
         provider={visit.professional}
+        // NF-48: the clinic's address, as on Home (not the built-in fallback).
+        location={bootstrap?.clinic.address}
         status={passStatus(visit)}
         eyebrow={upcoming ? t('pass.yourVisit') : t('pass.past')}
         onAddToCalendar={upcoming ? calendar : undefined}

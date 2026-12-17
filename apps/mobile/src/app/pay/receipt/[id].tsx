@@ -64,16 +64,27 @@ function Receipt({ orderId }: { orderId: string | undefined }) {
     );
   }
   const r = receipt.data;
-  const statusLabel = r.status === 'paid' ? t('rcpt.paid') : r.status === 'refunded' ? t('rcpt.refunded') : t('rcpt.partial');
+  // NF-58: a provider refund that hasn't settled yet reads "Refund in progress", never "Refunded" (PAY-09 c05 is the settled state).
+  const refundPending = r.refunds.some((f) => f.status === 'pending');
+  const statusLabel = refundPending ? t('rcpt.refundInProgress') : r.status === 'paid' ? t('rcpt.paid') : r.status === 'refunded' ? t('rcpt.refunded') : t('rcpt.partial');
   // NANO-16 PAY-09 ctx=deposit: the deposit's ledger status (Unused / Applied Fri 18 Dec / Refunded).
   const dep = r.deposit;
+  // NF-12 (D-QA-85): a deposit refunded by e-Transfer says how it went back.
+  const etRefund = dep?.status === 'refunded' && r.method === 'etransfer';
   const depLabel = !dep
     ? ''
     : dep.status === 'applied'
       ? t('rcpt.deposit.applied', { date: dep.appliedAt ? clinicDay(dep.appliedAt, zone) : '' }).trim()
       : dep.status === 'refunded'
-        ? t('rcpt.deposit.refunded')
+        ? refundPending
+          ? t('rcpt.refundInProgress')
+          : etRefund
+            ? t('rcpt.deposit.refunded.et')
+            : t('rcpt.deposit.refunded')
         : t('rcpt.deposit.unused');
+  // D-QA-80 / NF-84: the registered business name when set, else the clinic name; the GST number when set.
+  const businessName = clinic?.legalName || clinic?.name || 'Nano Beauty';
+  const gst = clinic?.gstNumber ? t('rcpt.gstNumber', { number: clinic.gstNumber }) : null;
   const refundLabel = (s: string) => (s === 'succeeded' ? t('rcpt.refundDone') : s === 'failed' ? t('rcpt.refundFailed') : t('rcpt.refundPending'));
   const dateValue = dep ? clinicDayTimeShort(r.paidAt, zone) : clinicDateTime(r.paidAt, zone, true);
   // R5-PAY-1: "Share or save PDF" makes a real PDF of the rows on this screen and opens the share sheet.
@@ -82,8 +93,8 @@ function Receipt({ orderId }: { orderId: string | undefined }) {
     setSharing(true);
     const ok = await shareReceiptPdf({
       title: `${t('rcpt.title')} ${receiptRef(r.reference)}`,
-      clinic: clinic?.name ?? 'Nano Beauty',
-      address: clinic?.address ?? null,
+      clinic: businessName,
+      address: clinic ? [clinic.address, gst].filter(Boolean).join(' · ') : null,
       status: dep ? `${statusLabel} · ${depLabel}` : statusLabel,
       groups: [
         [...r.lines.map((l) => ({ label: l.kind === 'fee' ? t('rcpt.fee') : l.label, value: centsExact(l.amountCents) })), { label: t('rcpt.gst'), value: centsExact(r.taxIncludedCents) }],
@@ -129,13 +140,18 @@ function Receipt({ orderId }: { orderId: string | undefined }) {
       <Card>
         <View style={styles.head}>
           <Logo height={26} />
-          <Badge tone={r.status === 'paid' ? 'success' : r.status === 'refunded' ? 'neutral' : 'info'} icon={r.status === 'paid' ? 'check' : undefined}>
+          <Badge tone={refundPending ? 'info' : r.status === 'paid' ? 'success' : r.status === 'refunded' ? 'neutral' : 'info'} icon={r.status === 'paid' && !refundPending ? 'check' : undefined}>
             {statusLabel}
           </Badge>
         </View>
         {clinic ? (
           <Text variant="caption" tone="inkMuted">
-            {`${clinic.name} · ${clinic.address}`}
+            {`${businessName} · ${clinic.address}`}
+          </Text>
+        ) : null}
+        {gst ? (
+          <Text variant="caption" tone="inkMuted">
+            {gst}
           </Text>
         ) : null}
         <Divider />
@@ -157,10 +173,15 @@ function Receipt({ orderId }: { orderId: string | undefined }) {
               <Text variant="body" tone="inkMuted" style={styles.flex}>
                 {t('rcpt.status')}
               </Text>
-              <Badge tone={dep.status === 'applied' ? 'success' : dep.status === 'refunded' ? 'neutral' : 'primary'} icon={dep.status === 'applied' ? 'check' : dep.status === 'refunded' ? 'arrow-clockwise' : 'wallet'}>
+              <Badge tone={dep.status === 'applied' ? 'success' : dep.status === 'refunded' ? (refundPending ? 'info' : 'neutral') : 'primary'} icon={dep.status === 'applied' ? 'check' : dep.status === 'refunded' ? 'arrow-clockwise' : 'wallet'}>
                 {depLabel}
               </Badge>
             </View>
+            {etRefund ? (
+              <Text variant="caption" tone="inkMuted" style={styles.end}>
+                {t('rcpt.deposit.refunded.etNote')}
+              </Text>
+            ) : null}
             {dep.status === 'unused' ? (
               <Text variant="caption" tone="inkMuted" style={styles.end}>
                 {r.plan && r.plan !== 'deposit' && r.valueCents ? t('rcpt.comesOff', { amount: centsExact(r.valueCents) }) : t('rcpt.deposit.note')}

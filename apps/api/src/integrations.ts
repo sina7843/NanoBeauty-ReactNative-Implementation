@@ -78,6 +78,14 @@ export interface PaymentProvider {
    * its methods are never offered for deposits outside local development and can't turn prepay on (STF-46).
    */
   readonly live?: boolean;
+  /**
+   * Dev provider only (NF-07 / NF-58): test controls that stand in for the Klarna / Affirm page and a late refund
+   * answer. Never set on a live adapter; the API serves them only in local development (`/v1/dev/payments`).
+   */
+  readonly dev?: {
+    settle(providerRef: string, outcome: 'succeeded' | 'declined' | 'cancelled'): void;
+    settleRefund(refundRef: string | null, idempotencyKey: string, status: 'succeeded' | 'failed'): void;
+  };
   /** Public client key for the device SDK (Stripe publishable key; public by design). Dev provider: unset. */
   readonly publishableKey?: string;
   /** Methods this provider can really take; ANDed with the staff switches in settings (PAY 14). */
@@ -298,7 +306,8 @@ export const signDevWebhook = (body: string) => createHmac('sha256', DEV_WEBHOOK
 /**
  * Deterministic payment provider for development and tests (no money moves). Test tokens decide card outcomes:
  * `tok_visa` succeeds, `tok_decline` / `tok_insufficient` are declined, `tok_3ds` needs a bank check,
- * `tok_timeout` stays processing. Klarna/Affirm wait on their hosted page until `control.settle`.
+ * `tok_timeout` stays processing. Klarna/Affirm wait on their hosted page until `control.settle` (in local development
+ * the API serves a test page that calls it, NF-07).
  */
 export function createDevPayments(capabilities: PaymentMethodId[] = ['card', 'apple_pay', 'google_pay', 'klarna', 'affirm']) {
   type Intent = ProviderPayment & { amountCents: number; refunded: number; method: PaymentMethodId };
@@ -313,6 +322,11 @@ export function createDevPayments(capabilities: PaymentMethodId[] = ['card', 'ap
   const view = ({ status, card, failureReason }: Intent): ProviderPayment => ({ status, ...(card ? { card } : {}), ...(failureReason ? { failureReason } : {}) });
 
   const provider: PaymentProvider = {
+    dev: {
+      settle: (providerRef, outcome) => control.settle(providerRef, outcome),
+      // A refund the provider never took (refundRef null) gets the ref `refund()` would make for its key.
+      settleRefund: (refundRef, idempotencyKey, status) => control.setRefund(refundRef ?? `dev_re_${digest(idempotencyKey)}`, status),
+    },
     capabilities: () => capabilities,
     // Sample rule standing in for the provider's own eligibility (E4): financing from $50 to $10,000.
     financingOffered: (_method, amountCents) => amountCents >= 5000 && amountCents <= 1_000_000,

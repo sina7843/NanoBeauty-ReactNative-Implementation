@@ -24,22 +24,22 @@ Update the row in the same commit as the fix: status `done`, `no-change` (with a
 | NF-41 | low | A | BKG-08 c00 pay=paid | done | |
 | NF-42 | low | A | PAY-12 c00 (Pay in full card) | done | |
 | NF-62 | low | A | BKG-09 c03 notvisible | done | |
-| NF-02 | high | B | WAL-01 c06 deposit=unused (plan full/financed); c07 deposit=pending (plan full) | todo | |
-| NF-86 | med | B | PAY-11 c03 after the expiry job contradicts its message · owner decision D-QA-83 | todo | |
-| NF-45 | med | B | WAL-01 c07 (pending e-Transfer + sent gifts) | todo | |
-| NF-12 | med | B | WAL-14 c06 plan=deposit, status=refunded (e-Transfer) | todo | |
-| NF-65 | low | B | WAL-14 c06 / c09 status=refunded | todo | |
-| NF-58 | low | B | PAY-09 c05 refunded receipt / WAL-06 refund row (check 19) | todo | |
-| NF-07 | med | B | PAY-05 c01 ctx=financed | todo | |
-| NF-85 | low | B | Payment message shows the value, not the amount charged (financed) · owner decision D-QA-82 | todo | |
-| NF-84 | low | B | Receipt shows the trade name, not the legal name · owner decision D-QA-80 | todo | |
-| NF-78 | low | B | NTF-13 e-Transfer received message · amount without cents | todo | |
-| NF-46 | low | B | WAL-01 c06 (package row) | todo | |
-| NF-47 | low | B | WAL-14 c03 / c02 → "Ask for a refund" | todo | |
-| NF-48 | low | B | Visit detail (check 21) | todo | |
-| NF-27 | low | B | WAL-14 c04 status=pending | todo | |
-| NF-60 | low | B | WAL-14 c04 status=pending | todo | |
-| NF-17 | med | B | WAL-14 c02 plan=full: "Paid on" time (to verify) | todo | |
+| NF-02 | high | B | WAL-01 c06 deposit=unused (plan full/financed); c07 deposit=pending (plan full) | done | |
+| NF-86 | med | B | PAY-11 c03 after the expiry job contradicts its message · owner decision D-QA-83 | done | |
+| NF-45 | med | B | WAL-01 c07 (pending e-Transfer + sent gifts) | done | |
+| NF-12 | med | B | WAL-14 c06 plan=deposit, status=refunded (e-Transfer) | done | |
+| NF-65 | low | B | WAL-14 c06 / c09 status=refunded | no-change | |
+| NF-58 | low | B | PAY-09 c05 refunded receipt / WAL-06 refund row (check 19) | done | |
+| NF-07 | med | B | PAY-05 c01 ctx=financed | done | |
+| NF-85 | low | B | Payment message shows the value, not the amount charged (financed) · owner decision D-QA-82 | done | |
+| NF-84 | low | B | Receipt shows the trade name, not the legal name · owner decision D-QA-80 | done | |
+| NF-78 | low | B | NTF-13 e-Transfer received message · amount without cents | done | |
+| NF-46 | low | B | WAL-01 c06 (package row) | done | |
+| NF-47 | low | B | WAL-14 c03 / c02 → "Ask for a refund" | done | |
+| NF-48 | low | B | Visit detail (check 21) | done | |
+| NF-27 | low | B | WAL-14 c04 status=pending | done | |
+| NF-60 | low | B | WAL-14 c04 status=pending | done | |
+| NF-17 | med | B | WAL-14 c02 plan=full: "Paid on" time (to verify) | no-change | |
 | NF-03 | high | C | STF-25 c08 kind=deposit, paid=pending | todo | |
 | NF-50 | med | C | STF-25 c08 paid=pending (check 13) | todo | |
 | NF-51 | med | C | STF-25 c00/c05 lookup row (Redeem → client) | todo | |

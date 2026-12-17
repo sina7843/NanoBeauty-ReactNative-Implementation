@@ -165,6 +165,10 @@ export type Features = z.infer<typeof featuresSchema>;
 
 export const clinicInfoSchema = z.object({
   name: z.string().min(1),
+  /** D-QA-80: the registered business name for receipts (PAY-09, NTF-05 email); null/absent = `name`. */
+  legalName: z.string().nullable().optional(),
+  /** D-QA-80: printed on receipts when set. */
+  gstNumber: z.string().nullable().optional(),
   address: z.string().min(1),
   timezone: z.string().min(1),
   /** `null` = placeholder until the clinic confirms (open-items C7). */

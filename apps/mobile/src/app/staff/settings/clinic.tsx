@@ -18,9 +18,11 @@ import { useIsOnline } from '../../../lib/network';
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 type Hours = NonNullable<SettingsBootstrap['settings']['clinicHours']>;
 type Range = { start: string; end: string };
-type Form = { address: string; phone: string; textLine: string; parking: string; replyTime: string; hours: Hours | null; closures: Range[] };
+type Form = { legalName: string; gstNumber: string; address: string; phone: string; textLine: string; parking: string; replyTime: string; hours: Hours | null; closures: Range[] };
 
 const toForm = (s: SettingsBootstrap): Form => ({
+  legalName: s.clinic.legalName ?? '',
+  gstNumber: s.clinic.gstNumber ?? '',
   address: s.clinic.address,
   phone: s.clinic.phone ?? '',
   textLine: s.clinic.textLine ?? '',
@@ -89,6 +91,8 @@ export default function ClinicInfo() {
             onPress={async () => {
               const closures = [...new Set(f.closures.flatMap(expandRange))].sort();
               const ok = await s.save({
+                legalName: f.legalName.trim() || null,
+                gstNumber: f.gstNumber.trim() || null,
                 address: f.address.trim(),
                 phone: f.phone.trim() || null,
                 textLine: f.textLine.trim() || null,
@@ -119,6 +123,9 @@ export default function ClinicInfo() {
             </View>
             <TextField label={t('clinic.parking')} value={f.parking} onChangeText={(v) => set({ parking: v })} multiline maxLength={300} disabled={ro} optional />
             <TextField label={t('clinic.replyTime')} value={f.replyTime} onChangeText={(v) => set({ replyTime: v })} maxLength={60} disabled={ro} optional />
+            {/* D-QA-80: printed on receipts (PAY-09, email); empty = the clinic name. */}
+            <TextField label={t('clinic.legalName')} value={f.legalName} onChangeText={(v) => set({ legalName: v })} maxLength={120} disabled={ro} optional helper={t('clinic.legalNameHelp')} />
+            <TextField label={t('clinic.gstNumber')} value={f.gstNumber} onChangeText={(v) => set({ gstNumber: v })} maxLength={32} disabled={ro} optional />
           </FormSection>
           {/* STF-31 FormSection "Hours": the week as grouped rows; tapping one edits those days (NG-DS-18). */}
           <FormSection title={t('clinic.hours')}>

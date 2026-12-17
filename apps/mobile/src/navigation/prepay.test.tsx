@@ -739,16 +739,26 @@ describe('NANO-16 PAY-11 e-Transfer status', () => {
     expect(screen.getByRole('button', { name: 'Book later' })).toBeTruthy();
   });
 
-  it('not received (expired): explains, "Pay another way" → PAY-12', async () => {
+  it('expired by the expiry job (NF-86): the NTF-14 words, "Pay another way" → PAY-12', async () => {
     await signIn();
     basket.ensure('svc_hifu');
     scriptApi(depositRoutes, { prepay: status({ state: 'etransfer_not_received', etransfer: et({ status: 'expired' }) }) });
     const router = renderRouter(APP_DIR, { initialUrl: '/pay/etransfer/status' });
-    expect(await screen.findByText('We didn’t receive your e-Transfer')).toBeTruthy();
-    expect(screen.getByText('It didn’t arrive within 3 days, so the request was cancelled. Check your bank app, or pay another way.')).toBeTruthy();
+    expect(await screen.findByText('We haven’t matched your e-Transfer yet')).toBeTruthy();
+    expect(screen.getByText('If you’ve sent NB-7K4Q, you don’t need to do anything. The clinic checks e-Transfers every day and will confirm it. If you haven’t, pay another way.')).toBeTruthy();
+    expect(screen.queryByText('We didn’t receive your e-Transfer')).toBeNull();
     expect(screen.getByRole('button', { name: 'Contact the clinic' })).toBeTruthy();
     fireEvent.press(screen.getByRole('button', { name: 'Pay another way' }));
     await waitFor(() => expect(router.getPathname()).toBe('/pay/choose'));
+  });
+
+  it('marked not received by staff (NF-86): keeps today’s text', async () => {
+    await signIn();
+    scriptApi(depositRoutes, { prepay: status({ state: 'etransfer_not_received', etransfer: et({ status: 'not_received' }) }) });
+    renderRouter(APP_DIR, { initialUrl: '/pay/etransfer/status' });
+    expect(await screen.findByText('We didn’t receive your e-Transfer')).toBeTruthy();
+    expect(screen.getByText('Check your bank app, or pay another way.')).toBeTruthy();
+    expect(screen.queryByText('We haven’t matched your e-Transfer yet')).toBeNull();
   });
 
   it('a code shown but not sent yet goes back to its details (PAY-10)', async () => {
@@ -1069,6 +1079,34 @@ describe('NANO-16 WAL-01 Booking deposit row', () => {
     fireEvent.press(screen.getByText('e-Transfer · Waiting for the clinic'));
     await waitFor(() => expect(router.getPathname()).toBe('/wallet/deposits/NB-7K4Q'));
   });
+
+  it('NF-02: rows are titled by plan, unused and pending alike', async () => {
+    await signIn();
+    scriptApi(depositsApi([deposit5b({ plan: 'full', amountCAD: 550 }), deposit5b({ id: 'dep-fin', plan: 'financed', amountCAD: 1000 })], { ...waitingEt, plan: 'full' } as typeof waitingEt), { wallet: [depositInstrument] });
+    renderRouter(APP_DIR, { initialUrl: '/wallet' });
+    expect(await screen.findAllByText('Paid in full')).toHaveLength(2);
+    expect(screen.getByText('Paying over time')).toBeTruthy();
+    expect(screen.queryByText('Booking deposit')).toBeNull();
+  });
+
+  it('NF-45: a pending e-Transfer and sent gifts: one "Receipts and history" row, and the balance-help link', async () => {
+    await signIn();
+    const sentGift: Instrument = {
+      ...credit(0),
+      id: 'gift-sent',
+      kind: 'gift_card',
+      label: 'Gift card',
+      role: 'sender',
+      balanceCents: null,
+      gift: { recipientName: 'Sara', recipientPhoneMasked: '(•••) •••-0157', message: null, design: 'birthday', delivery: 'sent', sendAt: null, sentAt: '2026-09-10T21:20:00.000Z', claimedAt: null, amountCents: 5000 },
+    };
+    scriptApi(depositsApi([], waitingEt), { wallet: [sentGift] });
+    renderRouter(APP_DIR, { initialUrl: '/wallet' });
+    expect(await screen.findByText('e-Transfer · Waiting for the clinic')).toBeTruthy();
+    expect(await screen.findByText('Gifts you sent')).toBeTruthy();
+    expect(screen.getAllByText('Receipts and history')).toHaveLength(1);
+    expect(screen.getByText('Something’s wrong with a balance?')).toBeTruthy();
+  });
 });
 
 describe('NANO-16 WAL-14 Booking deposit', () => {
@@ -1089,6 +1127,18 @@ describe('NANO-16 WAL-14 Booking deposit', () => {
     await waitFor(() => expect(router.getPathname()).toBe('/support/contact'));
     expect(router.getSearchParams()).toMatchObject({ reference: 'R-10482', topic: 'Deposit refund' });
     expect(await screen.findByText(/R-10482/)).toBeTruthy();
+  });
+
+  it.each([
+    ['full', 'Visa •••• 4242', 'Refund'],
+    ['financed', 'Klarna', 'Refund of a Klarna payment'],
+  ] as const)('NF-47: plan %s → "Ask for a refund" topic follows the plan', async (plan, methodLabel, topic) => {
+    await signIn();
+    scriptApi(depositsApi([deposit5b({ plan, methodLabel })]));
+    const router = renderRouter(APP_DIR, { initialUrl: '/wallet/deposits/dep-5b' });
+    fireEvent.press(await screen.findByRole('button', { name: 'Ask for a refund' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/support/contact'));
+    expect(router.getSearchParams()).toMatchObject({ topic });
   });
 
   it('unused: Book in Fresha opens BKG-08', async () => {
@@ -1117,7 +1167,7 @@ describe('NANO-16 WAL-14 Booking deposit', () => {
   it.each([
     [{ status: 'applied' as const, appliedAt: '2026-09-18T19:00:00.000Z' }, 'Applied', 'Applied Fri 18 Sep by the front desk', 'It was taken off your bill for 12D HIFU.'],
     [{ status: 'refunded' as const, refundedAt: '2026-09-19T19:00:00.000Z' }, 'Refunded', 'Refunded to Visa •••• 4242', 'It can take 3 to 5 business days to show on your statement.'],
-    [{ status: 'refunded' as const, method: 'etransfer' as const, methodLabel: 'Interac e-Transfer' }, 'Refunded', 'Refunded by e-Transfer', 'The clinic sent it back by e-Transfer.'],
+    [{ status: 'refunded' as const, method: 'etransfer' as const, methodLabel: 'Interac e-Transfer' }, 'Refunded', 'Refunded by Interac e-Transfer', 'The clinic sent it to the email you paid from.'],
   ])('%j: badge %s, banner "%s"', async (over, badge, title, body) => {
     await signIn();
     scriptApi(depositsApi([deposit5b(over)]));

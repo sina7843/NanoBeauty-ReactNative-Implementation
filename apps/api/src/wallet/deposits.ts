@@ -318,7 +318,7 @@ export function registerDepositRoutes(
         );
         await ledger(tx, id, 'refund', { amount: -amount }, 'Refunded', reference, w.order_id, ctx.customerId, `refund:${r!.id}`, t);
         await tx.query(`UPDATE orders SET status = 'refunded' WHERE id = $1`, [w.order_id]);
-        await notify(tx, { audience: 'customer', customerId: w.customer_id, template: 'refund_status', data: { reference, status: 'succeeded', orderId: w.order_id, amount: money(amount) }, now: t });
+        await notify(tx, { audience: 'customer', customerId: w.customer_id, template: 'refund_status', data: { reference, status: 'succeeded', orderId: w.order_id, amount: moneyExact(amount) }, now: t });
         await audit(tx, request, `wallet_instrument:${id}`, 'deposit', 'unused', 'refunded', `Refunded by e-Transfer, done by hand: ${body.note}`);
       }
       if (!replay && method === 'credit') {
@@ -379,7 +379,7 @@ export function registerDepositRoutes(
           [reference, a.id, cents, note, ctx.customerId, key, iso(t)],
         );
         await ledger(tx, credit.instrument_id, 'refund', { amount: -cents }, 'Refunded by Interac e-Transfer', reference, null, ctx.customerId, `refund:${r!.id}`, t);
-        await notify(tx, { audience: 'customer', customerId: w.customer_id, template: 'refund_status', data: { reference, status: 'succeeded', orderId: w.order_id, amount: money(cents) }, now: t });
+        await notify(tx, { audience: 'customer', customerId: w.customer_id, template: 'refund_status', data: { reference, status: 'succeeded', orderId: w.order_id, amount: moneyExact(cents) }, now: t });
         await audit(tx, request, `wallet_instrument:${id}`, 'refund', null, moneyExact(cents), `Difference refunded by e-Transfer, done by hand: ${note}`);
       }
       return { w, a, credit };

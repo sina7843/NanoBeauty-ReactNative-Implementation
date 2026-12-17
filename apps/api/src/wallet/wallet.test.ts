@@ -167,9 +167,53 @@ describe('payment lifecycle (PAY 06, PAY 07) with the deterministic provider', (
     const token = await t.signIn(...MARIA);
     const o = await t.order(token, PACKAGE);
     const a = await t.attempt(token, o.id, 'klarna');
-    expect(a.redirectUrl).toMatch(/^https:\/\/pay\.example\.invalid\/klarna\//);
+    // NF-07: in local development the hosted page is the API's test page.
+    expect(a.redirectUrl).toBe(`http://localhost:80/v1/dev/payments/${await t.providerRef(a.id)}`);
     expect((await t.req('POST', `/v1/payments/attempts/${a.id}/cancel`, token)).json()).toMatchObject({ status: 'cancelled', failureReason: 'cancelled' });
     expect((await t.req('GET', `/v1/orders/${o.id}`, token)).json().status).toBe('pending');
+  });
+
+  it('NF-07: the dev Klarna page approves or declines through the normal path; NF-58: a pending refund can be answered', async () => {
+    const t = await setup({ card: true, applePay: false, googlePay: false, klarna: true, affirm: false });
+    const token = await t.signIn(...MARIA);
+    const owner = await t.signIn(...OWNER, 'Owner');
+    const o = await t.order(token, PACKAGE);
+    const a = await t.attempt(token, o.id, 'klarna');
+    const ref = await t.providerRef(a.id);
+    const html = await t.req('GET', `/v1/dev/payments/${ref}`);
+    expect(html.headers['content-type']).toMatch(/^text\/html/);
+    expect(html.body).toContain('Approve (test)');
+    expect(html.body).toContain('Decline (test)');
+    expect((await t.req('POST', `/v1/dev/payments/${ref}/settle`, undefined, { outcome: 'succeeded' })).json()).toMatchObject({ id: a.id, status: 'succeeded' });
+    expect((await t.req('GET', `/v1/orders/${o.id}`, token)).json().status).toBe('paid');
+    expect(await t.ledgerCount()).toBe(1);
+    // Unknown payment / bad outcome are refused.
+    expect((await t.req('POST', '/v1/dev/payments/dev_pay_nope/settle', undefined, { outcome: 'succeeded' })).statusCode).toBe(404);
+    expect((await t.req('POST', `/v1/dev/payments/${ref}/settle`, undefined, { outcome: 'maybe' })).statusCode).toBe(400);
+    // A refund the provider didn't answer stays pending ("Refund in progress") until the test page settles it.
+    const realRefund = t.dev.integrations.payments.refund;
+    t.dev.integrations.payments.refund = async () => {
+      throw new Error('provider timeout');
+    };
+    const pending = await t.req('POST', `/v1/staff/payments/${a.id}/refunds`, owner, { amountCents: 30000, reason: 'Customer asked', idempotencyKey: 'refund-dev-1' });
+    expect(pending.json().status).toBe('pending');
+    t.dev.integrations.payments.refund = realRefund;
+    const reference = pending.json().reference as string;
+    expect((await t.req('GET', '/v1/dev/refunds')).body).toContain(reference);
+    expect((await t.req('POST', `/v1/dev/refunds/${reference}/settle`, undefined, { status: 'succeeded' })).json()).toEqual({ reference, status: 'succeeded' });
+    expect((await t.req('POST', `/v1/dev/refunds/${reference}/settle`, undefined, { status: 'succeeded' })).statusCode).toBe(409);
+    const ntf = await t.db.query<{ data: Record<string, string> }>(`SELECT data FROM notifications WHERE template = 'refund_status'`);
+    expect(ntf.map((n) => n.data)).toEqual([expect.objectContaining({ reference, status: 'succeeded', amount: '$300.00' })]);
+  });
+
+  it('NF-07: the dev payment controls are not served outside local development', async () => {
+    const db = await openDb(process.env.TEST_DATABASE_URL);
+    await migrate(db);
+    const dev = createDevIntegrations({});
+    const app = buildApp({ config: { NODE_ENV: 'production', APP_ENV: 'staging', LOG_LEVEL: 'silent' }, db, integrations: dev.integrations, auth: {} });
+    close = () => app.close();
+    for (const url of ['/v1/dev/payments/dev_pay_x', '/v1/dev/refunds']) expect((await app.inject({ method: 'GET', url })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'POST', url: '/v1/dev/refunds/RF-1/settle', payload: { status: 'succeeded' } })).statusCode).toBe(404);
   });
 
   it('a second successful charge for an already-paid order is refunded automatically, and value lands once', async () => {

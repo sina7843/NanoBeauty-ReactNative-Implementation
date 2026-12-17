@@ -150,6 +150,8 @@ export const receiptSchema = z.object({
   /** NANO-17: the processing fee in `totalCents` (0 or absent = no fee row). */
   feeCents: cents.optional(),
   methodLabel: z.string().nullable(),
+  /** NF-12: how it was paid (a refunded e-Transfer deposit says "Refunded by Interac e-Transfer"). Optional for older servers. */
+  method: z.enum([...paymentMethodSchema.options, 'etransfer']).optional(),
   paidAt: isoTime,
   refunds: z.array(z.object({ reference: z.string(), amountCents: cents, status: z.enum(['pending', 'succeeded', 'failed']), createdAt: isoTime })),
   sample: z.boolean(),

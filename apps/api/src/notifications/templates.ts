@@ -122,7 +122,10 @@ export const INBOX: Record<string, (d: Record<string, string>) => Omit<InboxItem
     body:
       d.ctx === 'deposit'
         ? `Deposit paid: ${d.amount}${d.item ? ` for ${d.item}` : ''}. Next, pick your time in Fresha.`
-        : d.ctx === 'full' || d.ctx === 'financed'
+        : d.ctx === 'financed'
+          ? // NF-85 (D-QA-82): what Klarna / Affirm charged, as on the customer's statement; the fee clause only with a fee.
+            `Payment made: ${d.total || d.exact || d.amount}${d.method ? ` with ${d.method}` : ''}${d.fee ? `, including the ${d.fee} fee` : ''}${d.item ? `${d.fee ? ',' : ''} for ${d.item}` : ''}. Next, pick your time in Fresha.`
+          : d.ctx === 'full'
           ? `Payment made: ${d.amount}${d.item ? ` for ${d.item}` : ''}. Next, pick your time in Fresha.`
           : `Receipt: ${[d.amount, d.kind, d.item ? `for ${d.item}` : ''].filter(Boolean).join(' ')}${d.amount || d.item ? '. ' : ''}Reference ${d.reference}.`,
     // NTF-05 deposit board: the push opens WAL-14 (the deposit); the email button still opens PAY-09 (CHANNELS).

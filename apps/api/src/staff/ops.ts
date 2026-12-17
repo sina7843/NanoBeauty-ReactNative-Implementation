@@ -115,7 +115,17 @@ export function registerOpsRoutes(app: FastifyInstance, { now }: { now: () => nu
     const body = clinicUpdateSchema.parse(request.body);
     return db.transaction(async (tx) => {
       const before = await lockSettings(tx, body.version);
-      const clinic = { ...before.clinic, address: body.address, phone: body.phone, textLine: body.textLine ?? null, parking: body.parking, supportReplyTime: body.supportReplyTime };
+      const clinic = {
+        ...before.clinic,
+        address: body.address,
+        phone: body.phone,
+        textLine: body.textLine ?? null,
+        // D-QA-80: an older app doesn't send these, so they stay as they are.
+        ...(body.legalName !== undefined ? { legalName: body.legalName || null } : {}),
+        ...(body.gstNumber !== undefined ? { gstNumber: body.gstNumber || null } : {}),
+        parking: body.parking,
+        supportReplyTime: body.supportReplyTime,
+      };
       const version = await saveSettings(tx, request, before, { ...before, clinic, settings: { ...before.settings, clinicHours: body.clinicHours } }, 'clinic info');
       // STF-31: a new closure doesn't move anyone's booking; staff see who is affected and move them in Fresha.
       const tz = String(before.clinic.timezone ?? 'America/Vancouver');

@@ -263,7 +263,9 @@ export async function importClinic(db: Db, opts: { dir: string; ownerPhone: stri
     // Clinic settings (CONTENT-IMPORT §5): contact details, hours, sample off. Extra clinic fields ride along in the row.
     const [row] = await tx.query<{ clinic: Record<string, unknown>; settings: Record<string, unknown> }>('SELECT clinic, settings FROM app_settings WHERE id = 1');
     const c = s.clinic;
-    const clinic = { ...row!.clinic, name: c.name, legalName: c.legalName, timezone: c.timezone, address: c.address, phone: c.phone, textLine: c.textLine, email: c.email, instagram: c.instagram, parking: c.parking, directionsText: c.directionsText, directionsUrl: c.directionsUrl };
+    // D-QA-80 / NF-84: the seed's `legalName` is the public trade name, not the registered one, so it doesn't fill
+    // `clinic.legalName` (receipts fall back to the name until the Owner enters it on STF-31).
+    const clinic = { ...row!.clinic, name: c.name, timezone: c.timezone, address: c.address, phone: c.phone, textLine: c.textLine, email: c.email, instagram: c.instagram, parking: c.parking, directionsText: c.directionsText, directionsUrl: c.directionsUrl };
     // applyDevSampleClinic's record of what it made up goes: the hours and phone are the clinic's own now.
     const rest = { ...row!.settings };
     delete rest.devSampleFilled;

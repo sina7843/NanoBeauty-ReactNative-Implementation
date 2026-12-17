@@ -32,7 +32,7 @@ import { importClinic } from '../content/importClinic';
 import { openDb } from '../db';
 import { createDevIntegrations } from '../integrations';
 import { migrate } from '../migrate';
-import { renderChannels } from '../notifications/templates';
+import { INBOX, renderChannels } from '../notifications/templates';
 import { exactTotal, orderTotal, prepayChoices, priceBasket, type ProviderCaps, type ServicePriceRow } from '../prepay';
 import { onboard } from '../testOnboard';
 import { expireEtransfers } from './etransfer';
@@ -364,7 +364,7 @@ describe('PAY-12 and the prepay order (API)', () => {
     expect((await t.req('POST', `/v1/orders/${o.id}/attempts`, nina, { method: 'card', idempotencyKey: t.key() })).statusCode).toBe(409);
     expect((await t.req('POST', `/v1/prepay/orders/${o.id}/etransfer`, nina, {})).statusCode).toBe(409);
     const a = await t.attempt(nina, o.id, 'klarna');
-    expect(a.redirectUrl).toMatch(/klarna/);
+    expect(a.redirectUrl).toMatch(/\/v1\/dev\/payments\/dev_pay_/); // NF-07: the dev test page
     const [row] = await t.db.query<{ amount_cents: number; provider_ref: string }>('SELECT amount_cents, provider_ref FROM payment_attempts WHERE id = $1', [a.id]);
     expect(row!.amount_cents).toBe(106_415);
     t.dev.paymentControl.settle(row!.provider_ref, 'succeeded');
@@ -384,7 +384,16 @@ describe('PAY-12 and the prepay order (API)', () => {
     const c = renderChannels('payment_receipt', n!.data)!;
     expect(c.email.subject).toBe(`Payment made: $1,064.15 · receipt #${receipt.reference}`);
     expect(c.email.body).toContain('Price $1,000.00. Processing fee $64.15. Total paid $1,064.15.');
-    expect(c.push.body).toBe('Payment made: $1,000 for 12D HIFU · Full face, RF microneedling · With exosomes. Next, pick your time in Fresha.');
+    // NF-85 (D-QA-82): push and in-app say what Klarna charged, with the fee clause; the Wallet keeps the value.
+    expect(c.push.body).toBe('Payment made: $1,064.15 with Klarna, including the $64.15 fee, for 12D HIFU · Full face, RF microneedling · With exosomes. Next, pick your time in Fresha.');
+    expect(INBOX.payment_receipt!(n!.data).body).toBe(c.push.body);
+  });
+
+  it('NF-85: a financed message without a fee has no fee clause; deposit and full messages are unchanged', () => {
+    const body = (d: Record<string, string>) => renderChannels('payment_receipt', d)!.push.body;
+    expect(body({ ctx: 'financed', amount: '$550', exact: '$550.00', item: '12D HIFU · Full face', method: 'Affirm' })).toBe('Payment made: $550.00 with Affirm for 12D HIFU · Full face. Next, pick your time in Fresha.');
+    expect(body({ ctx: 'deposit', amount: '$50', exact: '$50.00', item: '12D HIFU' })).toBe('Deposit paid: $50 for 12D HIFU. Next, pick your time in Fresha.');
+    expect(body({ ctx: 'full', amount: '$550', exact: '$550.00', item: '12D HIFU · Full face' })).toBe('Payment made: $550 for 12D HIFU · Full face. Next, pick your time in Fresha.');
   });
 
   it('pay in full by e-Transfer: an NB- code for the exact total with plan full (PAY-10, STF-43/44); value only once received', async () => {

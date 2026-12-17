@@ -6,7 +6,7 @@ import { setReturnTo } from '../../auth/flow';
 import { Banner, Button, CreditRow, EmptyState, IconButton, ListGroup, ListRow, Screen, Skeleton, Text } from '../../components';
 import { t } from '../../i18n';
 import { clinicDateLong, moneyExact, savedAtLabel } from '../../i18n/format';
-import { InstrumentRow, shown } from '../../payments/InstrumentView';
+import { depositTitle, InstrumentRow, shown } from '../../payments/InstrumentView';
 import { useDeposits, useWallet } from '../../payments/queries';
 import { useSettings } from '../../settings/useSettings';
 import { FocusPressable } from '../../components/press';
@@ -84,7 +84,8 @@ function SignedIn() {
   const owned = data.instruments.filter((i) => i.role === 'owner');
   const credits = owned.filter((i) => i.kind === 'credit');
   // Deposits (NANO-16) aren't generic rows: WAL-01 "Booking deposit" rows (unused, or an e-Transfer waiting) → WAL-14.
-  const others = owned.filter((i) => i.kind !== 'credit' && i.kind !== 'deposit');
+  // NF-46: packages before gift cards, as on WAL-01 c06 (stable sort keeps the server order otherwise).
+  const others = owned.filter((i) => i.kind !== 'credit' && i.kind !== 'deposit').sort((a, b) => Number(b.kind === 'package') - Number(a.kind === 'package'));
   const unused = (deposits.data?.deposits ?? []).filter((d) => d.status === 'unused');
   const pending = deposits.data?.pending ?? null;
   const depositRows = (
@@ -93,7 +94,7 @@ function SignedIn() {
         <ListRow
           key={d.id}
           icon="hand-coins"
-          title={t('dep.title')}
+          title={depositTitle(d.plan)}
           subtitle={d.serviceLabel ? t('dep.rowUnused', { treatment: d.serviceLabel }) : t('dep.status.unused')}
           value={moneyExact(d.amountCAD)}
           onPress={() => router.push({ pathname: '/wallet/deposits/[id]', params: { id: d.id } })}
@@ -102,7 +103,7 @@ function SignedIn() {
       {pending ? (
         <ListRow
           icon="hourglass-medium"
-          title={t('dep.title')}
+          title={depositTitle(pending.plan)}
           subtitle={t('dep.rowPending')}
           value={moneyExact(pending.amountCAD)}
           onPress={() => router.push({ pathname: '/wallet/deposits/[id]', params: { id: pending.reference } })}
@@ -112,6 +113,8 @@ function SignedIn() {
   );
   const sent = data.instruments.filter((i) => i.role === 'sender');
   const open = (href: Href) => router.push(href);
+  // NF-45: "the main list rendered" (deposit rows or owned instruments) decides the history row and the balance-help link.
+  const listed = !!(owned.length || pending || unused.length);
   const history = <ListRow icon="receipt" title={t('wal.history')} onPress={() => router.push('/wallet/history')} />;
   return (
     <>
@@ -136,7 +139,7 @@ function SignedIn() {
           />
         </FocusPressable>
       ))}
-      {owned.length || pending ? (
+      {listed ? (
         <ListGroup>
           {depositRows}
           {others.map((i) => (
@@ -151,9 +154,9 @@ function SignedIn() {
       )}
       {sent.length ? <ListGroup header={t('wal.sentGifts')}>{sent.map((i) => <InstrumentRow key={i.id} instrument={i} zone={zone} onOpen={open} />)}</ListGroup> : null}
       {/* WAL-01 empty: just the empty state and the two buttons; receipts stay reachable while sent gifts have them. */}
-      {!owned.length && sent.length ? <ListGroup>{history}</ListGroup> : null}
+      {!listed && sent.length ? <ListGroup>{history}</ListGroup> : null}
       {actions}
-      {owned.length ? (
+      {listed ? (
         <FocusPressable accessibilityRole="link" hitSlop={12} onPress={() => router.push('/wallet/help')} style={styles.link}>
           <Text variant="caption" strong tone="primary">
             {t('wal.help')}

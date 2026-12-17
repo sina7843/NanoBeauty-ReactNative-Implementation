@@ -776,6 +776,10 @@ export const enOps = {
   'clinic.contactSection': 'Address and contact',
   'clinic.textLine': 'Text line',
   'clinic.textLineHelp': 'Leave empty if texts go to the phone number',
+  // NF-84 (D-QA-80): receipts carry the registered business name.
+  'clinic.legalName': 'Registered business name',
+  'clinic.legalNameHelp': 'Printed on receipts. Leave empty to use the clinic name',
+  'clinic.gstNumber': 'GST number',
   'clinic.closuresSection': 'Holiday closures',
   'giftops.maxMoreThanMin': 'Must be more than the minimum',
   'giftops.presetsInRange': 'Preset amounts must be inside the custom range',

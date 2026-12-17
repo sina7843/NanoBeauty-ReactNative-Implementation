@@ -17,7 +17,7 @@ import type { AuthKit } from '../auth/routes';
 import type { AuthContext } from '../auth/session';
 import type { Db, Queryable } from '../db';
 import { HttpError } from '../errors';
-import { money, moneyExact } from '../money';
+import { moneyExact } from '../money';
 import { etransferReady } from '../prepay';
 import { notify } from '../visits/routes';
 import { depositsOf, prepayOf, prepayStatus, readPrepay, toCents } from './prepay';
@@ -265,7 +265,7 @@ export function registerEtransferRoutes(
       await tx.query(`UPDATE payment_attempts SET status = 'cancelled', updated_at = $3 WHERE order_id = $1 AND id <> $2 AND method = 'etransfer' AND status IN ('requires_action', 'processing')`, [o!.id, a.id, iso(t)]);
       await tx.query(`UPDATE orders SET status = 'paid', paid_attempt_id = $2, paid_at = $3 WHERE id = $1`, [o!.id, a.id, iso(t)]);
       await fulfil(tx, o!, t);
-      await notify(tx, { audience: 'customer', customerId: o!.customer_id, template: 'NTF-13.etransfer_received', data: { amount: money(a.amount_cents), reference, orderId: o!.id, plan: o!.plan ?? 'deposit' }, now: t });
+      await notify(tx, { audience: 'customer', customerId: o!.customer_id, template: 'NTF-13.etransfer_received', data: { amount: moneyExact(a.amount_cents), reference, orderId: o!.id, plan: o!.plan ?? 'deposit' }, now: t });
       await audit(tx, request, `etransfer:${reference}`, 'status', a.status, 'succeeded', `Received ${moneyExact(cents)} for the ${moneyExact(a.amount_cents)} deposit`);
       return staffView(tx, reference);
     });

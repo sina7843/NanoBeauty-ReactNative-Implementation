@@ -9,6 +9,7 @@ import { newIdempotencyKey } from '../booking/visits';
 import { Badge, Button, Dialog, ListGroup, ListRow, Text, TextField, useToast } from '../components';
 import { t } from '../i18n';
 import { clinicDay, moneyExact } from '../i18n/format';
+import { depositTitle } from '../payments/InstrumentView';
 import { problemText } from './api';
 
 /**
@@ -17,7 +18,7 @@ import { problemText } from './api';
  * The server sends each list only to roles that act on it (null otherwise), so the section follows the role.
  * Addition (D-QA-53): "Refund deposit" for Owner and Front desk, a confirm dialog with a note (required for e-Transfer).
  */
-const planLabel = (d: DepositInstrument) => t(d.plan === 'full' ? 'dep.title.full' : d.plan === 'financed' ? 'dep.title.financed' : 'dep.title');
+const planLabel = (d: DepositInstrument) => depositTitle(d.plan);
 
 export function DepositsSection({ profile, tz, onChanged }: { profile: CustomerProfile; tz: string; onChanged: () => void }) {
   const { me, session } = useAuth();

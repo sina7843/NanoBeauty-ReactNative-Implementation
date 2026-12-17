@@ -180,6 +180,9 @@ export const clinicUpdateSchema = z.object({
   address: z.string().trim().min(3).max(200),
   phone: z.string().trim().max(32).nullable(),
   textLine: z.string().trim().max(32).nullable().optional(),
+  /** D-QA-80: the registered business name and GST number on receipts; absent (older app) = unchanged. */
+  legalName: z.string().trim().max(120).nullable().optional(),
+  gstNumber: z.string().trim().max(32).nullable().optional(),
   parking: z.string().trim().max(300).nullable(),
   supportReplyTime: z.string().trim().max(60).nullable(),
   clinicHours: clinicHoursSchema.nullable(),

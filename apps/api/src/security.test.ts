@@ -34,6 +34,9 @@ const PUBLIC = [
   // NG-DOC-5 mock-data helpers: dev-only like the OTP sink (DEV_OTP_SINK is refused outside development).
   // NANO-16 mock data (sample deposit, e-Transfer code and "sent" time): same DEV_OTP_SINK guard.
   /^\/v1\/dev\/(staff-role|gift-code|sample-deposit|etransfer-sample)$/,
+  // NF-07 / NF-58: the dev provider's test page and refund answers; only with the dev provider in APP_ENV=development.
+  /^\/v1\/dev\/payments\/:providerRef(\/settle)?$/,
+  /^\/v1\/dev\/refunds(\/:reference\/settle)?$/,
 ];
 const UUID = '3f2c1b8e-1a2b-4c3d-8e9f-0123456789ab';
 

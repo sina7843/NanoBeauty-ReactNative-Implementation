@@ -121,10 +121,17 @@ function Status() {
           </>
         }
       >
-        <AsyncStatus state="failed" title={t('pay.ets.notreceived.title')} reference={et?.reference}>
-          {/* Expired after `expireDays` (board copy); marked not received by staff: no "3 days" claim. */}
-          {et?.status === 'expired' ? t('pay.ets.expired.body', { count: settings?.settings.prepay?.etransfer.expireDays ?? 1 }) : t('pay.ets.notreceived.body')}
-        </AsyncStatus>
+        {et?.status === 'expired' ? (
+          // NF-86 (D-QA-83, PAYMENT-RULES §4): closed by the expiry job, the money may already be in the clinic's bank, so
+          // the screen says what the NTF-14 message says. Staff "Not received" keeps the text below.
+          <AsyncStatus state="pending" title={t('pay.ets.expired.title')} reference={et.reference}>
+            {t('pay.ets.expired.body', { reference: et.reference })}
+          </AsyncStatus>
+        ) : (
+          <AsyncStatus state="failed" title={t('pay.ets.notreceived.title')} reference={et?.reference}>
+            {t('pay.ets.notreceived.body')}
+          </AsyncStatus>
+        )}
       </Result>
     );
   }

@@ -22,6 +22,10 @@ export function packageParts(label: string): { short: string; detail: string | n
   return { short, detail: middle.length ? middle.join(' · ') : null };
 }
 
+/** Prepayment title by plan (WAL-01 rows, WAL-14, STF-27): "Booking deposit" / "Paid in full" / "Paying over time". */
+export const depositTitle = (plan: 'deposit' | 'full' | 'financed' | undefined) =>
+  t(plan === 'full' ? 'dep.title.full' : plan === 'financed' ? 'dep.title.financed' : 'dep.title');
+
 /** One Wallet row (WAL-01): value from the server, never computed here. */
 export function InstrumentRow({ instrument: i, zone, onOpen: open }: { instrument: Instrument; zone: string; onOpen: (href: Href) => void }) {
   const value =
@@ -50,7 +54,8 @@ export function InstrumentRow({ instrument: i, zone, onOpen: open }: { instrumen
             ? i.kind === 'package' && packageParts(i.label).detail
               ? `${packageParts(i.label).detail} · ${t('wal.useByLower', { date: clinicDateLong(i.expiresAt, zone) })}`
               : t('wal.useBy', { date: clinicDateLong(i.expiresAt, zone) })
-            : undefined;
+            : // NF-46: a package without a use-by date still names its area.
+              (i.kind === 'package' && packageParts(i.label).detail) || undefined;
   const href: Href =
     i.kind === 'package'
       ? (`/wallet/packages/${i.id}` as Href)

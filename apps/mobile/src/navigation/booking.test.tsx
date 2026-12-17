@@ -192,7 +192,7 @@ describe('Fresha hand-off (BOOK 15, 16) on the real screens', () => {
     await signIn();
     scriptApi({});
     const router = renderRouter(APP_DIR, { initialUrl: '/book/service?service=svc_laser' });
-    fireEvent.press(await screen.findByRole('button', { name: 'Choose laser areas' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Choose areas' }));
     await waitFor(() => expect(router.getPathname()).toBe('/book/areas'));
     expect(screen.getByRole('button', { name: 'Choose at least one area' })).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Upper lip, $50'));
@@ -617,21 +617,15 @@ describe('NANO-13 phase 3a: signed-in Home (HOM-02 / HOM-03)', () => {
 
 describe('NANO-13 phase 3b: booking, visits and Ask us', () => {
   const handoffStatus = (body: Record<string, unknown>) => ({ [`GET /v1/bookings/handoffs/${HANDOFF_ID}`]: () => ({ status: 200, body }) });
-  const count = (wanted: string) => calls.filter(({ key }) => key === wanted).length;
 
-  it('NG-BV-10: "not visible" without a check time never reads "at . "; Go to Visits clears the basket and refreshes Visits', async () => {
+  it('NF-62: an older server’s "not visible" (no Fresha evidence) reads as "not yet": never "booked", the basket stays', async () => {
     await signIn();
     basket.ensure('svc_hifu');
     scriptApi({ ...handoffStatus({ state: 'notvisible', visit: null, checkAgainAt: null }), 'GET /v1/visits': () => ({ status: 200, body: visits() }) });
-    const router = renderRouter(APP_DIR, { initialUrl: `/book/fresha-return?handoff=${HANDOFF_ID}` });
-    expect(await screen.findByText('Fresha confirmed it, but it can take up to 15 minutes to show in Visits. Don’t book again.')).toBeTruthy();
-    expect(screen.queryByText(/at \. /)).toBeNull();
-    await waitFor(() => expect(basket.get()).toEqual([]));
-    const before = count('GET /v1/visits');
-    // NG-BV-9: the button sits in the fixed bottom bar.
-    fireEvent.press(within(screen.getByTestId('screen-footer')).getByRole('button', { name: 'Go to Visits' }));
-    await waitFor(() => expect(router.getPathname()).toBe('/visits'));
-    await waitFor(() => expect(count('GET /v1/visits')).toBeGreaterThan(before));
+    renderRouter(APP_DIR, { initialUrl: `/book/fresha-return?handoff=${HANDOFF_ID}` });
+    expect(await screen.findByText('We couldn’t confirm yet')).toBeTruthy();
+    expect(screen.queryByText(/Booked/)).toBeNull();
+    expect(basket.get()).toEqual([{ serviceId: 'svc_hifu' }]);
   });
 
   it('NG-BV-9: BKG-09 "not yet" has the help card in the body and Check again in the footer', async () => {

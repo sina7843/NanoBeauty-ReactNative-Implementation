@@ -8,7 +8,7 @@ import { FocusPressable } from '../../components/press';
 import { basket, useBasket } from '../../booking/basket';
 import { bookableService, bookingSteps, inVisit, MAX_VISIT_MINUTES, priceLabel, summarize } from '../../booking/summary';
 import { ContentGate } from '../../content/ContentGate';
-import { useCatalog } from '../../content/queries';
+import { useCatalog, useHomeContent } from '../../content/queries';
 import { t } from '../../i18n';
 import { HeaderBack } from '../../navigation/HeaderBack';
 import { useSettings } from '../../settings/useSettings';
@@ -62,7 +62,7 @@ export default function BookService() {
         ? '/book/how-it-works'
         : '/book/professional';
   const label = summary?.needsAreas
-    ? t('bkg.chooseLaserAreas')
+    ? t('trt.chooseAreasCta')
     : spendNow
       ? t('bkg.prepay.useCredit')
       : pending
@@ -115,7 +115,8 @@ export default function BookService() {
               size="lg"
               fullWidth
               iconAfter={mode === 'handoff' && !summary?.needsAreas && (!toPay || spendNow) && (!pending || pending.fresha) ? 'arrow-square-out' : undefined}
-              disabled={!summary?.lines.length || summary.tooLong || !prepay.ready}
+              // NF-72: "See e-Transfer status" only opens PAY-11, so it doesn't need a treatment picked.
+              disabled={pending && !pending.fresha ? false : !summary?.lines.length || summary.tooLong || !prepay.ready}
               loading={busy}
               onPress={onContinue}
             >
@@ -158,10 +159,19 @@ function Picker({ catalog, consultation, credited, query, browse, notSure }: { c
   const { colors } = useTheme();
   const items = useBasket();
   const q = query.trim().toLowerCase();
+  // NF-14 (D-QA-76): without a search the short list is the STF-34 Popular treatments (4 rows, as on the board) plus
+  // anything already picked; search finds the rest. No Popular list (none chosen, Home not loaded): every treatment.
+  const featured = useHomeContent().data?.data.featured ?? [];
+  const popular = featured.map((f) => f.id).filter((id) => catalog.services.some((s) => s.id === id && inVisit(s))).slice(0, POPULAR_ROWS);
+  const short = !q && popular.length > 0;
   // Picked treatments stay listed while searching so they can still be unticked. Call-or-text ones never (D-QA-71).
-  const live = catalog.services.filter(
-    (s) => inVisit(s) && (!q || items.some((it) => it.serviceId === s.id) || [s.name, ...s.aliases].some((n) => n.toLowerCase().includes(q))),
-  );
+  const picked = (id: string) => items.some((it) => it.serviceId === id);
+  const live = short
+    ? [
+        ...popular.map((id) => catalog.services.find((s) => s.id === id)!),
+        ...catalog.services.filter((s) => inVisit(s) && picked(s.id) && !popular.includes(s.id)),
+      ]
+    : catalog.services.filter((s) => inVisit(s) && (!q || picked(s.id) || [s.name, ...s.aliases].some((n) => n.toLowerCase().includes(q))));
   return (
     // BKG-01: "Treatments for this visit" is the group's screen-reader legend only (fieldset legend .nb-sr).
     <View style={styles.group} accessibilityLabel={t('bkg.legend')}>
@@ -232,6 +242,9 @@ function Picker({ catalog, consultation, credited, query, browse, notSure }: { c
     </View>
   );
 }
+
+/** BKG-01 c00: the board's short list is four rows. */
+const POPULAR_ROWS = 4;
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },

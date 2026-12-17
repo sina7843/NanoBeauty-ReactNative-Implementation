@@ -170,7 +170,8 @@ const bigChoices = choicesFor({
   reason: null,
   choices: [
     { plan: 'financed', amountCAD: 1064.15, valueCAD: 1000, highlighted: true, methods: ['klarna', 'affirm'] },
-    { plan: 'full', amountCAD: 1000, valueCAD: 1000, highlighted: false, methods: ['card', 'apple_pay', 'google_pay', 'etransfer'] },
+    // NF-42: the API's order; the card reads in the board's order.
+    { plan: 'full', amountCAD: 1000, valueCAD: 1000, highlighted: false, methods: ['apple_pay', 'google_pay', 'card', 'etransfer'] },
     { plan: 'deposit', amountCAD: 50, valueCAD: 50, highlighted: false, methods: ['etransfer'] },
   ],
 });
@@ -197,6 +198,21 @@ describe('NANO-17 PAY-12 How would you like to pay? (QA-GATE C: PAYMENT-RULES §
     expect(screen.queryByText(/processing fee/i)).toBeNull();
     expect(screen.getByText('No cancellation fees. If you change or cancel, your payment stays in your Wallet as clinic credit.')).toBeTruthy();
     expect(calls.find((c) => c.key === 'POST /v1/prepay/choices')!.body).toEqual({ items: [{ serviceId: 'svc_hifu' }] });
+  });
+
+  it('NF-22: a 409 CHOICE_NOT_OFFERED says why and reads the choices again', async () => {
+    await signIn();
+    basket.ensure('svc_hifu');
+    scriptApi({
+      'POST /v1/prepay/choices': () => ({ status: 200, body: bigChoices }),
+      'POST /v1/prepay/orders': () => ({ status: 409, body: { error: { code: 'CHOICE_NOT_OFFERED', message: 'x', requestId: 'req-1' } } }),
+    });
+    renderRouter(APP_DIR, { initialUrl: '/pay/choose' });
+    await waitFor(() => expect(screen.getAllByRole('radio')).toHaveLength(3));
+    fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText('That way to pay isn’t offered for this visit. Choose another.')).toBeTruthy();
+    expect(screen.queryByText('Something went wrong')).toBeNull();
+    await waitFor(() => expect(calls.filter((c) => c.key === 'POST /v1/prepay/choices').length).toBeGreaterThanOrEqual(2));
   });
 
   it('Hydrafacial $175 (small): the deposit then Pay in full, no Pay over time', async () => {
@@ -380,8 +396,11 @@ describe('NANO-17 PAY-01 ctx full / financed / package', () => {
     expect(screen.queryByText('$1,000.00')).toBeNull();
     expect(screen.queryByText(/processing fee/i)).toBeNull();
     expect(screen.getByText('Choose a provider')).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Klarna' })).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Affirm' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /^Klarna/ })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /^Affirm/ })).toBeTruthy();
+    // NF-08: the board's row details.
+    expect(screen.getByText('Pay in 4 or monthly. Klarna checks eligibility.')).toBeTruthy();
+    expect(screen.getByText('Monthly payments. Affirm checks eligibility.')).toBeTruthy();
     expect(screen.queryByText('Debit or credit card')).toBeNull();
     expect(screen.getByText('You finish on Klarna’s or Affirm’s page. They check eligibility and show your plan before you agree.')).toBeTruthy();
     expect(screen.queryByText('Interac e-Transfer')).toBeNull();
@@ -469,7 +488,19 @@ describe('NANO-17 PAY-05 / PAY-09 / PAY-10 / WAL-14 by plan', () => {
     expect(screen.getByText(/Klarna sends your payment plan by email\./)).toBeTruthy();
   });
 
-  const receipt = (over: Partial<Receipt> = {}): Receipt => ({
+  it('NF-10 PAY-07 ctx=other (financed left on Klarna): "Choose a method" and the tertiary "Cancel booking" → Home', async () => {
+    await signIn();
+    scriptApi({
+      [`GET /v1/orders/${ORDER_ID}`]: () => ({ status: 200, body: planOrder('financed') }),
+      [`GET /v1/payments/attempts/${ATTEMPT_ID}`]: () => ({ status: 200, body: attempt('cancelled', { method: 'klarna' }) }),
+    });
+    const router = renderRouter(APP_DIR, { initialUrl: statusUrl });
+    expect(await screen.findByRole('button', { name: 'Choose a method' })).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Cancel booking' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/home'));
+  });
+
+  const receipt =(over: Partial<Receipt> = {}): Receipt => ({
     orderId: ORDER_ID,
     reference: 'R-10517',
     orderReference: 'NB-O-1A2B3C',

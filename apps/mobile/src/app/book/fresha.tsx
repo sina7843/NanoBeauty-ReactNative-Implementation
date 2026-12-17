@@ -21,7 +21,7 @@ import { PREPAY_STATUS_KEY, payDepositHref, usePrepay } from '../../payments/pre
 import { useModalClose } from '../../navigation/modalClose';
 import { analytics } from '../../lib/analytics';
 import { useIsOnline } from '../../lib/network';
-import { useSettings } from '../../settings/useSettings';
+import { settingsQueryKey, useSettings } from '../../settings/useSettings';
 
 /**
  * `/book/fresha` — BKG-08, the hand-off boundary (BOOK 15). Fresha opens in the system in-app browser (not a
@@ -67,7 +67,14 @@ function Handoff() {
   const queryClient = useQueryClient();
   // The server's gate said no (409 PREPAY_REQUIRED) even if the cached status looked paid: stay on notpaid.
   const [refused, setRefused] = useState(false);
-  const names = items.map((i) => catalog?.services.find((s) => s.id === i.serviceId)?.name).filter(Boolean).join(', ');
+  // NF-41: "12D HIFU · lower face", the treatment plus its areas as the BKG-01 basket reads.
+  const names = items
+    .map((i) => {
+      const name = catalog?.services.find((s) => s.id === i.serviceId)?.name;
+      return name && i.areas?.names.length ? `${name} · ${i.areas.names.join(', ')}` : name;
+    })
+    .filter(Boolean)
+    .join(', ');
 
   /** NG-BV-1: only live lines are posted; anything else leaves the basket. Laser without areas goes to BKG-10 first. */
   function bookable() {
@@ -110,6 +117,8 @@ function Handoff() {
           queryFn: async () => prepayStatusSchema.parse((await session.authed('/v1/prepay/status')).body),
           staleTime: 0,
         }).catch(() => null);
+        // NF-71: the cached settings may still say prepay is off; re-read them so every screen agrees.
+        void queryClient.invalidateQueries({ queryKey: settingsQueryKey });
         if (fresh?.state === 'etransfer_pending') router.replace('/pay/etransfer/status');
         else setRefused(true);
         return;
@@ -169,8 +178,9 @@ function Handoff() {
     </>
   );
 
-  if (prepay.on) {
-    if (!prepay.ready) {
+  // NF-71: a 409 PREPAY_REQUIRED shows notpaid even while the cached settings still say prepay is off.
+  if (prepay.on || refused) {
+    if (!prepay.ready && !refused) {
       return (
         <Screen topInset={false}>
           <Skeleton lines={4} media={false} />
@@ -184,6 +194,8 @@ function Handoff() {
       const pay = refused ? 'notpaid' : plan === 'paid' ? 'paid' : plan === 'pending' ? 'pending' : 'notpaid';
       const deposit = status.data?.deposit;
       const amount = deposit?.amountCAD ?? prepay.amountCAD;
+      // NF-01: a full or financed prepayment reads as a payment (PAY-05 / WAL-14 wording), not a deposit.
+      const paidPlan = deposit?.plan ?? 'deposit';
       return (
         <Screen
           topInset={false}
@@ -205,7 +217,7 @@ function Handoff() {
           <Text variant="titleLg" accessibilityRole="header">
             {t('fresha.title')}
           </Text>
-          {pay === 'paid' ? <Banner tone="success" title={t('fresha.pay.paid', { amount: moneyExact(amount) })} /> : null}
+          {pay === 'paid' ? <Banner tone="success" title={t(paidPlan === 'full' ? 'fresha.pay.paid.full' : paidPlan === 'financed' ? 'fresha.pay.paid.financed' : 'fresha.pay.paid', { amount: moneyExact(amount) })} /> : null}
           {pay === 'pending' ? <Banner tone="info" title={t('fresha.pay.pending')} /> : null}
           {pay === 'notpaid' ? (
             <Banner tone="warning" title={t('fresha.pay.notpaid.title')}>
@@ -217,7 +229,11 @@ function Handoff() {
             {names ? <ListRow icon="check" title={t('fresha.carry.treatment')} subtitle={names} chevron={false} /> : null}
             <ListRow icon="check" title={t('fresha.carry.contact')} subtitle={t('fresha.carry.contactSub')} chevron={false} />
             {pay === 'paid' ? (
-              <ListRow icon="wallet" title={t('fresha.pay.wallet')} subtitle={t('fresha.pay.walletSub', { amount: moneyExact(amount) })} chevron={false} />
+              paidPlan === 'deposit' ? (
+                <ListRow icon="wallet" title={t('fresha.pay.wallet')} subtitle={t('fresha.pay.walletSub', { amount: moneyExact(amount) })} chevron={false} />
+              ) : (
+                <ListRow icon="wallet" title={t('fresha.pay.walletPayment')} subtitle={t('fresha.pay.walletPaymentSub', { amount: moneyExact(amount) })} chevron={false} />
+              )
             ) : pay === 'pending' ? (
               <ListRow
                 icon="hourglass-medium"
@@ -264,11 +280,12 @@ function Handoff() {
         <ListRow icon="check" title={t('fresha.carry.contact')} subtitle={t('fresha.carry.contactSub')} chevron={false} />
         <ListRow icon="info" title={t('fresha.carry.time')} subtitle={t('fresha.carry.timeSub')} chevron={false} />
       </ListGroup>
-      <Badge tone="sample">{t('fresha.assumption')}</Badge>
       <ListGroup header={t('fresha.expect')}>
         <ListRow icon="arrow-square-out" title={t('fresha.expect.opens')} subtitle={t('fresha.expect.opensSub')} chevron={false} />
         <ListRow icon="calendar-check" title={t('fresha.expect.back')} subtitle={t('fresha.expect.backSub')} chevron={false} />
       </ListGroup>
+      {/* NF-70 (BKG-08 c05): the board's "Depends on Fresha settings" under What to expect. */}
+      <Badge tone="sample">{t('fresha.pay.depends')}</Badge>
     </Screen>
   );
 }

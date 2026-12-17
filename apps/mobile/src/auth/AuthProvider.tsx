@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { clearPrivateCache } from '../lib/private-cache';
+import { basket } from '../booking/basket';
 import { giftDraft } from '../payments/giftDraft';
 import { secureSessionStore } from '../lib/session-storage';
 import { SessionManager } from './session';
@@ -44,6 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         queryClient.removeQueries({ queryKey: ['visits'] });
         clearPrivateCache();
         giftDraft.clear();
+        basket.clear(); // NF-04: the next person on this phone starts with an empty basket
         router.push({ pathname: '/auth/code', params: { reason: 'expired' } });
       }),
   );
@@ -93,6 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await session.signOut();
         await clearPrivateCache();
         giftDraft.clear(); // a half-written gift (recipient, message) never carries over to the next person
+        basket.clear(); // NF-04: nor does the booking basket (the sign-in detour keeps it: nothing clears it there)
         setMe(null);
         setStatus('guest');
         queryClient.clear();

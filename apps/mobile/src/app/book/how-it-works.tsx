@@ -4,7 +4,7 @@ import { Redirect, Stack, useLocalSearchParams, useRouter, type Href } from 'exp
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Badge, Banner, Button, ConsentRow, Icon, Screen, Text, type IconName } from '../../components';
-import { money } from '../../i18n/format';
+import { money, moneyExact } from '../../i18n/format';
 import { PrepayNote, orList, usePrepay, useSpendCredit } from '../../payments/prepay';
 import { cents } from '../../payments/queries';
 import { basket, useBasket } from '../../booking/basket';
@@ -103,10 +103,23 @@ export default function HowItWorks() {
     const providers = [...(ps?.financing?.klarna && g?.klarna ? [t('pay.method.klarna')] : []), ...(ps?.financing?.affirm && g?.affirm ? [t('pay.method.affirm')] : [])];
     const parts = [
       depositBy.length ? t('how.pay.deposit', { amount, methods: orList(depositBy) }) : t('how.pay.depositPlain', { amount }),
-      ...(ps?.payInFull?.enabled ? [t('how.pay.full')] : []),
-      ...(ps?.financing?.enabled && providers.length ? [t('how.pay.over', { providers: orList(providers) })] : []),
+      // NF-80 (D-QA-74): on "Not sure yet" PAY-12 offers only the deposit, so step 1 names only the deposit.
+      ...(notsure === '1' ? [] : [
+        ...(ps?.payInFull?.enabled ? [t('how.pay.full')] : []),
+        ...(ps?.financing?.enabled && providers.length ? [t('how.pay.over', { providers: orList(providers) })] : []),
+      ]),
     ];
     return parts.length > 2 ? t('how.pay.or', { list: parts.slice(0, -1).join(', '), last: parts[parts.length - 1]! }) : orList(parts);
+  };
+  // NF-79 (D-QA-73): with an unbooked prepayment, step 1 says what was paid instead of asking how to pay.
+  const paidDep = plan === 'paid' ? prepay.status.data?.deposit : undefined;
+  const paidBody = (): string => {
+    const value = moneyExact(paidDep?.amountCAD ?? prepay.amountCAD);
+    if (paidDep?.plan === 'financed') {
+      const provider = paidDep.method === 'affirm' ? t('pay.method.affirm') : t('pay.method.klarna');
+      return t('how.paid.step1.financed', { amount: value, provider });
+    }
+    return t(paidDep?.plan === 'full' ? 'how.paid.step1.full' : 'how.paid.step1.deposit', { amount: value });
   };
   const steps: { icon: IconName; title: string; body: string }[] =
     plan === 'off'
@@ -123,7 +136,9 @@ export default function HowItWorks() {
             { icon: 'receipt', title: t('how.deposit.step3.title'), body: t('how.deposit.step3.body') },
           ]
         : [
-            { icon: 'wallet', title: t('how.pay.step1.title'), body: t('how.pay.step1.body', { list: payList() }) },
+            plan === 'paid'
+              ? { icon: 'wallet', title: t('how.paid.step1.title'), body: paidBody() }
+              : { icon: 'wallet', title: t('how.pay.step1.title'), body: t('how.pay.step1.body', { list: payList() }) },
             { icon: 'arrow-square-out', title: t('how.deposit.step2.title'), body: t('how.pay.step2.body') },
             { icon: 'receipt', title: t('how.pay.step3.title'), body: t('how.pay.step3.body') },
           ];

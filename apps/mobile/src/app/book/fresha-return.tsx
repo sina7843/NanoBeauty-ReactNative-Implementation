@@ -24,8 +24,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const POLL_MS = 3000;
 
 /**
- * `/book/fresha-return?handoff=` — BKG-09 (checking, confirmed, notyet, notvisible). Every state comes from the
- * server's Fresha evidence (BOOK 16); returning from the browser alone never shows "booked".
+ * `/book/fresha-return?handoff=` — BKG-09 (checking, confirmed, notyet). Every state comes from the server's Fresha
+ * evidence (BOOK 16); returning from the browser alone never shows "booked". NF-62: BKG-09 c03 `notvisible` is not
+ * drawn: the API has no evidence that Fresha confirmed a booking it can't read (no Fresha API, D-QA-44), so the state
+ * is never sent; an older server's `notvisible` reads as "not yet" (deviation "BKG-09 notvisible").
  */
 export default function FreshaReturn() {
   const { handoff } = useLocalSearchParams<{ handoff?: string }>();
@@ -90,15 +92,16 @@ function Check({ id }: { id: string }) {
   const prepay = usePrepayStatus().data;
   const deposit = prepay?.state === 'paid' && prepay.deposit?.status === 'unused' ? prepay.deposit : undefined;
   const depositId = deposit?.id;
+  // NF-01: a full or financed prepayment is a payment, not a deposit (PAY-05 / WAL-14 wording).
+  const isPayment = !!deposit?.plan && deposit.plan !== 'deposit';
   // HOM-02 "unbooked" ends once this check confirms a booking made after paying (the only evidence; D-QA-44).
   useEffect(() => {
-    if (depositId && (state === 'confirmed' || state === 'notvisible')) void markDepositBooked(queryClient, depositId);
+    if (depositId && state === 'confirmed') void markDepositBooked(queryClient, depositId);
   }, [depositId, state, queryClient]);
 
   useEffect(() => {
     if (!state || state === 'checking') return;
-    // NG-BV-10: "not visible" is booked too — the hand-off is finished either way.
-    if (state === 'confirmed' || state === 'notvisible') {
+    if (state === 'confirmed') {
       // Guideline 06: one success haptic, only once Fresha's evidence confirms the booking.
       if (!buzzed.current) haptics.confirmed();
       buzzed.current = true;
@@ -109,14 +112,14 @@ function Check({ id }: { id: string }) {
     if (reported.current) return;
     reported.current = true;
     analytics.track('handoff_returned', {
-      result: state === 'notyet' ? 'not_yet' : state === 'notvisible' ? 'not_visible' : 'confirmed',
+      result: state === 'confirmed' ? 'confirmed' : 'not_yet',
       seconds_away: Math.round((Date.now() - opened) / 1000),
     });
   }, [state, queryClient, opened]);
 
   if (status.error instanceof ApiError && status.error.code === 'not_found') return <Stale />;
 
-  const leave = (to: '/visits' | '/book/fresha') => {
+  const leave = (to: '/book/fresha') => {
     clearPendingHandoff();
     queryClient.invalidateQueries({ queryKey: ['visits'] });
     router.dismissTo(to);
@@ -150,31 +153,13 @@ function Check({ id }: { id: string }) {
         }
       >
         <AsyncStatus state="success" title={t('ret.confirmed.title')} reference={v?.ref}>
-          {deposit ? [body, t('ret.deposit.confirmed')].filter(Boolean).join('\n') : body}
-        </AsyncStatus>
-      </StatusScreen>
-    );
-  }
-  if (state === 'notvisible') {
-    const at = status.data!.checkAgainAt;
-    return (
-      // Fresha confirmed it (success), it just isn't readable yet (BKG-09 notvisible).
-      <StatusScreen
-        footer={
-          <Button size="lg" fullWidth onPress={() => leave('/visits')}>
-            {t('ret.goVisits')}
-          </Button>
-        }
-      >
-        <AsyncStatus state="success" title={t('ret.notvisible.title')} reference={status.data!.visit?.ref ?? t('ret.freshaRef')}>
-          {/* NG-BV-10: without a check time the sentence leaves it out (never "at . "). */}
-          {at ? t('ret.notvisible.body', { time: clinicTime(at, zone) }) : t('ret.notvisible.bodyNoTime')}
+          {deposit ? [body, t(isPayment ? 'ret.payment.confirmed' : 'ret.deposit.confirmed')].filter(Boolean).join('\n') : body}
         </AsyncStatus>
       </StatusScreen>
     );
   }
   // "Not yet" also covers a failed check: no evidence either way, so never "booked" and never "failed".
-  if (state === 'notyet' || status.isError) {
+  if (state === 'notyet' || state === 'notvisible' || status.isError) {
     return (
       <StatusScreen
         header
@@ -213,7 +198,7 @@ function Check({ id }: { id: string }) {
             <View style={styles.deposit}>
               <Icon name="wallet" size={20} tone="ink" />
               <Text variant="body" style={styles.flex}>
-                {t('ret.deposit.stays', { amount: money(deposit.amountCAD) })}
+                {t(isPayment ? 'ret.payment.stays' : 'ret.deposit.stays', { amount: money(deposit.amountCAD) })}
               </Text>
             </View>
           </Card>

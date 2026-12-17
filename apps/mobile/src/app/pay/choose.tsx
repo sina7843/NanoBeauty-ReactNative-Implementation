@@ -47,13 +47,19 @@ const METHOD_NAME = {
   etransfer: 'pay.method.etransfer',
 } as const;
 
+const FULL_ORDER: PrepayChoice['methods'] = ['card', 'apple_pay', 'google_pay', 'etransfer', 'klarna', 'affirm'];
+
 function copyFor(c: PrepayChoice): { title: string; amount: string; sub: string } {
   const amount = moneyExact(c.amountCAD);
   if (c.plan === 'financed') {
     const names = c.methods.filter((m) => m === 'klarna' || m === 'affirm').map((m) => t(METHOD_NAME[m]));
     return { title: t('ch.over.title'), amount, sub: t(names.length === 1 ? 'ch.over.subOne' : 'ch.over.sub', { amount, providers: orList(names.length ? names : [t('pay.method.klarna'), t('pay.method.affirm')]) }) };
   }
-  if (c.plan === 'full') return { title: t('ch.full.title'), amount, sub: t('ch.full.sub', { methods: orList(c.methods.map((m) => t(METHOD_NAME[m]))) }) };
+  if (c.plan === 'full') {
+    // NF-42: the board's order ("Card, Apple Pay, Google Pay or Interac e-Transfer"), whatever order the API lists them in.
+    const methods = [...c.methods].sort((a, b) => FULL_ORDER.indexOf(a) - FULL_ORDER.indexOf(b));
+    return { title: t('ch.full.title'), amount, sub: t('ch.full.sub', { methods: orList(methods.map((m) => t(METHOD_NAME[m]))) }) };
+  }
   const names = c.methods.map((m) => (m === 'card' ? t('ch.method.cardLower') : t(METHOD_NAME[m])));
   return { title: t('ch.deposit.title', { amount: money(c.amountCAD) }), amount, sub: names.length ? t('ch.deposit.sub', { methods: orList(names) }) : t('ch.deposit.subNone') };
 }
@@ -82,10 +88,10 @@ function Choose({ notSure }: { notSure: boolean }) {
       </Screen>
     );
   }
-  return <Cards data={choices.data} items={sent} refetch={() => void choices.refetch()} />;
+  return <Cards data={choices.data} items={sent} notSure={notSure} refetch={() => void choices.refetch()} />;
 }
 
-function Cards({ data, items, refetch }: { data: PrepayChoices; items: ReturnType<typeof basket.get>; refetch: () => void }) {
+function Cards({ data, items, notSure, refetch }: { data: PrepayChoices; items: ReturnType<typeof basket.get>; notSure: boolean; refetch: () => void }) {
   const router = useRouter();
   const { session } = useAuth();
   const { colors } = useTheme();
@@ -111,7 +117,9 @@ function Cards({ data, items, refetch }: { data: PrepayChoices; items: ReturnTyp
       const order = await createPrepayOrder((path, init) => session.authed(path, init), items, selected.plan, keys.current[selected.plan]!);
       // A deposit that can only be paid by e-Transfer goes straight to PAY-10 (it asks the API for the code itself).
       const etOnly = selected.plan === 'deposit' && selected.methods.length > 0 && selected.methods.every((m) => m === 'etransfer');
-      router.push(etOnly ? { pathname: '/pay/etransfer', params: { order: order.id } } : { pathname: '/pay/method', params: { order: order.id } });
+      // NF-21: `notsure` rides along so PAY-10's "Choose another way to pay" returns to the same PAY-12.
+      const params = { order: order.id, ...(notSure ? { notsure: '1' } : {}) };
+      router.push(etOnly ? { pathname: '/pay/etransfer', params } : { pathname: '/pay/method', params });
     } catch (e) {
       const c: string | null = e instanceof ApiError ? e.code : null;
       // Prepay switched off, or already paid (409 conflict): today's hand-off decides.
@@ -159,7 +167,8 @@ function Cards({ data, items, refetch }: { data: PrepayChoices; items: ReturnTyp
         </Text>
       ) : null}
       {data.reason === 'notexact' && deposit ? <Banner tone="info">{t('ch.notexact', { amount: money(deposit.amountCAD) })}</Banner> : null}
-      {failed === 'changed' ? <Banner tone="warning" title={t('error.title')}>{t('error.body')}</Banner> : null}
+      {/* NF-22: say why (the API's CHOICE_NOT_OFFERED meaning); the choices have been read again. */}
+      {failed === 'changed' ? <Banner tone="warning" title={t('ch.notOffered')} /> : null}
       {failed === 'failed' ? <Banner tone="danger" title={t('error.title')}>{t('error.body')}</Banner> : null}
       <View style={styles.list} accessibilityRole="radiogroup" accessibilityLabel={t('ch.title')}>
         {list.map((c) => {

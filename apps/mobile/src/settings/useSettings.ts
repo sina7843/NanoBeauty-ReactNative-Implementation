@@ -10,7 +10,8 @@ export function useSettings() {
     queryKey: settingsQueryKey,
     queryFn: () => loadSettings(AsyncStorage),
     staleTime: 5 * 60_000,
-    // A cached fallback is still "stale" — retry in the background when the app refocuses.
-    refetchOnWindowFocus: true,
+    // NF-71: re-read on every return to the foreground (an ETag makes it cheap), so a switch the clinic turned on
+    // while the app was in the background (prepay) is seen without a force-stop.
+    refetchOnWindowFocus: 'always',
   });
 }

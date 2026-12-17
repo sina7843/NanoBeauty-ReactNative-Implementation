@@ -60,7 +60,8 @@ function FromStatus() {
   if (!status.data) return <Loading />;
   // Only an open code (not sent yet, or sent and waiting) has details to show; anything else is PAY-11's to explain.
   if (!et || (et.status !== 'awaiting' && et.status !== 'sent')) return <Redirect href="/pay/etransfer/status" />;
-  return <Details info={{ reference: et.reference, amountCAD: et.amountCAD, email: et.email, autodeposit: true, plan: et.plan }} />;
+  // NF-61: a code already marked sent is shown read-only; "I've sent it" isn't offered twice (deviation "PAY-11 back").
+  return <Details info={{ reference: et.reference, amountCAD: et.amountCAD, email: et.email, autodeposit: true, plan: et.plan }} readOnly={et.status === 'sent'} />;
 }
 
 function Loading() {
@@ -71,10 +72,11 @@ function Loading() {
   );
 }
 
-/** Any way out of PAY-10 that isn't "I've sent it": back to the method list (PAY-01). */
+/** Any way out of PAY-10 that isn't "I've sent it": PAY-12, the same one (`notsure` kept) when it's in the stack (NF-21). */
 function useChooseAnother() {
   const router = useRouter();
-  return () => (router.canGoBack() ? router.back() : router.replace(payDepositHref()));
+  const { notsure } = useLocalSearchParams<{ notsure?: string }>();
+  return () => router.dismissTo(notsure === '1' ? { pathname: '/pay/choose', params: { notsure: '1' } } : payDepositHref());
 }
 
 function Problem({ title, body, retry }: { title: string; body?: string; retry?: () => void }) {
@@ -105,7 +107,7 @@ function Problem({ title, body, retry }: { title: string; body?: string; retry?:
   );
 }
 
-function Details({ info }: { info: EtransferStart }) {
+function Details({ info, readOnly = false }: { info: EtransferStart; readOnly?: boolean }) {
   const router = useRouter();
   const toast = useToast();
   const online = useIsOnline();
@@ -149,12 +151,20 @@ function Details({ info }: { info: EtransferStart }) {
       topInset={false}
       footer={
         <View testID="et-actions" style={styles.actions} onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}>
-          <Button size="lg" fullWidth loading={busy} disabled={online === false || problem === 'closed'} onPress={sent}>
-            {t('pay.et.sent')}
-          </Button>
-          <Button variant="tertiary" fullWidth onPress={other}>
-            {t('pay.et.other')}
-          </Button>
+          {readOnly ? (
+            <Button size="lg" fullWidth onPress={() => router.dismissTo('/pay/etransfer/status')}>
+              {t('bkg.prepay.seeStatus')}
+            </Button>
+          ) : (
+            <>
+              <Button size="lg" fullWidth loading={busy} disabled={online === false || problem === 'closed'} onPress={sent}>
+                {t('pay.et.sent')}
+              </Button>
+              <Button variant="tertiary" fullWidth onPress={other}>
+                {t('pay.et.other')}
+              </Button>
+            </>
+          )}
         </View>
       }
     >

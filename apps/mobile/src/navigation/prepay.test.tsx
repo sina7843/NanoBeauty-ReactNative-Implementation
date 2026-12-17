@@ -339,7 +339,7 @@ describe('NANO-16 booking route with pay before booking', () => {
     await signIn();
     scriptApi({}, { prepay: pending() });
     const router = renderRouter(APP_DIR, { initialUrl: '/book/service?service=svc_laser' });
-    await pressWhenReady('Choose laser areas');
+    await pressWhenReady('Choose areas');
     await waitFor(() => expect(router.getPathname()).toBe('/book/areas'));
     fireEvent.press(screen.getByLabelText('Upper lip, $50'));
     expect(screen.getByText('The clinic is confirming your $50 e-Transfer. You can book once it’s confirmed.')).toBeTruthy();
@@ -367,8 +367,8 @@ describe('NANO-16 booking route with pay before booking', () => {
     await signIn();
     scriptApi();
     const router = renderRouter(APP_DIR, { initialUrl: '/book/service?service=svc_laser' });
-    await screen.findByRole('button', { name: 'Choose laser areas' });
-    await pressWhenReady('Choose laser areas');
+    await screen.findByRole('button', { name: 'Choose areas' });
+    await pressWhenReady('Choose areas');
     await waitFor(() => expect(router.getPathname()).toBe('/book/areas'));
     fireEvent.press(screen.getByLabelText('Upper lip, $50'));
     expect(screen.getByText('Next, choose how you’d like to pay.')).toBeTruthy();
@@ -386,6 +386,63 @@ describe('NANO-16 booking route with pay before booking', () => {
     await waitFor(() => expect(router.getPathname()).toBe('/book/how-it-works'));
     fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(router.getPathname()).toBe('/book/fresha'));
+  });
+
+  it.each([
+    ['deposit', {}, 'Your $50.00 deposit is saved in your Wallet.'],
+    ['full', { plan: 'full' as const, amountCAD: 550 }, 'Your $550.00 payment is saved in your Wallet.'],
+    ['financed', { plan: 'financed' as const, amountCAD: 550, method: 'klarna' as const }, 'Your $550.00 payment with Klarna is saved in your Wallet.'],
+  ])('NF-79: BKG-12 after a %s payment says what was paid; steps 2 and 3 stay', async (_plan, over, body) => {
+    await signIn();
+    scriptApi({}, { prepay: paid(over) });
+    renderRouter(APP_DIR, { initialUrl: '/book/how-it-works?service=svc_hifu' });
+    expect(await screen.findByText('1. Your payment is saved')).toBeTruthy();
+    expect(screen.getByText(body)).toBeTruthy();
+    expect(screen.queryByText('1. Choose how to pay')).toBeNull();
+    expect(screen.getByText('2. Pick your time in Fresha')).toBeTruthy();
+    expect(screen.getByText('3. We settle it at your visit')).toBeTruthy();
+  });
+
+  it('NF-80: BKG-12 on "Not sure yet" names only the deposit', async () => {
+    mockPaymentMethods = { card: true, applePay: true, googlePay: true, klarna: true, affirm: true };
+    await signIn();
+    scriptApi();
+    renderRouter(APP_DIR, { initialUrl: '/book/how-it-works?notsure=1' });
+    expect(await screen.findByText('A $50 deposit by Interac e-Transfer. It’s saved in your Wallet.')).toBeTruthy();
+    expect(screen.queryByText(/full amount|Klarna|Affirm/)).toBeNull();
+  });
+
+  it('NF-14: BKG-01 lists the Popular treatments plus what is picked, links right under; search finds the rest', async () => {
+    await signIn();
+    const home = { hero: { title: 'h', subtitle: 's', photo: null, alt: '' }, offers: [], rating: null, sample: false, serverTime: '2026-12-10T22:00:00.000Z', featured: [catalog.services[1]] };
+    scriptApi({ 'GET /v1/content/home': () => ({ status: 200, body: home }) });
+    renderRouter(APP_DIR, { initialUrl: '/book/service?service=svc_hifu' });
+    expect(await screen.findByRole('checkbox', { name: /^Biomicroneedling SQT/ })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('checkbox', { name: /^Laser Hair Removal/ })).toBeNull());
+    expect(screen.getByRole('checkbox', { name: /^12D HIFU/ })).toBeTruthy(); // already picked
+    expect(screen.getByText('Browse all treatments')).toBeTruthy();
+    expect(screen.getByText('Not sure yet? Hold a visit with a $50 deposit')).toBeTruthy();
+    fireEvent.changeText(screen.getByPlaceholderText('Search treatments'), 'laser');
+    expect(await screen.findByRole('checkbox', { name: /^Laser Hair Removal/ })).toBeTruthy();
+  });
+
+  it('NF-72: BKG-01 pending (gate confirm): "See e-Transfer status" works with nothing picked', async () => {
+    await signIn();
+    scriptApi({}, { prepay: pending() });
+    const router = renderRouter(APP_DIR, { initialUrl: '/book/service' });
+    await pressWhenReady('See e-Transfer status');
+    await waitFor(() => expect(router.getPathname()).toBe('/pay/etransfer/status'));
+  });
+
+  it('NF-40: PAY-12 over the booking modal: the header back is "Back", never the route name "book"', async () => {
+    await signIn();
+    scriptApi();
+    const router = renderRouter(APP_DIR, { initialUrl: '/book/how-it-works?service=svc_hifu' });
+    fireEvent.press(await screen.findByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/pay/choose'));
+    await screen.findByText('How would you like to pay?');
+    expect(screen.queryByRole('button', { name: 'book' })).toBeNull();
+    expect(screen.queryByLabelText('book')).toBeNull();
   });
 
   it.each(['PREPAY_OFF', 'conflict'])('creating the order answers 409 %s → BKG-08 (today’s hand-off / already paid)', async (code) => {
@@ -618,6 +675,29 @@ describe('NANO-16 PAY-10 Pay by e-Transfer', () => {
     expect(await screen.findByText('This e-Transfer was closed. Pay another way in the app.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'I’ve sent it' }).props.accessibilityState).toMatchObject({ disabled: true });
   });
+
+  it('NF-21: "Choose another way to pay" opened from PAY-01 goes to PAY-12 (one tap), keeping notsure', async () => {
+    await signIn();
+    scriptApi({ [ET_START]: start, ...depositRoutes });
+    const router = renderRouter(APP_DIR, { initialUrl: '/pay/choose?notsure=1' });
+    fireEvent.press(await screen.findByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/pay/etransfer'));
+    expect(router.getSearchParams()).toMatchObject({ notsure: '1' });
+    fireEvent.press(await screen.findByRole('button', { name: 'Choose another way to pay' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/pay/choose'));
+    expect(router.getSearchParams()).toMatchObject({ notsure: '1' });
+  });
+
+  it('NF-61: "View e-Transfer details" for a code already sent is read-only with one "See e-Transfer status"', async () => {
+    await signIn();
+    scriptApi({}, { prepay: pending() });
+    const router = renderRouter(APP_DIR, { initialUrl: '/pay/etransfer' });
+    expect(await screen.findByText(EMAIL)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'I’ve sent it' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Choose another way to pay' })).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'See e-Transfer status' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/pay/etransfer/status'));
+  });
 });
 
 describe('NANO-16 PAY-11 e-Transfer status', () => {
@@ -747,6 +827,41 @@ describe('NANO-16 BKG-08 pay states', () => {
     expect(screen.getByRole('button', { name: 'Pay $50 deposit' })).toBeTruthy();
     expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
   });
+
+  it('NF-71: cached prepay.on=false and a 409 PREPAY_REQUIRED renders notpaid, not a dead button', async () => {
+    mockPrepayOn = false; // the clinic turned prepay on after this app cached its settings
+    await signIn();
+    basket.ensure('svc_hifu');
+    scriptApi({ 'POST /v1/bookings/handoffs': () => ({ status: 409, body: { error: { code: 'PREPAY_REQUIRED', message: 'Pay first', requestId: 'req-1', prepay: status() } } }) });
+    const router = renderRouter(APP_DIR, { initialUrl: '/book/fresha' });
+    fireEvent.press(await screen.findByRole('button', { name: 'Continue to Fresha' }));
+    expect(await screen.findByText('Pay the deposit first')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Continue to Fresha' })).toBeNull();
+    mockPrepayOn = true; // the settings re-read the 409 asked for
+    fireEvent.press(screen.getByRole('button', { name: 'Pay $50 deposit' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/pay/choose'));
+    expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
+  });
+
+  it('NF-01 / NF-41: paid in full or over time reads as a payment; the treatment line names its areas', async () => {
+    await signIn();
+    basket.setAreas('svc_laser', { set: 'women', names: ['Upper lip'] });
+    scriptApi({}, { prepay: paid({ plan: 'full', amountCAD: 550 }) });
+    renderRouter(APP_DIR, { initialUrl: '/book/fresha' });
+    expect(await screen.findByText('Paid in full · $550.00')).toBeTruthy();
+    expect(screen.getByText('Your payment is saved in Wallet')).toBeTruthy();
+    expect(screen.getByText('$550.00 · applied at your visit')).toBeTruthy();
+    expect(screen.getByText('Laser Hair Removal · Upper lip')).toBeTruthy();
+    expect(screen.queryByText(/deposit is saved/)).toBeNull();
+  });
+
+  it('NF-01: financed reads "Paying over time"', async () => {
+    await signIn();
+    scriptApi({}, { prepay: paid({ plan: 'financed', amountCAD: 550 }) });
+    renderRouter(APP_DIR, { initialUrl: '/book/fresha' });
+    expect(await screen.findByText('Paying over time · $550.00')).toBeTruthy();
+    expect(screen.getByText('Your payment is saved in Wallet')).toBeTruthy();
+  });
 });
 
 describe('NANO-16 BKG-09 deposit lines', () => {
@@ -790,6 +905,21 @@ describe('NANO-16 BKG-09 deposit lines', () => {
     expect(await screen.findByText('You’re booked')).toBeTruthy();
     expect(await screen.findByText('Your deposit will be taken off your bill at the visit.')).toBeTruthy();
     await waitFor(async () => expect(await AsyncStorage.getItem('nano.private.prepay.bookedDeposit')).toBe('dep-1'));
+  });
+
+  it('NF-01: a full payment reads as a payment on notyet and confirmed', async () => {
+    await signIn();
+    scriptApi(handoff('notyet'), { prepay: paid({ plan: 'full', amountCAD: 550 }) });
+    renderRouter(APP_DIR, { initialUrl: `/book/fresha-return?handoff=${HANDOFF}` });
+    expect(await screen.findByText('Your $550 payment stays in your Wallet.')).toBeTruthy();
+    expect(screen.queryByText(/deposit stays/)).toBeNull();
+  });
+
+  it('NF-01: confirmed after a financed payment says it is applied at the visit', async () => {
+    await signIn();
+    scriptApi(handoff('confirmed'), { prepay: paid({ plan: 'financed', amountCAD: 550 }) });
+    renderRouter(APP_DIR, { initialUrl: `/book/fresha-return?handoff=${HANDOFF}` });
+    expect(await screen.findByText('Your payment is saved in Wallet and applied at your visit.')).toBeTruthy();
   });
 });
 

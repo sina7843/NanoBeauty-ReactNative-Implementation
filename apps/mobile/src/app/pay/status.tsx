@@ -217,9 +217,17 @@ function Status({ attemptId, orderId }: { attemptId: string; orderId: string }) 
               {home}
             </>
           ) : (
-            <Button size="lg" fullWidth onPress={chooseMethod}>
-              {t('pay.cancelled.choose')}
-            </Button>
+            <>
+              <Button size="lg" fullWidth onPress={chooseMethod}>
+                {t('pay.cancelled.choose')}
+              </Button>
+              {/* NF-10 (PAY-07 ctx=other): a full or financed prepayment also offers the board's "Cancel booking" → Home. */}
+              {prepaid ? (
+                <Button variant="tertiary" fullWidth onPress={() => router.dismissTo('/home')}>
+                  {t('pay.cancelled.cancelBooking')}
+                </Button>
+              ) : null}
+            </>
           )
         }
       >

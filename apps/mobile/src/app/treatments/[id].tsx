@@ -111,7 +111,8 @@ function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
       {t('trt.chooseAreasCta')}
     </Button>
   ) : (
-    <Button size="lg" fullWidth iconAfter={mode === 'handoff' ? 'arrow-square-out' : undefined} onPress={() => router.push(book())}>
+    // NF-20 (D-QA-72): the next screen is BKG-12 in the app, not Fresha, so no trailing external-link icon.
+    <Button size="lg" fullWidth onPress={() => router.push(book())}>
       {t('trt.bookThis')}
     </Button>
   );

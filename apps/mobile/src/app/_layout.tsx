@@ -88,8 +88,10 @@ function Navigator() {
         {/* The title is never shown; it is the iOS back label of screens pushed from a tab ("Home", "Visits"…; N-TRT-1). */}
         <Stack.Screen name="(tabs)" options={({ route }) => ({ headerShown: false, animation: 'none', title: tabsBackTitle(getFocusedRouteNameFromRoute(route)) })} />
         {/* Modal stacks for booking and payment (phase-7 route map). */}
-        <Stack.Screen name="book" options={{ headerShown: false, presentation: 'modal' }} />
-        <Stack.Screen name="pay" options={{ headerShown: false, presentation: 'modal' }} />
+        {/* NF-40: never shown; it is the back label (and screen-reader name) of the first screen of the next modal stack
+            (PAY-12 over the booking modal read "book"). */}
+        <Stack.Screen name="book" options={{ headerShown: false, presentation: 'modal', title: t('common.back') }} />
+        <Stack.Screen name="pay" options={{ headerShown: false, presentation: 'modal', title: t('common.back') }} />
         <Stack.Screen name="auth" options={{ headerShown: false, presentation: 'modal', gestureEnabled: !onboarding }} />
         {/* Staff workspace: its own StaffBar header (ADMIN 01/07). */}
         <Stack.Screen name="staff" options={{ headerShown: false }} />

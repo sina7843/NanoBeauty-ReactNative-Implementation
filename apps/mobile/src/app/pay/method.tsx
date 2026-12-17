@@ -47,6 +47,8 @@ export default function PayMethod() {
 }
 
 function Choose({ orderId }: { orderId: string | undefined }) {
+  // NF-21: "Not sure yet" rides along to PAY-10 so its "Choose another way to pay" returns to the same PAY-12.
+  const { notsure } = useLocalSearchParams<{ notsure?: string }>();
   const router = useRouter();
   const online = useIsOnline();
   const { session } = useAuth();
@@ -105,7 +107,13 @@ function Choose({ orderId }: { orderId: string | undefined }) {
   const rows = list.filter((m) => m !== wallet);
   const available = list.filter((m) => m.available);
   const selected = chosen ?? rows.find((m) => m.available)?.method ?? null;
-  const detail = (m: MethodOption & { method: PaymentMethod }) => (m.method === 'card' ? t('pay.method.cardSub') : m.note);
+  // NF-08 (PAY-01 c02): the board's Klarna / Affirm details are the app's copy; a package keeps none (deviation row 148).
+  const detail = (m: MethodOption & { method: PaymentMethod }) =>
+    m.method === 'card'
+      ? t('pay.method.cardSub')
+      : (m.method === 'klarna' || m.method === 'affirm') && order.kind !== 'package'
+        ? t(m.method === 'klarna' ? 'pay.method.klarnaSub' : 'pay.method.affirmSub')
+        : m.note;
 
   if (order.status !== 'pending') {
     return (
@@ -190,7 +198,7 @@ function Choose({ orderId }: { orderId: string | undefined }) {
       title={t('pay.method.etransfer')}
       subtitle={t('pay.method.etransferSub', { count: settings?.prepay?.etransfer.expireDays ?? 1 })}
       disabled={offline || busy !== null}
-      onPress={() => router.push({ pathname: '/pay/etransfer', params: { order: order.id } })}
+      onPress={() => router.push({ pathname: '/pay/etransfer', params: { order: order.id, ...(notsure === '1' ? { notsure: '1' } : {}) } })}
     />
   ) : null;
   const anyAvailable = available.length > 0 || etransfer;

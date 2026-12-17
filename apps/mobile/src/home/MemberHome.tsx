@@ -223,7 +223,6 @@ function LastVisit({ visit, zone, mode, catalog }: { visit: Visit; zone: string;
         {service ? (
           <Button
             icon="calendar-plus"
-            iconAfter={mode === 'handoff' ? 'arrow-square-out' : undefined}
             fullWidth
             onPress={() => router.push({ pathname: mode === 'handoff' ? '/book/how-it-works' : '/book/service', params: { service: service.id } })}
           >

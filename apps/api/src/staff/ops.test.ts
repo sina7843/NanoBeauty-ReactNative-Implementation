@@ -274,7 +274,7 @@ describe('selling items share the draft model (STF-05/07/15/16, D35/D36)', () =>
       'First version',
     ]);
     const customer = (await t.req('GET', '/v1/policies/booking')).json();
-    expect(customer.version).toBe('v4');
+    expect(customer.version).toBe('4');
     expect(customer.sections[0].body).toBe('Change up to 48 hours before.');
   });
 });

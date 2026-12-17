@@ -20,7 +20,7 @@ type HomeQuery = { data?: { data: HomeContent; savedAt?: string }; isError: bool
  * HOM-01 guest home (`Main` board, HOME-SPEC §1): the sections in their fixed order, each from live data and left
  * out when off in STF-34 or empty. Loading shows a skeleton; offline the saved copy with the banner above.
  */
-export function GuestHome({ home, bootstrap, compactHero }: { home: HomeQuery; bootstrap: SettingsBootstrap | undefined; compactHero: boolean }) {
+export function GuestHome({ home, bootstrap }: { home: HomeQuery; bootstrap: SettingsBootstrap | undefined }) {
   const router = useRouter();
   const catalog = useCatalog().data?.data;
   const h = home.data?.data;
@@ -34,7 +34,7 @@ export function GuestHome({ home, bootstrap, compactHero }: { home: HomeQuery; b
       <View style={styles.hero}>
         {h ? (
           <>
-            <Hero hero={h.hero} ratio={compactHero ? '16 / 5.6' : '16 / 10'} />
+            <Hero hero={h.hero} />
             {on('rating') ? <RatingSummary rating={h.rating} enabled /> : null}
           </>
         ) : home.isError ? (
@@ -88,12 +88,11 @@ export function GuestHome({ home, bootstrap, compactHero }: { home: HomeQuery; b
   );
 }
 
-/** Brand card: the photo, eyebrow, title and accent line on the brand surface (Main board, 28 px corners). */
-function Hero({ hero, ratio }: { hero: HomeContent['hero']; ratio: '16 / 10' | '16 / 5.6' }) {
-  const { colors } = useTheme();
+/** Brand card: the photo, eyebrow, title and accent line on the brand surface (NF-33: the DS card, NF-34: 16 / 10 in every state). */
+function Hero({ hero }: { hero: HomeContent['hero'] }) {
   return (
-    <View style={[styles.brand, { backgroundColor: colors.surfaceBrand }]}>
-      <PhotoFrame rounded={false} source={imageFor(hero.photo)} alt={hero.alt} ratio={ratio} />
+    <Card tone="brand" padded={false}>
+      <PhotoFrame rounded={false} source={imageFor(hero.photo)} alt={hero.alt} ratio="16 / 10" />
       <View style={styles.brandText}>
         {hero.eyebrow ? (
           <Text variant="overline" tone="onBrand">
@@ -107,7 +106,7 @@ function Hero({ hero, ratio }: { hero: HomeContent['hero']; ratio: '16 / 10' | '
           {hero.subtitle}
         </Text>
       </View>
-    </View>
+    </Card>
   );
 }
 
@@ -158,7 +157,7 @@ function Ways({ ways }: { ways: NonNullable<HomeContent['ways']> }) {
       <View style={styles.grid}>
         {tiles.map((tile) => (
           <View key={tile.title} style={styles.half}>
-            <Card onPress={() => router.push(tile.href)} accessibilityLabel={`${tile.title}, ${tile.sub}`}>
+            <Card fill onPress={() => router.push(tile.href)} accessibilityLabel={`${tile.title}, ${tile.sub}`}>
               <View style={styles.tile}>
                 <Dot icon={tile.icon} />
                 <View style={styles.tileText}>
@@ -394,14 +393,14 @@ function FindUs({ findUs, clinic }: { findUs: NonNullable<HomeContent['findUs']>
           <View style={styles.grid}>
             {url ? (
               <View style={styles.half}>
-                <Button variant="secondary" icon="arrow-square-out" fullWidth onPress={() => Linking.openURL(url).catch(() => undefined)}>
+                <Button variant="secondary" icon="arrow-square-out" fullWidth fit onPress={() => Linking.openURL(url).catch(() => undefined)}>
                   {t('hom.directions')}
                 </Button>
               </View>
             ) : null}
             {digits ? (
               <View style={styles.half}>
-                <Button variant="secondary" icon="phone" fullWidth onPress={() => Linking.openURL(`tel:${digits}`).catch(() => undefined)}>
+                <Button variant="secondary" icon="phone" fullWidth fit onPress={() => Linking.openURL(`tel:${digits}`).catch(() => undefined)}>
                   {t('hom.call')}
                 </Button>
               </View>
@@ -424,7 +423,6 @@ function InfoLine({ icon, children }: { icon: IconName; children: ReactNode }) {
 
 const styles = StyleSheet.create({
   hero: { gap: space['4'] },
-  brand: { borderRadius: radius.xl, overflow: 'hidden' },
   brandText: { gap: space['2'], paddingHorizontal: space['5'], paddingTop: space['4'], paddingBottom: space['6'] },
   actions: { gap: space['2'] },
   section: { gap: space['3'] },

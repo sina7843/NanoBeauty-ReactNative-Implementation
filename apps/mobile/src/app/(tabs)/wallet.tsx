@@ -57,12 +57,12 @@ function SignedIn() {
   const actions = (
     <View style={styles.actions}>
       <View style={styles.flex}>
-        <Button variant="secondary" icon="package" fullWidth onPress={() => router.push('/wallet/buy-package')}>
+        <Button variant="secondary" icon="package" fullWidth fit onPress={() => router.push('/wallet/buy-package')}>
           {t('wal.buyPackage')}
         </Button>
       </View>
       <View style={styles.flex}>
-        <Button variant="secondary" icon="gift" fullWidth onPress={() => router.push('/wallet/gift/design')}>
+        <Button variant="secondary" icon="gift" fullWidth fit onPress={() => router.push('/wallet/gift/design')}>
           {t('wal.sendGiftShort')}
         </Button>
       </View>

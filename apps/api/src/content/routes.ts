@@ -105,7 +105,7 @@ export function registerContentRoutes(app: FastifyInstance, { now }: { now: () =
            FROM services WHERE status <> 'draft' ORDER BY sort`,
       ),
       db.query<{ id: string; name: string; title: string | null; bio: string | null; photo: string | null; profile_consent: boolean; sample: boolean }>(
-        `SELECT id, name, title, bio, photo, profile_consent, sample FROM professionals WHERE NOT hidden AND status = 'live' ORDER BY name`,
+        `SELECT id, name, title, bio, photo, profile_consent, sample FROM professionals WHERE NOT hidden AND status = 'live' ORDER BY sort, name`,
       ),
       activeMedia(db),
     ]);
@@ -198,7 +198,7 @@ export function registerContentRoutes(app: FastifyInstance, { now }: { now: () =
         )
       : [];
     const team = await db.query<{ id: string; name: string; title: string | null; photo: string | null; profile_consent: boolean }>(
-      `SELECT id, name, title, photo, profile_consent FROM professionals WHERE NOT hidden AND status = 'live' ORDER BY name`,
+      `SELECT id, name, title, photo, profile_consent FROM professionals WHERE NOT hidden AND status = 'live' ORDER BY sort, name`,
     );
     const [findus] = await db.query<{ id: string; alt_text: string | null }>(`SELECT id::text AS id, alt_text FROM media WHERE key = 'findus-1' AND status = 'active'`);
     const clinic = row!.clinic as { address?: string; phone?: string | null; parking?: string | null; directionsText?: string | null; directionsUrl?: string | null };
@@ -375,7 +375,7 @@ export function registerContentRoutes(app: FastifyInstance, { now }: { now: () =
   app.get('/v1/policies/:id', async (request, reply) => {
     const { id } = z.object({ id: z.string().min(1).max(40) }).parse(request.params);
     const [p] = await db.query<{ id: string; title: string; version: string; updated_on: Date | string; sections: unknown; sample: boolean }>(
-      'SELECT id, title, version_label AS version, updated_on::text AS updated_on, sections, sample FROM policies WHERE id = $1',
+      "SELECT id, title, ltrim(version_label, 'v') AS version, updated_on::text AS updated_on, sections, sample FROM policies WHERE id = $1",
       [id],
     );
     if (!p) throw new HttpError(404, 'not_found', 'Policy not found.');

@@ -158,11 +158,17 @@ describe('import:clinic (CONTENT-IMPORT §3, §8)', () => {
     expect((await t.results()).filter((r) => r.serviceId === 'svc_hifu')).toHaveLength(3);
     // Team: photo and bio with profile consent; the group photo is active for Home "Meet the team".
     expect(c.professionals.map((p) => [p.name, keyOf.get(p.profile?.photo ?? ''), !!p.profile?.bio])).toEqual([
+      ['Nazanin (Naz)', 'team-naz', true],
+      ['Maria', 'team-maria', true],
       ['Anna', 'team-anna', true],
       ['Ati', 'team-ati', true],
-      ['Maria', 'team-maria', true],
-      ['Nazanin (Naz)', 'team-naz', true],
     ]);
+    // NF-81 (D-QA-75): Home "Meet the team" has the same order, and the migration is safe to run twice.
+    const home = (await t.req('GET', '/v1/content/home')).json() as { team: { id: string }[] };
+    expect(home.team.map((m) => m.id)).toEqual(['stf_naz', 'stf_maria', 'stf_anna', 'stf_ati']);
+    const sql = readFileSync(fileURLToPath(new URL('../../migrations/0027_professionals_sort.sql', import.meta.url)), 'utf8');
+    await t.db.exec(sql);
+    expect((await t.db.query<{ id: string }>('SELECT id FROM professionals WHERE status = \'live\' ORDER BY sort, name')).map((r) => r.id)).toEqual(['stf_naz', 'stf_maria', 'stf_anna', 'stf_ati']);
     expect(await t.count("SELECT count(*) FROM media WHERE key = 'team-group' AND status = 'active'")).toBe(1);
     // Home concern chips (R5-HOM-2) and the clinic details (directionsUrl = the website's Google Business Profile link).
     expect(c.concerns.filter((x) => x.homeRank !== null).sort((a, b) => a.homeRank! - b.homeRank!).map((x) => x.name)).toEqual([

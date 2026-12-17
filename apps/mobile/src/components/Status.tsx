@@ -216,7 +216,9 @@ export function PriceTag({ kind = 'fixed', amount = 0, min = 0, max = 0, unit, w
           <Text variant={variant} tone="primary">
             {money(amount)}
           </Text>
-          {was != null ? <RNText style={[muted, styles.struck]}>{` ${money(was)}`}</RNText> : null}
+          {/* NF-59: the gap sits outside the struck text so the line doesn't run under it. */}
+          {was != null ? <RNText>{' '}</RNText> : null}
+          {was != null ? <RNText style={[muted, styles.struck]}>{money(was)}</RNText> : null}
         </>
       );
       note = endsAt ? t('price.offerEnds', { endsAt }) : null;
@@ -293,7 +295,8 @@ const styles = StyleSheet.create({
   skeletonLine: { height: 14, borderRadius: radius.full },
   state: { alignItems: 'center', gap: space['3'], paddingVertical: space['8'], paddingHorizontal: space['5'] },
   stateIcon: { width: 64, height: 64, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
-  actions: { alignSelf: 'stretch', gap: space['2'], marginTop: space['2'] },
+  // NF-43: buttons run to the screen margin, not inside the text's extra padding.
+  actions: { alignSelf: 'stretch', gap: space['2'], marginTop: space['2'], marginHorizontal: -space['5'] },
   spinnerIos: { transform: [{ scale: 1.4 }] },
   mono: { fontFamily: 'Sora-SemiBold', fontVariant: ['tabular-nums'], letterSpacing: 0.6 },
   price: { gap: 2 },

@@ -452,7 +452,7 @@ export const DEFS: Def[] = [
     name: (d) => String(d.title),
     // STF-33: "v3 · live since 12 Sep", "v1 · live" (sample text has no publish date), "v3 draft · waiting for review".
     subtitle: (r) => {
-      const next = `v${Number(String(r.version_label).replace(/\D/g, '')) + 1}`;
+      const next = `v${parseInt(String(r.version_label).replace(/^v/, ''), 10) + 1}`;
       if (r.draft) return r.in_review ? `${next} draft · waiting for review` : `${next} draft`;
       // A `date` column: a string, or a Date at local midnight, depending on the driver.
       const on = r.updated_on instanceof Date ? r.updated_on : new Date(`${String(r.updated_on)}T12:00:00`);

@@ -188,8 +188,8 @@ export async function importClinic(db: Db, opts: { dir: string; ownerPhone: stri
     for (const c of s.concerns) tally('concerns', await upsert(tx, 'concerns', 'id', { id: c.id, name: c.name, sort: c.sort, home_rank: c.home_rank }));
     tally('concerns', (await tx.query(`UPDATE concerns SET home_rank = NULL WHERE home_rank IS NOT NULL AND id <> ALL($1) RETURNING id`, [s.concerns.map((c) => c.id)])).length);
 
-    for (const p of s.professionals)
-      tally('professionals', await upsert(tx, 'professionals', 'id', { id: p.id, name: p.name, title: p.title, bio: p.bio, photo: photo(p.photo, `professional ${p.id}`), profile_consent: p.profile_consent, sample: false, hidden: false, status: 'live' }, { insertOnly: live, bump: ['version = t.version + 1', 'updated_at = EXCLUDED.published_at', 'published_at = COALESCE(t.published_at, EXCLUDED.published_at)'] }));
+    for (const [i, p] of s.professionals.entries())
+      tally('professionals', await upsert(tx, 'professionals', 'id', { id: p.id, sort: i, name: p.name, title: p.title, bio: p.bio, photo: photo(p.photo, `professional ${p.id}`), profile_consent: p.profile_consent, sample: false, hidden: false, status: 'live' }, { insertOnly: live, bump: ['version = t.version + 1', 'updated_at = EXCLUDED.published_at', 'published_at = COALESCE(t.published_at, EXCLUDED.published_at)'] }));
     tally('professionals', (await tx.query(`UPDATE professionals SET status = 'archived', archived_at = $2, version = version + 1 WHERE sample AND status <> 'archived' AND id <> ALL($1) RETURNING id`, [s.professionals.map((p) => p.id), at])).length);
 
     for (const [i, m] of s.media.entries()) {

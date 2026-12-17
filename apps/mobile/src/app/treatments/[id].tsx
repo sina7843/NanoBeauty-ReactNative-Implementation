@@ -60,6 +60,9 @@ function Gone() {
   return <Redirect href={OLD_LINK_HREF} />;
 }
 
+/** "Naz", "Naz and Maria", "Naz, Maria and Anna". */
+const andList = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${t('common.and')} ${names.at(-1)}`);
+
 function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
   const router = useRouter();
   const settingsData = useSettings().data?.data;
@@ -103,7 +106,7 @@ function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
       : (`/book/professional?service=${service.id}` as Href);
 
   const footer = consult ? (
-    <Button size="lg" icon="chat-circle-text" fullWidth disabled={!consultPrice} onPress={() => router.push(book())}>
+    <Button size="lg" icon="chat-circle" fullWidth disabled={!consultPrice} onPress={() => router.push(book())}>
       {t('trt.bookConsult', { price: consultPrice ?? '' })}
     </Button>
   ) : service.perArea ? (
@@ -142,14 +145,16 @@ function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
           ) : null}
         </View>
         {payLine ? (
-          <View style={styles.inline}>
-            <Icon name="wallet" size={16} tone="inkMuted" />
-            <Text variant="caption" tone="inkMuted" style={styles.flexShrink}>
+          <View style={styles.payLine}>
+            <View style={styles.payIcon}>
+              <Icon name="wallet" size={16} tone="inkMuted" />
+            </View>
+            <Text variant="caption" tone="inkMuted" style={styles.flex1}>
               {payLine}
             </Text>
           </View>
         ) : null}
-        {consult && settings ? (
+        {consult && settings && !payLine ? (
           <View style={styles.inline}>
             {settings.sample ? <Badge tone="sample">{t('badge.sample')}</Badge> : null}
             <Text variant="caption" tone="inkMuted">
@@ -195,19 +200,19 @@ function Detail({ service, catalog }: { service: Service; catalog: Catalog }) {
           ) : null}
           {service.suitabilityArticle ? (
             <ListRow
-              icon="first-aid-kit"
+              icon="question"
               title={t('trt.suitability')}
               subtitle={t('trt.suitabilitySub')}
               onPress={() => router.push({ pathname: '/support/[article]', params: { article: service.suitabilityArticle! } })}
             />
           ) : null}
-          {/* One "Who performs it" row with the known names ("Naz, Maria"; N-TRT-3, NG-FE-other f). Profiles only with
+          {/* One "Who performs it" row with the known names ("Naz and Maria", D-QA-75; N-TRT-3, NG-FE-other f). Profiles only with
               consent on file (C5): the row opens the first profile, or is plain when none has one. */}
           {performers.length ? (
             <ListRow
               icon="user-circle"
               title={t('trt.performedBy')}
-              subtitle={performers.map((p) => knownName(p.name)).join(', ')}
+              subtitle={andList(performers.map((p) => knownName(p.name)))}
               onPress={withProfile[0] ? () => router.push({ pathname: '/professionals/[id]', params: { id: withProfile[0]!.id, back: service.name } }) : undefined}
             />
           ) : null}
@@ -267,21 +272,21 @@ function Steps({ steps }: { steps: NonNullable<Service['steps']> }) {
   const { colors } = useTheme();
   return (
     <View style={[styles.steps, { backgroundColor: colors.surfaceTint }]}>
-      <Text variant="titleMd" accessibilityRole="header" style={{ color: colors.onTint }}>
+      <Text variant="titleMd" accessibilityRole="header" tone="onTint">
         {t('trt.expect')}
       </Text>
       {steps.map((st, i) => (
         <View key={`${i}-${st.title}`} style={styles.step} accessible accessibilityLabel={`${i + 1}. ${st.title}. ${st.text}`}>
           <View style={[styles.stepNumber, { backgroundColor: colors.primary }]}>
-            <Text variant="label" style={{ color: colors.onPrimary }}>
+            <Text variant="label" tone="onPrimary">
               {String(i + 1)}
             </Text>
           </View>
           <View style={styles.flexShrink}>
-            <Text variant="body" strong style={{ color: colors.onTint }}>
+            <Text variant="body" strong tone="onTint">
               {st.title}
             </Text>
-            <Text variant="caption" style={{ color: colors.onTint }}>
+            <Text variant="caption" tone="onTint">
               {st.text}
             </Text>
           </View>
@@ -349,7 +354,7 @@ function ContactDetail({ service, catalog }: { service: Service; catalog: Catalo
           {service.name}
         </Text>
         <View style={styles.meta}>
-          <Text variant="headline">{t('trt.free')}</Text>
+          <Text variant="headline" tone="inkDisplay">{t('trt.free')}</Text>
           {service.durationLabel ? (
             <View style={styles.inline}>
               <Icon name="clock" size={16} tone="inkMuted" />
@@ -400,7 +405,7 @@ function NotBookable({ service, catalog }: { service: Service; catalog: Catalog 
     <Screen
       topInset={false}
       footer={
-        <Button size="lg" icon="chat-circle-text" fullWidth onPress={() => router.push({ pathname: '/support/contact', params: { topic: service.name } })}>
+        <Button size="lg" icon="chat-circle" fullWidth onPress={() => router.push({ pathname: '/support/contact', params: { topic: service.name } })}>
           {t('trt.askClinic')}
         </Button>
       }
@@ -455,6 +460,10 @@ const styles = StyleSheet.create({
   inline: { flexDirection: 'row', alignItems: 'center', gap: space['1'], flexWrap: 'wrap' },
   faq: { gap: space['2'] },
   flexShrink: { flexShrink: 1, gap: space['1'] },
+  // NF-55: icon beside the text, wrapped lines align with the first line.
+  payLine: { flexDirection: 'row', alignItems: 'flex-start', gap: space['2'] },
+  payIcon: { marginTop: 2 },
+  flex1: { flex: 1 },
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
   // Two per row at any width: (100% − one gap) / 2.
   fact: { flexBasis: '47%', flexGrow: 1, gap: 2, padding: space['3'], borderRadius: radius.md, borderWidth: 1 },

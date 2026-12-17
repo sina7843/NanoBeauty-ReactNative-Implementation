@@ -194,7 +194,9 @@ describe('guest discovery on the real screens (NANO-03)', () => {
   it('consultation-only and unavailable treatments read correctly', async () => {
     renderRouter(APP_DIR, { initialUrl: '/treatments/svc_aw' });
     expect(await screen.findByRole('button', { name: 'Book a consultation · $20' })).toBeTruthy();
-    expect(screen.getByText('Consultation $20, credited to your treatment')).toBeTruthy();
+    // NF-09: with the pay line on, it is the only consultation line.
+    expect(screen.getByText(/^Starts with a \$20 consultation/)).toBeTruthy();
+    expect(screen.queryByText('Consultation $20, credited to your treatment')).toBeNull();
   });
 
   it('TRT-07: unavailable treatment explains and offers the clinic', async () => {
@@ -307,7 +309,7 @@ describe('guest discovery on the real screens (NANO-03)', () => {
 
   it('legal policy shows its version, and a saved copy is labelled when offline', async () => {
     const first = renderRouter(APP_DIR, { initialUrl: '/legal/booking' });
-    expect(await screen.findByText('Version 1.0 · updated 25 Sep 2026')).toBeTruthy();
+    expect(await screen.findByText('Version 1.0 · Updated 25 Sep 2026')).toBeTruthy();
     first.unmount();
     offline = true;
     renderRouter(APP_DIR, { initialUrl: '/legal/booking' });
@@ -327,7 +329,7 @@ describe('guest discovery on the real screens (NANO-03)', () => {
     catalog.services[0]!.professionals.push('stf_maria');
     try {
       renderRouter(APP_DIR, { initialUrl: '/treatments/svc_hifu' });
-      expect(await screen.findByText('Naz, Maria')).toBeTruthy();
+      expect(await screen.findByText('Naz and Maria')).toBeTruthy();
       expect(screen.getAllByText('Who performs it')).toHaveLength(1);
     } finally {
       catalog.professionals.pop();

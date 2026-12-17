@@ -934,7 +934,7 @@ describe('NANO-16 BKG-09 deposit lines', () => {
 });
 
 describe('HOM-02 paid card (NANO-16, v1.4 copy per plan, HOME-SPEC §2)', () => {
-  const GREETING = /(Good (morning|afternoon|evening)|Welcome back), Maria/;
+  const GREETING = /(Good (morning|afternoon|evening)|Welcome( back)?), Maria/;
   it('plan=deposit: "Deposit paid / You’ve paid a $50 deposit" → Pick your time in Fresha (BKG-08)', async () => {
     await signIn();
     scriptApi({}, { prepay: paid() });
@@ -1002,7 +1002,7 @@ describe('HOM-02 paid card (NANO-16, v1.4 copy per plan, HOME-SPEC §2)', () => 
     // Booked on BKG-09 since paying: the card goes, but the payment is still unused, so still no Last visit.
     await AsyncStorage.setItem('nano.private.prepay.bookedDeposit', 'dep-1');
     view = renderRouter(APP_DIR, { initialUrl: '/home' });
-    expect(await screen.findByText('Welcome back, Maria')).toBeTruthy();
+    expect(await screen.findByText(/^Welcome( back)?, Maria$/)).toBeTruthy();
     await waitFor(() => expect(called('GET /v1/prepay/status')).toBeGreaterThan(1));
     expect(screen.queryByText('Last visit')).toBeNull();
     view.unmount();

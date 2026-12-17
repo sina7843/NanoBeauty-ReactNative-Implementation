@@ -192,7 +192,7 @@ describe('support and policies (SUP 01–05, ACC-11)', () => {
     expect(hub.askTopics).toContain('Something else');
     expect((await t.get('/v1/support/articles/deposits')).json()).toMatchObject({ title: 'How do deposits work?', sample: true });
     // 0023: booking policy v2.0, no fees (D-QA-62), published over the 0021 clinic text.
-    expect(policySchema.parse((await t.get('/v1/policies/booking')).json())).toMatchObject({ version: 'v3', updatedOn: '2026-12-13', sample: false });
+    expect(policySchema.parse((await t.get('/v1/policies/booking')).json())).toMatchObject({ version: '3', updatedOn: '2026-12-13', sample: false });
   });
 
   it('Ask us needs a signed-in customer and returns a reference', async () => {

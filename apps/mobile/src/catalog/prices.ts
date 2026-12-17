@@ -23,6 +23,9 @@ export function priceTabs(catalog: Catalog, packages: Package[]): { id: string; 
  * its option rows ("Full face · $550"), the men's set under "Men" when it has any. Packages: price, sessions and
  * "Save $90 on 6 single visits" (CONTENT-IMPORT §5; hidden without a regular price).
  */
+/** NF-23: a `from` area reads "From $X", as TRT-05. */
+const areaPrice = (a: { kind: string; price: number }) => (a.kind === 'from' ? `${t('price.from')} ${money(a.price)}` : money(a.price));
+
 export function priceRows(catalog: Catalog, packages: Package[], tab: string, consultationCAD: number | null): PriceRow[] {
   if (tab === PACKAGES_TAB)
     return packages
@@ -34,10 +37,10 @@ export function priceRows(catalog: Catalog, packages: Package[], tab: string, co
   const rows: PriceRow[] = [];
   for (const s of catalog.services.filter((x) => x.categoryId === tab && x.status === 'live')) {
     rows.push({ kind: 'service', id: s.id, name: s.name, price: servicePriceLabel(s, consultationCAD) });
-    for (const a of s.areas?.women ?? []) rows.push({ kind: 'option', key: `${s.id}:w:${a.name}`, label: `${a.name} · ${money(a.price)}` });
+    for (const a of s.areas?.women ?? []) rows.push({ kind: 'option', key: `${s.id}:w:${a.name}`, label: `${a.name} · ${areaPrice(a)}` });
     if (s.areas?.men.length) {
       rows.push({ kind: 'sub', key: `${s.id}:men`, label: t('prc.men') });
-      for (const a of s.areas.men) rows.push({ kind: 'option', key: `${s.id}:m:${a.name}`, label: `${a.name} · ${money(a.price)}` });
+      for (const a of s.areas.men) rows.push({ kind: 'option', key: `${s.id}:m:${a.name}`, label: `${a.name} · ${areaPrice(a)}` });
     }
   }
   return rows;

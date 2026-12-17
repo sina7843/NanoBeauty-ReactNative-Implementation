@@ -2,12 +2,13 @@ import { space } from '@nano/design-tokens';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Chip, EmptyState, Screen, Skeleton, Text } from '../components';
+import { Button, Chip, EmptyState, Icon, Screen, Skeleton, Text } from '../components';
 import { PACKAGES_TAB, priceRows, priceTabs, type PriceRow } from '../catalog/prices';
 import { ContentGate } from '../content/ContentGate';
 import { useCatalog, usePackages } from '../content/queries';
 import { t } from '../i18n';
 import { useSettings } from '../settings/useSettings';
+import { FocusPressable } from '../components/press';
 import { useTheme } from '../theme/ThemeProvider';
 
 /**
@@ -50,7 +51,7 @@ export default function Prices() {
                     </Chip>
                   ))}
                 </ScrollView>
-                <View>
+                <View style={{ gap: space['1'] }}>
                   {priceRows(data, packages, tab, consultation).map((r) => (
                     <Row key={'id' in r ? r.id : r.key} row={r} onOpen={tab === PACKAGES_TAB ? undefined : (id) => router.push({ pathname: '/treatments/[id]', params: { id } })} />
                   ))}
@@ -78,16 +79,25 @@ function Row({ row, onOpen }: { row: PriceRow; onOpen?: (id: string) => void }) 
         {row.label}
       </Text>
     );
+  const open = row.kind === 'service' && onOpen ? () => onOpen(row.id) : undefined;
   const head = (
     <View style={styles.head}>
-      <Text variant="headline" style={styles.flex} accessibilityRole={row.kind === 'service' && onOpen ? 'link' : undefined} onPress={row.kind === 'service' && onOpen ? () => onOpen(row.id) : undefined}>
+      <Text variant="headline" style={styles.flex} tone={open ? 'primary' : undefined}>
         {row.name}
       </Text>
       <Text variant="body" strong style={styles.tabular}>
         {row.price}
       </Text>
+      {open ? <Icon name="caret-right" size={16} tone="inkMuted" /> : null}
     </View>
   );
+  // NF-19: the whole row is the 48 pt target, with a chevron as the cue.
+  if (row.kind === 'service' && open)
+    return (
+      <FocusPressable accessibilityRole="link" accessibilityLabel={`${row.name}, ${row.price}`} onPress={open} style={[styles.service, styles.serviceLink, { borderTopColor: colors.line }]}>
+        {head}
+      </FocusPressable>
+    );
   if (row.kind === 'service') return <View style={[styles.service, { borderTopColor: colors.line }]}>{head}</View>;
   return (
     <View style={[styles.pkg, { borderTopColor: colors.line }]} accessible accessibilityLabel={[row.name, row.price, row.sessions, row.save].filter(Boolean).join(', ')}>
@@ -112,6 +122,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'baseline', gap: space['3'] },
   tabular: { fontVariant: ['tabular-nums'] },
   service: { paddingTop: space['3'], paddingBottom: space['1'], borderTopWidth: 1 },
+  serviceLink: { minHeight: 48, justifyContent: 'center' },
   pkg: { paddingVertical: space['3'], gap: 2, borderTopWidth: 1 },
   indent: { paddingLeft: space['4'] },
   option: { paddingVertical: space['1'], fontVariant: ['tabular-nums'] },

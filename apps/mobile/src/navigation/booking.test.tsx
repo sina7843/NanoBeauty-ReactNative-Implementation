@@ -587,8 +587,20 @@ describe('NANO-13 phase 3a: signed-in Home (HOM-02 / HOM-03)', () => {
     await waitFor(() => expect(basket.get()).toEqual([{ serviceId: 'svc_hifu' }]));
   });
 
+  it('NF-83 (D-QA-78): the first Home reads "Welcome, Maria"; the next visit reads "Welcome back, Maria"', async () => {
+    await signIn();
+    scriptApi({});
+    const first = renderRouter(APP_DIR, { initialUrl: '/home' });
+    expect(await screen.findByRole('header', { name: 'Welcome, Maria' })).toBeTruthy();
+    await waitFor(async () => expect(await AsyncStorage.getItem('nb.homeSeen.c1')).toBe('1'));
+    first.unmount();
+    renderRouter(APP_DIR, { initialUrl: '/home' });
+    expect(await screen.findByRole('header', { name: 'Welcome back, Maria' })).toBeTruthy();
+  });
+
   it('R5-HOM-1: HOM-03 reads "Welcome back, Maria" with the Last visit card', async () => {
     await signIn();
+    await AsyncStorage.setItem('nb.homeSeen.c1', '1');
     const past = visit({ id: 'b2222222-2222-4222-8222-222222222222', ref: 'NB-19877', startsAt: inDays(-30), status: 'completed' });
     scriptApi({ 'GET /v1/visits': () => ({ status: 200, body: visits({ upcoming: [], past: [past] }) }) });
     renderRouter(APP_DIR, { initialUrl: '/home' });

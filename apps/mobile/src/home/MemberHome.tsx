@@ -1,7 +1,8 @@
 import type { Catalog, HomeContent, Instrument, PrepayStatus, SettingsBootstrap, Visit } from '@nano/contracts';
 import { radius, space } from '@nano/design-tokens';
 import { useRouter, type Href } from 'expo-router';
-import type { ReactNode } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { NotSynced } from '../booking/NotSynced';
@@ -25,6 +26,22 @@ type HomeQuery = { data?: { data: HomeContent; savedAt?: string } };
 /** Hour of the day in the clinic's time zone (HOM-02 "Good morning" is clinic time, HOME-SPEC §2). */
 export function clinicHour(now: number, timeZone: string): number {
   return Number(new Intl.DateTimeFormat('en-US', { timeZone, hour: '2-digit', hourCycle: 'h23' }).format(new Date(now)));
+}
+/** NF-83 (D-QA-78): true on an account's first Home, false from the second visit on (flag per customer, on this device). */
+function useFirstHomeVisit(customerId: string | undefined) {
+  const [first, setFirst] = useState(false);
+  useEffect(() => {
+    if (!customerId) return;
+    const key = `nb.homeSeen.${customerId}`;
+    AsyncStorage.getItem(key)
+      .then((v) => {
+        if (v) return;
+        setFirst(true);
+        return AsyncStorage.setItem(key, '1');
+      })
+      .catch(() => undefined);
+  }, [customerId]);
+  return first;
 }
 const greetingKey = (hour: number) => (hour < 12 ? 'home.goodMorning' : hour < 18 ? 'home.goodAfternoon' : 'home.goodEvening');
 
@@ -54,12 +71,13 @@ export function MemberHome({ home, bootstrap, online, offlineBanner }: { home: H
   const on = (key: 'offers' | 'featured' | 'results') => (h?.sections ? h.sections[key] : key !== 'results');
   const resultsTile = h?.ways ? h.ways.resultsTile : on('results');
   const name = me?.customer.firstName;
+  const firstVisit = useFirstHomeVisit(me?.customer.id);
 
   return (
     <>
       {name ? (
         <Text variant="displayMd" accessibilityRole="header">
-          {upcoming ? t(greetingKey(clinicHour(now, zone)), { name }) : t('home.welcomeBack', { name })}
+          {upcoming ? t(greetingKey(clinicHour(now, zone)), { name }) : t(firstVisit ? 'home.welcome' : 'home.welcomeBack', { name })}
         </Text>
       ) : null}
       {offlineBanner}
@@ -312,7 +330,7 @@ function ClinicList({ bootstrap }: { bootstrap: SettingsBootstrap }) {
         <ListRow
           icon="phone"
           title={t('hom.callClinic')}
-          subtitle={hoursLabel(bootstrap.settings.clinicHours ?? null) ?? undefined}
+          subtitle={hoursLabel(bootstrap.settings.clinicHours ?? null, ` ${t('hours.to')} `) ?? undefined}
           onPress={() => Linking.openURL(`tel:${digits}`).catch(() => undefined)}
         />
       ) : null}

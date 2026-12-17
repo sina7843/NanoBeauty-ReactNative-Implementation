@@ -86,8 +86,7 @@ export default function Home() {
       {signedIn ? (
         <MemberHome home={home} bootstrap={bootstrap} online={online} offlineBanner={offlineBanner} />
       ) : (
-        // Main board: a shallow crop while a banner (offline, old link) takes the room.
-        <GuestHome home={home} bootstrap={bootstrap} compactHero={online === false || notice === 'oldlink'} />
+        <GuestHome home={home} bootstrap={bootstrap} />
       )}
     </Screen>
   );

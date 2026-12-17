@@ -17,9 +17,11 @@ export interface CardProps {
   accessibilityLabel?: string;
   /** Photo card: pressed state is an ink overlay at `opacity-pressed-overlay` over the photo (iOS; Android ripple). */
   photo?: boolean;
+  /** Stretch to the height of the row it sits in (equal-height tiles, NF-44). */
+  fill?: boolean;
 }
 
-export function Card({ tone = 'surface', padded = true, children, onPress, accessibilityLabel, photo }: CardProps) {
+export function Card({ tone = 'surface', padded = true, children, onPress, accessibilityLabel, photo, fill }: CardProps) {
   const { colors } = useTheme();
   const base = [
     styles.card,
@@ -28,6 +30,7 @@ export function Card({ tone = 'surface', padded = true, children, onPress, acces
       borderColor: tone === 'surface' ? colors.line : 'transparent',
     },
     padded && styles.padded,
+    fill && styles.fill,
   ];
   if (!onPress) {
     return (
@@ -179,6 +182,7 @@ export function ListGroup({ header, footer, children }: { header?: string; foote
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   rowWithTrailing: { flexDirection: 'row', alignItems: 'center' },
   rowMain: { flex: 1 },
   trailing: { flexDirection: 'row', alignItems: 'center', gap: space['2'], paddingRight: space['3'] },

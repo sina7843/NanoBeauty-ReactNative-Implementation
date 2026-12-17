@@ -81,7 +81,7 @@ export default function Search() {
               <View style={styles.section}>
                 {alias ? (
                   <Banner tone="info" title={t('search.aliasTitle', { name: alias.service.name })}>
-                    {t('search.aliasBody', { term: alias.term.charAt(0).toUpperCase() + alias.term.slice(1), name: alias.service.name })}
+                    {t('search.aliasBody', { name: alias.service.name })}
                   </Banner>
                 ) : null}
                 {alias ? (

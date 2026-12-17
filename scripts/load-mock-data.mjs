@@ -205,9 +205,10 @@ async function main() {
   console.log('Payment methods (STF-32)');
   const ALL_METHODS = { card: true, applePay: true, googlePay: true, klarna: true, affirm: true };
   const rules = await call('GET', '/v1/settings');
-  if (!isDeepStrictEqual(rules.settings.paymentMethods, ALL_METHODS)) {
-    await call('PUT', '/v1/staff/settings/rules', { version: rules.version, settings: { ...rules.settings, paymentMethods: ALL_METHODS }, features: rules.features }, tokens.owner);
-    console.log('  card, Apple Pay, Google Pay, Klarna and Affirm on (dev provider, local only)');
+  // NF-39: "Ways to pay on treatments" (financingLine) on too, so TRT-05 shows the pay line for the owner's checks.
+  if (!isDeepStrictEqual(rules.settings.paymentMethods, ALL_METHODS) || !rules.settings.financingLine.on) {
+    await call('PUT', '/v1/staff/settings/rules', { version: rules.version, settings: { ...rules.settings, paymentMethods: ALL_METHODS, financingLine: { ...rules.settings.financingLine, on: true } }, features: rules.features }, tokens.owner);
+    console.log('  card, Apple Pay, Google Pay, Klarna and Affirm on; Ways to pay on treatments on (dev provider, local only)');
   } else console.log('  already on');
 
   console.log('Pay before booking settings');
@@ -223,6 +224,33 @@ async function main() {
     await call('PUT', '/v1/staff/settings/prepay', { version: current.version, prepay: PREPAY }, tokens.owner);
     console.log(`  on: $${PREPAY.amountCAD} deposit, pay in full, pay over time from $${PREPAY.financing.offerFromCAD} with the sample fee 6% + $0.30; e-Transfer payments@nanobeauty.ca (sample), gate ${PREPAY.etransfer.gate}, expiry 2 days`);
   } else console.log('  already set');
+
+  // NF-39: one live sample offer so Home shows its Offers section (HOM-01 c06, HOM-02 c10).
+  console.log('Sample offer');
+  const SAMPLE_OFFER = 'Winter glow (sample)';
+  const campaigns = await call('GET', '/v1/staff/campaigns', undefined, tokens.owner);
+  if (!campaigns.some((c) => c.name === SAMPLE_OFFER || c.title === SAMPLE_OFFER)) {
+    const draft = {
+      placement: { home: true, push: false },
+      template: 'own',
+      eyebrow: 'Winter',
+      title: SAMPLE_OFFER,
+      summary: 'Sample offer for local checks only',
+      body: null,
+      photo: null,
+      startsAt: '2026-12-01T17:00:00Z',
+      endsAt: '2027-01-31T17:00:00Z',
+      audience: 'all',
+      discount: null,
+      eligible: [{ title: 'Signature facial', was: 180, now: 144 }],
+      terms: ['Sample offer. One per person.'],
+      cta: { label: 'See treatments', href: '/treatments' },
+      fallback: { label: 'See treatments', href: '/treatments' },
+    };
+    const made = await call('POST', '/v1/staff/campaigns', { draft }, tokens.owner);
+    await call('POST', `/v1/staff/campaigns/${made.id}/publish`, { version: made.version }, tokens.owner);
+    console.log('  live on Home until 31 Jan 2027');
+  } else console.log('  already there');
 
   // Thu 10 Dec 2026 2:14 pm and Fri 11 Dec 11:05 am in Vancouver (UTC-7): 21:14Z and 18:05Z.
   console.log("Maria's payment in full");

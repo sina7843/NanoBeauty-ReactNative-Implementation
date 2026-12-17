@@ -59,27 +59,27 @@ Update the row in the same commit as the fix: status `done`, `no-change` (with a
 | NF-75 | low | C | STF-46 c00 · "Fee rate" field | done | |
 | NF-76 | low | C | STF-01 c00 · "Clinic details" row subtitle | done | |
 | NF-77 | low | C | STF-48 · pair titles repeat the treatment name | done | |
-| NF-05 | med | D | ACC-11 c00 (single state) | todo | |
-| NF-06 | med | D | ACC-11 c00 (version caption) | todo | |
-| NF-09 | med | D | TRT-05 c05 price=consultation | todo | |
-| NF-15 | med | D | Main (HOM-01) c01 Find us; WAL-01 c03 state=empty | todo | |
-| NF-19 | med | D | PRC-01 c00 (treatment name → TRT-05) | todo | |
-| NF-81 | low | D | Team order (HOM-01 Meet the team, TRT-05 Who performs it) · owner decision D-QA-75 | todo | |
-| NF-82 | low | D | Search helper echoes "Botox" · owner decision D-QA-77 | todo | |
-| NF-83 | low | D | HOM-02 greeting on the first visit · owner decision D-QA-78 | todo | |
-| NF-55 | low | D | TRT-05 c00 pay line with "Ways to pay on treatments" ON (STF-32) | todo | |
-| NF-59 | low | D | TRT-05 c06 price=promo | todo | |
-| NF-23 | low | D | PRC-01 c02 cat=laser (a from area) | todo | |
-| NF-24 | low | D | PRC-01 c00 (row spacing) | todo | |
-| NF-26 | low | D | TRT-05 c00 (What to expect) | todo | |
-| NF-33 | low | D | Main (HOM-01) c00 hero | todo | |
-| NF-34 | low | D | Main (HOM-01) c03 state=offline | todo | |
-| NF-35 | low | D | HOM-02 c00 Clinic list | todo | |
-| NF-38 | low | D | TRT-05 related rows; c07 price=free | todo | |
-| NF-39 | low | D | Main (HOM-01) c06 / HOM-02 c10 offers; TRT-05 pay line (test data) | todo | |
-| NF-43 | low | D | WAL-01 c04 guest | todo | |
-| NF-44 | low | D | Main (HOM-01) c01 "Find your way" | todo | |
-| NF-56 | to verify | D | Home content after a change outside Home layout (check 16) | todo | |
+| NF-05 | med | D | ACC-11 c00 (single state) | done | |
+| NF-06 | med | D | ACC-11 c00 (version caption) | done | |
+| NF-09 | med | D | TRT-05 c05 price=consultation | done | |
+| NF-15 | med | D | Main (HOM-01) c01 Find us; WAL-01 c03 state=empty | done | |
+| NF-19 | med | D | PRC-01 c00 (treatment name → TRT-05) | done | |
+| NF-81 | low | D | Team order (HOM-01 Meet the team, TRT-05 Who performs it) · owner decision D-QA-75 | done | |
+| NF-82 | low | D | Search helper echoes "Botox" · owner decision D-QA-77 | done | |
+| NF-83 | low | D | HOM-02 greeting on the first visit · owner decision D-QA-78 | done | |
+| NF-55 | low | D | TRT-05 c00 pay line with "Ways to pay on treatments" ON (STF-32) | done | |
+| NF-59 | low | D | TRT-05 c06 price=promo | done | |
+| NF-23 | low | D | PRC-01 c02 cat=laser (a from area) | done | |
+| NF-24 | low | D | PRC-01 c00 (row spacing) | done | |
+| NF-26 | low | D | TRT-05 c00 (What to expect) | done | |
+| NF-33 | low | D | Main (HOM-01) c00 hero | done | |
+| NF-34 | low | D | Main (HOM-01) c03 state=offline | done | |
+| NF-35 | low | D | HOM-02 c00 Clinic list | done | |
+| NF-38 | low | D | TRT-05 related rows; c07 price=free | done | |
+| NF-39 | low | D | Main (HOM-01) c06 / HOM-02 c10 offers; TRT-05 pay line (test data) | done | |
+| NF-43 | low | D | WAL-01 c04 guest | done | |
+| NF-44 | low | D | Main (HOM-01) c01 "Find your way" | done | |
+| NF-56 | to verify | D | Home content after a change outside Home layout (check 16) | no-change | Home query staleTime 5 min and refetches on foreground (focusManager in lib/network.ts); each request recomputes offers server side |
 | NF-29 | low | E | TRT-05 c00 What to expect; Main (HOM-01) c00 How booking works (200 % text) | todo | |
 | NF-73 | low | E | Main (HOM-01) and HOM-02 at 200 % text | todo | |
 | NF-74 | low | E | Staff header at 200 % text (every staff screen) | todo | |

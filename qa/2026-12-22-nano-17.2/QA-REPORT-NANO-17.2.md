@@ -34,7 +34,7 @@ No winter Vancouver wall times in tests.
 exit=0
 ```
   The run covers typecheck, lint, API and mobile tests (not in parallel), `config:check` and `release:audit`. The local Node is whatever this PC has; CI runs Node 22.
-- [ ] GitHub Actions: <pending push>
+- [x] GitHub Actions green: https://github.com/sina7843/NanoBeauty-ReactNative-Implementation/actions/runs/51189752622 (commit f1dbaca)
 - [x] `STATUS.md` has no `todo` row; the one `blocked` row (NF-98) and the notes above carry the reasons.
 - [x] `mock:load` on an empty database, then a second run. Run on a temporary `postgres:17-alpine` container (port 56123, removed afterwards with `docker rm -f nano-qa-pg`), migrated with `migrate-cli`, API on :4000 with `DEV_OTP_SINK=true DEV_SAMPLE_CLINIC=true`. The API process was stopped afterwards.
   - First run: it finished ("Done. Sign-in codes: …") and `/v1/content/home` returns «Winter glow (sample)». Row counts after it: `customers=7 orders=7 payment_attempts=7 ledger_entries=9 wallet_instruments=6 campaigns=3`; e-Transfers `PAY-ET-3P9X processing 2026-12-22 19:42:45`, `PAY-ET-9D2M processing 2026-12-21 19:42:45`.

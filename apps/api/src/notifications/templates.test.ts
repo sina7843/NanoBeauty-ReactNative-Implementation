@@ -167,6 +167,22 @@ describe('board copy per template and channel (N-ACC-1, N-ACC-6, NG-WP-6)', () =
     expect(render('payment_receipt', { orderId: 'o1', reference: 'R-1', amount: '$50', item: '12D HIFU', ctx: 'deposit' })!.href).toBe('/pay/receipt/o1');
   });
 
+  it('NF-84 (D-QA-80): every NTF-05 email ends with the business name and, when set, the GST number; push and text do not', () => {
+    const base = { orderId: 'o1', reference: 'R-1', amount: '$550', exact: '$550.00', item: '12D HIFU' };
+    const fee = { price: '$550.00', fee: '$35.43', total: '$585.43' };
+    const forms: Record<string, string>[] = [{ ctx: 'full' }, { ctx: 'financed', method: 'Klarna', ...fee }, { ctx: 'deposit' }, { kind: 'package' }, { kind: 'package', ...fee }, { kind: 'gift card' }];
+    for (const form of forms) {
+      const of = (seller: Record<string, string>) => renderChannels('payment_receipt', { ...base, ...form, ...seller })!;
+      const none = of({}); // rows stored before this have neither
+      const name = of({ business: 'Nano Beauty', gst: '' });
+      const both = of({ business: 'Test Legal Name Ltd.', gst: '123456789 RT0001' });
+      expect(none.email.body).not.toMatch(/GST|undefined/);
+      expect(name.email.body).toBe(`${none.email.body} Nano Beauty.`);
+      expect(both.email.body).toBe(`${none.email.body} Test Legal Name Ltd. GST no. 123456789 RT0001.`);
+      expect([both.push, both.sms]).toEqual([none.push, none.sms]);
+    }
+  });
+
   it('NTF-13 e-Transfer confirmed: push and email', () => {
     const c = renderChannels('NTF-13.etransfer_received', { amount: '$50', reference: 'NB-7K4Q', orderId: 'o1' })!;
     expect(DELIVERY['NTF-13.etransfer_received']).toMatchObject({ ntf: 'NTF-13', kind: 'transactional', channels: ['push', 'email'] });

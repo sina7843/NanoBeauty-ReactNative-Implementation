@@ -83,6 +83,8 @@ const slug = (s: string) =>
     .replace(/^_|_$/g, '')
     .slice(0, 30) || 'item';
 const rid = (prefix: string, name: string) => `${prefix}_${slug(name)}_${randomBytes(2).toString('hex')}`;
+/** NF-39: an offer keeps its Home slot while published, not archived and not ended (paused included, STF-34); the clock follows as a parameter. */
+const HOLDS_HOME_SLOT = 'published AND archived_at IS NULL AND ends_at >';
 type Eligible = { title: string; was: number; now: number; serviceId?: string };
 /**
  * STF-06 (R5-DEV-2): a picked treatment's line takes its name and fixed price from the catalogue and its offer price
@@ -242,7 +244,7 @@ export const DEFS: Def[] = [
         [id, d.eyebrow, d.title, d.summary, d.body, d.photo, d.startsAt, d.endsAt, d.audience, JSON.stringify(d.eligible), JSON.stringify(d.terms), JSON.stringify(d.cta), JSON.stringify(d.fallback), d.template, JSON.stringify(d), JSON.stringify(d.discount ?? null)],
       );
     },
-    apply: async ({ tx }, r, d) => {
+    apply: async ({ tx, now }, r, d) => {
       const eligible = await pricedEligible(tx, d);
       await tx.query(
         `UPDATE campaigns SET eyebrow = $2, title = $3, summary = $4, body = $5, photo = $6, starts_at = $7, ends_at = $8, audience = $9, eligible = $10, terms = $11,
@@ -252,8 +254,12 @@ export const DEFS: Def[] = [
       // "Show on Home" takes the next free slot; turning it off frees the slot (missing() refuses a full Home).
       const home = (d.placement as { home?: boolean } | undefined)?.home;
       if (home && !r.home_rank) {
-        const [{ n }] = (await tx.query<{ n: number }>('SELECT COALESCE(MAX(home_rank), 0)::int AS n FROM campaigns WHERE home_rank IS NOT NULL AND id <> $1', [r.id])) as [{ n: number }];
-        if (n < 2) await tx.query('UPDATE campaigns SET home_rank = $2 WHERE id = $1', [r.id, n + 1]);
+        // NF-39: an offer that reached its end date gives its slot back here (nothing else clears it); paused ones keep theirs.
+        await tx.query(`UPDATE campaigns SET home_rank = NULL WHERE home_rank IS NOT NULL AND id <> $1 AND NOT (${HOLDS_HOME_SLOT} $2)`, [r.id, iso(now)]);
+        await tx.query(
+          `UPDATE campaigns SET home_rank = (SELECT MIN(n) FROM generate_series(1, 2) n WHERE NOT EXISTS (SELECT 1 FROM campaigns c WHERE c.home_rank = n)) WHERE id = $1`,
+          [r.id],
+        );
       } else if (home === false && r.home_rank) await tx.query('UPDATE campaigns SET home_rank = NULL WHERE id = $1', [r.id]);
     },
     missing: async (c, d, row) => {
@@ -267,7 +273,7 @@ export const DEFS: Def[] = [
       if (!(d.terms as unknown[]).length) out.push({ field: 'terms', text: 'Add the offer terms (PROMO 04)' });
       if (!(await mediaOk(c, d.photo))) out.push({ field: 'photo', text: 'Add alt text and confirm rights for the photo' });
       if ((d.placement as { home?: boolean } | undefined)?.home && !row?.home_rank) {
-        const [{ n }] = (await c.tx.query<{ n: string }>('SELECT COUNT(*)::text AS n FROM campaigns WHERE home_rank IS NOT NULL')) as [{ n: string }];
+        const [{ n }] = (await c.tx.query<{ n: string }>(`SELECT COUNT(*)::text AS n FROM campaigns WHERE home_rank IS NOT NULL AND ${HOLDS_HOME_SLOT} $1`, [iso(c.now)])) as [{ n: string }];
         if (Number(n) >= 2) out.push({ field: 'placement', text: 'Home already shows two offers: free a slot in Home layout first' });
       }
       return out;

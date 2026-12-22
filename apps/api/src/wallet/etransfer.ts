@@ -57,11 +57,15 @@ type EtRow = {
   plan: PrepayPlan | null;
   marked_at: Date | null;
   marked_by_name: string | null;
+  closed_by_expiry: boolean;
 };
 // NF-66: "Not received" is marked by a person; who and when come from its audit entry (the expiry job leaves none).
+// NF-89: `cancelled` is also a code dropped for another method or code; the expiry job's NTF-14 (same transaction) tells them apart.
 const ROW_SQL = `SELECT a.provider_ref, a.order_id, a.status, a.amount_cents, a.amount_received_cents, a.created_at, a.customer_sent_at, a.confirmed_at,
        NULLIF(TRIM(s.first_name), '') AS confirmed_by_name, o.service_label, c.id AS customer_id, c.first_name, c.last_name, c.phone_e164, o.plan,
-       nr.marked_at, nr.marked_by_name
+       nr.marked_at, nr.marked_by_name,
+       (a.status = 'cancelled' AND EXISTS (SELECT 1 FROM notifications n WHERE n.customer_id = o.customer_id AND n.template = 'NTF-14.etransfer_not_received'
+                                              AND n.data->>'reference' = a.provider_ref AND n.data->>'expired' = '1')) AS closed_by_expiry
   FROM payment_attempts a JOIN orders o ON o.id = a.order_id JOIN customers c ON c.id = o.customer_id LEFT JOIN customers s ON s.id = a.confirmed_by
   LEFT JOIN LATERAL (SELECT e.at AS marked_at, NULLIF(TRIM(m.first_name), '') AS marked_by_name FROM audit_entries e LEFT JOIN customers m ON m.id = e.actor_id
                       WHERE a.status = 'declined' AND e.item = 'etransfer:' || a.provider_ref AND e.field = 'status' AND e.new_value = 'declined'
@@ -96,6 +100,7 @@ export function toStaffEtransfer(r: EtRow, now: number): StaffEtransfer {
     plan: r.plan ?? 'deposit',
     markedAt: r.marked_at?.toISOString() ?? null,
     markedBy: r.marked_by_name,
+    closedByExpiry: r.closed_by_expiry,
   };
 }
 

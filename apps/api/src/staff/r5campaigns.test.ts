@@ -93,6 +93,42 @@ describe('R5-DEV-2 campaign discount and picked treatments', () => {
     expect(JSON.stringify(offer)).toContain(svc!.name);
   });
 
+  // The seeds hold both slots (cmp_autumn_laser 1, cmp_halloween 2) and still run at the test clock (6 Oct 2026).
+  it('NF-39: an ended offer frees its Home slot and the lowest free one is used; two still running (one of them paused) refuse a third', async () => {
+    const t = await setup();
+    const end = (id: string) => t.db.query('UPDATE campaigns SET starts_at = $2, ends_at = $3 WHERE id = $1', [id, '2026-09-01T17:00:00Z', '2026-10-05T17:00:00Z']);
+    const ranks = async () => Object.fromEntries((await t.db.query<{ id: string; home_rank: number }>('SELECT id, home_rank FROM campaigns WHERE home_rank IS NOT NULL')).map((r) => [r.id, r.home_rank]));
+    const create = async (title: string) =>
+      entitySchema.parse(
+        (await t.req('POST', '/v1/staff/campaigns', t.owner, { draft: draft({ title, discount: null, placement: { home: true, push: false }, eligible: [{ title: 'Signature facial', was: 180, now: 144 }] }) })).json(),
+      );
+    const publish = (c: { id: string; version: number }) => t.req('POST', `/v1/staff/campaigns/${c.id}/publish`, t.owner, { version: c.version });
+
+    const third = await create('Third offer');
+    const full = await publish(third);
+    expect(full.statusCode).toBe(409);
+    expect(full.json().error.message).toContain('Home already shows two offers');
+    await t.db.query(`UPDATE campaigns SET paused = true WHERE id = 'cmp_halloween'`);
+    expect((await publish(third)).statusCode).toBe(409);
+    expect(await ranks()).toEqual({ cmp_autumn_laser: 1, cmp_halloween: 2 });
+
+    // Slot 2 ended, then slot 1 ended while 2 is taken: each time the free one.
+    await end('cmp_halloween');
+    expect((await publish(third)).statusCode).toBe(200);
+    expect(await ranks()).toEqual({ cmp_autumn_laser: 1, [third.id]: 2 });
+    await end('cmp_autumn_laser');
+    const fourth = await create('Fourth offer');
+    expect((await publish(fourth)).statusCode).toBe(200);
+    expect(await ranks()).toEqual({ [fourth.id]: 1, [third.id]: 2 });
+
+    // Both ended (the fresh database on a later date): the new offer gets a slot, not a 409.
+    for (const id of [third.id, fourth.id]) await end(id);
+    const fifth = await create('Fifth offer');
+    expect(fifth.missing).toEqual([]);
+    expect((await publish(fifth)).statusCode).toBe(200);
+    expect(await ranks()).toEqual({ [fifth.id]: 1 });
+  });
+
   it('a percent over 100 is refused', async () => {
     const t = await setup();
     const res = await t.req('POST', '/v1/staff/campaigns', t.owner, { draft: draft({ discount: { type: 'percent', value: 120 } }) });

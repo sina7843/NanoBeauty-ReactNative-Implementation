@@ -117,7 +117,7 @@ describe('payment lifecycle (PAY 06, PAY 07) with the deterministic provider', (
     expect(paid).toMatchObject({ status: 'succeeded', methodLabel: 'Visa •••• 4242' });
     // NG-WP-6: NTF-05 "Receipt: $321.00 package for <name>." with cents.
     const [ntf05] = await t.db.query<{ data: Record<string, string> }>(`SELECT data FROM notifications WHERE template = 'payment_receipt'`);
-    expect(ntf05!.data).toMatchObject({ kind: 'package', amount: expect.stringMatching(/^\$[\d,]+\.\d{2}$/), item: expect.not.stringMatching(/^gift card/) });
+    expect(ntf05!.data).toMatchObject({ business: 'Nano Beauty', gst: '', kind: 'package', amount: expect.stringMatching(/^\$[\d,]+\.\d{2}$/), item: expect.not.stringMatching(/^gift card/) });
     expect(await t.confirm(token, a.id, 'tok_visa')).toMatchObject({ status: 'succeeded' });
     const ref = await t.providerRef(a.id);
     expect((await t.webhook(ref, 'evt_1')).json()).toEqual({ received: true, duplicate: false });

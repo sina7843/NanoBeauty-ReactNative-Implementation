@@ -53,11 +53,13 @@ export function DepositsSection({ profile, tz, onChanged }: { profile: CustomerP
         (await session.authed(`/v1/staff/deposits/${refunding.id}/refund`, { method: 'POST', body: { idempotencyKey: key, ...(text.length >= 3 ? { note: text } : {}) } })).body,
       );
       // S4: close the dialog first so the toast is never drawn under its scrim. Only what the server reports: a
-      // provider refund still pending or failed is said as such; recorded, to credit or succeeded is "Deposit refunded".
+      // provider refund still pending or failed is said as such; recorded, to credit or succeeded is "Deposit refunded"
+      // ("Payment refunded" for a payment in full or over time, NF-93).
+      const paid = !!refunding.plan && refunding.plan !== 'deposit';
       setRefunding(null);
-      if (r.refund === 'provider_failed') toast({ tone: 'danger', message: t('sdep.refundFailed') });
+      if (r.refund === 'provider_failed') toast({ tone: 'danger', message: t(paid ? 'sdep.refundFailedPaid' : 'sdep.refundFailed') });
       else if (r.refund === 'provider_pending') toast({ tone: 'info', message: t('sdep.refundPending') });
-      else toast({ tone: 'success', message: r.amountCAD !== undefined ? t('sdep.refundedAmount', { amount: moneyExact(r.amountCAD) }) : t('sdep.refunded') });
+      else toast({ tone: 'success', message: r.amountCAD !== undefined ? t('sdep.refundedAmount', { amount: moneyExact(r.amountCAD) }) : t(paid ? 'sdep.refundedPaid' : 'sdep.refunded') });
       onChanged();
     } catch (e) {
       if (e instanceof ApiError && e.code === 'validation_failed') setNoteError(e.info.serverMessage ?? t('sdep.refundNoteRequired'));

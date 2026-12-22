@@ -199,6 +199,7 @@ describe('deposit refunds: Owner and Front desk (D-QA-53, changes D-QA-49)', () 
     expect(r).toMatchObject({ refund: 'provider_succeeded', deposit: { status: 'refunded' } });
     expect(providerRefund).toHaveBeenCalledTimes(1);
     expect(providerRefund.mock.calls[0]![0]).toMatchObject({ amountCents: 5000 });
+    expect(await t.db.query('SELECT reason FROM refunds')).toEqual([{ reason: 'Deposit refunded by the clinic' }]);
     // A retry with the same key is the same refund; a new one is refused.
     expect((await t.refund(farah, id, { idempotencyKey: k })).statusCode).toBe(200);
     expect(providerRefund).toHaveBeenCalledTimes(1);
@@ -245,6 +246,7 @@ describe('deposit refunds: Owner and Front desk (D-QA-53, changes D-QA-49)', () 
     expect((await t.mine(maria)).deposits[0]).toMatchObject({ method: 'credit', methodLabel: 'Clinic credit' });
     expect(depositRefundResultSchema.parse((await t.refund(farah, id)).json()).refund).toBe('to_credit');
     expect(await t.count(`SELECT COALESCE(SUM(amount_cents), 0)::text AS n FROM ledger_entries WHERE instrument_id = $1`, [credit!.id])).toBe(9500);
+    expect(await t.count(`SELECT count(*)::text AS n FROM ledger_entries WHERE instrument_id = $1 AND label = 'Deposit returned to credit'`, [credit!.id])).toBe(1);
   });
 });
 
@@ -300,10 +302,10 @@ describe('NTF-15 reminder: deposit paid, not booked (PREPAY 10, D-QA-50)', () =>
     expect(await remindUnbookedDeposits(t.db, paidAt + 2 * DAY + 60_000)).toEqual([id]);
     expect(await remindUnbookedDeposits(t.db, paidAt + 3 * DAY)).toEqual([]);
     const n = await notes(t);
-    expect(n).toEqual([{ data: { instrumentId: id, amount: '$50', label: '12D HIFU', plan: 'deposit' }, dedupe_key: `NTF-15:${id}` }]);
+    expect(n).toEqual([{ data: { instrumentId: id, amount: '$50.00', label: '12D HIFU', plan: 'deposit' }, dedupe_key: `NTF-15:${id}` }]);
     expect(render('NTF-15.deposit_unbooked', n[0]!.data)).toEqual({
       title: 'Your deposit is waiting',
-      body: 'Your $50 deposit is waiting. Pick your time in Fresha whenever you’re ready.',
+      body: 'Your $50.00 deposit is waiting. Pick your time in Fresha whenever you’re ready.',
       href: `/wallet/deposits/${id}`,
     });
     t.clock.t = paidAt + 30 * DAY;

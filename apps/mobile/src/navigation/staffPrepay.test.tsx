@@ -244,7 +244,23 @@ describe('STF-43 e-Transfers queue', () => {
     fireEvent.press(await screen.findByRole('tab', { name: 'Not received' }));
     expect(await screen.findByRole('button', { name: /^Maria Chen, NB-7K4Q · .*, \$50\.00, Not received$/ })).toBeTruthy();
     expect(screen.getByText('Today')).toBeTruthy();
-    expect(screen.getByText('The customer was asked to pay another way. Unconfirmed e-Transfers are cancelled after 3 days.')).toBeTruthy();
+    expect(screen.getByText('If the money arrives later, open the request and mark it as received. Unconfirmed e-Transfers close after 3 days.')).toBeTruthy();
+  });
+
+  it('NF-89: a request the expiry job closed reads "Not confirmed in time"; a dropped code keeps its time', async () => {
+    const sentAt = ago(40);
+    const closed = { state: 'notreceived', status: 'expired', sentAt } as const;
+    scriptApi({
+      'GET /v1/staff/etransfers?view=notreceived': () => ({
+        status: 200,
+        body: { view: 'notreceived', rows: [et({ ...closed, closedByExpiry: true }), et({ ...closed, reference: 'NB-3P9X', plan: 'full', closedByExpiry: true }), et({ ...closed, reference: 'NB-9D2M', closedByExpiry: false })], counts },
+      }),
+    });
+    renderRouter(APP_DIR, { initialUrl: '/staff/etransfers' });
+    fireEvent.press(await screen.findByRole('tab', { name: 'Not received' }));
+    expect(await screen.findByText('NB-7K4Q · Not confirmed in time')).toBeTruthy();
+    expect(screen.getByText('NB-3P9X · Paid in full · Not confirmed in time')).toBeTruthy();
+    expect(screen.getByText(`NB-9D2M · ${clinicTime(sentAt, 'America/Vancouver')}`)).toBeTruthy();
   });
 
   it('NF-66: a not-received row says who marked it and when ("by Farah · …"), not the sent time', async () => {
@@ -333,6 +349,57 @@ describe('STF-44 e-Transfer detail', () => {
     await pressInDialog('Not received', footer);
     expect(await screen.findByText('Marked not received')).toBeTruthy();
     expect(screen.getByText('Maria was asked to pay another way.')).toBeTruthy();
+  });
+
+  const CLOSED = {
+    expired: et({ state: 'notreceived', status: 'expired', closedByExpiry: true }),
+    staffMarked: et({ state: 'notreceived', status: 'not_received', markedAt: ago(5), markedBy: 'Farah', closedByExpiry: false }),
+  };
+  it.each([
+    ['closed by the expiry job', CLOSED.expired, 'Unconfirmed e-Transfers close after 3 days. Maria was told we haven’t matched it yet. If the money is in the bank, mark it as received.'],
+    ['marked not received by staff', CLOSED.staffMarked, 'Maria was asked to pay another way.'],
+  ])('NF-88 (D-QA-88): a request %s can still be marked as received', async (_, row, banner) => {
+    scriptApi({
+      'GET /v1/staff/etransfers/NB-7K4Q': detail(row),
+      'POST /v1/staff/etransfers/NB-7K4Q/confirm': () => ({ status: 200, body: et({ state: 'confirmed', status: 'received', amountReceivedCAD: 50, confirmedAt: ago(1), confirmedBy: 'Farah' }) }),
+    });
+    renderRouter(APP_DIR, { initialUrl: '/staff/etransfers/NB-7K4Q' });
+    expect(await screen.findByText(banner)).toBeTruthy();
+    expect(within(screen.getByTestId('staff-footer')).getAllByRole('button').map((b) => b.props.accessibilityLabel ?? '')).toEqual(['Mark as received', 'Back to e-Transfers']);
+    const footer = screen.getByRole('button', { name: 'Mark as received' });
+    fireEvent.press(footer);
+    expect(await screen.findByText('Mark as received?')).toBeTruthy();
+    expect(calls.some((c) => c.key.endsWith('/confirm'))).toBe(false);
+    await pressInDialog('Mark as received', footer);
+    expect(await screen.findByText(/^Confirmed by Farah · /)).toBeTruthy();
+    expect(calls.find((c) => c.key === 'POST /v1/staff/etransfers/NB-7K4Q/confirm')!.body).toEqual({ amountReceivedCAD: 50 });
+  });
+
+  it('NF-88: paid another way meanwhile (409) shows the server’s sentence; a short amount says why it stays unpaid', async () => {
+    const sentence = 'This payment was already made another way. Return this e-Transfer from the clinic’s bank.';
+    let reply: Reply = { status: 409, body: envelope('conflict', { message: sentence }) };
+    scriptApi({ 'GET /v1/staff/etransfers/NB-7K4Q': detail(CLOSED.expired), 'POST /v1/staff/etransfers/NB-7K4Q/confirm': () => reply });
+    renderRouter(APP_DIR, { initialUrl: '/staff/etransfers/NB-7K4Q' });
+    const footer = await screen.findByRole('button', { name: 'Mark as received' });
+    fireEvent.press(footer);
+    await pressInDialog('Mark as received', footer);
+    expect(await screen.findByText(sentence)).toBeTruthy();
+    expect(screen.queryByText(/^Confirmed by/)).toBeNull();
+
+    reply = { status: 200, body: { ...CLOSED.expired, amountReceivedCAD: 40 } };
+    await waitFor(() => expect(screen.queryByText('Mark as received?')).toBeNull());
+    const again = screen.getByRole('button', { name: 'Mark as received' });
+    fireEvent.press(again);
+    fireEvent.changeText(await screen.findByLabelText('Amount received'), '40');
+    await pressInDialog('Mark as received', again);
+    expect(await screen.findByText('Less than the $50.00 deposit. The deposit stays unpaid until the rest arrives.')).toBeTruthy();
+  });
+
+  it('NF-89: a code dropped for another method reads "Closed: this code wasn’t used", with no body', async () => {
+    scriptApi({ 'GET /v1/staff/etransfers/NB-7K4Q': detail(et({ state: 'notreceived', status: 'expired', closedByExpiry: false })) });
+    renderRouter(APP_DIR, { initialUrl: '/staff/etransfers/NB-7K4Q' });
+    expect(await screen.findByText('Closed: this code wasn’t used')).toBeTruthy();
+    expect(screen.queryByText(/asked to pay another way|haven’t matched it yet/)).toBeNull();
   });
 });
 
@@ -553,6 +620,25 @@ describe('STF-27 Deposits and STF-25 kind=deposit', () => {
     expect(screen.getByText('Deposit refunded')).toBeTruthy();
   });
 
+  it.each(['full', 'financed'] as const)('NF-93: refunding a %s payment says "payment", also when the provider refuses', async (plan) => {
+    me = { roles: ['Front desk'], permissions: [...DESK, 'prepay.deposit.refund'] };
+    const paid = { ...deposit, plan };
+    let result = 'provider_failed';
+    scriptApi({
+      [PROFILE]: () => ({ status: 200, body: profile({ deposits: [paid], pendingEtransfers: [] }) }),
+      [REFUND]: () => ({ status: 200, body: { deposit: paid, refund: result } }),
+    });
+    renderRouter(APP_DIR, { initialUrl: `/staff/customers/${CUSTOMER_ID}` });
+    fireEvent.press(await screen.findByRole('button', { name: 'Refund payment' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Refund' }));
+    expect(await screen.findByText('The refund didn’t go through. The payment is still unused.')).toBeTruthy();
+    result = 'provider_succeeded';
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Refund' })).toBeNull());
+    fireEvent.press(screen.getByRole('button', { name: 'Refund payment' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Refund' }));
+    expect(await screen.findByText('Payment refunded')).toBeTruthy();
+  });
+
   it('refund: hidden without prepay.deposit.refund', async () => {
     me = { roles: ['Front desk'], permissions: [...DESK, 'prepay.deposit.apply'] };
     scriptApi({ [PROFILE]: () => ({ status: 200, body: profile() }) });
@@ -665,6 +751,23 @@ describe('NANO-17 STF-25 Bill today (D-QA-61), kind=full', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Open e-Transfers' }));
     await waitFor(() => expect(view.getPathname()).toBe('/staff/etransfers'));
     expect(calls.some((c) => c.key.includes('/apply'))).toBe(false);
+  });
+
+  it('NF-87: opened with the e-Transfer’s code after it was marked as received: Bill today, and Apply posts to the deposit’s own id', async () => {
+    const received = { ...full, method: 'etransfer', methodLabel: 'Interac e-Transfer', reference: 'NB-3P9X' };
+    scriptApi({
+      // Another payment first: only the one with this code is applied.
+      [PROFILE]: () => ({ status: 200, body: profile({ deposits: [{ ...full, id: '8b5c3e1a-4d2f-4a6b-9c8d-7e6f5a4b3c2d', amountCAD: 25 }, received] }) }),
+      [APPLY]: () => result({ paidCAD: 550, billCAD: 550, appliedCAD: 550, creditCAD: 0, collectCAD: 0 }),
+    });
+    renderRouter(APP_DIR, { initialUrl: `/staff/redeem?kind=deposit&customer=${CUSTOMER_ID}&deposit=NB-3P9X` });
+    expect((await screen.findByLabelText('Bill today')).props.value).toBe('$550.00');
+    expect(screen.queryByText('This deposit isn’t unused any more.')).toBeNull();
+    const apply = screen.getByRole('button', { name: 'Apply $550.00' });
+    expect(apply.props.accessibilityState?.disabled).not.toBe(true);
+    fireEvent.press(apply);
+    expect(await screen.findByText('Payment applied · $550.00')).toBeTruthy();
+    expect(calls.filter((c) => c.key.includes('/apply')).map((c) => c.key)).toEqual([APPLY]);
   });
 
   it('NF-03 / NF-50 / NF-51: Redeem → client lists the waiting e-Transfer and titles payments by plan; the deposit e-Transfer opens "Booking deposit" with the warning and a disabled "Apply deposit"', async () => {

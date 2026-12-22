@@ -404,6 +404,8 @@ export const staffEtransferSchema = z.object({
   /** NF-66 (STF-43 c02): when staff marked it not received, and the first name of who did ("by Farah · 2:41 pm"). Null after the expiry job. */
   markedAt: isoTime.nullable().optional(),
   markedBy: z.string().nullable().optional(),
+  /** NF-89: closed by the expiry job (the customer was told "we haven’t matched it yet", D-QA-83), not a code dropped for another method or code. */
+  closedByExpiry: z.boolean().optional(),
 });
 export type StaffEtransfer = z.infer<typeof staffEtransferSchema>;
 export const staffEtransferViewSchema = z.enum(['pending', 'confirmed', 'notreceived']);

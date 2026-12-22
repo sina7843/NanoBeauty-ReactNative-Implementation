@@ -229,7 +229,8 @@ async function main() {
   console.log('Sample offer');
   const SAMPLE_OFFER = 'Winter glow (sample)';
   const campaigns = await call('GET', '/v1/staff/campaigns', undefined, tokens.owner);
-  if (!campaigns.some((c) => c.name === SAMPLE_OFFER || c.title === SAMPLE_OFFER)) {
+  const offer = campaigns.find((c) => c.name === SAMPLE_OFFER);
+  if (!offer) {
     const draft = {
       placement: { home: true, push: false },
       template: 'own',
@@ -250,6 +251,10 @@ async function main() {
     const made = await call('POST', '/v1/staff/campaigns', { draft }, tokens.owner);
     await call('POST', `/v1/staff/campaigns/${made.id}/publish`, { version: made.version }, tokens.owner);
     console.log('  live on Home until 31 Jan 2027');
+  } else if (offer.state === 'draft') {
+    // Left by a run that stopped at the publish step (NF-39).
+    await call('POST', `/v1/staff/campaigns/${offer.id}/publish`, { version: offer.version }, tokens.owner);
+    console.log('  was a draft; now live on Home until 31 Jan 2027');
   } else console.log('  already there');
 
   // Thu 10 Dec 2026 2:14 pm and Fri 11 Dec 11:05 am in Vancouver (UTC-7): 21:14Z and 18:05Z.

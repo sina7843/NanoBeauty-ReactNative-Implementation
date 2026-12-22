@@ -38,6 +38,7 @@ const amountText = (n: number) => n.toFixed(2);
 /**
  * `/staff/etransfers/[reference]` — STF-44 (pending / confirmed / notreceived / mismatch). The front desk checks the
  * clinic's bank, then records what arrived (D-QA-47). Less than the deposit is a mismatch and pays nothing (D-QA-48).
+ * A closed request (not received, or the expiry job) can still be marked as received if the money arrives late (D-QA-88).
  * Every state shown is the one the server returned; nothing is assumed after a tap.
  */
 export default function EtransferDetail() {
@@ -117,10 +118,19 @@ export default function EtransferDetail() {
       </Button>
     </>
   ) : (
-    <Button variant="secondary" fullWidth onPress={() => (router.canGoBack() ? router.back() : router.replace('/staff/etransfers'))}>
-      {t('et.back')}
-    </Button>
+    <>
+      {state === 'notreceived' ? (
+        <Button variant="secondary" fullWidth icon="check" onPress={() => (setAmountError(null), setDialog('confirm'))}>
+          {t('et.markReceived')}
+        </Button>
+      ) : null}
+      <Button variant={state === 'notreceived' ? 'tertiary' : 'secondary'} fullWidth onPress={() => (router.canGoBack() ? router.back() : router.replace('/staff/etransfers'))}>
+        {t('et.back')}
+      </Button>
+    </>
   );
+  // A short amount recorded on a closed request keeps it closed: say why nothing was paid.
+  const short = state === 'mismatch' || (state === 'notreceived' && e!.amountReceivedCAD !== null && e!.amountReceivedCAD < e!.amountCAD);
 
   return (
     <StaffScreen title={e ? t('et.title', { name }) : t('stf.etransfers')} back={{ to: '/staff/etransfers', label: t('stf.etransfers') }} footer={footer} tabletFooter>
@@ -149,10 +159,13 @@ export default function EtransferDetail() {
               {t('et.notified', { name: first })}
             </Banner>
           ) : state === 'notreceived' ? (
-            e.status === 'expired' ? (
+            e.closedByExpiry ? (
               <Banner tone="warning" title={t('et.expired')}>
                 {t('et.expiredBody', { count: expireDays, name: first })}
               </Banner>
+            ) : e.status === 'expired' ? (
+              // Dropped for another method, or another code on the order was confirmed.
+              <Banner tone="warning" title={t('et.closedUnused')} />
             ) : (
               <Banner tone="warning" title={t('et.markedNotReceived')}>
                 {t('et.askedAnother', { name: first })}
@@ -168,12 +181,8 @@ export default function EtransferDetail() {
             <Row label={t('et.row.sent')} value={e.sentAt ? clinicDayTimeShort(e.sentAt, tz) : t('et.notSent')} />
             <Row label={t('et.row.for')} value={e.plan === 'full' ? (e.serviceLabel ? t('et.forFull', { service: e.serviceLabel }) : t('et.forNoneFull')) : e.serviceLabel ? t('et.for', { service: e.serviceLabel }) : t('et.forNone')} />
           </Card>
-          {state === 'mismatch' ? (
-            <>
-              {amountField}
-              <Banner tone="warning">{t(e.plan === 'full' ? 'et.shortFull' : 'et.short', { amount: moneyExact(e.amountCAD) })}</Banner>
-            </>
-          ) : null}
+          {state === 'mismatch' ? amountField : null}
+          {short ? <Banner tone="warning">{t(e.plan === 'full' ? 'et.shortFull' : 'et.short', { amount: moneyExact(e.amountCAD) })}</Banner> : null}
           <Dialog
             visible={dialog === 'confirm'}
             title={t('et.receiveTitle')}

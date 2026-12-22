@@ -289,6 +289,8 @@ Object.assign(INBOX, {
 
 /** NTF-05 email receipt rows for a Klarna / Affirm payment with a processing fee (PAY-09 ctx=financed). */
 const feeRows = (d: Record<string, string>) => (d.fee ? ` Price ${d.price}. Processing fee ${d.fee}. Total paid ${d.total}.` : '');
+/** NTF-05 email receipt (NF-84, D-QA-80): the registered name and GST number, worded as PAY-09. Older rows have neither. */
+const sellerLine = (d: Record<string, string>) => (d.business ? ` ${d.business.replace(/\.$/, '')}.${d.gst ? ` GST no. ${d.gst}.` : ''}` : '');
 
 type Copy = { title: string; body: string };
 /** What each channel carries (N-ACC-1): push title/body, the text, the email subject/body/button. */
@@ -330,7 +332,7 @@ const CHANNELS: Record<string, (d: Record<string, string>, link: string) => Over
       ? {
           email: {
             subject: `Payment made: ${d.total || d.exact || d.amount}${d.reference ? ` · receipt #${d.reference}` : ''}`,
-            body: `Payment made: ${d.amount}${d.item ? ` for ${d.item}` : ''}. Next, pick your time in Fresha.${feeRows(d)} Your payment is saved in Wallet and taken off your bill at the visit.${d.reference ? ` Receipt #${d.reference}.` : ''}`,
+            body: `Payment made: ${d.amount}${d.item ? ` for ${d.item}` : ''}. Next, pick your time in Fresha.${feeRows(d)} Your payment is saved in Wallet and taken off your bill at the visit.${d.reference ? ` Receipt #${d.reference}.` : ''}${sellerLine(d)}`,
             cta: 'View receipt',
           },
           ...(d.orderId ? { emailHref: `/pay/receipt/${d.orderId}` } : {}),
@@ -339,12 +341,17 @@ const CHANNELS: Record<string, (d: Record<string, string>, link: string) => Over
       ? {
           email: {
             subject: `Deposit paid: ${d.exact || d.amount}${d.reference ? ` · receipt #${d.reference}` : ''}`,
-            body: `Deposit paid: ${d.amount}${d.item ? ` for ${d.item}` : ''}. Next, pick your time in Fresha. Your deposit is saved in Wallet and taken off your bill at the visit.${d.reference ? ` Receipt #${d.reference}.` : ''}`,
+            body: `Deposit paid: ${d.amount}${d.item ? ` for ${d.item}` : ''}. Next, pick your time in Fresha. Your deposit is saved in Wallet and taken off your bill at the visit.${d.reference ? ` Receipt #${d.reference}.` : ''}${sellerLine(d)}`,
             cta: 'View receipt',
           },
           ...(d.orderId ? { emailHref: `/pay/receipt/${d.orderId}` } : {}),
         }
-      : { email: { subject: `Receipt ${d.reference}${d.amount ? `: ${d.amount}${d.kind ? ` ${d.kind}` : ''}` : ''}`, ...(d.fee ? { body: `Receipt: ${[d.amount, d.kind, d.item ? `for ${d.item}` : ''].filter(Boolean).join(' ')}.${feeRows(d)} Reference ${d.reference}.` } : {}) } },
+      : {
+          email: {
+            subject: `Receipt ${d.reference}${d.amount ? `: ${d.amount}${d.kind ? ` ${d.kind}` : ''}` : ''}`,
+            body: `${d.fee ? `Receipt: ${[d.amount, d.kind, d.item ? `for ${d.item}` : ''].filter(Boolean).join(' ')}.${feeRows(d)} Reference ${d.reference}.` : INBOX.payment_receipt!(d).body}${sellerLine(d)}`,
+          },
+        },
   refund_status: (d) => ({ email: { subject: d.status === 'succeeded' ? `Your ${d.amount ? `${d.amount} ` : ''}refund is on its way` : 'Your refund didn’t go through' } }),
   gift_scheduled: (d) => ({ email: { subject: `Your gift for ${d.name} is scheduled`, cta: 'View gift' } }),
   gift_sent: (d) => ({ email: { subject: `Your gift for ${d.name} was sent`, cta: 'View gift' } }),

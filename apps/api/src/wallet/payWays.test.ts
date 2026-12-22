@@ -396,6 +396,22 @@ describe('PAY-12 and the prepay order (API)', () => {
     expect(body({ ctx: 'full', amount: '$550', exact: '$550.00', item: '12D HIFU · Full face' })).toBe('Payment made: $550 for 12D HIFU · Full face. Next, pick your time in Fresha.');
   });
 
+  it('NF-84 (D-QA-80): the stored receipt carries the registered name and GST number when set, else the clinic name', async () => {
+    const t = await setup();
+    const maria = await t.signIn(MARIA, { name: ['Maria', 'Chen'] });
+    const nina = await t.signIn(NINA, { name: ['Nina', 'Patel'] });
+    await t.payFull(maria);
+    // Test values only: the clinic hasn't sent either.
+    await t.db.query(`UPDATE app_settings SET clinic = clinic || $1::jsonb WHERE id = 1`, [JSON.stringify({ legalName: 'Test Legal Name Ltd.', gstNumber: '123456789 RT0001' })]);
+    await t.payFinanced(nina);
+    const notes = await t.notes('payment_receipt');
+    expect(notes.map((n) => [n.data.business, n.data.gst])).toEqual([
+      ['Nano Beauty', ''],
+      ['Test Legal Name Ltd.', '123456789 RT0001'],
+    ]);
+    expect(renderChannels('payment_receipt', notes[1]!.data)!.email.body).toMatch(/ Receipt #\S+\. Test Legal Name Ltd\. GST no\. 123456789 RT0001\.$/);
+  });
+
   it('pay in full by e-Transfer: an NB- code for the exact total with plan full (PAY-10, STF-43/44); value only once received', async () => {
     const t = await setup();
     const maria = await t.signIn(MARIA, { name: ['Maria', 'Chen'] });
@@ -600,6 +616,7 @@ describe('settlePrepayment(): Bill today at STF-25 (PAYMENT-RULES §3, D-QA-61)'
     await t.apply(id, 450);
     const credit = walletSchema.parse((await t.req('GET', '/v1/wallet', maria)).json()).instruments.find((i) => i.kind === 'credit')!;
     const spend = await t.req('POST', '/v1/staff/redemptions', t.farah, { instrumentId: credit.id, amountCents: 3_000, idempotencyKey: t.key() });
+    expect((await t.notes('value_used'))[0]!.data.amount).toBe('$30.00'); // NF-78
     expect(spend.statusCode).toBe(200);
     const u = await t.undo(id);
     expect(u.statusCode).toBe(409);
@@ -627,6 +644,19 @@ describe('apply guard: an e-Transfer not marked received (STF-25 paid=pending, D
 });
 
 describe('refunds of a financed payment (PAYMENT-RULES §2, D-QA-53, D-QA-62)', () => {
+  it('NF-93: a payment in full or over time is refunded as a "payment", not a "deposit"', async () => {
+    const t = await setup();
+    const maria = await t.signIn(MARIA, { name: ['Maria', 'Chen'] });
+    const nina = await t.signIn(NINA, { name: ['Nina', 'Patel'] });
+    await t.payFull(maria);
+    await t.payFinanced(nina);
+    for (const token of [maria, nina]) {
+      const id = (await t.mine(token)).deposits[0]!.id;
+      expect((await t.req('POST', `/v1/staff/deposits/${id}/refund`, t.farah, { idempotencyKey: t.key() })).json()).toMatchObject({ refund: 'provider_succeeded' });
+    }
+    expect((await t.db.query<{ reason: string }>('SELECT reason FROM refunds')).map((r) => r.reason)).toEqual(['Payment refunded by the clinic', 'Payment refunded by the clinic']);
+  });
+
   it('a full refund returns everything charged, the fee included ($1,064.15), and the result and notice say that amount', async () => {
     const t = await setup();
     const nina = await t.signIn(NINA, { name: ['Nina', 'Patel'] });

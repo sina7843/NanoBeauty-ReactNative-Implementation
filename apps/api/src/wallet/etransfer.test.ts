@@ -329,4 +329,31 @@ describe('expiry job', () => {
     expect(await t.notes('NTF-13.etransfer_received')).toHaveLength(1);
     expect((await t.audits(reference)).map((a) => [a.old_value, a.new_value])).toEqual([['cancelled', 'succeeded']]);
   });
+
+  it('NF-89: closedByExpiry is true only for a request the expiry job closed, not for a code dropped for another method or code', async () => {
+    const t = await setup();
+    await t.setPrepay({ expireDays: 3 });
+    const { token, order, reference: expired } = await t.mariaCode({ send: true });
+    expect(await expireEtransfers(t.db, t.clock.t + 3 * DAY)).toEqual([expired]);
+    // A new code on the same order, never sent: dropped when Maria switches to a card.
+    const switched = etransferStartSchema.parse((await t.start(token, order.id)).json()).reference;
+    expect((await t.req('POST', `/v1/orders/${order.id}/attempts`, token, { method: 'card', idempotencyKey: 'card-key-1' })).statusCode).toBe(200);
+    // Leila: the first code is marked not received, then confirmed late, which drops her second code.
+    const leila = await t.signIn(LEILA, { name: ['Leila', 'Karimi'] });
+    const lo = await t.depositOrder(leila);
+    const first = etransferStartSchema.parse((await t.start(leila, lo.id)).json()).reference;
+    await t.sent(leila, first);
+    const { farah } = await t.staff();
+    expect((await t.notReceived(farah, first)).json()).toMatchObject({ status: 'not_received', closedByExpiry: false });
+    const second = etransferStartSchema.parse((await t.start(leila, lo.id)).json()).reference;
+    expect((await t.confirm(farah, first, 50)).json()).toMatchObject({ state: 'confirmed', closedByExpiry: false });
+    const view = async (ref: string) => staffEtransferSchema.parse((await t.req('GET', `/v1/staff/etransfers/${ref}`, farah)).json());
+    expect(await view(expired)).toMatchObject({ status: 'expired', state: 'notreceived', closedByExpiry: true });
+    for (const dropped of [switched, second]) expect(await view(dropped)).toMatchObject({ status: 'expired', state: 'notreceived', closedByExpiry: false });
+    const list = staffEtransferListSchema.parse((await t.req('GET', '/v1/staff/etransfers?view=notreceived', farah)).json());
+    expect(list.rows.filter((r) => r.closedByExpiry).map((r) => r.reference)).toEqual([expired]);
+    // D-QA-48 on a closed request: a short amount is recorded, pays nothing and leaves it closed; the full amount pays.
+    expect((await t.confirm(farah, expired, 40)).json()).toMatchObject({ state: 'notreceived', amountReceivedCAD: 40, closedByExpiry: true });
+    expect((await t.confirm(farah, expired, 50)).json()).toMatchObject({ state: 'confirmed', closedByExpiry: false });
+  });
 });

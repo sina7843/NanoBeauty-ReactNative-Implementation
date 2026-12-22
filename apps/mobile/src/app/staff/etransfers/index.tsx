@@ -27,10 +27,12 @@ function EtransferRow({ row, view, tz, onPress }: { row: StaffEtransfer; view: V
       ? `${ref} · ${t('et.ago', { since: ageLabel(when) })}`
       : view === 'confirmed' && row.confirmedAt
         ? [ref, row.confirmedBy ? t('et.by', { name: row.confirmedBy }) : null, clinicTime(row.confirmedAt, tz)].filter(Boolean).join(' · ')
-        : view === 'notreceived' && row.markedAt
-          ? // NF-66: who marked it and when ("by Farah · 2:41 pm"); after the expiry job, when it was sent.
-            [ref, row.markedBy ? t('et.by', { name: row.markedBy }) : null, clinicTime(row.markedAt, tz)].filter(Boolean).join(' · ')
-          : `${ref} · ${clinicTime(when, tz)}`;
+        : row.closedByExpiry
+          ? `${ref} · ${t('et.notInTime')}`
+          : view === 'notreceived' && row.markedAt
+            ? // NF-66: who marked it and when ("by Farah · 2:41 pm").
+              [ref, row.markedBy ? t('et.by', { name: row.markedBy }) : null, clinicTime(row.markedAt, tz)].filter(Boolean).join(' · ')
+            : `${ref} · ${clinicTime(when, tz)}`;
   const badge = view === 'pending' ? (row.overdue ? ['warning', t('et.overdue')] : null) : view === 'confirmed' ? ['success', t('et.confirmed')] : ['danger', t('et.notReceived')];
   return (
     <FocusPressable

@@ -35,7 +35,8 @@ export function DepositApply({ customerId, depositId }: { customerId: string; de
   const profile = useStaffQuery(['customer', customerId], `/v1/staff/customers/${customerId}`, customerProfileSchema, !!customerId);
   // Kept once found: after applying, the profile (unused deposits only) no longer lists it.
   const [snap, setSnap] = useState<DepositInstrument | null>(null);
-  const deposit = snap ?? profile.data?.deposits?.find((d) => d.id === depositId) ?? null;
+  // NF-87: the route may still carry the e-Transfer's code; once received, the deposit has its own id and keeps the code as `reference`.
+  const deposit = snap ?? profile.data?.deposits?.find((d) => d.id === depositId || (d.method === 'etransfer' && d.reference === depositId)) ?? null;
   // `paid=pending`: the id is the e-Transfer's code, still waiting for the clinic (never value until it is received).
   const waiting = !deposit ? (profile.data?.pendingEtransfers ?? []).find((e) => e.reference === depositId) ?? null : null;
   // "Bill today": starts at what was paid ahead; staff type the POS total (D-QA-61).

@@ -447,6 +447,11 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
       }
       await tx.query(`UPDATE orders SET status = 'paid', paid_attempt_id = $2, paid_at = $3 WHERE id = $1`, [o!.id, attemptId, iso(t)]);
       out.deliverGift = (await fulfil(tx, o!, t)).deliverGift;
+      // NF-84 (D-QA-80): the email receipt names the business as PAY-09 does; both stay empty until the clinic gives them.
+      const [{ clinic }] = (await tx.query<{ clinic: { name?: string; legalName?: string | null; gstNumber?: string | null } }>('SELECT clinic FROM app_settings WHERE id = 1')) as [
+        { clinic: { name?: string; legalName?: string | null; gstNumber?: string | null } },
+      ];
+      const seller = { business: clinic.legalName || clinic.name || '', gst: clinic.gstNumber ?? '' };
       // NTF-05; ctx=deposit is "Deposit paid: $50 for 12D HIFU. Next, pick your time in Fresha." (NANO-16 manifest).
       const receipt =
         o!.kind === 'deposit'
@@ -475,7 +480,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
               kind: o!.kind === 'package' ? 'package' : 'gift card',
               ...(updated!.amount_cents > o!.amount_cents ? { price: moneyExact(o!.amount_cents), fee: moneyExact(updated!.amount_cents - o!.amount_cents), total: moneyExact(updated!.amount_cents) } : {}),
             };
-      await notify(tx, { audience: 'customer', customerId: o!.customer_id, template: 'payment_receipt', data: receipt, now: t });
+      await notify(tx, { audience: 'customer', customerId: o!.customer_id, template: 'payment_receipt', data: { ...receipt, ...seller }, now: t });
       return out;
     });
     // After the commit: the payment is recorded whatever happens next, so these never turn a paid order into an error.
@@ -1228,7 +1233,7 @@ export function registerWalletRoutes(app: FastifyInstance, { now, kit, appEnv }:
               instrumentId: row.id,
               label: row.label,
               reference: body.reference ?? '',
-              amount: body.amountCents ? money(body.amountCents) : '',
+              amount: body.amountCents ? moneyExact(body.amountCents) : '',
               sessions: String(body.sessions ?? ''),
               left: String(after.sessions?.remaining ?? ''),
               total: String(after.sessions?.total ?? ''),

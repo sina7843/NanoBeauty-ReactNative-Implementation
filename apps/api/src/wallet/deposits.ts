@@ -16,7 +16,7 @@ import type { AuthKit } from '../auth/routes';
 import type { AuthContext } from '../auth/session';
 import type { Queryable } from '../db';
 import { HttpError } from '../errors';
-import { money, moneyExact } from '../money';
+import { moneyExact } from '../money';
 import { notify } from '../visits/routes';
 import { depositsOf, depositStatus, prepayOf } from './prepay';
 import type { ledger as appendLedger } from './routes';
@@ -113,7 +113,7 @@ export async function remindUnbookedDeposits(db: Queryable, now: number): Promis
     const rows = await db.query(
       `INSERT INTO notifications (audience, customer_id, template, data, created_at, dedupe_key) VALUES ('customer', $1, 'NTF-15.deposit_unbooked', $2, $3, $4)
        ON CONFLICT (dedupe_key) DO NOTHING RETURNING id`,
-      [d.customer_id, JSON.stringify({ instrumentId: d.id, amount: money(d.amount_cents), label: d.label, plan: d.plan ?? 'deposit' }), iso(now), `NTF-15:${d.id}`],
+      [d.customer_id, JSON.stringify({ instrumentId: d.id, amount: moneyExact(d.amount_cents), label: d.label, plan: d.plan ?? 'deposit' }), iso(now), `NTF-15:${d.id}`],
     );
     if (rows.length) reminded.push(d.id);
   }
@@ -298,6 +298,8 @@ export function registerDepositRoutes(
         ? await tx.query<{ id: string; method: string; amount_cents: number }>('SELECT a.id, a.method, a.amount_cents FROM orders o JOIN payment_attempts a ON a.id = o.paid_attempt_id WHERE o.id = $1', [w.order_id])
         : [];
       const method = a?.method ?? 'credit';
+      // NF-93: "Deposit …" for a deposit; "Payment …" for a payment in full or over time.
+      const noun = (await planOf(tx, w)) === 'deposit' ? 'Deposit' : 'Payment';
       // A full refund returns everything charged, the Klarna / Affirm processing fee included (D-QA-62); the value
       // (the price) is what leaves the Wallet.
       const amount = a && method !== 'credit' ? a.amount_cents : lines.find((l) => l.kind === 'purchase')!.amount_cents!;
@@ -332,17 +334,17 @@ export function registerDepositRoutes(
         );
         const [credit] = await tx.query<{ id: string }>(`SELECT id FROM wallet_instruments WHERE customer_id = $1 AND kind = 'credit'`, [w.customer_id]);
         await ledger(tx, id, 'refund', { amount: -amount }, 'Returned to clinic credit', null, null, ctx.customerId, key, t);
-        await ledger(tx, credit!.id, 'issue', { amount }, 'Deposit returned to credit', null, null, ctx.customerId, key, t);
+        await ledger(tx, credit!.id, 'issue', { amount }, `${noun} returned to credit`, null, null, ctx.customerId, key, t);
         await audit(tx, request, `wallet_instrument:${id}`, 'deposit', 'unused', 'refunded', `Returned to clinic credit${body.note ? `: ${body.note}` : ''}`);
       }
-      return { w, method, attemptId: a?.id ?? null, amount, replay };
+      return { w, method, attemptId: a?.id ?? null, amount, replay, noun };
     });
     if (plan.method === 'etransfer' || plan.method === 'credit')
       return { deposit: await viewOf(db, plan.w), refund: plan.method === 'etransfer' ? 'recorded' : 'to_credit', amountCAD: cad(plan.amount) };
     // Card / Apple Pay / Google Pay / Klarna / Affirm: the existing refund path (holds the value first, provider call,
     // a failure puts it back with `reverse`). ponytail: an apply landing between the check above and this call is
     // refused inside `refund` (value no longer there) with its generic sentence; a shared lock would make it exact.
-    const r = await refund(plan.attemptId!, plan.amount, body.note ?? 'Deposit refunded by the clinic', ctx.customerId, key, true);
+    const r = await refund(plan.attemptId!, plan.amount, body.note ?? `${plan.noun} refunded by the clinic`, ctx.customerId, key, true);
     if (!plan.replay) await db.transaction((tx) => audit(tx, request, `wallet_instrument:${id}`, 'deposit', 'unused', `refund ${r.status}`, `${r.reference}${body.note ? `: ${body.note}` : ''}`));
     return { deposit: await viewOf(db, plan.w), refund: r.status === 'succeeded' ? 'provider_succeeded' : r.status === 'failed' ? 'provider_failed' : 'provider_pending', amountCAD: cad(plan.amount) };
   });

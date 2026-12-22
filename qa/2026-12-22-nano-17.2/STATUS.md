@@ -21,7 +21,7 @@ Update the row in the same commit as the fix: status `done`, `no-change` (with a
 | NF-92 | low | B | STF-27 heading «Payments» | done | |
 | NF-96 | low | B | PAY-11 after expiry: still icon | done | |
 | NF-97 | low | B | Opening hours wording | done | |
-| NF-98 | low | C | Development warning on Customers (time box) | todo | |
-| NF-99 | low | C | Expo Go deep links in development | todo | |
-| NF-100 | low | C | `DEV_HOLD_REFUNDS` | todo | |
+| NF-98 | low | C | Development warning on Customers (time box) | blocked | |
+| NF-99 | low | C | Expo Go deep links in development | done | |
+| NF-100 | low | C | `DEV_HOLD_REFUNDS` | done | |
 | DOCS | low | C | DECISIONS, deviations, development notes | todo | |

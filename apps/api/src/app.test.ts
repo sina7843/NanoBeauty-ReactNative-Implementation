@@ -140,6 +140,13 @@ describe('config', () => {
     expect(loadConfig({ DEV_SAMPLE_CLINIC: 'true' }).DEV_SAMPLE_CLINIC).toBe(true);
   });
 
+  it('NF-100: DEV_HOLD_REFUNDS is off by default and refused anywhere but local development', () => {
+    const staging = { APP_ENV: 'staging', DATABASE_URL: 'postgres://u:p@db.example/x' };
+    expect(loadConfig({}).DEV_HOLD_REFUNDS).toBe(false);
+    expect(() => loadConfig({ ...staging, DEV_HOLD_REFUNDS: 'true' })).toThrow(/DEV_HOLD_REFUNDS/);
+    expect(loadConfig({ DEV_HOLD_REFUNDS: 'true' }).DEV_HOLD_REFUNDS).toBe(true);
+  });
+
   it('never echoes values in error messages', () => {
     expect(() => loadConfig({ DATABASE_URL: 'not a url but secret-ish' })).toThrow(/^(?!.*secret-ish)/s);
   });

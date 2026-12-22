@@ -233,6 +233,8 @@ export function createDevIntegrations(
     sampleFresha?: boolean;
     /** Methods the dev payment provider supports (default: all five). */
     paymentCapabilities?: PaymentMethodId[];
+    /** Local development only (DEV_HOLD_REFUNDS): valid refunds stay pending until the test page settles them. */
+    holdRefunds?: boolean;
   } = {},
 ) {
   const now = options.now ?? Date.now;
@@ -251,7 +253,7 @@ export function createDevIntegrations(
   const errorReports: Parameters<ErrorReporter['capture']>[0][] = [];
   let sequence = 0;
 
-  const { provider: devPayments, control: paymentControl } = createDevPayments(options.paymentCapabilities);
+  const { provider: devPayments, control: paymentControl } = createDevPayments(options.paymentCapabilities, options.holdRefunds);
 
   const integrations: Integrations = {
     otp: {
@@ -309,7 +311,7 @@ export const signDevWebhook = (body: string) => createHmac('sha256', DEV_WEBHOOK
  * `tok_timeout` stays processing. Klarna/Affirm wait on their hosted page until `control.settle` (in local development
  * the API serves a test page that calls it, NF-07).
  */
-export function createDevPayments(capabilities: PaymentMethodId[] = ['card', 'apple_pay', 'google_pay', 'klarna', 'affirm']) {
+export function createDevPayments(capabilities: PaymentMethodId[] = ['card', 'apple_pay', 'google_pay', 'klarna', 'affirm'], holdRefunds = false) {
   type Intent = ProviderPayment & { amountCents: number; refunded: number; method: PaymentMethodId };
   const intents = new Map<string, Intent>();
   const refunds = new Map<string, 'pending' | 'succeeded' | 'failed'>();
@@ -362,7 +364,8 @@ export function createDevPayments(capabilities: PaymentMethodId[] = ['card', 'ap
         const intent = intentFor(providerRef);
         const ok = intent.status === 'succeeded' && intent.refunded + amountCents <= intent.amountCents;
         if (ok) intent.refunded += amountCents;
-        refunds.set(refundRef, ok ? 'succeeded' : 'failed');
+        // NF-100: DEV_HOLD_REFUNDS (config refuses it outside local development) keeps a valid refund pending until /v1/dev/refunds settles it.
+        refunds.set(refundRef, ok ? (holdRefunds ? 'pending' : 'succeeded') : 'failed');
       }
       return { refundRef, status: refunds.get(refundRef)! };
     },

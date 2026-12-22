@@ -13,7 +13,7 @@ import {
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app';
 import { openDb } from '../db';
-import { createDevIntegrations } from '../integrations';
+import { createDevIntegrations, createDevPayments } from '../integrations';
 import { migrate } from '../migrate';
 import { onboard } from '../testOnboard';
 import { reconcile } from '../reconcile';
@@ -688,5 +688,23 @@ describe('NANO-13 QA round 3', () => {
       [ga!.id, ''],
       [gb!.id, '1'],
     ]);
+  });
+});
+
+describe('NF-100: DEV_HOLD_REFUNDS', () => {
+  const refundOf = async (hold: boolean) => {
+    const { provider } = createDevPayments(undefined, hold);
+    const { providerRef } = await provider.createIntent({ idempotencyKey: 'k', amountCents: 5000, method: 'card', context: 'package' });
+    await provider.confirm(providerRef, 'tok_visa');
+    return { provider, refund: await provider.refund({ providerRef, amountCents: 5000, idempotencyKey: 'r1' }) };
+  };
+  it('on: a valid refund stays pending until the test page settles it', async () => {
+    const { provider, refund } = await refundOf(true);
+    expect(refund.status).toBe('pending');
+    provider.dev!.settleRefund(refund.refundRef, 'r1', 'succeeded');
+    expect(await provider.getRefundStatus(refund.refundRef)).toBe('succeeded');
+  });
+  it('off (default): the refund succeeds at once', async () => {
+    expect((await refundOf(false)).refund.status).toBe('succeeded');
   });
 });

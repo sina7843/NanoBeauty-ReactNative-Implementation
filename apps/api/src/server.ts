@@ -24,6 +24,7 @@ const { integrations, otpSink } = createDevIntegrations({
   freshaBookingUrl: config.FRESHA_BOOKING_URL ?? (config.DEV_SAMPLE_CLINIC ? SAMPLE_FRESHA_URL : undefined),
   sampleLegacy: config.DEV_SAMPLE_LEGACY,
   sampleFresha: config.DEV_SAMPLE_FRESHA,
+  holdRefunds: config.DEV_HOLD_REFUNDS,
 });
 const review = config.REVIEW_PHONE && config.REVIEW_CODE && config.REVIEW_EXPIRES ? { phone: config.REVIEW_PHONE, code: config.REVIEW_CODE, expiresAt: Date.parse(config.REVIEW_EXPIRES) } : null;
 integrations.otp = withReviewAccount(integrations.otp, review);

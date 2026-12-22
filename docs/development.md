@@ -53,6 +53,8 @@ lands in the Wallet), `tok_decline`/`tok_insufficient` are declined, `tok_3ds` w
 never answers (see "Payments, wallet and gift cards" below). Fresha and the legacy app report `not_connected` unless
 `DEV_SAMPLE_FRESHA`/`DEV_SAMPLE_LEGACY` turn on their sample data. `DEV_SAMPLE_CLINIC=true` fills a made-up clinic
 phone ((604) 555-0100), weekly opening hours (Sample) and a fake `https://fresha.invalid/…` booking link (D-QA-06).
+`DEV_HOLD_REFUNDS=true` keeps a valid dev-provider refund `pending` ("Refund in progress") until you settle it at
+`GET /v1/dev/refunds` (default off: refunds settle at once; NF-100).
 All `DEV_*` switches are refused outside `APP_ENV=development`. Nothing calls a real vendor.
 
 Error envelope additions (NANO-12): a 429 always carries `error.retryAfterSeconds` (and the `retry-after` header);
@@ -340,6 +342,7 @@ end to end in Stripe test mode before anyone takes real money.
   events need the ACC-06 opt-in. The dev sink logs in dev builds only.
 - **Links:** `nanobeauty-dev://visits/<id>` (dev variant) or `https://app.nanobeautystar.com/<path>` (once app links are
   configured). Check a link with `resolveLink()` in `src/navigation/links.ts`.
+- **Expo Go (development only):** `exp://<host>:8081/--/wallet` opens `/wallet`. The path after `/--` goes through the same checks as any link; release builds refuse `exp://` and `exps://` (NF-99).
 - **In-app booking:** stays off. `bookingMode = inapp` is ignored until a booking provider adapter is selected (D33).
 
 ## Release checks (NANO-10)

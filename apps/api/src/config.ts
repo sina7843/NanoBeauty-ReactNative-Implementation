@@ -30,6 +30,8 @@ const schema = z
     DEV_SAMPLE_FRESHA: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
     /** Local development only: made-up clinic phone, opening hours and Fresha link (D-QA-06). */
     DEV_SAMPLE_CLINIC: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+    /** Local development only: the dev provider keeps refunds pending until /v1/dev/refunds settles them (NF-100). */
+    DEV_HOLD_REFUNDS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
     /**
      * Stripe secret key (D-QA-46). Optional: the Stripe adapter (NANO-16 phase 7) is selected only when it is set;
      * until then the dev provider stays. A secret: never logged, never echoed in config errors.
@@ -54,7 +56,7 @@ const schema = z
       ctx.addIssue({ code: 'custom', path: ['DATABASE_URL'], message: `required when APP_ENV=${env.APP_ENV}` });
     }
     // The OTP sink is a sign-in bypass by design; it must never be reachable on shared environments.
-    for (const flag of ['DEV_OTP_SINK', 'DEV_SAMPLE_LEGACY', 'DEV_SAMPLE_FRESHA', 'DEV_SAMPLE_CLINIC'] as const) {
+    for (const flag of ['DEV_OTP_SINK', 'DEV_SAMPLE_LEGACY', 'DEV_SAMPLE_FRESHA', 'DEV_SAMPLE_CLINIC', 'DEV_HOLD_REFUNDS'] as const) {
       if (env.APP_ENV !== 'development' && env[flag]) {
         ctx.addIssue({ code: 'custom', path: [flag], message: 'is a local development switch and is refused outside APP_ENV=development' });
       }

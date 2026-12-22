@@ -12,6 +12,8 @@ export function toAppPath(input: string): string | null {
   let path: string;
   if (raw.startsWith('/') && !raw.startsWith('//')) path = raw;
   else if (SCHEME.test(raw)) path = `/${raw.replace(SCHEME, '')}`;
+  // NF-99: Expo Go opens exp://<host>:8081/--/wallet; only in development, and the path is checked like any other.
+  else if (__DEV__ && /^exps?:\/\//i.test(raw) && raw.includes('/--/')) path = `/${raw.slice(raw.indexOf('/--/') + 4)}`;
   else {
     let url: URL;
     try {

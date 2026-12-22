@@ -47,6 +47,22 @@ describe('deep links (PROMO 05, LEG 07, NANO-09)', () => {
     expect(resolveLink('https://app.nanobeautystar.com/gift/ABCD-EFGH-JK23', 'handoff')).toBe('/wallet/claim?code=ABCD-EFGH-JK23');
   });
 
+  it('NF-99: Expo Go links open the path after /-- in development only, and are checked like any other link', () => {
+    const dev = (globalThis as { __DEV__?: boolean }).__DEV__;
+    try {
+      (globalThis as { __DEV__?: boolean }).__DEV__ = true;
+      expect(resolveLink('exp://192.168.1.5:8081/--/wallet', 'handoff')).toBe('/wallet');
+      expect(resolveLink('exps://u.expo.dev/--/visits/v1?x=1', 'handoff')).toBe('/visits/v1?x=1');
+      expect(resolveLink('exp://192.168.1.5:8081/--/nope', 'handoff')).toBe(OLD);
+      expect(resolveLink('exp://192.168.1.5:8081', 'handoff')).toBe(OLD);
+      (globalThis as { __DEV__?: boolean }).__DEV__ = false;
+      expect(toAppPath('exp://192.168.1.5:8081/--/wallet')).toBeNull();
+      expect(resolveLink('exps://u.expo.dev/--/wallet', 'handoff')).toBe(OLD);
+    } finally {
+      (globalThis as { __DEV__?: boolean }).__DEV__ = dev;
+    }
+  });
+
   it('unknown, foreign, empty and mode-blocked links land on Home with "Link not found"', () => {
     expect(resolveLink('/nope', 'handoff')).toBe(OLD);
     expect(resolveLink('https://evil.example.com/visits/v1', 'handoff')).toBe(OLD);

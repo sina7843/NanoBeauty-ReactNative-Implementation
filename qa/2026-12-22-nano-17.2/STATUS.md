@@ -24,4 +24,4 @@ Update the row in the same commit as the fix: status `done`, `no-change` (with a
 | NF-98 | low | C | Development warning on Customers (time box) | blocked | |
 | NF-99 | low | C | Expo Go deep links in development | done | |
 | NF-100 | low | C | `DEV_HOLD_REFUNDS` | done | |
-| DOCS | low | C | DECISIONS, deviations, development notes | todo | |
+| DOCS | low | C | DECISIONS, deviations, development notes | done | |

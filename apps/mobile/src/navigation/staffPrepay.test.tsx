@@ -531,7 +531,7 @@ describe('STF-27 Deposits and STF-25 kind=deposit', () => {
     scriptApi({ [PROFILE]: () => ({ status: 200, body: profile({ deposits: null, pendingEtransfers: null }) }) });
     view = renderRouter(APP_DIR, { initialUrl: `/staff/customers/${CUSTOMER_ID}` });
     expect(await screen.findByText('Maria Chen')).toBeTruthy();
-    expect(screen.queryByText('Deposits')).toBeNull();
+    expect(screen.queryByText('Payments')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Apply to today’s visit' })).toBeNull();
   });
 
@@ -762,7 +762,7 @@ describe('NANO-17 STF-25 Bill today (D-QA-61), kind=full', () => {
     });
     renderRouter(APP_DIR, { initialUrl: `/staff/redeem?kind=deposit&customer=${CUSTOMER_ID}&deposit=NB-3P9X` });
     expect((await screen.findByLabelText('Bill today')).props.value).toBe('$550.00');
-    expect(screen.queryByText('This deposit isn’t unused any more.')).toBeNull();
+    expect(screen.queryByText('This payment has already been applied or refunded.')).toBeNull();
     const apply = screen.getByRole('button', { name: 'Apply $550.00' });
     expect(apply.props.accessibilityState?.disabled).not.toBe(true);
     fireEvent.press(apply);

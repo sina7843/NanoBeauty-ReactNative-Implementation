@@ -3,7 +3,7 @@ import { space } from '@nano/design-tokens';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { Banner, Button, Card, Dialog, Icon, Skeleton, Text, TextField, useToast } from '../../../components';
 import { t } from '../../../i18n';
@@ -15,17 +15,19 @@ import { StaffScreen } from '../../../staff/StaffScreen';
 
 /** One BookingSummary row (label left, value right); `onPress` makes the value a link (tap to call). */
 function Row({ label, value, onPress, a11y }: { label: string; value: string; onPress?: () => void; a11y?: string }) {
+  const { fontScale } = useWindowDimensions();
+  const stack = fontScale >= 1.5; // NF-95: scale the label column up to 150 %, then label above value
   return (
-    <View style={styles.row}>
-      <Text variant="caption" tone="inkMuted" style={styles.label}>
+    <View style={[styles.row, stack && styles.rowStack]}>
+      <Text variant="caption" tone="inkMuted" style={stack ? undefined : { width: 104 * Math.min(fontScale, 1.5) }}>
         {label}
       </Text>
       {onPress ? (
-        <Text variant="body" tone="primary" accessibilityRole="link" accessibilityLabel={a11y} onPress={onPress} style={styles.value}>
+        <Text variant="body" tone="primary" accessibilityRole="link" accessibilityLabel={a11y} onPress={onPress} style={stack ? undefined : styles.value}>
           {value}
         </Text>
       ) : (
-        <Text variant="body" style={styles.value}>
+        <Text variant="body" style={stack ? undefined : styles.value}>
           {value}
         </Text>
       )}
@@ -225,6 +227,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   look: { flexDirection: 'row', gap: space['3'], alignItems: 'flex-start' },
   row: { flexDirection: 'row', gap: space['3'], paddingVertical: space['1'], alignItems: 'baseline' },
-  label: { width: 104 },
+  rowStack: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
   value: { flex: 1 },
 });

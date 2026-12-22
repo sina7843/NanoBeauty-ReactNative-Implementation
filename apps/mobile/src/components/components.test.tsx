@@ -23,6 +23,7 @@ import { OfferCard, SupportContext, timeLeft } from './Discovery';
 import { Chip, Switch, TextField } from './Field';
 import { GiftDesignPicker } from './Gift';
 import { Icon, ICONS } from './Icon';
+import { ButtonPair } from './ButtonPair';
 import { ConfirmDialog, Dialog } from './Overlay';
 import { useFocusRing } from './press';
 import { revealTiming } from './Reveal';
@@ -275,6 +276,12 @@ describe('prices', () => {
 });
 
 describe('AsyncStatus', () => {
+  it('NF-96: pending with an icon shows the still icon, no spinner, and is not busy', () => {
+    renderThemed(<AsyncStatus state="pending" icon="hourglass-medium" title="We haven’t matched your e-Transfer yet" />);
+    expect(screen.queryByTestId('async-spinner')).toBeNull();
+    expect(screen.getByTestId('async-status').props.accessibilityState).toEqual({ busy: false });
+  });
+
   it('pending is busy and shows a quotable reference', () => {
     renderThemed(<AsyncStatus state="pending" title="Checking your payment" reference="PAY-1" />);
     expect(screen.getByText('Reference PAY-1')).toBeTruthy();
@@ -291,6 +298,27 @@ describe('dialogs', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Keep visit' }));
     expect(onCancel).toHaveBeenCalled();
     expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('NF-67: dialog and button-pair labels never shrink to fit, and both handlers still fire', () => {
+    const onCancel = jest.fn();
+    const onConfirm = jest.fn();
+    renderThemed(
+      <>
+        <Dialog visible title="Mark it received?" confirmLabel="Mark as received" cancelLabel="Cancel" onCancel={onCancel} onConfirm={onConfirm} />
+        <ButtonPair>
+          <Button variant="secondary">Buy a package</Button>
+          <Button variant="secondary">Send a gift</Button>
+        </ButtonPair>
+      </>,
+    );
+    for (const name of ['Cancel', 'Mark as received', 'Buy a package', 'Send a gift']) {
+      expect(screen.getByText(name).props.adjustsFontSizeToFit).toBeUndefined();
+    }
+    fireEvent.press(screen.getByRole('button', { name: 'Mark as received' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
   it('ConfirmDialog states the consequence and the audit record', () => {

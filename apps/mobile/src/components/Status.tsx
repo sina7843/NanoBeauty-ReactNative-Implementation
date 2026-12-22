@@ -81,10 +81,13 @@ export interface AsyncStatusProps {
   /** A reference the customer can quote to support. */
   reference?: string;
   actions?: ReactNode;
+  /** NF-96: with `pending`, a still icon in place of the spinner (nothing is loading). */
+  icon?: IconName;
 }
 
-export function AsyncStatus({ state, title, children, reference, actions }: AsyncStatusProps) {
+export function AsyncStatus({ state, title, children, reference, actions, icon }: AsyncStatusProps) {
   const { colors } = useTheme();
+  const still = state === 'pending' && !!icon;
   const look = {
     pending: { bg: colors.surfaceTint, fg: colors.onTint, icon: undefined },
     success: { bg: colors.successSoft, fg: colors.success, icon: 'check-circle' as const },
@@ -97,16 +100,16 @@ export function AsyncStatus({ state, title, children, reference, actions }: Asyn
       testID="async-status"
       accessibilityRole={state === 'pending' ? undefined : 'alert'}
       accessibilityLiveRegion="polite"
-      accessibilityState={{ busy: state === 'pending' }}
+      accessibilityState={{ busy: state === 'pending' && !still }}
     >
       {/* Keyed on state: each new result reveals once (MOT-03/04/05; Reduce Motion = 80 ms fade). */}
       <Reveal key={state} speed="state" style={styles.state}>
         <StateIcon bg={look.bg} fg={look.fg}>
-          {state === 'pending' ? (
+          {state === 'pending' && !still ? (
             // `.nb-async` spinner is 28 dp: Android takes a number, iOS only small (20) so it is scaled.
             <ActivityIndicator testID="async-spinner" color={look.fg} size={Platform.OS === 'android' ? 28 : 'small'} style={Platform.OS === 'android' ? undefined : styles.spinnerIos} />
           ) : (
-            <Icon name={look.icon!} size={32} color={look.fg} />
+            <Icon name={still ? icon! : look.icon!} size={32} color={look.fg} />
           )}
         </StateIcon>
         <Text variant="titleMd" accessibilityRole="header" style={styles.center}>

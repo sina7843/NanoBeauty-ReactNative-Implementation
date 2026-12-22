@@ -323,7 +323,7 @@ function ContactDetail({ service, catalog }: { service: Service; catalog: Catalo
   const digits = phone?.replace(/[^\d+]/g, '');
   // "Text us" goes to the clinic's text line when it has one, else the phone (CONTENT-IMPORT §5).
   const textDigits = clinic?.textLine?.replace(/[^\d+]/g, '') || digits;
-  const hours = hoursLabel(bootstrap?.settings.clinicHours ?? null);
+  const hours = hoursLabel(bootstrap?.settings.clinicHours ?? null, '–');
   useEffect(() => {
     analytics.track('treatment_viewed', { service_id: service.id, category: service.categoryId, price_kind: 'free', source: 'detail' });
   }, [service.id, service.categoryId]);
@@ -469,6 +469,6 @@ const styles = StyleSheet.create({
   fact: { flexBasis: '47%', flexGrow: 1, gap: space['0-5'], padding: space['3'], borderRadius: radius.md, borderWidth: 1 },
   steps: { gap: space['3'], padding: space['4'], borderRadius: radius.lg },
   step: { flexDirection: 'row', gap: space['3'], alignItems: 'flex-start' },
-  stepNumber: { minWidth: 26, minHeight: 26, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
+  stepNumber: { minWidth: 26, minHeight: 26, aspectRatio: 1, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   footerStack: { gap: space['2'] },
 });

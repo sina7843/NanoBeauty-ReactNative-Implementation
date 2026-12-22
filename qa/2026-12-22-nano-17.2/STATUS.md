@@ -11,16 +11,16 @@ Update the row in the same commit as the fix: status `done`, `no-change` (with a
 | NF-84 | med | A | NTF-05 email receipt: business name and GST number | done | |
 | NF-78 | low | A | NTF-15 and `value_used` amounts with cents | done | |
 | NF-93 | low | A | Refund note and toast follow the plan | done | |
-| NF-67 | med | B | Dialog buttons: `ButtonPair` | todo | |
-| NF-15 | med | B | Wallet and Find us buttons: `ButtonPair` | todo | |
-| NF-91 | low | B | STF-25 summary label column | todo | |
-| NF-95 | low | B | STF-44 details at large text | todo | |
-| NF-94 | low | B | STF-01 stats at 200 % | todo | |
-| NF-29 | low | B | Step number circles at 200 % | todo | |
-| NF-90 | low | B | STF-25 waiting row says «Waiting for the clinic» | todo | |
-| NF-92 | low | B | STF-27 heading «Payments» | todo | |
-| NF-96 | low | B | PAY-11 after expiry: still icon | todo | |
-| NF-97 | low | B | Opening hours wording | todo | |
+| NF-67 | med | B | Dialog buttons: `ButtonPair` | done | |
+| NF-15 | med | B | Wallet and Find us buttons: `ButtonPair` | done | |
+| NF-91 | low | B | STF-25 summary label column | done | |
+| NF-95 | low | B | STF-44 details at large text | done | |
+| NF-94 | low | B | STF-01 stats at 200 % | done | |
+| NF-29 | low | B | Step number circles at 200 % | done | |
+| NF-90 | low | B | STF-25 waiting row says «Waiting for the clinic» | done | |
+| NF-92 | low | B | STF-27 heading «Payments» | done | |
+| NF-96 | low | B | PAY-11 after expiry: still icon | done | |
+| NF-97 | low | B | Opening hours wording | done | |
 | NF-98 | low | C | Development warning on Customers (time box) | todo | |
 | NF-99 | low | C | Expo Go deep links in development | todo | |
 | NF-100 | low | C | `DEV_HOLD_REFUNDS` | todo | |

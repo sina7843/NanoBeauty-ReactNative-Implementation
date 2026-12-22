@@ -7,6 +7,7 @@ import { motion, useReducedMotion } from '../theme/motion';
 import { Text } from '../theme/Text';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, IconButton } from './Button';
+import { ButtonPair } from './ButtonPair';
 import { Icon, type IconName } from './Icon';
 
 export interface DialogProps {
@@ -56,16 +57,14 @@ export function Dialog({ visible, title, children, confirmLabel, cancelLabel, de
             )}
           </ScrollView>
           <View style={styles.dialogActions}>
-            <View style={styles.flex}>
-              <Button variant="secondary" fullWidth fit disabled={loading} onPress={onCancel}>
+            <ButtonPair dialog>
+              <Button variant="secondary" fullWidth disabled={loading} onPress={onCancel}>
                 {cancelLabel}
               </Button>
-            </View>
-            <View style={styles.flex}>
-              <Button variant={destructive ? 'destructive' : 'primary'} fullWidth fit loading={loading} loadingLabel={loadingLabel} onPress={onConfirm}>
+              <Button variant={destructive ? 'destructive' : 'primary'} fullWidth loading={loading} loadingLabel={loadingLabel} onPress={onConfirm}>
                 {confirmLabel}
               </Button>
-            </View>
+            </ButtonPair>
           </View>
         </View>
       </View>
@@ -221,7 +220,7 @@ const styles = StyleSheet.create({
   scrim: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space['5'] },
   dialog: { width: '100%', maxWidth: 340, maxHeight: '90%', borderRadius: radius.lg, padding: space['6'], gap: space['3'] },
   dialogBody: { gap: space['3'] },
-  dialogActions: { flexDirection: 'row', gap: space['2'], marginTop: space['2'] },
+  dialogActions: { marginTop: space['2'] },
   confirmBody: { gap: space['3'] },
   affect: { flexDirection: 'row', gap: space['2'], alignItems: 'flex-start' },
   sheet: { flex: 1, paddingTop: space['4'], paddingHorizontal: space['6'], gap: space['4'] },

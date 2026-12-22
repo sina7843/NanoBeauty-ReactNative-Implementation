@@ -124,7 +124,7 @@ function Status() {
         {et?.status === 'expired' ? (
           // NF-86 (D-QA-83, PAYMENT-RULES §4): closed by the expiry job, the money may already be in the clinic's bank, so
           // the screen says what the NTF-14 message says. Staff "Not received" keeps the text below.
-          <AsyncStatus state="pending" title={t('pay.ets.expired.title')} reference={et.reference}>
+          <AsyncStatus state="pending" icon="hourglass-medium" title={t('pay.ets.expired.title')} reference={et.reference}>
             {t('pay.ets.expired.body', { reference: et.reference })}
           </AsyncStatus>
         ) : (

@@ -34,10 +34,11 @@ describe('quietHoursLabel (N-ACC-13)', () => {
 });
 
 describe('hoursLabel (NANO-17 TRT-05 price=free)', () => {
-  it('reads the imported clinic hours as "Mon to Fri 10 am–6 pm · Sat 9 am–4 pm"; Sunday (no hours) is left out', () => {
+  it('reads the imported clinic hours as "Mon to Fri 10 am to 6 pm · Sat 9 am to 4 pm" (D-QA-90); Sunday (no hours) is left out', () => {
     const weekly = [...[1, 2, 3, 4, 5].map((day) => ({ day, opens: '10:00', closes: '18:00' })), { day: 6, opens: '09:00', closes: '16:00' }];
-    expect(hoursLabel({ weekly, closures: [] })).toBe('Mon to Fri 10 am–6 pm · Sat 9 am–4 pm');
-    expect(hoursLabel({ weekly: [weekly[0]!, weekly[2]!], closures: [] })).toBe('Mon 10 am–6 pm · Wed 10 am–6 pm');
+    expect(hoursLabel({ weekly, closures: [] })).toBe('Mon to Fri 10 am to 6 pm · Sat 9 am to 4 pm');
+    expect(hoursLabel({ weekly, closures: [] }, '–')).toBe('Mon to Fri 10 am–6 pm · Sat 9 am–4 pm');
+    expect(hoursLabel({ weekly: [weekly[0]!, weekly[2]!], closures: [] })).toBe('Mon 10 am to 6 pm · Wed 10 am to 6 pm');
     expect(hoursLabel(null)).toBeNull();
   });
 });

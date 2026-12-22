@@ -332,7 +332,7 @@ function ClinicList({ bootstrap }: { bootstrap: SettingsBootstrap }) {
         <ListRow
           icon="phone"
           title={t('hom.callClinic')}
-          subtitle={hoursLabel(bootstrap.settings.clinicHours ?? null, ` ${t('hours.to')} `) ?? undefined}
+          subtitle={hoursLabel(bootstrap.settings.clinicHours ?? null) ?? undefined}
           onPress={() => Linking.openURL(`tel:${digits}`).catch(() => undefined)}
         />
       ) : null}

@@ -48,10 +48,10 @@ export function quietHoursLabel(quiet: { start: string; end: string }, timeZone:
 }
 
 /**
- * "Mon to Fri 10 am–6 pm · Sat 9 am–4 pm" from the published weekly hours (consecutive days with the same hours read
- * as one range, TRT-05 price=free); `null` when none are published.
+ * "Mon to Fri 10 am to 6 pm · Sat 9 am to 4 pm" from the published weekly hours (consecutive days with the same hours read
+ * as one range; D-QA-90: "10 am to 6 pm", TRT-05 passes '–' for its board); `null` when none are published.
  */
-export function hoursLabel(hours: Hours | null, range = '–'): string | null {
+export function hoursLabel(hours: Hours | null, range = ` ${t('hours.to')} `): string | null {
   if (!hours || hours.weekly.length === 0) return null;
   const sorted = [...hours.weekly].sort((a, b) => ((a.day + 6) % 7) - ((b.day + 6) % 7));
   const groups: { from: number; to: number; time: string }[] = [];

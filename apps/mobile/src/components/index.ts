@@ -3,6 +3,7 @@ export { Badge, RoleBadge, SampleBadge, type StaffRole, type Tone } from './Badg
 export { Banner, type BannerTone } from './Banner';
 export { AppointmentPass, AreaPicker, BookingStepper, ServiceBasket, type Area, type BasketItem } from './Booking';
 export { Button, IconButton, TextLink } from './Button';
+export { ButtonPair } from './ButtonPair';
 export { Card, ListGroup, ListRow } from './Card';
 export { CareTimeline, FAQBlock, OfferCard, RatingSummary, OpenNowBanner, SearchField, ServiceCard, SupportContext, UrgentLine } from './Discovery';
 export { InScreenContext, NotBuiltYet, Screen, ScreenNoticeContext, TabBar, TABS } from './Chrome';

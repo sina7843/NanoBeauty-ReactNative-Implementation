@@ -3,7 +3,7 @@ import { space } from '@nano/design-tokens';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { z } from 'zod';
 import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
@@ -28,6 +28,8 @@ type Done = { reference: string; notified: boolean; amountCAD: number; undoUntil
  * marked received (`paid=pending`) can't be applied: the warning and "Open e-Transfers" take its place.
  */
 export function DepositApply({ customerId, depositId }: { customerId: string; depositId: string }) {
+  const { fontScale } = useWindowDimensions();
+  const stack = fontScale >= 1.5; // NF-91: label above value from 150 %
   const { session } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -175,7 +177,7 @@ export function DepositApply({ customerId, depositId }: { customerId: string; de
       ) : waiting ? (
         <>
           <ListGroup header={t('redeem.choose')}>
-            <ListRow icon={waiting.plan === 'full' || waiting.plan === 'financed' ? 'seal-check' : 'hand-coins'} title={depositTitle(waiting.plan)} subtitle={waiting.serviceLabel ? t('sdep.chooseSub', { treatment: waiting.serviceLabel }) : t('sdep.unused')} value={moneyExact(waiting.amountCAD)} chevron={false} />
+            <ListRow icon={waiting.plan === 'full' || waiting.plan === 'financed' ? 'seal-check' : 'hand-coins'} title={depositTitle(waiting.plan)} subtitle={waiting.serviceLabel ? t('sdep.waitingSub', { treatment: waiting.serviceLabel }) : t('sdep.waiting')} value={moneyExact(waiting.amountCAD)} chevron={false} />
           </ListGroup>
           <Banner tone="warning" title={t('sdep.pendingTitle')}>
             {t('sdep.pendingBody')}
@@ -226,11 +228,11 @@ export function DepositApply({ customerId, depositId }: { customerId: string; de
                 // then the ⓘ note in the same card.
                 <Card>
                   {rows.map(([label, value]) => (
-                    <View key={label} style={styles.line} accessible accessibilityLabel={`${label}, ${value}`}>
-                      <Text variant="caption" tone="inkMuted" style={styles.label}>
+                    <View key={label} style={[styles.line, stack && styles.lineStack]} accessible accessibilityLabel={`${label}, ${value}`}>
+                      <Text variant="caption" tone="inkMuted" style={stack ? undefined : { width: 128 * Math.min(fontScale, 1.5) }}>
                         {label}
                       </Text>
-                      <Text variant="body" style={styles.flex}>
+                      <Text variant="body" style={stack ? undefined : styles.flex}>
                         {value}
                       </Text>
                     </View>
@@ -257,7 +259,7 @@ export function DepositApply({ customerId, depositId }: { customerId: string; de
 
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'baseline', gap: space['3'], paddingVertical: space['1'] },
-  label: { width: 96 },
+  lineStack: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
   note: { flexDirection: 'row', alignItems: 'center', gap: space['2'], marginTop: space['3'] },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space['3'] },
   flex: { flex: 1 },

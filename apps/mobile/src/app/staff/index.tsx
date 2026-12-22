@@ -2,7 +2,7 @@ import { inboxPageSchema, staffHomeSchema, staffSummarySchema, todaySchema, type
 import { radius, space } from '@nano/design-tokens';
 import { useRouter, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { Banner, Icon, ListGroup, QueueItem, Text, type IconName } from '../../components';
 import { FocusPressable, pressFeedback } from '../../components/press';
@@ -184,6 +184,7 @@ export default function StaffHome() {
 /** STF-01 Today hero (brand): the clinic date, the greeting in clinic time and three KPIs for the role. */
 function TodayHero({ kpis, name }: { kpis: StaffHomeData['kpis']; name: string | null }) {
   const { colors } = useTheme();
+  const stack = useWindowDimensions().fontScale >= 1.5; // NF-94: one column from 150 % text
   const zone = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
   const now = useNow();
   const hour = clinicHour(now, zone);
@@ -202,12 +203,12 @@ function TodayHero({ kpis, name }: { kpis: StaffHomeData['kpis']; name: string |
         ) : null}
       </View>
       {kpis.length ? (
-        <View style={styles.kpis}>
+        <View style={[styles.kpis, stack && styles.kpisStack]}>
           {kpis.map((kpi) => {
             const value = kpi.key === 'paidAheadCAD' ? money(kpi.value) : String(kpi.value);
             const label = t(`stf.kpi.${kpi.key}`);
             return (
-              <View key={kpi.key} style={[styles.kpi, { borderColor: colors.onBrand }]} accessible accessibilityLabel={`${label}, ${value}`}>
+              <View key={kpi.key} style={[styles.kpi, stack && styles.kpiStack, { borderColor: colors.onBrand }]} accessible accessibilityLabel={`${label}, ${value}`}>
                 <Text variant="titleLg" tone="onBrand">
                   {value}
                 </Text>
@@ -285,6 +286,8 @@ const styles = StyleSheet.create({
   // STF-01 Today hero: brand surface, radius-xl, 18 padding; KPI tiles outlined in on-brand.
   hero: { gap: 14, padding: 18, borderRadius: radius.xl },
   kpis: { flexDirection: 'row', gap: space['2'] },
+  kpisStack: { flexDirection: 'column' },
+  kpiStack: { flex: 0, alignSelf: 'stretch' },
   kpi: { flex: 1, gap: space['0-5'], padding: 10, borderRadius: radius.md, borderWidth: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space['2'] },
   // Three per row: (100% − two 8 pt gaps) / 3.

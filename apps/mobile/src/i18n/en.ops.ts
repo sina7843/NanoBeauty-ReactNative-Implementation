@@ -1000,7 +1000,7 @@ export const enOps = {
   'pp.noMethodBody': 'Add the e-Transfer email or connect Stripe first.',
   // NANO-16 phase 5b (boards STF-27 Deposits, STF-25 kind=deposit; refunds D-QA-53).
   'perm.prepay.deposit.refund': 'refund deposits',
-  'sdep.section': 'Deposits',
+  'sdep.section': 'Payments',
   'sdep.row': '{amount} · {treatment}',
   'sdep.rowSub': '{label} · paid {date}',
   'sdep.unused': 'Unused',
@@ -1063,7 +1063,9 @@ export const enOps = {
   'sdep.undo': 'Undo',
   'sdep.undone': 'Undone. The payment is unused again.',
   'sdep.undoExpired': 'The 10 minutes to undo this have passed.',
-  'sdep.gone': 'This deposit isn’t unused any more.',
+  'sdep.gone': 'This payment has already been applied or refunded.',
+  'sdep.waiting': 'Waiting for the clinic',
+  'sdep.waitingSub': '{treatment} · Waiting for the clinic',
   'sdep.use': 'Apply',
 
   // NANO-17 (design v1.4): STF-48 Results, STF-03 Quick facts / What to expect / How customers book, STF-32 clinic flags.

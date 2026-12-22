@@ -1,9 +1,8 @@
-import { space } from '@nano/design-tokens';
 import { useRouter, type Href } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { setReturnTo } from '../../auth/flow';
-import { Banner, Button, CreditRow, EmptyState, IconButton, ListGroup, ListRow, Screen, Skeleton, Text } from '../../components';
+import { Banner, Button, ButtonPair, CreditRow, EmptyState, IconButton, ListGroup, ListRow, Screen, Skeleton, Text } from '../../components';
 import { t } from '../../i18n';
 import { clinicDateLong, moneyExact, savedAtLabel } from '../../i18n/format';
 import { depositTitle, InstrumentRow, shown } from '../../payments/InstrumentView';
@@ -55,18 +54,14 @@ function SignedIn() {
   const deposits = useDeposits();
   const zone = useSettings().data?.data.clinic.timezone ?? 'America/Vancouver';
   const actions = (
-    <View style={styles.actions}>
-      <View style={styles.flex}>
-        <Button variant="secondary" icon="package" fullWidth fit onPress={() => router.push('/wallet/buy-package')}>
-          {t('wal.buyPackage')}
-        </Button>
-      </View>
-      <View style={styles.flex}>
-        <Button variant="secondary" icon="gift" fullWidth fit onPress={() => router.push('/wallet/gift/design')}>
-          {t('wal.sendGiftShort')}
-        </Button>
-      </View>
-    </View>
+    <ButtonPair>
+      <Button variant="secondary" icon="package" fullWidth onPress={() => router.push('/wallet/buy-package')}>
+        {t('wal.buyPackage')}
+      </Button>
+      <Button variant="secondary" icon="gift" fullWidth onPress={() => router.push('/wallet/gift/design')}>
+        {t('wal.sendGiftShort')}
+      </Button>
+    </ButtonPair>
   );
   if (!wallet.data) {
     return wallet.isError ? (
@@ -83,7 +78,7 @@ function SignedIn() {
   const { data, source, savedAt } = wallet.data;
   const owned = data.instruments.filter((i) => i.role === 'owner');
   const credits = owned.filter((i) => i.kind === 'credit');
-  // Deposits (NANO-16) aren't generic rows: WAL-01 "Booking deposit" rows (unused, or an e-Transfer waiting) → WAL-14.
+  // Deposits (NANO-16) aren't generic rows: WAL-01 "Booking deposit" rows (unused, or an e-Transfer waiting) â†’ WAL-14.
   // NF-46: packages before gift cards, as on WAL-01 c06 (stable sort keeps the server order otherwise).
   const others = owned.filter((i) => i.kind !== 'credit' && i.kind !== 'deposit').sort((a, b) => Number(b.kind === 'package') - Number(a.kind === 'package'));
   const unused = (deposits.data?.deposits ?? []).filter((d) => d.status === 'unused');
@@ -168,7 +163,5 @@ function SignedIn() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  actions: { flexDirection: 'row', gap: space['2'] },
   link: { alignSelf: 'center', minHeight: 44, justifyContent: 'center' },
 });

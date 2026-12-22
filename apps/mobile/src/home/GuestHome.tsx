@@ -3,7 +3,7 @@ import { radius, space } from '@nano/design-tokens';
 import { useRouter, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { Banner, Button, Card, Chip, Icon, ListGroup, ListRow, PhotoFrame, RatingSummary, Skeleton, Text, type IconName } from '../components';
+import { Banner, Button, ButtonPair, Card, Chip, Icon, ListGroup, ListRow, PhotoFrame, RatingSummary, Skeleton, Text, type IconName } from '../components';
 import { FocusPressable, pressFeedback } from '../components/press';
 import { directionsUrl } from '../content/clinic';
 import { imageFor } from '../content/images';
@@ -362,7 +362,6 @@ function Team({ team }: { team: HomeContent['team'] }) {
 
 /** "Find us": photo, address, hours, parking, Directions (the clinic's maps link) and Call (`tel:`). */
 function FindUs({ findUs, clinic }: { findUs: NonNullable<HomeContent['findUs']>; clinic: SettingsBootstrap['clinic'] | undefined }) {
-  const column = useColumn();
   const url = findUs.directionsUrl ?? (clinic ? directionsUrl(clinic) : null);
   const digits = findUs.phone?.replace(/[^\d+]/g, '');
   return (
@@ -398,22 +397,18 @@ function FindUs({ findUs, clinic }: { findUs: NonNullable<HomeContent['findUs']>
               <Text variant="body">{findUs.parking}</Text>
             </InfoLine>
           ) : null}
-          <View style={styles.grid}>
+          <ButtonPair>
             {url ? (
-              <View style={[styles.half, column]}>
-                <Button variant="secondary" icon="arrow-square-out" fullWidth fit onPress={() => Linking.openURL(url).catch(() => undefined)}>
-                  {t('hom.directions')}
-                </Button>
-              </View>
+              <Button variant="secondary" icon="arrow-square-out" fullWidth onPress={() => Linking.openURL(url).catch(() => undefined)}>
+                {t('hom.directions')}
+              </Button>
             ) : null}
             {digits ? (
-              <View style={[styles.half, column]}>
-                <Button variant="secondary" icon="phone" fullWidth fit onPress={() => Linking.openURL(`tel:${digits}`).catch(() => undefined)}>
-                  {t('hom.call')}
-                </Button>
-              </View>
+              <Button variant="secondary" icon="phone" fullWidth onPress={() => Linking.openURL(`tel:${digits}`).catch(() => undefined)}>
+                {t('hom.call')}
+              </Button>
             ) : null}
-          </View>
+          </ButtonPair>
         </View>
       </Card>
     </Section>
@@ -448,7 +443,7 @@ const styles = StyleSheet.create({
   pkgText: { flex: 1, gap: space['1'] },
   how: { gap: space['4'] },
   step: { flexDirection: 'row', alignItems: 'flex-start', gap: space['3'] },
-  num: { minWidth: 28, minHeight: 28, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
+  num: { minWidth: 28, minHeight: 28, aspectRatio: 1, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   stepText: { gap: space['0-5'] },
   stepBody: { gap: space['2'] },
   payLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
